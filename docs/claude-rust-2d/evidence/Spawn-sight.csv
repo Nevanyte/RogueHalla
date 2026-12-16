@@ -1,0 +1,19 @@
+seed,ax,ay,bx,by,separation,base_blockers,all_4_exposed,all_8_exposed,all_12_exposed,barrow_only_12_exposed,single_barrow_only_12_exposed
+0,3024,4688,2832,4816,230.7553,90.148 landmark shrine @7/12..5/8 | 91.148 landmark shrine @5/12..7/12 | 92.148 landmark shrine @3/8..5/12 | 90.149 landmark shrine @5/8..3/4,0,0,0,0,0
+13,4208,976,4336,1136,204.9,132.32 landmark watchtower @3/10..3/8 | 133.33 landmark watchtower @1/2..5/8,0,0,0,0,0
+41,368,2896,240,2608,315.1634,9.85 landmark forge @1/2..11/18 | 9.86 landmark forge @7/18..1/2 | 9.87 landmark forge @3/8..7/18,0,0,0,0,0
+49,688,1488,816,1392,160.0,23.45 landmark forge @3/8..1/2,0,0,0,0,0
+54,4336,1232,4144,1136,214.6625,132.37 landmark forge @5/12..1/2 | 133.37 landmark forge @1/4..5/12,0,0,0,0,0
+67,1936,4560,1744,4368,271.529,56.137 landmark guardHouse @3/4..3/4,1,1,1,0,0
+75,1968,4432,1776,4272,249.928,57.134 landmark forge @7/10..3/4,0,0,1,0,0
+81,1776,944,1488,1040,303.5787,53.29 landmark forge @1/6..1/6,1,1,1,0,0
+99,4016,3984,4240,3760,316.7838,130.119 landmark guardHouse @9/14..11/14 | 131.119 landmark guardHouse @11/14..11/14 | 130.120 landmark guardHouse @9/14..9/14,0,0,0,0,0
+105,1392,1104,1200,1264,249.928,41.35 landmark shrine @1/4..3/10 | 40.36 landmark shrine @5/12..1/2 | 41.36 landmark shrine @3/10..5/12 | 39.37 landmark shrine @7/12..7/10 | 40.37 landmark shrine @1/2..7/12,0,0,0,0,0
+112,816,1552,912,1328,243.7047,27.45 landmark forge @1/2..1/2,1,1,1,0,0
+136,2480,464,2352,592,181.0193,76.16 landmark watchtower @3/8..3/8 | 75.17 landmark watchtower @5/8..5/8,1,1,1,0,0
+139,3824,880,3536,752,315.1634,116.25 landmark watchtower @3/8..7/18,0,1,1,0,0
+147,4016,1232,4208,1456,295.0254,127.40 landmark forge @1/4..5/14 | 127.41 landmark forge @5/14..5/12 | 129.43 landmark forge @9/14..3/4 | 130.43 landmark forge @3/4..11/14,0,0,0,0,0
+162,3920,4528,3792,4656,181.0193,121.143 landmark forge @3/8..3/8,1,1,1,0,0
+169,3984,1136,3760,1008,257.9922,121.34 landmark watchtower @5/14..3/8,0,1,1,0,0
+190,4432,3792,4240,3920,230.7553,136.119 landmark watchtower @1/4..3/8 | 134.120 landmark watchtower @7/12..5/8 | 135.120 landmark watchtower @5/12..7/12,0,0,0,0,0
+192,2704,272,2864,368,186.5905,87.9 landmark shrine @1/2..1/2,1,1,1,0,0

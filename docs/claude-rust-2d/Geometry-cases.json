@@ -1,0 +1,2156 @@
+{
+  "title": "RogueHalla proposed 2D geometry test inputs",
+  "status": "Planning data only. Ratify in Rust before freezing any oracle. Never load as a production map or wire fixture.",
+  "source_revision": "28aca146c85d14140416b8c60f70d3346bcdca92",
+  "conventions": {
+    "axes": "All points are absolute [x, y] in server units, x east, y south. Tile indices are row-major, zero-based.",
+    "tile_size": 32,
+    "origin": [
+      0,
+      0
+    ],
+    "owner_cell": 24,
+    "owner_origin": [
+      96,
+      96
+    ],
+    "grid_legend": {
+      "#": "WALL",
+      ".": "FLOOR",
+      "=": "LOW"
+    },
+    "masks": {
+      "move": 255,
+      "melee": 3,
+      "sight": 1
+    },
+    "box_half_extents": [
+      10,
+      6
+    ],
+    "disc_radius": 12,
+    "ray_rule": "A closed contact blocks a point ray for an included class.",
+    "body_rule": "Touching is allowed. Entering the interior blocks the leg. first_touch may be present on a clear leg.",
+    "precision": "Decimal contact values are illustrative. Use the geometry to ratify exact f64 and tie behavior.",
+    "eligibility": "Unit test maps bypass generator-only ownership checks, using an isolated test constructor. Test full admission separately. Terrain is 0 except listed overrides.",
+    "rows": "Each shape row is [cell_index, template_id]. IDs 1 through 6 replace a base shape. ID 7 adds a test-only LOW."
+  },
+  "maps": {
+    "plain_low": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#..=..#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [
+        [
+          24,
+          2
+        ]
+      ],
+      "details": []
+    },
+    "rail_east_west": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#..=..#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [
+        [
+          24,
+          2
+        ]
+      ],
+      "details": [
+        [
+          24,
+          1
+        ]
+      ]
+    },
+    "rail_north_south": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#..=..#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [
+        [
+          24,
+          2
+        ]
+      ],
+      "details": [
+        [
+          24,
+          2
+        ]
+      ]
+    },
+    "bank_NW": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#..#..#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [],
+      "details": [
+        [
+          24,
+          3
+        ]
+      ]
+    },
+    "bank_NE": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#..#..#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [],
+      "details": [
+        [
+          24,
+          4
+        ]
+      ]
+    },
+    "bank_SE": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#..#..#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [],
+      "details": [
+        [
+          24,
+          5
+        ]
+      ]
+    },
+    "bank_SW": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#..#..#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [],
+      "details": [
+        [
+          24,
+          6
+        ]
+      ]
+    },
+    "post_test_only": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#.....#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [],
+      "details": [
+        [
+          24,
+          7
+        ]
+      ]
+    },
+    "sealed": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#=====#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [
+        [
+          22,
+          2
+        ],
+        [
+          23,
+          2
+        ],
+        [
+          24,
+          2
+        ],
+        [
+          25,
+          2
+        ],
+        [
+          26,
+          2
+        ]
+      ],
+      "details": [
+        [
+          24,
+          1
+        ]
+      ]
+    },
+    "opened": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#==.==#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [
+        [
+          22,
+          2
+        ],
+        [
+          23,
+          2
+        ],
+        [
+          25,
+          2
+        ],
+        [
+          26,
+          2
+        ]
+      ],
+      "details": []
+    },
+    "temporary_low": {
+      "grid": [
+        "#######",
+        "#.....#",
+        "#.....#",
+        "#=====#",
+        "#.....#",
+        "#.....#",
+        "#######"
+      ],
+      "terrain_nonzero": [
+        [
+          22,
+          2
+        ],
+        [
+          23,
+          2
+        ],
+        [
+          24,
+          2
+        ],
+        [
+          25,
+          2
+        ],
+        [
+          26,
+          2
+        ]
+      ],
+      "details": []
+    }
+  },
+  "wall_01_point_checks": [
+    {
+      "map": "plain_low",
+      "xy": [
+        112.0,
+        100.0
+      ],
+      "mask": "move",
+      "blocked": true
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        100.0
+      ],
+      "mask": "move",
+      "blocked": false
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        112.0
+      ],
+      "mask": "move",
+      "blocked": true
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        112.0
+      ],
+      "mask": "melee",
+      "blocked": true
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        112.0
+      ],
+      "mask": "sight",
+      "blocked": false
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        108.0
+      ],
+      "mask": "move",
+      "blocked": true
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        116.0
+      ],
+      "mask": "move",
+      "blocked": true
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        117.0
+      ],
+      "mask": "move",
+      "blocked": false
+    },
+    {
+      "map": "rail_east_west",
+      "xy": [
+        112.0,
+        92.0
+      ],
+      "mask": "move",
+      "blocked": false
+    }
+  ],
+  "wall_01_invalid_inputs": [
+    {
+      "change_map": "rail_east_west",
+      "replace_rows": [
+        [
+          24,
+          0
+        ]
+      ],
+      "reject_for": "explicit zero"
+    },
+    {
+      "change_map": "rail_east_west",
+      "replace_rows": [
+        [
+          24,
+          255
+        ]
+      ],
+      "reject_for": "unsupported ID"
+    },
+    {
+      "change_map": "rail_east_west",
+      "replace_rows": [
+        [
+          24,
+          3
+        ]
+      ],
+      "reject_for": "wrong tile class"
+    },
+    {
+      "change_map": "rail_east_west",
+      "replace_rows": [
+        [
+          49,
+          1
+        ]
+      ],
+      "reject_for": "cell outside 7 by 7"
+    },
+    {
+      "change_map": "rail_east_west",
+      "replace_rows": [
+        [
+          0,
+          3
+        ]
+      ],
+      "reject_for": "border"
+    },
+    {
+      "change_map": "rail_east_west",
+      "replace_rows": [
+        [
+          24,
+          1
+        ],
+        [
+          24,
+          1
+        ]
+      ],
+      "reject_for": "duplicate"
+    },
+    {
+      "change_map": "rail_east_west",
+      "override_terrain": [
+        [
+          24,
+          0
+        ]
+      ],
+      "reject_for": "missing fence terrain"
+    },
+    {
+      "change_map": "sealed",
+      "replace_rows": [
+        [
+          24,
+          1
+        ],
+        [
+          23,
+          1
+        ]
+      ],
+      "reject_for": "descending order"
+    },
+    {
+      "change_map": "sealed",
+      "row_count": 50,
+      "reject_for": "declared row count above board size before allocation"
+    },
+    {
+      "change_map": "post_test_only",
+      "mode": "pilot",
+      "reject_for": "experimental template 7"
+    }
+  ],
+  "wall_02_segments": [
+    {
+      "id": "P01",
+      "map": "plain_low",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.15625,
+        "xy": [
+          112.0,
+          90.0
+        ]
+      }
+    },
+    {
+      "id": "P02",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          112.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P03",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        144.0
+      ],
+      "end": [
+        112.0,
+        80.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          112.0,
+          122.0
+        ]
+      }
+    },
+    {
+      "id": "P04",
+      "map": "rail_north_south",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        80.0,
+        112.0
+      ],
+      "end": [
+        144.0,
+        112.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.28125,
+        "xy": [
+          98.0,
+          112.0
+        ]
+      }
+    },
+    {
+      "id": "P05",
+      "map": "rail_north_south",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        144.0,
+        112.0
+      ],
+      "end": [
+        80.0,
+        112.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.28125,
+        "xy": [
+          126.0,
+          112.0
+        ]
+      }
+    },
+    {
+      "id": "P06",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        102.0
+      ],
+      "end": [
+        112.0,
+        97.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          112.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P07",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        97.0
+      ],
+      "end": [
+        112.0,
+        102.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 1.0,
+        "xy": [
+          112.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P08",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        102.0
+      ],
+      "end": [
+        112.0,
+        103.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          112.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P09",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        100.0,
+        102.0
+      ],
+      "end": [
+        124.0,
+        102.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          100.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P10",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        101.0
+      ],
+      "end": [
+        112.0,
+        102.5
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.666666666667,
+        "xy": [
+          112.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P11",
+      "map": "plain_low",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.0625,
+        "xy": [
+          112.0,
+          84.0
+        ]
+      }
+    },
+    {
+      "id": "P12",
+      "map": "rail_east_west",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.25,
+        "xy": [
+          112.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P13",
+      "map": "rail_east_west",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        144.0
+      ],
+      "end": [
+        112.0,
+        80.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.25,
+        "xy": [
+          112.0,
+          128.0
+        ]
+      }
+    },
+    {
+      "id": "P14",
+      "map": "rail_north_south",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        80.0,
+        112.0
+      ],
+      "end": [
+        144.0,
+        112.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.25,
+        "xy": [
+          96.0,
+          112.0
+        ]
+      }
+    },
+    {
+      "id": "P15",
+      "map": "rail_north_south",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        144.0,
+        112.0
+      ],
+      "end": [
+        80.0,
+        112.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.25,
+        "xy": [
+          128.0,
+          112.0
+        ]
+      }
+    },
+    {
+      "id": "P16",
+      "map": "rail_east_west",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        96.0
+      ],
+      "end": [
+        112.0,
+        91.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          112.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P17",
+      "map": "rail_east_west",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        91.0
+      ],
+      "end": [
+        112.0,
+        96.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 1.0,
+        "xy": [
+          112.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P18",
+      "map": "rail_east_west",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        96.0
+      ],
+      "end": [
+        112.0,
+        97.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          112.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P19",
+      "map": "rail_east_west",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        100.0,
+        96.0
+      ],
+      "end": [
+        124.0,
+        96.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          100.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P20",
+      "map": "rail_east_west",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        95.0
+      ],
+      "end": [
+        112.0,
+        96.5
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.666666666667,
+        "xy": [
+          112.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P21",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        100.0
+      ],
+      "end": [
+        112.0,
+        104.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.5,
+        "xy": [
+          112.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P22",
+      "map": "rail_east_west",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        100.0
+      ],
+      "end": [
+        112.0,
+        80.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P23",
+      "map": "rail_north_south",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        97.0,
+        112.0
+      ],
+      "end": [
+        101.0,
+        112.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.25,
+        "xy": [
+          98.0,
+          112.0
+        ]
+      }
+    },
+    {
+      "id": "P24",
+      "map": "rail_east_west",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P25",
+      "map": "rail_east_west",
+      "body": "point",
+      "mask": "melee",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.4375,
+        "xy": [
+          112.0,
+          108.0
+        ]
+      }
+    },
+    {
+      "id": "P26",
+      "map": "rail_north_south",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        80.0,
+        112.0
+      ],
+      "end": [
+        144.0,
+        112.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P27",
+      "map": "rail_north_south",
+      "body": "point",
+      "mask": "melee",
+      "start": [
+        80.0,
+        112.0
+      ],
+      "end": [
+        144.0,
+        112.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.4375,
+        "xy": [
+          108.0,
+          112.0
+        ]
+      }
+    },
+    {
+      "id": "P28",
+      "map": "post_test_only",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P29",
+      "map": "post_test_only",
+      "body": "point",
+      "mask": "melee",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.4375,
+        "xy": [
+          112.0,
+          108.0
+        ]
+      }
+    },
+    {
+      "id": "P30",
+      "map": "bank_NW",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        80.0,
+        100.0
+      ],
+      "end": [
+        144.0,
+        100.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.375,
+        "xy": [
+          104.0,
+          100.0
+        ]
+      }
+    },
+    {
+      "id": "P31",
+      "map": "bank_NW",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        100.0,
+        92.0
+      ],
+      "end": [
+        92.0,
+        100.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P32",
+      "map": "bank_NW",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        106.0,
+        98.0
+      ],
+      "end": [
+        98.0,
+        106.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          106.0,
+          98.0
+        ]
+      }
+    },
+    {
+      "id": "P33",
+      "map": "bank_NE",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        124.0,
+        80.0
+      ],
+      "end": [
+        124.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.375,
+        "xy": [
+          124.0,
+          104.0
+        ]
+      }
+    },
+    {
+      "id": "P34",
+      "map": "bank_NE",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        132.0,
+        100.0
+      ],
+      "end": [
+        124.0,
+        92.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P35",
+      "map": "bank_NE",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        126.0,
+        106.0
+      ],
+      "end": [
+        118.0,
+        98.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          126.0,
+          106.0
+        ]
+      }
+    },
+    {
+      "id": "P36",
+      "map": "bank_SE",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        144.0,
+        124.0
+      ],
+      "end": [
+        80.0,
+        124.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.375,
+        "xy": [
+          120.0,
+          124.0
+        ]
+      }
+    },
+    {
+      "id": "P37",
+      "map": "bank_SE",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        124.0,
+        132.0
+      ],
+      "end": [
+        132.0,
+        124.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P38",
+      "map": "bank_SE",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        118.0,
+        126.0
+      ],
+      "end": [
+        126.0,
+        118.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          118.0,
+          126.0
+        ]
+      }
+    },
+    {
+      "id": "P39",
+      "map": "bank_SW",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        100.0,
+        144.0
+      ],
+      "end": [
+        100.0,
+        80.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.375,
+        "xy": [
+          100.0,
+          120.0
+        ]
+      }
+    },
+    {
+      "id": "P40",
+      "map": "bank_SW",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        92.0,
+        124.0
+      ],
+      "end": [
+        100.0,
+        132.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P41",
+      "map": "bank_SW",
+      "body": "point",
+      "mask": "sight",
+      "start": [
+        98.0,
+        118.0
+      ],
+      "end": [
+        106.0,
+        126.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.0,
+        "xy": [
+          98.0,
+          118.0
+        ]
+      }
+    },
+    {
+      "id": "P42",
+      "map": "bank_NW",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        80.0,
+        100.0
+      ],
+      "end": [
+        144.0,
+        100.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.125,
+        "xy": [
+          88.0,
+          100.0
+        ]
+      }
+    },
+    {
+      "id": "P43",
+      "map": "bank_NW",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        80.0,
+        100.0
+      ],
+      "end": [
+        144.0,
+        100.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.110245751406,
+        "xy": [
+          87.055728090001,
+          100.0
+        ]
+      }
+    },
+    {
+      "id": "P44",
+      "map": "bank_NW",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        80.0,
+        96.0
+      ],
+      "end": [
+        144.0,
+        96.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.172334957055,
+        "xy": [
+          91.029437251523,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P45",
+      "map": "bank_NW",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        80.0,
+        96.0
+      ],
+      "end": [
+        144.0,
+        96.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.1875,
+        "xy": [
+          92.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P46",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        95.0,
+        80.0
+      ],
+      "end": [
+        95.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P47",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        96.0,
+        80.0
+      ],
+      "end": [
+        96.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P48",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        97.0,
+        80.0
+      ],
+      "end": [
+        97.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P49",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        98.0,
+        80.0
+      ],
+      "end": [
+        98.0,
+        144.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          98.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P50",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        99.0,
+        80.0
+      ],
+      "end": [
+        99.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          99.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P51",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        106.5,
+        80.0
+      ],
+      "end": [
+        106.5,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          106.5,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P52",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          112.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P53",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        117.5,
+        80.0
+      ],
+      "end": [
+        117.5,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          117.5,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P54",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        125.0,
+        80.0
+      ],
+      "end": [
+        125.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          125.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P55",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        126.0,
+        80.0
+      ],
+      "end": [
+        126.0,
+        144.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.34375,
+        "xy": [
+          126.0,
+          102.0
+        ]
+      }
+    },
+    {
+      "id": "P56",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        127.0,
+        80.0
+      ],
+      "end": [
+        127.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P57",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        128.0,
+        80.0
+      ],
+      "end": [
+        128.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P58",
+      "map": "post_test_only",
+      "body": "box",
+      "mask": "move",
+      "start": [
+        129.0,
+        80.0
+      ],
+      "end": [
+        129.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P59",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        95.0,
+        80.0
+      ],
+      "end": [
+        95.0,
+        144.0
+      ],
+      "blocked": false
+    },
+    {
+      "id": "P60",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        96.0,
+        80.0
+      ],
+      "end": [
+        96.0,
+        144.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.4375,
+        "xy": [
+          96.0,
+          108.0
+        ]
+      }
+    },
+    {
+      "id": "P61",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        97.0,
+        80.0
+      ],
+      "end": [
+        97.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.362565132448,
+        "xy": [
+          97.0,
+          103.204168476687
+        ]
+      }
+    },
+    {
+      "id": "P62",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        98.0,
+        80.0
+      ],
+      "end": [
+        98.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.333855475301,
+        "xy": [
+          98.0,
+          101.366750419289
+        ]
+      }
+    },
+    {
+      "id": "P63",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        99.0,
+        80.0
+      ],
+      "end": [
+        99.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.313480407294,
+        "xy": [
+          99.0,
+          100.062746066806
+        ]
+      }
+    },
+    {
+      "id": "P64",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        106.5,
+        80.0
+      ],
+      "end": [
+        106.5,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.251470610941,
+        "xy": [
+          106.5,
+          96.094119100209
+        ]
+      }
+    },
+    {
+      "id": "P65",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        112.0,
+        80.0
+      ],
+      "end": [
+        112.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.25,
+        "xy": [
+          112.0,
+          96.0
+        ]
+      }
+    },
+    {
+      "id": "P66",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        117.5,
+        80.0
+      ],
+      "end": [
+        117.5,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.251470610941,
+        "xy": [
+          117.5,
+          96.094119100209
+        ]
+      }
+    },
+    {
+      "id": "P67",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        125.0,
+        80.0
+      ],
+      "end": [
+        125.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.313480407294,
+        "xy": [
+          125.0,
+          100.062746066806
+        ]
+      }
+    },
+    {
+      "id": "P68",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        126.0,
+        80.0
+      ],
+      "end": [
+        126.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.333855475301,
+        "xy": [
+          126.0,
+          101.366750419289
+        ]
+      }
+    },
+    {
+      "id": "P69",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        127.0,
+        80.0
+      ],
+      "end": [
+        127.0,
+        144.0
+      ],
+      "blocked": true,
+      "first_touch": {
+        "t": 0.362565132448,
+        "xy": [
+          127.0,
+          103.204168476687
+        ]
+      }
+    },
+    {
+      "id": "P70",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        128.0,
+        80.0
+      ],
+      "end": [
+        128.0,
+        144.0
+      ],
+      "blocked": false,
+      "first_touch": {
+        "t": 0.4375,
+        "xy": [
+          128.0,
+          108.0
+        ]
+      }
+    },
+    {
+      "id": "P71",
+      "map": "post_test_only",
+      "body": "disc",
+      "mask": "move",
+      "start": [
+        129.0,
+        80.0
+      ],
+      "end": [
+        129.0,
+        144.0
+      ],
+      "blocked": false
+    }
+  ],
+  "wall_03_routes": [
+    {
+      "id": "R1",
+      "map": "sealed",
+      "body": "box",
+      "start": [
+        112.0,
+        100.0
+      ],
+      "goal": [
+        112.0,
+        124.0
+      ],
+      "direct_clear": false,
+      "reachable": false
+    },
+    {
+      "id": "R2",
+      "map": "opened",
+      "body": "box",
+      "start": [
+        112.0,
+        100.0
+      ],
+      "goal": [
+        112.0,
+        124.0
+      ],
+      "direct_clear": true,
+      "reachable": true
+    },
+    {
+      "id": "R3",
+      "map": "post_test_only",
+      "body": "box",
+      "start": [
+        97.0,
+        112.0
+      ],
+      "goal": [
+        127.0,
+        112.0
+      ],
+      "direct_clear": false,
+      "reachable": true,
+      "one_valid_detour": [
+        [
+          97.0,
+          96.0
+        ],
+        [
+          127.0,
+          96.0
+        ]
+      ]
+    },
+    {
+      "id": "R4",
+      "map": "bank_NW",
+      "body": "box",
+      "start": [
+        82.0,
+        118.0
+      ],
+      "goal": [
+        118.0,
+        82.0
+      ],
+      "direct_clear": false,
+      "point_sight_clear": true,
+      "reachable": true,
+      "one_valid_detour": [
+        [
+          82.0,
+          82.0
+        ]
+      ]
+    },
+    {
+      "id": "R5",
+      "map": "rail_east_west",
+      "body": "box",
+      "start": [
+        112.0,
+        100.0
+      ],
+      "goal": [
+        112.0,
+        80.0
+      ],
+      "direct_clear": true,
+      "reachable": true
+    },
+    {
+      "id": "R6",
+      "map": "post_test_only",
+      "body": "disc",
+      "start": [
+        106.5,
+        80.0
+      ],
+      "goal": [
+        106.5,
+        144.0
+      ],
+      "direct_clear": false,
+      "reachable": true,
+      "one_valid_detour": [
+        [
+          92.0,
+          80.0
+        ],
+        [
+          92.0,
+          144.0
+        ]
+      ]
+    }
+  ],
+  "mutation": {
+    "conditions": "Expected effective grid states in a local fixture. Force the overlay directly in a test. Do not assume a real spell selects only one tile. Use the same static source through all steps. Compare effective contents, not object IDs.",
+    "segment": [
+      [
+        112,
+        80
+      ],
+      [
+        112,
+        144
+      ]
+    ],
+    "steps": [
+      {
+        "event": "initial",
+        "expected_like": "sealed",
+        "change": null,
+        "box_blocked": true,
+        "melee_blocked": true,
+        "sight_blocked": false
+      },
+      {
+        "event": "permanent removal 24",
+        "expected_like": "opened",
+        "change": true,
+        "box_blocked": false,
+        "melee_blocked": false,
+        "sight_blocked": false
+      },
+      {
+        "event": "raise temporary LOW on 24",
+        "expected_like": "temporary_low",
+        "change": true,
+        "box_blocked": true,
+        "melee_blocked": true,
+        "sight_blocked": false
+      },
+      {
+        "event": "duplicate same state",
+        "expected_like": "temporary_low",
+        "change": false,
+        "box_blocked": true,
+        "melee_blocked": true,
+        "sight_blocked": false
+      },
+      {
+        "event": "expire temporary LOW",
+        "expected_like": "opened",
+        "change": true,
+        "box_blocked": false,
+        "melee_blocked": false,
+        "sight_blocked": false
+      },
+      {
+        "event": "restore last state",
+        "expected_like": "opened",
+        "change": null,
+        "box_blocked": false,
+        "melee_blocked": false,
+        "sight_blocked": false
+      }
+    ]
+  },
+  "wire_proposal": {
+    "context": "Illustrative payload fragments only. Ground v3 detail bit present. Exclude presence byte and hashes. In the 160 by 160 seed 0 base before exclusions, 648 and 1027 are public-plane examples only. This is not an official frame.",
+    "all_hex_little_endian": true,
+    "examples": [
+      {
+        "expect": "structurally valid row sequence",
+        "hex": "02 00 88 02 00 00 01 03 04 00 00 03"
+      },
+      {
+        "expect": "reject present empty",
+        "hex": "00 00"
+      },
+      {
+        "expect": "reject duplicate",
+        "hex": "02 00 88 02 00 00 01 88 02 00 00 01"
+      },
+      {
+        "expect": "reject order",
+        "hex": "02 00 03 04 00 00 03 88 02 00 00 01"
+      },
+      {
+        "expect": "reject out of range",
+        "hex": "01 00 00 64 00 00 03"
+      },
+      {
+        "expect": "reject unknown",
+        "hex": "01 00 88 02 00 00 ff"
+      },
+      {
+        "expect": "reject post in pilot",
+        "hex": "01 00 88 02 00 00 07"
+      },
+      {
+        "expect": "reject truncated",
+        "hex": "02 00 88 02 00 00 01 03 04 00 00"
+      },
+      {
+        "expect": "reject over cap",
+        "hex": "01 04"
+      }
+    ]
+  }
+}
