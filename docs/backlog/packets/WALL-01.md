@@ -62,10 +62,13 @@ Rust counterparts (the code the stub delegates to and the fixture goes through):
 - `crates/rh-sim/src/mapdata/validate.rs:504-546` collision/layer agreement: tiles <= 2, border ring plain WALL with
   terrain 0 (`:516-526`), terrain 1..=3 only on WALL or LOW, 4..=7 only on FLOOR (`:535-546`); `:551-555` the coliseum
   centre must be floor.
-- `crates/rh-sim/src/mapdata/mod.rs:145-180` `source_terrain_fixture` (test-only layers; its coliseum centre is
-  (16,16), a border wall on this fixture, so the fixture moves the centre before admission, section 6).
-- `crates/rh-sim/src/map.rs:434-439` `TileMap::source_terrain_fixture` sets layers WITHOUT validation: the oracle does
-  not use it ("do not bypass production layer validation").
+- `crates/rh-sim/src/mapdata/mod.rs:145-180` `source_terrain_fixture` (test-only layers: the given terrain, an empty
+  coliseum whose centre is (16,16), no regions) and `crates/rh-sim/src/map.rs:434-439` `TileMap::source_terrain_fixture`
+  (the test constructor that attaches them). It attaches them without validation, so the oracle's fixture then runs
+  production's per-cell admission itself (section 6).
+- `crates/rh-sim/src/mapdata/validate.rs:138-330` metadata admission (`validate::metadata`) requires a coliseum
+  rectangle, four gates, `MAX_PLAYERS` (8) inner spawns and five faction regions: a 7 x 7 map cannot satisfy it, so
+  full `MapExport::validate`/`with_layers` admission is not available for this fixture (see section 6).
 - `crates/rh-sim/src/collision.rs:54-56` the private sibling test module pattern (`#[cfg(test)] #[path =
   "collision_tests.rs"]`), `:65` the existing `collision/` submodule directory (`mod terrain;`).
 
@@ -111,10 +114,13 @@ immutable data). Same-tick competition: none.
 - Structural admission only ("test only structural eligibility here"): class, terrain, bounds, perimeter, order,
   count. Generator-only checks (Warren barrow ownership, one exposed corner, straight FenceRow runs) belong to a later
   packet; a unit-test map has none.
-- The fixture is a real admitted map: `TileMap::new(7, 7, tiles)` then `.with_layers(layers)`, where `layers` is
-  `mapdata::source_terrain_fixture(7, 7, terrain)` with its coliseum centre moved to (48,48) (tile (1,1), floor) and
-  decoded through `MapLayers`' own `Deserialize` (which runs `validate::metadata`). `with_layers` then runs
-  `validate_for_tiles`. Nothing is set behind validation.
+- The fixture: `TileMap::new(7, 7, tiles)` (production shape check and derived tables), terrain through the test
+  constructor `.source_terrain_fixture(terrain)` (terrain code 2 on the fence cells), then production's tile/terrain
+  agreement `MapLayers::validate_for_tiles` (`validate.rs:504-555`) is run on it and must refuse ONLY the coliseum
+  centre ("gameplay destination must be floor", the fixture's empty coliseum centre (16,16) is on the border wall).
+  That rule is judged after the per-cell loop (class <= 2, plain WALL border with terrain 0, terrain on its class), so
+  every fixture is a tile/terrain plane production admits. Full metadata admission is not possible on 7 x 7 (section
+  3); a larger admitted map is for the later packet that admits real maps.
 
 ### The API this packet fixes (the seam later packets promote)
 
@@ -207,6 +213,13 @@ later queries (`first_contact`, rays, footprints) derive from; there is no secon
 
 - `crates/rh-sim/src/collision/detail_tests.rs`
 - `docs/backlog/packets/WALL-01.md`
+
+On the stub (18 tests): 13 red, each on its own assertion (the first: "with the row (24,1) the strip is local y 12..20
+(world 108..116): (112,100) is local y 4, clear for movement"); 5 green and pinning what must not move
+(`control_without_detail_the_whole_low_cell_blocks_112_100`, `the_rail_centre_blocks_movement_and_melee_and_passes_sight_at_112_112`,
+`the_rail_edges_are_closed_at_y_108_and_y_116`, `an_empty_list_keeps_every_base_tile`,
+`cells_outside_the_owner_keep_their_base_tile`). The oracle author ran all 18 green against a throwaway reference
+implementation of `detail.rs` (not committed) to confirm the set is satisfiable as written.
 
 ## 9. Validation commands
 
