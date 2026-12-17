@@ -1161,3 +1161,41 @@ fn the_exact_reference_agrees_on_every_general_segment() {
         failures.join("\n")
     );
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// WALL-02a-fix
+
+/// A start far outside the map is a contact at t = 0 in an out-of-bounds cell, for every mask and every direction,
+/// and never panics (the review of WALL-02a found an overflow in the walk and a "clear" answer for these).
+#[test]
+fn a_far_out_of_bounds_start_is_an_immediate_contact_and_never_panics() {
+    let map = rail_map();
+    let details = set(&map, &[(24, 1)]);
+    let cases = [
+        (v(1e300, 5.0), v(1.5e300, 5.0)),
+        (v(1e300, 5.0), v(f64::MAX, 5.0)),
+        (v(-1e300, 5.0), v(-1.5e300, 5.0)),
+        (v(1e300, 1e300), v(5.0, 5.0)),
+        (v(5.0, -1e300), v(5.0, 1e300)),
+        (v(-f64::MAX, -f64::MAX), v(f64::MAX, f64::MAX)),
+        (v(f64::MAX, 112.5), v(-f64::MAX, 112.5)),
+        (v(1e20, 1e20), v(1e20, 1e20)),
+        (v(1e17, 5.0), v(1e17 + 1e4, 5.0)),
+        (v(-1e6, 5.0), v(-1e6 - 1.0, 5.0)),
+    ];
+    for (a, b) in cases {
+        for mask in [MASK_MOVE, MASK_MELEE, MASK_SIGHT, 0] {
+            let got = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                first_ray_hit(&map, &details, a, b, mask)
+            }));
+            let Ok(got) = got else {
+                panic!("{a:?} -> {b:?}, mask {mask}: first_ray_hit panicked");
+            };
+            let Ok(Some(c)) = got else {
+                panic!("{a:?} -> {b:?}, mask {mask}: expected a contact at t 0 out of bounds, got {got:?}");
+            };
+            assert_eq!(c.t, 0.0, "{a:?} -> {b:?}, mask {mask}: t");
+            assert_eq!(c.cell, None, "{a:?} -> {b:?}, mask {mask}: cell");
+        }
+    }
+}
