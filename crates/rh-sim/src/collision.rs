@@ -73,3 +73,6 @@ mod detail_tests;
 // WALL-02a: first ray hit against the detail shapes.
 #[cfg(test)]
 mod detail_ray_tests;
+// WALL-02b: box bodies against the detail shapes.
+#[cfg(test)]
+mod detail_box_tests;
