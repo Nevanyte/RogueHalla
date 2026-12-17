@@ -594,43 +594,223 @@ pub(crate) fn first_contact(
 
 // ---- WALL-02c: disc bodies (`docs/backlog/packets/WALL-02c.md` section 6) ----
 
+/// One edge of a solid's polygon in world coordinates: the face it lies on, its integer normal, its tangent
+/// `(-ny, nx)` (clockwise on screen: it points from `start` to `end`) and its offset-line constant.
+#[derive(Clone, Copy)]
+struct DiscEdge {
+    face: usize,
+    n: (f64, f64),
+    t: (f64, f64),
+    c: f64,
+    unit: f64,
+    start: (f64, f64),
+    end: (f64, f64),
+}
+
+/// The polygon of `solid` placed at world offset `(ox, oy)`: each face's line clipped by the other faces; faces that
+/// bound nothing give no edge.
+fn disc_edges(solid: &Solid, ox: f64, oy: f64) -> ([Option<DiscEdge>; 8], usize) {
+    let mut out = [None; 8];
+    let faces = solid.faces();
+    for (k, f) in faces.iter().enumerate() {
+        let (nx, ny) = (f64::from(f.nx), f64::from(f.ny));
+        let m = nx * nx + ny * ny;
+        let (tx, ty) = (-ny, nx);
+        let (px, py) = (f64::from(f.c) * nx / m, f64::from(f.c) * ny / m);
+        let mut lo = f64::NEG_INFINITY;
+        let mut hi = f64::INFINITY;
+        let mut empty = false;
+        for (j, g) in faces.iter().enumerate() {
+            if j == k {
+                continue;
+            }
+            let (gx, gy) = (f64::from(g.nx), f64::from(g.ny));
+            let den = gx * tx + gy * ty;
+            let num = f64::from(g.c) - (gx * px + gy * py);
+            if den == 0.0 {
+                if num < 0.0 {
+                    empty = true;
+                }
+            } else if den > 0.0 {
+                hi = hi.min(num / den);
+            } else {
+                lo = lo.max(num / den);
+            }
+        }
+        if empty || lo >= hi {
+            continue;
+        }
+        out[k] = Some(DiscEdge {
+            face: k,
+            n: (nx, ny),
+            t: (tx, ty),
+            c: f64::from(f.c) + nx * ox + ny * oy,
+            unit: if m == 1.0 {
+                1.0
+            } else {
+                std::f64::consts::SQRT_2
+            },
+            start: (px + lo * tx + ox, py + lo * ty + oy),
+            end: (px + hi * tx + ox, py + hi * ty + oy),
+        });
+    }
+    (out, faces.len())
+}
+
+/// Squared distance from `p` to the segment `a -> b` (axis-aligned segments clamp coordinates, as `circle_clear`).
+fn segment_dist2(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let q = if a.0 == b.0 {
+        (a.0, p.1.max(a.1.min(b.1)).min(a.1.max(b.1)))
+    } else if a.1 == b.1 {
+        (p.0.max(a.0.min(b.0)).min(a.0.max(b.0)), a.1)
+    } else {
+        let (ex, ey) = (b.0 - a.0, b.1 - a.1);
+        let s = (((p.0 - a.0) * ex + (p.1 - a.1) * ey) / (ex * ex + ey * ey))
+            .max(0.0)
+            .min(1.0);
+        (a.0 + s * ex, a.1 + s * ey)
+    };
+    let (dx, dy) = (p.0 - q.0, p.1 - q.1);
+    dx * dx + dy * dy
+}
+
 /// Does the disc of radius `r` centred at `p` overlap the interior of no solid that blocks `mask`?
-///
-/// STUB (WALL-02c): whole tiles only through `geometry::circle_clear`, ignoring `details`; no refusal.
 pub(crate) fn disc_clear(
     map: &TileMap,
-    _details: &DetailSet,
+    details: &DetailSet,
     p: Vec2,
     r: f64,
     mask: u8,
 ) -> Result<bool, BodyError> {
-    Ok(crate::geometry::circle_clear(map, p, r, mask))
+    Ok(first_disc_contact(map, details, p, p, r, mask)? == BodyContact::Free)
 }
 
 /// The first contact of the disc of radius `r` whose centre moves from `a` to `b`.
 ///
-/// STUB (WALL-02c): whole tiles only through `geometry::circle_clear` and `segment_clear`, ignoring `details`; an entry
-/// is reported at t 0 through face 0 of no cell.
+/// For every blocking solid whose cell meets the swept disc (the ring of outside cells included), the entry is the
+/// least root of an offset edge (inside the closed edge slab, moving inward) or of a vertex circle (in the vertex's
+/// open region, `D > 0`); the least `(t, cell, feature index)` wins. A start overlapping a solid is penetration.
 pub(crate) fn first_disc_contact(
     map: &TileMap,
-    _details: &DetailSet,
+    details: &DetailSet,
     a: Vec2,
     b: Vec2,
     r: f64,
     mask: u8,
 ) -> Result<BodyContact, BodyError> {
-    if !crate::geometry::circle_clear(map, a, r, mask) {
+    if !(a.x.is_finite() && a.y.is_finite() && b.x.is_finite() && b.y.is_finite() && r.is_finite())
+    {
+        return Err(BodyError::NonFinite);
+    }
+    if r <= 0.0 {
+        return Err(BodyError::Extent);
+    }
+    let (w, h) = (i64::from(map.w), i64::from(map.h));
+    if a.x < 0.0 || a.x > w as f64 * TILE || a.y < 0.0 || a.y > h as f64 * TILE {
         return Ok(BodyContact::Penetrating { cell: None });
     }
-    if crate::geometry::segment_clear(map, a, b, r, mask) {
-        return Ok(BodyContact::Free);
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let range = |lo: f64, hi: f64, n: i64| {
+        let first = (lo / TILE).ceil() - 1.0;
+        let last = (hi / TILE).floor();
+        let clamp = |v: f64| v.max(-1.0).min(n as f64) as i64;
+        (clamp(first), clamp(last))
+    };
+    let (x0, x1) = range(a.x.min(b.x) - r, a.x.max(b.x) + r, w);
+    let (y0, y1) = range(a.y.min(b.y) - r, a.y.max(b.y) + r, h);
+    // Rounding slack at a slab boundary: the closed slab (the edge) wins a junction.
+    let junction = 1e-9;
+    let r2 = r * r;
+    let big_a = dx * dx + dy * dy;
+
+    let mut penetrated: Option<Option<u32>> = None;
+    let mut best: Option<(f64, Option<u32>, usize, Vec2)> = None;
+    let mut offer = |key: (f64, Option<u32>, usize), normal: Vec2| {
+        let better = best.is_none_or(|cur| {
+            (key.0, key.1, key.2).partial_cmp(&(cur.0, cur.1, cur.2))
+                == Some(std::cmp::Ordering::Less)
+        });
+        if better {
+            best = Some((key.0, key.1, key.2, normal));
+        }
+    };
+    for ty in y0..=y1 {
+        for tx in x0..=x1 {
+            let Some(solid) = solid_at(map, details, tx, ty, mask) else {
+                continue;
+            };
+            let cell = map
+                .tile(tx, ty)
+                .map(|_| ((ty as u64) * u64::from(map.w) + tx as u64) as u32);
+            let (ox, oy) = (tx as f64 * TILE, ty as f64 * TILE);
+            let (edges, n) = disc_edges(&solid, ox, oy);
+            let edges = &edges[..n];
+            if solid.contains(a.x - ox, a.y - oy)
+                || edges
+                    .iter()
+                    .flatten()
+                    .any(|e| segment_dist2((a.x, a.y), e.start, e.end) < r2)
+            {
+                if penetrated.is_none_or(|cur| cell < cur) {
+                    penetrated = Some(cell);
+                }
+                continue;
+            }
+            for e in edges.iter().flatten() {
+                // Offset edge.
+                let den = e.n.0 * dx + e.n.1 * dy;
+                if den < 0.0 {
+                    let t = (e.c + r * e.unit - (e.n.0 * a.x + e.n.1 * a.y)) / den;
+                    if t >= 0.0 && t < 1.0 {
+                        let (px, py) = (a.x + t * dx, a.y + t * dy);
+                        let u = (px - e.start.0) * e.t.0 + (py - e.start.1) * e.t.1;
+                        let len = (e.end.0 - e.start.0) * e.t.0 + (e.end.1 - e.start.1) * e.t.1;
+                        if u >= -junction && u <= len + junction {
+                            offer((t + 0.0, cell, e.face), solid.faces()[e.face].normal());
+                        }
+                    }
+                }
+                // Vertex circle at this edge's end.
+                let v = e.end;
+                let Some(next) = edges.iter().flatten().find(|m| m.start == v) else {
+                    continue;
+                };
+                let (ax, ay) = (a.x - v.0, a.y - v.1);
+                let bh = ax * dx + ay * dy;
+                let c = ax * ax + ay * ay - r2;
+                let disc = bh * bh - big_a * c;
+                if disc > 0.0 {
+                    let t = (-bh - crate::math::sqrt(disc)) / big_a;
+                    if t >= 0.0 && t < 1.0 {
+                        let (qx, qy) = (a.x + t * dx - v.0, a.y + t * dy - v.1);
+                        if qx * e.t.0 + qy * e.t.1 > junction
+                            && qx * next.t.0 + qy * next.t.1 < -junction
+                        {
+                            offer(
+                                (t + 0.0, cell, 8 + e.face),
+                                Vec2 {
+                                    x: qx / r,
+                                    y: qy / r,
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
-    Ok(BodyContact::Entering {
-        t: 0.0,
-        cell: None,
-        feature: Feature {
-            index: 0,
-            normal: Vec2::new(-1.0, 0.0),
+    if let Some(cell) = penetrated {
+        return Ok(BodyContact::Penetrating { cell });
+    }
+    Ok(match best {
+        None => BodyContact::Free,
+        Some((t, cell, index, normal)) => BodyContact::Entering {
+            t,
+            cell,
+            feature: Feature {
+                index: index as u8,
+                normal,
+            },
         },
     })
 }
