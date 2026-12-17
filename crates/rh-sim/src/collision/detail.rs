@@ -300,6 +300,17 @@ pub(crate) fn first_ray_hit(
     let mut tx = crate::math::floor_i64(a.x / TILE);
     let mut ty = crate::math::floor_i64(a.y / TILE);
     consider(tx, ty, &mut best);
+    if map.tile(tx, ty).is_none() {
+        // An out-of-bounds start is a contact at the origin; the face is only known when the clip found one.
+        return Ok(Some(match best {
+            Some(c) if c.t == 0.0 => c,
+            _ => RayContact {
+                t: 0.0,
+                cell: None,
+                feature: None,
+            },
+        }));
+    }
     if matches!(best, Some(c) if c.cell.is_none()) {
         return Ok(best);
     }
@@ -321,7 +332,7 @@ pub(crate) fn first_ray_hit(
     } else {
         0
     };
-    let edge = |t: i64, step: i64| (t + if step > 0 { 1 } else { 0 }) as f64 * TILE;
+    let edge = |t: i64, step: i64| t.saturating_add(i64::from(step > 0)) as f64 * TILE;
     let mut t_max_x = if step_x == 0 {
         f64::INFINITY
     } else {
