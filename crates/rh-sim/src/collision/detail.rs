@@ -423,3 +423,73 @@ fn clip(
         feature,
     })
 }
+
+// ---- WALL-02b: axis-aligned box bodies (`docs/backlog/packets/WALL-02b.md` section 6) ----
+
+/// Why a body query was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BodyError {
+    /// A coordinate or a half-extent was NaN or infinite.
+    NonFinite,
+    /// A half-extent was zero or negative: a body has a positive size.
+    Extent,
+}
+
+/// What a box meets when its centre moves from `a` to `b`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum BodyContact {
+    /// The box's interior meets no blocking solid's interior over the whole move; touching and sliding are free.
+    Free,
+    /// The earliest `t` in [0, 1) at which the box's interior enters a blocking solid's interior, the owner cell
+    /// (`None` outside the map) and the face of that solid's expanded hull entered at `t`.
+    Entering {
+        t: f64,
+        cell: Option<u32>,
+        feature: Feature,
+    },
+    /// The box at `a` already overlaps a blocking solid's interior; `cell` is the least such owner (`None` first).
+    Penetrating { cell: Option<u32> },
+}
+
+/// Does the box of half-extents (`hx`, `hy`) centred at `p` overlap the interior of no solid that blocks `mask`?
+///
+/// STUB (WALL-02b): whole tiles only through `geometry::box_clear`, ignoring `details`; no refusal.
+pub(crate) fn box_clear(
+    map: &TileMap,
+    _details: &DetailSet,
+    p: Vec2,
+    hx: f64,
+    hy: f64,
+    mask: u8,
+) -> Result<bool, BodyError> {
+    Ok(crate::geometry::box_clear(map, p, hx, hy, mask))
+}
+
+/// The first contact of the box of half-extents (`hx`, `hy`) whose centre moves from `a` to `b`.
+///
+/// STUB (WALL-02b): whole tiles only through `geometry::box_clear` and `segment_box_clear`, ignoring `details`; an
+/// entry is reported at t 0 through face 0 of no cell.
+pub(crate) fn first_contact(
+    map: &TileMap,
+    _details: &DetailSet,
+    a: Vec2,
+    b: Vec2,
+    hx: f64,
+    hy: f64,
+    mask: u8,
+) -> Result<BodyContact, BodyError> {
+    if !crate::geometry::box_clear(map, a, hx, hy, mask) {
+        return Ok(BodyContact::Penetrating { cell: None });
+    }
+    if crate::geometry::segment_box_clear(map, a, b, hx, hy, mask) {
+        return Ok(BodyContact::Free);
+    }
+    Ok(BodyContact::Entering {
+        t: 0.0,
+        cell: None,
+        feature: Feature {
+            index: 0,
+            normal: Vec2::new(-1.0, 0.0),
+        },
+    })
+}
