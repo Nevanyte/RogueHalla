@@ -582,3 +582,52 @@ fn a_map_without_layers_reads_terrain_zero() {
         Ok(Some(Template::BevelNw))
     );
 }
+
+/// WALL-01-fix. The test constructor attaches a terrain list of any length (production admission refuses a wrong
+/// length). A cell past the end reads terrain 0, as a map without layers does, and no row panics.
+#[test]
+fn a_terrain_layer_shorter_than_the_grid_reads_zero_beyond_its_end() {
+    let low = [
+        "#######", "#.....#", "#.....#", "#..~..#", "#.....#", "#.....#", "#######",
+    ];
+    let wall = [
+        "#######", "#.....#", "#.....#", "#..#..#", "#.....#", "#.....#", "#######",
+    ];
+    let with_terrain = |rows: &[&str; 7], terrain: Vec<u8>| {
+        TileMap::from_rows(rows)
+            .expect("rows")
+            .source_terrain_fixture(terrain)
+    };
+    for len in [0usize, 3, 24] {
+        assert_eq!(
+            refused(&with_terrain(&low, vec![2; len]), &[(OWNER, 1)]),
+            Some(DetailError::WrongTerrain { row: 0 }),
+            "{len} terrain codes do not cover cell 24: the rail's cell reads 0, not fence"
+        );
+        assert_eq!(
+            DetailSet::checked(&with_terrain(&wall, vec![2; len]), &[(OWNER, 3)])
+                .map(|s| s.shape_at(OWNER)),
+            Ok(Some(Template::BevelNw)),
+            "{len} terrain codes do not cover cell 24: the bevel's cell reads 0"
+        );
+    }
+    // 25 codes cover cell 24: the list is read where it reaches.
+    assert_eq!(
+        DetailSet::checked(&with_terrain(&low, vec![2; 25]), &[(OWNER, 1)])
+            .map(|s| s.shape_at(OWNER)),
+        Ok(Some(Template::HorizontalRail))
+    );
+    assert_eq!(
+        refused(&with_terrain(&wall, vec![2; 25]), &[(OWNER, 3)]),
+        Some(DetailError::WrongTerrain { row: 0 })
+    );
+    // No single row panics on a map with an empty terrain list, through either door.
+    for map in [with_terrain(&low, vec![]), with_terrain(&wall, vec![])] {
+        for cell in 0..=60 {
+            for id in 0..=8u8 {
+                let _ = DetailSet::checked(&map, &[(cell, id)]);
+                let _ = DetailSet::checked_experimental(&map, &[(cell, id)]);
+            }
+        }
+    }
+}
