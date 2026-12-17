@@ -452,44 +452,130 @@ pub(crate) enum BodyContact {
 }
 
 /// Does the box of half-extents (`hx`, `hy`) centred at `p` overlap the interior of no solid that blocks `mask`?
-///
-/// STUB (WALL-02b): whole tiles only through `geometry::box_clear`, ignoring `details`; no refusal.
 pub(crate) fn box_clear(
     map: &TileMap,
-    _details: &DetailSet,
+    details: &DetailSet,
     p: Vec2,
     hx: f64,
     hy: f64,
     mask: u8,
 ) -> Result<bool, BodyError> {
-    Ok(crate::geometry::box_clear(map, p, hx, hy, mask))
+    Ok(first_contact(map, details, p, p, hx, hy, mask)? == BodyContact::Free)
 }
 
 /// The first contact of the box of half-extents (`hx`, `hy`) whose centre moves from `a` to `b`.
 ///
-/// STUB (WALL-02b): whole tiles only through `geometry::box_clear` and `segment_box_clear`, ignoring `details`; an
-/// entry is reported at t 0 through face 0 of no cell.
+/// The centre segment is clipped (Cyrus-Beck, strict) against the expanded hull of every blocking solid whose cell
+/// meets the swept box; the ring of outside cells is included, and a start reaching outside the map is penetration.
 pub(crate) fn first_contact(
     map: &TileMap,
-    _details: &DetailSet,
+    details: &DetailSet,
     a: Vec2,
     b: Vec2,
     hx: f64,
     hy: f64,
     mask: u8,
 ) -> Result<BodyContact, BodyError> {
-    if !crate::geometry::box_clear(map, a, hx, hy, mask) {
+    if !(a.x.is_finite()
+        && a.y.is_finite()
+        && b.x.is_finite()
+        && b.y.is_finite()
+        && hx.is_finite()
+        && hy.is_finite())
+    {
+        return Err(BodyError::NonFinite);
+    }
+    if hx <= 0.0 || hy <= 0.0 {
+        return Err(BodyError::Extent);
+    }
+    let (w, h) = (i64::from(map.w), i64::from(map.h));
+    if a.x - hx < 0.0 || a.x + hx > w as f64 * TILE || a.y - hy < 0.0 || a.y + hy > h as f64 * TILE {
         return Ok(BodyContact::Penetrating { cell: None });
     }
-    if crate::geometry::segment_box_clear(map, a, b, hx, hy, mask) {
-        return Ok(BodyContact::Free);
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let range = |lo: f64, hi: f64, n: i64| {
+        let first = (lo / TILE).ceil() - 1.0;
+        let last = (hi / TILE).floor();
+        let clamp = |v: f64| v.max(-1.0).min(n as f64) as i64;
+        (clamp(first), clamp(last))
+    };
+    let (x0, x1) = range(a.x.min(b.x) - hx, a.x.max(b.x) + hx, w);
+    let (y0, y1) = range(a.y.min(b.y) - hy, a.y.max(b.y) + hy, h);
+
+    let mut penetrated: Option<Option<u32>> = None;
+    let mut best: Option<(f64, Option<u32>, usize)> = None;
+    for ty in y0..=y1 {
+        for tx in x0..=x1 {
+            let Some(solid) = solid_at(map, details, tx, ty, mask) else {
+                continue;
+            };
+            let cell = map
+                .tile(tx, ty)
+                .map(|_| ((ty as u64) * u64::from(map.w) + tx as u64) as u32);
+            let (lx, ly) = (a.x - tx as f64 * TILE, a.y - ty as f64 * TILE);
+            let mut inside = true;
+            let mut excluded = false;
+            let mut lo = f64::NEG_INFINITY;
+            let mut hi = f64::INFINITY;
+            let mut face = 0usize;
+            for (i, f) in solid.faces().iter().enumerate() {
+                let (nx, ny) = (f64::from(f.nx), f64::from(f.ny));
+                let num = f64::from(f.c) + (hx * nx.abs() + hy * ny.abs()) - (nx * lx + ny * ly);
+                let den = nx * dx + ny * dy;
+                if num.is_nan() || num <= 0.0 {
+                    inside = false;
+                }
+                if den == 0.0 {
+                    if num <= 0.0 {
+                        excluded = true;
+                    }
+                } else if den < 0.0 {
+                    let entry = num / den;
+                    if entry > lo {
+                        lo = entry;
+                        face = i;
+                    }
+                } else {
+                    let exit = num / den;
+                    if exit < hi {
+                        hi = exit;
+                    }
+                }
+            }
+            if inside {
+                if penetrated.is_none_or(|cur| cell < cur) {
+                    penetrated = Some(cell);
+                }
+                continue;
+            }
+            if excluded || !(lo >= 0.0 && lo < hi && lo < 1.0) {
+                continue;
+            }
+            let key = (lo + 0.0, cell, face);
+            if best.is_none_or(|cur| key.partial_cmp(&cur) == Some(std::cmp::Ordering::Less)) {
+                best = Some(key);
+            }
+        }
     }
+    if let Some(cell) = penetrated {
+        return Ok(BodyContact::Penetrating { cell });
+    }
+    let Some((t, cell, face)) = best else {
+        return Ok(BodyContact::Free);
+    };
+    let normal = match cell {
+        Some(c) => {
+            let template = details.shape_at(c);
+            Solid::of(template).faces()[face].normal()
+        }
+        None => Solid::of(None).faces()[face].normal(),
+    };
     Ok(BodyContact::Entering {
-        t: 0.0,
-        cell: None,
+        t,
+        cell,
         feature: Feature {
-            index: 0,
-            normal: Vec2::new(-1.0, 0.0),
+            index: face as u8,
+            normal,
         },
     })
 }
