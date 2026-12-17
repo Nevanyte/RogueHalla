@@ -489,7 +489,8 @@ pub(crate) fn first_contact(
         return Err(BodyError::Extent);
     }
     let (w, h) = (i64::from(map.w), i64::from(map.h));
-    if a.x - hx < 0.0 || a.x + hx > w as f64 * TILE || a.y - hy < 0.0 || a.y + hy > h as f64 * TILE {
+    if a.x - hx < 0.0 || a.x + hx > w as f64 * TILE || a.y - hy < 0.0 || a.y + hy > h as f64 * TILE
+    {
         return Ok(BodyContact::Penetrating { cell: None });
     }
     let (dx, dy) = (b.x - a.x, b.y - a.y);
