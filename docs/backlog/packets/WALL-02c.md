@@ -173,7 +173,59 @@ plus the rule 3 penetration check against the map rectangle. Traversal optimisat
 
 ## 8. Acceptance checks
 
-Filled in by the oracle commit.
+`cargo test --locked -p rh-sim --lib detail_disc_tests`: 9 tests.
+
+1. `the_planning_disc_segments_and_the_studys_warren_cut_and_post`: the 25 `"body": "disc"` rows of
+   `Geometry-cases.json` `wall_02_segments` (P11-P20, P43, P44, P59-P71) with their blocked flag and first-touch `t`,
+   plus this packet's cell and feature (the planning file gives none). P43 is the study's Warren cut ("disc center
+   x = -sqrt 80"): NW bevel vertex (0,12), index 8, normal (-sqrt 80, -8) / 12. P44 is the cut itself (face 4). P61-P64
+   and P66-P69 are the post's vertex circles (indices 12 and 13, `t = (28 - sqrt(144 - dx^2)) / 64`); P60 and P70 pass
+   tangent (free). Each case was re-derived from the geometry.
+2. `rounded_corners_junctions_touching_and_sliding`: half-planes over-block (centre local (3,3) by the post is clear,
+   (4,4) is not); a diagonal past the rounded corner is free, straight at it enters the vertex circle (index 12,
+   normal (-1,-1)/sqrt 2); the three junctions (straight above or beside a post vertex) report the edge; sliding along
+   an offset edge and finishing tangent are free; the sealed rail (centres on the rail's tangent line are legal, a slide
+   west enters the whole neighbour 23 at its corner through face 2 at t 0.5, direct travel enters at 0.25, the opened
+   map is free).
+3. `penetration_is_reported_never_free_and_masks_choose_the_solids`: inside the rail's rounded hull moving out, along
+   or not at all; sight passes the rail, melee does not; two walls overlapped report the lower cell; two cells entered
+   at one `t` (the lower cell); the concave corner between two walls (the lower cell, its face 3).
+4. `out_of_bounds_blocks_every_mask`: reaching outside is `Penetrating { cell: None }` for every mask; leaving under
+   a mask the border does not block enters through faces 2, 3, 0, 1; from touching at t 0; on a grid line between two
+   outside cells; through the map corner (face 2).
+5. `nonfinite_and_bad_radii_are_refused_and_huge_input_terminates`: NaN and infinities in each argument; NaN before a
+   bad radius; radius 0, -0, -1, `-f64::MAX` refused; huge targets enter at `t` in [0, 1); huge starts and radii are
+   penetration out of bounds.
+6. `control_an_empty_table_is_the_existing_circle_clear` (section 7): three maps, six radii (12, 0.5, 6, 16, 20.5, 40),
+   five masks, more than 200 000 points on grid lines, cut lines and touching positions.
+7. `disc_clear_is_the_rounded_hulls_and_the_zero_length_move`: on the 8 x 8 map with every template, `disc_clear`
+   equals the reference and the zero-length `first_disc_contact` (`Free` or `Penetrating`).
+8. `the_reference_agrees_on_every_move`: an exhaustive reference written in the test file. It writes each solid out as
+   its polygon (the table of rule 1, not the half-planes) and considers every in-map solid and every outside cell
+   within three cells of the map. Penetration and "the move meets the solid" are decided exactly: `dist(a, S)` and
+   `dist(segment, S)` against `r` in i128 on doubled coordinates (the segment-to-polygon distance is the least
+   endpoint-to-polygon or vertex-to-segment distance when they do not intersect). The entry `t` is bracketed by
+   bisection on the exact predicate "the disc at `t` overlaps the solid" over the grid `k / 2^44`, from a point where
+   the distance is least; the feature is the closest-point region (edge slab or vertex region) at both ends of the
+   bracket, and both are accepted when the bracket straddles a junction. Compared on 117 259 moves (six radii, five
+   masks) for the outcome, `t` (1e-10 of the bracket's middle), cell, feature index and normal (1e-9). Moves as in
+   WALL-02b (rim on grid lines, cut lines and vertices, half a unit off; rows, columns, diagonals, zero length).
+   Coverage floors (measured with the throwaway, then roughly halved): every edge face of every kind entered, vertex
+   features of whole squares (8-11), of every bevel and of the post (12-15); outside cells 0-3; entries 16 815,
+   vertex entries 2 538, from touching 281, penetrating 80 234, free 20 210 (touching 500), out of bounds 5 175, cell
+   ties 28, junctions 38, zero length 6 157.
+9. `on_whole_tiles_the_exact_sweep_blocks_only_where_the_three_ray_sweep_does` (section 7): 120 000 moves, radii 12,
+   0.5, 6, 16.
+
+**On the stub** (whole tiles through `geometry::circle_clear` and `segment_clear`; entries at t 0, face 0, no cell; no
+refusal): 7 tests are red, each on an assertion. The first red is
+`the_planning_disc_segments_and_the_studys_warren_cut_and_post`: "P11 whole LOW: t = 0 (expected 0.0625)". Two are
+green and pin what must not move: tests 6 and 9. The oracle author ran all 9 green against a throwaway implementation
+of the WALL-02c block (not committed; WALL-02b's stub left as it is): polygons derived from the faces by clipping each
+face line against the others, offset-edge roots on the integer-normal form `N . p = c + r |N|` inside the closed slab,
+vertex roots `(-B - sqrt D) / A` with `D > 0`, the least `(t, cell, index)` over both. Three mutations went red: an
+open slab (the junction reports the vertex) in tests 2, 3, 4, 8; touching blocks (`<= r^2`, `D >= 0`) in 1, 2, 4, 6,
+7, 8, 9; no vertex circles and no outside cells in 1, 2, 4, 8. Run time of the module: about 2 s.
 
 ## Oracle files (read-only for implementers)
 
@@ -188,11 +240,32 @@ Filled in by the oracle commit.
 
 ## 10. Risk and suggested model tier
 
-`implementer-sonnet`: one file, pure arithmetic over immutable data, no state, tick, RNG, hash, checkpoint or wire.
+`implementer-sonnet`: one file, pure arithmetic over immutable data, no state, tick, RNG, hash, checkpoint or wire. The
+throwaway that passed the oracle is about 230 lines. Escalate if the oracle seems to need any file other than
+`detail.rs`, or any change to WALL-01, 02a or 02b items.
 
 ## 11. Known traps
 
-Filled in by the oracle commit.
+- **Strict, everywhere.** Overlap is `dist^2 < r^2`; a vertex root needs `D > 0` (a tangent graze is free); an offset
+  edge is entered only when moving inward (`N . d < 0`); entry needs `t < 1`. One closed comparison turns sliding or a
+  finishing touch into a block (tests 1, 2, 8, 9).
+- **Closed slabs, open regions.** An offset-edge entry counts when the centre at `t` projects onto the closed edge
+  (endpoints included); then the edge's lower index wins over the vertex at a junction. An open slab reports a vertex
+  there (tests 2, 3, 4).
+- **Drop the faces that bound nothing.** The post's faces 0-3 and a rail's two outer square sides have no edge; an
+  offset entry on them is wrong. Derive each edge by clipping its face line against the other faces (or use rule 1's
+  table) and skip empty or zero-length edges.
+- **The vertex index is the face arriving at it, clockwise** (tangent `(-ny, nx)` of face `k` points to the vertex
+  `8 + k`). The normal is `(p(t) - q)` normalized, not a face normal.
+- **Exactness for the control.** For an empty table `disc_clear` must equal `circle_clear` bit for bit at touching
+  positions: compute squared distances to axis edges from the clamped point (as `circle_clear` does) or from integer
+  edge data, never from a normalized normal times a distance.
+- **Penetration first, over all solids**, the least cell with `None` first; check "reaching outside" against the map
+  rectangle at `a` (handles a start far outside and huge radii without iterating cells).
+- **Huge input.** `b - a` can overflow to infinity and `A = |d|^2` to infinity, so `D` can be NaN: every decision is
+  false on NaN; clamp corridor bounds in f64 before converting to cell indices.
+- **A post sits on FLOOR**: ask `details.shape_at` (through `solid_at`) before the tile class.
+- **No `const` or `static` item in `detail.rs`** (the content audit). Do not edit the tests or `collision.rs`.
 
 ## Notes from previous attempts
 <!-- Coordinator appends on escalation: tier, branch, the gate's failure block. Nothing else. -->
