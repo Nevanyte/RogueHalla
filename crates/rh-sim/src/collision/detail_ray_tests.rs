@@ -211,12 +211,15 @@ impl Rat {
     }
 }
 
+/// A face as the reference reports it: index and integer outward normal.
+type RefFace = (u8, i64, i64);
+
 /// What the reference reports: t exactly, the owner cell, the feature index and its integer normal.
 #[derive(Clone, Copy, Debug)]
 struct RefHit {
     t: Rat,
     cell: Option<u32>,
-    feature: Option<(u8, i64, i64)>,
+    feature: Option<RefFace>,
 }
 
 /// Clips the closed segment `a2 + t d2` (coordinates doubled, so exact integers) against one solid whose local origin is
@@ -227,7 +230,7 @@ fn clip(
     a2: (i64, i64),
     d2: (i64, i64),
     o2: (i64, i64),
-) -> Option<(Rat, Option<(u8, i64, i64)>)> {
+) -> Option<(Rat, Option<RefFace>)> {
     let (lx, ly) = (i128::from(a2.0 - o2.0), i128::from(a2.1 - o2.1));
     let (dx, dy) = (i128::from(d2.0), i128::from(d2.1));
     let mut entry: Option<(Rat, usize)> = None;
