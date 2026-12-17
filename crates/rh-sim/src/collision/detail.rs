@@ -282,7 +282,7 @@ pub(crate) fn first_ray_hit(
     }
     let (dx, dy) = (b.x - a.x, b.y - a.y);
     let mut best: Option<RayContact> = None;
-    let mut consider = |tx: i64, ty: i64, best: &mut Option<RayContact>| {
+    let consider = |tx: i64, ty: i64, best: &mut Option<RayContact>| {
         let Some(solid) = solid_at(map, details, tx, ty, mask) else {
             return;
         };
@@ -291,7 +291,7 @@ pub(crate) fn first_ray_hit(
             .map(|_| ((ty as u64) * u64::from(map.w) + tx as u64) as u32);
         let (lx, ly) = (a.x - tx as f64 * TILE, a.y - ty as f64 * TILE);
         if let Some(c) = clip(&solid, lx, ly, dx, dy, cell) {
-            if best.map_or(true, |cur| contact_key_less(&c, &cur)) {
+            if best.is_none_or(|cur| contact_key_less(&c, &cur)) {
                 *best = Some(c);
             }
         }
