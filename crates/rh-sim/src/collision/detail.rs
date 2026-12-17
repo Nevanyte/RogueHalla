@@ -761,11 +761,11 @@ pub(crate) fn first_disc_contact(
                 let den = e.n.0 * dx + e.n.1 * dy;
                 if den < 0.0 {
                     let t = (e.c + r * e.unit - (e.n.0 * a.x + e.n.1 * a.y)) / den;
-                    if t >= 0.0 && t < 1.0 {
+                    if (0.0..1.0).contains(&t) {
                         let (px, py) = (a.x + t * dx, a.y + t * dy);
                         let u = (px - e.start.0) * e.t.0 + (py - e.start.1) * e.t.1;
                         let len = (e.end.0 - e.start.0) * e.t.0 + (e.end.1 - e.start.1) * e.t.1;
-                        if u >= -junction && u <= len + junction {
+                        if (-junction..=len + junction).contains(&u) {
                             offer((t + 0.0, cell, e.face), solid.faces()[e.face].normal());
                         }
                     }
@@ -781,7 +781,7 @@ pub(crate) fn first_disc_contact(
                 let disc = bh * bh - big_a * c;
                 if disc > 0.0 {
                     let t = (-bh - crate::math::sqrt(disc)) / big_a;
-                    if t >= 0.0 && t < 1.0 {
+                    if (0.0..1.0).contains(&t) {
                         let (qx, qy) = (a.x + t * dx - v.0, a.y + t * dy - v.1);
                         if qx * e.t.0 + qy * e.t.1 > junction
                             && qx * next.t.0 + qy * next.t.1 < -junction
