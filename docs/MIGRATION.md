@@ -4,6 +4,80 @@ The single status record of the Rust + Unity + AWS migration. **Only the coordin
 [REQUIREMENTS.md](REQUIREMENTS.md). Invariants and their validation status: [CONTRACTS.md](CONTRACTS.md). Remaining work:
 [backlog/README.md](backlog/README.md). Decisions: [adr/](adr/README.md).
 
+## WALL-01 merged on `coord/WALL-01` (2026-12-17): first packet of the 2D collision detail study; not yet on the integration branch
+
+**Owner direction for this work:** "Please use a mix of opus and sonnet sub agents to follow this plan" and "Please
+run the new rust changes and test them locally. Please use Opus and Sonnet sub agents to implement" (2026-12-16, chat).
+The plan is the owner's design study `docs/claude-rust-2d/` on `origin/docs/claude-rust-2d` (`5567996b0`).
+**This is new Rust work inside D5 (design freeze to 2027-01-02) and D10 (Rust frozen except the items it names). The
+owner's request is its authorization and this entry is the record of it.** It covers WALL-01 and its review fix only:
+the study says to begin with WALL-01 alone and return for a decision before WALL-02. **Nothing is pushed; `main` is
+untouched; nothing deployed.** The sections below still describe integration 88; the merges that reached
+`origin/feature/unity-rework` after it (up to #104, `28aca146c`) are not recorded in this file and this entry does not
+reconstruct them.
+
+- **Where it is.** `coord/WALL-01`, cut from `origin/feature/unity-rework` @ `28aca146c` (the revision the study
+  pins; the integration marker agrees). **The local branch `feature/unity-rework` in the main checkout was 503 commits
+  behind origin (`f3647ff0f`) with uncommitted edits under `.claude/`, and was left as it was.** Fast-forwarding it to
+  `coord/WALL-01` is the owner's call; until then every gate on this machine names `--base origin/feature/unity-rework`.
+- **Holds:** WALL-01 (`768a52353`, the tree of `agent/sonnet/WALL-01` @ `30f172e17`) and WALL-01-fix (`a99d733b1`, the
+  tree of `agent/sonnet/WALL-01-fix` @ `497ef82a1`). Six files: `crates/rh-sim/src/collision.rs` (two `#[cfg(test)]`
+  module lines), `collision/detail.rs` and `collision/detail_tests.rs` (new), `crates/rh-sim/tests/content.rs` (six
+  `NON_GAMEPLAY` entries for the oracle's fixture consts) and the two briefs. No hand-resolved hunk.
+- **What it is.** Under `#[cfg(test)]` only: a validated, bounded table of per-cell detail shapes (`DetailSet::checked`
+  over untrusted `(cell, template id)` rows; templates 1 to 7 of the study's dictionary) and one point rule
+  (`point_blocked`). A horizontal LOW rail on a cell releases its shoulders (world (112,100) is clear for movement) while
+  its centre still blocks movement and melee and passes sight; an empty table equals the whole-tile answer everywhere.
+  **Nothing production can reach changes:** no state, hash, tick, RNG, wire, checkpoint, replay, observation or content
+  hash, and no identity moves.
+- **Full gate** with pgtest on `a99d733b1`, second run: **GATE PASS (full), skipped: Unity EditMode.** Log
+  `.agent-runs/gate/20261216T235146-coord-WALL-01-full.log` in the `wall-01` worktree. 464 Rust result lines, 5,317
+  tests passed, 0 failed, 82 ignored (the `rh-sim` lib suite 1,489, all 19 `collision::detail_tests`); C# 2745/2745;
+  the JS vector checks, both Postgres suites, the parity report, the headless smoke and the release-only checks ran.
+  - **Unity EditMode did not run.** The first run ended "No valid Unity Editor license found. Please activate your
+    license."; the second skipped on the stale `Temp/UnityLockfile` the first left; a retry by hand gave the licence
+    error again. The diff holds no Unity or C# file, but the suite is unproven on this tree.
+  - **Build environment of this gate** (disk on the machine was 98% full): `CARGO_INCREMENTAL=0`,
+    `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0` (as CI) and `CARGO_PROFILE_DEV_STRIP=none`,
+    `CARGO_PROFILE_TEST_STRIP=none`. The first full run was **GATE FAIL (4 steps)** in two minutes
+    (`20261216T234837-coord-WALL-01-full.log`): with debug info off Cargo strips libraries, and this macOS refuses the
+    stripped `sqlx_macros` proc-macro ("mis-aligned LINKEDIT string pool"), which stopped both workspace clippy steps
+    and the workspace tests; the fourth step was the Unity licence. Turning stripping off fixed the three.
+  - Not run before the first packet: the full gate on the bare base `28aca146c` (docs/agent/README.md asks for it on a
+    new integration branch). The merged tree is green, so no base failure was hidden.
+- **Oracle evidence.** `packet/WALL-01` @ `8d7d4b9b3`: `GATE ORACLE-CHECK PASS`
+  (`20261216T221809-packet-WALL-01-oracle-check.log`), 13 of 18 red on the stub, the control green and the first red
+  the assertion at `detail_tests.rs:124` ("(112,100) is local y 4, clear for movement"). The oracle author's own run
+  filled the disk at the test build; the coordinator's first rerun was red outside the oracle
+  (`tests/content.rs` audits every const under `src/`), which the six `NON_GAMEPLAY` entries answer.
+  `packet/WALL-01-fix` @ `873abd35c`: `GATE ORACLE-CHECK PASS`, red by `index out of bounds` at `detail.rs:134`.
+- **Reviews.** WALL-01: reviewer **LAND WITH NOTES** (1): admission indexed the terrain layer directly, so a
+  test-constructor map with a short terrain list panicked. That note is WALL-01-fix (brief and failing test by the
+  coordinator, fix by implementer-sonnet): reviewer **LAND**. reviewer-opus on the merge: **LAND**, no notes; it read the
+  frozen oracle line by line against the study's dictionary and `Geometry-cases.json` and found every expectation
+  correct. Routing: oracle-author on Opus (the oracle fixes the API the later packets build on), implementer-sonnet
+  twice, reviewer (Sonnet) twice, reviewer-opus on the merge.
+- **No DEVIATIONS row.** Nothing differs from legacy while no admitted map can carry a row; one is due with the first
+  packet that lets a production or admitted map carry detail.
+- **For the packets that follow** (from the reviews; none is a note):
+  - The template numbers (12, 20, the bevel bound) are literals in `detail.rs`. The packet that promotes the module out
+    of `#[cfg(test)]` registers them in `constants.rs content!`, which changes the content hash.
+  - A `DetailSet` is not bound to the map it was checked against, and `point_blocked` answers from the row whatever the
+    current tile byte is. The promotion packet binds the table to its map and has derived views (Frost `with_low`,
+    WallBuster removal, gates) apply only the rows still in force.
+  - `checked_experimental` (the only door for the test-only post, template 7) stays `#[cfg(test)]` at promotion: owner
+    decision 4 (2026-11-10) says props never block movement, and the study reserves posts for a separate decision.
+  - WALL-02 should express the shapes as half-plane data that both the point rule and the sweeps read, in place of the
+    private per-variant `Template::contains`; no oracle test pins that function.
+  - The decoder a later packet adds must bound a declared row count before it allocates; a slice cannot express that
+    here.
+- **Machine notes.** Sub-agents with `isolation: worktree` could not commit in a named shared worktree ("a
+  worktree-isolated agent's git commands must stay in its own worktree"), so each worked in its harness worktree with
+  `CARGO_TARGET_DIR` pointed at one shared `target/`, and the coordinator moved the oracle commits onto
+  `packet/WALL-01` (a fast-forward of `packet/WALL-01-oracle`). Fourteen untracked folders from 2026-11-20 to 11-23
+  under `.claude/worktrees/` hold about 64 GB (39 GB of it `target/`); they have no row in `.agent-runs/worktrees.csv`
+  and were left.
+
 ## Integration 88 merged (2026-11-23); the pilot has run a second time
 
 **Owner direction in force:** "resume" (2026-11-23, chat). This section governs; the four below it record integrations

@@ -284,6 +284,8 @@ The live server moves to a 40 Hz (25 ms) step; parity, captures and fixtures sta
 | P-MAP-2 | Public layers on the wire (zones, terrain, features, camps, spawn subset): `MapBlob` v2 + C# decode | P-MAP-1 (or `rh-map/2` export), P-NET-3 | Coarse | shared/mapWire.ts, map.ts |
 | P-MAP-3 | Off-tick certified-map pool (worker/thread, target 8, refill 6, fallback, hang watchdog) | P-MAP-1 | Done behind `--map-pool` (cloud session, merged 88265fb2; [spec](packets/P-MAP-3.md)); fix: [P-MAP-3-fix](packets/P-MAP-3-fix.md) Ready | server/src/mapPool.ts, mapWorker.ts |
 | P-MAP-4 | Client art data: decor/props from the public seed (cosmetic, unhashed), zone art inputs for Unity | P-MAP-2, P-UI-8 | Coarse | shared/propKinds.ts, client/src/render/zoneArt/* |
+| WALL-01 | A test-only table of per-cell detail shapes (thin rails, bevelled wall corners, a test-only post) and one point query over it; no production behaviour change (owner direction 2026-12-16, inside D5/D10) | none | Done (`768a52353` on `coord/WALL-01`; [spec](packets/WALL-01.md)) | shared/map.ts (whole tiles only) |
+| WALL-01-fix | A terrain layer shorter than the grid reads zero; detail admission never panics on it | WALL-01 | Done (`a99d733b1` on `coord/WALL-01`; [spec](packets/WALL-01-fix.md)) | shared/map.ts |
 
 ### 5. Networking and client prediction
 
