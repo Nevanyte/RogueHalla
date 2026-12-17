@@ -154,8 +154,9 @@ later queries (`first_contact`, rays, footprints) derive from; there is no secon
 
 ## 7. Behaviour to preserve
 
-- Every existing test and capture: the module is test-only and no existing file but `collision.rs` (two module lines)
-  changes. `TileMap`, its bytes, its derived tables, `layer_hash` and serialization are untouched.
+- Every existing test and capture: the module is test-only and no existing file changes but `collision.rs` (two module
+  lines) and `crates/rh-sim/tests/content.rs` (six `NON_GAMEPLAY` entries naming the oracle's fixture consts; see
+  "Oracle files"). `TileMap`, its bytes, its derived tables, `layer_hash` and serialization are untouched.
 - An empty table: `point_blocked` equals `TileMap::blocked` of the containing tile for every point and every mask,
   including out of bounds (blocked).
 - With a table: every point of a cell without a row answers as its whole base tile.
@@ -213,6 +214,11 @@ later queries (`first_contact`, rays, footprints) derive from; there is no secon
 
 - `crates/rh-sim/src/collision/detail_tests.rs`
 - `docs/backlog/packets/WALL-01.md`
+- `crates/rh-sim/tests/content.rs`: six `NON_GAMEPLAY` entries only, one per fixture const of `detail_tests.rs` (`W`,
+  `OWNER`, `ORIGIN`, `LOW_IN`, `WALL_IN`, `OUT`). `every_const_in_the_source_tree_is_registered_or_explained` audits
+  every `const` under `crates/rh-sim/src`, test modules included; the first oracle check was red there. No expectation
+  of that test changes. Added by the coordinator after the oracle author's commits; listed here for the owner because
+  the list's own comment calls an addition a review decision.
 
 On the stub (18 tests): 13 red, each on its own assertion (the first: "with the row (24,1) the strip is local y 12..20
 (world 108..116): (112,100) is local y 4, clear for movement"); 5 green and pinning what must not move
@@ -245,6 +251,12 @@ production code, or sorts/allocates per query. Escalate if the oracle seems to n
   nothing in its cut.
 - Count before reading rows, and no per-row allocation beyond the table itself: a hostile row count must be refused
   before allocation. No `HashMap`/`HashSet` (`clippy.toml`).
+- No numeric `const` or `static` in `detail.rs` in this packet. `crates/rh-sim/tests/content.rs`
+  (`every_const_in_the_source_tree_is_registered_or_explained`) refuses a const under `src/` that is neither in the
+  `content!` registry nor in `NON_GAMEPLAY`, and both are outside the write scope. The template numbers (12, 20, the
+  bevel bound) are gameplay numbers once the module is promoted: registering them changes the content hash, which is
+  the promotion packet's identity change, not this one's. Write them as literals here and use the registered `TILE`
+  (`constants.rs:76`) for the cell size; the hand-off says so, so the promotion packet moves them into the registry.
 - `checked` refuses template 7 everywhere; `checked_experimental` is the only door and stays test-only.
 - Cell indices are `u32` from untrusted input: compare against `w * h` in a wide type, never index before the bound.
 
