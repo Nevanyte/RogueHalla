@@ -64,3 +64,9 @@ pub(crate) fn visit_content(mut word: impl FnMut(u64)) {
 
 mod terrain;
 pub(crate) use terrain::{map, open, view, Terrain};
+
+// WALL-01: per-cell detail shapes, test-only until a later packet promotes them.
+#[cfg(test)]
+mod detail;
+#[cfg(test)]
+mod detail_tests;
