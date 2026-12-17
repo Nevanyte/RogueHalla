@@ -174,3 +174,50 @@ pub(crate) fn point_blocked(map: &TileMap, details: &DetailSet, p: Vec2, mask: u
     }
     map.blocked(tx, ty, mask)
 }
+
+/// A ray's first contact with a blocking solid (WALL-02a; `docs/backlog/packets/WALL-02a.md` section 6).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct RayContact {
+    /// Segment parameter in [0, 1]: the contact point is `a + t * (b - a)`.
+    pub(crate) t: f64,
+    /// The owner cell (`row * w + column`); `None` for a cell outside the map.
+    pub(crate) cell: Option<u32>,
+    /// The face the segment enters through at `t`; `None` when the start already lies in the solid and the segment
+    /// does not enter it through a face at `t = 0`.
+    pub(crate) feature: Option<Feature>,
+}
+
+/// One half-plane of a solid: its index in the solid's fixed face order and its outward unit normal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Feature {
+    pub(crate) index: u8,
+    pub(crate) normal: Vec2,
+}
+
+/// A query coordinate was NaN or infinite.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct NonFinite;
+
+/// The first contact of the closed segment `a -> b` with a solid that blocks `mask`.
+///
+/// STUB (WALL-02a): whole tiles only through the legacy `raycast`, ignoring `details`; no cell, no feature.
+pub(crate) fn first_ray_hit(
+    map: &TileMap,
+    _details: &DetailSet,
+    a: Vec2,
+    b: Vec2,
+    mask: u8,
+) -> Result<Option<RayContact>, NonFinite> {
+    let hit = crate::geometry::raycast(map, a.x, a.y, b.x, b.y, mask);
+    if !hit.hit {
+        return Ok(None);
+    }
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let len = crate::math::sqrt(dx * dx + dy * dy);
+    let t = if len > 0.0 { hit.dist / len } else { 0.0 };
+    Ok(Some(RayContact {
+        t,
+        cell: None,
+        feature: None,
+    }))
+}

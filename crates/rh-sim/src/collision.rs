@@ -70,3 +70,6 @@ pub(crate) use terrain::{map, open, view, Terrain};
 mod detail;
 #[cfg(test)]
 mod detail_tests;
+// WALL-02a: first ray hit against the detail shapes.
+#[cfg(test)]
+mod detail_ray_tests;
