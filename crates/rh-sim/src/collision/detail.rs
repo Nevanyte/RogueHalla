@@ -665,9 +665,7 @@ fn segment_dist2(p: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
         (p.0.max(a.0.min(b.0)).min(a.0.max(b.0)), a.1)
     } else {
         let (ex, ey) = (b.0 - a.0, b.1 - a.1);
-        let s = (((p.0 - a.0) * ex + (p.1 - a.1) * ey) / (ex * ex + ey * ey))
-            .max(0.0)
-            .min(1.0);
+        let s = (((p.0 - a.0) * ex + (p.1 - a.1) * ey) / (ex * ex + ey * ey)).clamp(0.0, 1.0);
         (a.0 + s * ex, a.1 + s * ey)
     };
     let (dx, dy) = (p.0 - q.0, p.1 - q.1);
