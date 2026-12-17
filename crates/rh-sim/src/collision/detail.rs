@@ -130,7 +130,12 @@ impl DetailSet {
                 return Err(DetailError::WrongClass { row });
             }
             let code = map.layers().map_or(0, |layers| {
-                layers.data().terrain.get(cell as usize).copied().unwrap_or(0)
+                layers
+                    .data()
+                    .terrain
+                    .get(cell as usize)
+                    .copied()
+                    .unwrap_or(0)
             });
             if code != terrain {
                 return Err(DetailError::WrongTerrain { row });
