@@ -591,3 +591,46 @@ pub(crate) fn first_contact(
         },
     })
 }
+
+// ---- WALL-02c: disc bodies (`docs/backlog/packets/WALL-02c.md` section 6) ----
+
+/// Does the disc of radius `r` centred at `p` overlap the interior of no solid that blocks `mask`?
+///
+/// STUB (WALL-02c): whole tiles only through `geometry::circle_clear`, ignoring `details`; no refusal.
+pub(crate) fn disc_clear(
+    map: &TileMap,
+    _details: &DetailSet,
+    p: Vec2,
+    r: f64,
+    mask: u8,
+) -> Result<bool, BodyError> {
+    Ok(crate::geometry::circle_clear(map, p, r, mask))
+}
+
+/// The first contact of the disc of radius `r` whose centre moves from `a` to `b`.
+///
+/// STUB (WALL-02c): whole tiles only through `geometry::circle_clear` and `segment_clear`, ignoring `details`; an entry
+/// is reported at t 0 through face 0 of no cell.
+pub(crate) fn first_disc_contact(
+    map: &TileMap,
+    _details: &DetailSet,
+    a: Vec2,
+    b: Vec2,
+    r: f64,
+    mask: u8,
+) -> Result<BodyContact, BodyError> {
+    if !crate::geometry::circle_clear(map, a, r, mask) {
+        return Ok(BodyContact::Penetrating { cell: None });
+    }
+    if crate::geometry::segment_clear(map, a, b, r, mask) {
+        return Ok(BodyContact::Free);
+    }
+    Ok(BodyContact::Entering {
+        t: 0.0,
+        cell: None,
+        feature: Feature {
+            index: 0,
+            normal: Vec2::new(-1.0, 0.0),
+        },
+    })
+}
