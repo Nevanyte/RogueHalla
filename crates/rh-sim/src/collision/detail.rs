@@ -373,7 +373,14 @@ fn contact_key_less(x: &RayContact, y: &RayContact) -> bool {
 }
 
 /// Cyrus-Beck clip of the segment (start `(ax, ay)` local, direction `(dx, dy)`, parameter [0, 1]) against a solid.
-fn clip(solid: &Solid, ax: f64, ay: f64, dx: f64, dy: f64, cell: Option<u32>) -> Option<RayContact> {
+fn clip(
+    solid: &Solid,
+    ax: f64,
+    ay: f64,
+    dx: f64,
+    dy: f64,
+    cell: Option<u32>,
+) -> Option<RayContact> {
     let mut lo = f64::NEG_INFINITY;
     let mut hi = 1.0_f64;
     let mut feature: Option<usize> = None;
