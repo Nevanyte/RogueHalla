@@ -51,8 +51,10 @@ Checklist: a pure read-only query over immutable data. No tick, RNG draw, invent
 
 ## 5. Exclusive write scope
 
-- The implementer may change only `crates/rh-sim/src/collision/detail.rs`, and inside it only the WALL-02d block
-  appended at the end of the file (private helpers allowed there; earlier items may be called, not changed).
+- The implementer may change only `crates/rh-sim/src/collision/detail.rs`: the WALL-02d block appended at the end of
+  the file (private helpers allowed there), plus a behaviour-preserving refactor of WALL-02b's private implementation
+  into a helper that takes a start and a displacement (section 11, first trap). WALL-01, 02a, 02b and 02c items keep
+  their signatures and every one of their tests stays as it is.
 - The `stub:` commit (oracle author) appended the WALL-02d type and stub function to `detail.rs` and the module line
   `#[cfg(test)] mod detail_slide_tests;` to `crates/rh-sim/src/collision.rs`.
 
@@ -104,11 +106,20 @@ pub(crate) fn slide_box(map: &TileMap, details: &DetailSet, a: Vec2, b: Vec2, hx
 
 ### Decision for the owner
 
-The live movement resolves per axis, X then Y, and the study asks to keep that order when detail is wired (section 09).
-This packet's slide is a projection slide (move to the contact, slide along the face), which is what a 45° bevel needs to
-deflect a body instead of stopping it; on whole tiles and a single face both give the same end, and they differ at
-corners and on diagonals. It is a test-only primitive: whether live movement adopts it, keeps X then Y, or uses X then Y
-on whole tiles and the projection on detail is the wiring packet's question (WALL-03C), not decided here.
+1. **Projection or X then Y.** The live movement resolves per axis, X then Y, and the study asks to keep that order
+   when detail is wired (section 09). This packet's slide is a projection slide (move to the contact, slide along the
+   face), which is what a 45° bevel needs to deflect a body instead of stopping it; on whole tiles and a single face both
+   give the same end, and they differ at corners and on diagonals. It is a test-only primitive: whether live movement
+   adopts it, keeps X then Y, or uses X then Y on whole tiles and the projection on detail is the wiring packet's
+   question (WALL-03C), not decided here.
+2. **Seams.** One face per contact (rule 3) takes WALL-02b's tie key as it is. Where two collinear whole cells meet (a
+   wall row), a box corner arriving exactly at the seam vertex of their hulls enters both at one `t`, and the tie gives
+   the lower cell's side face, a seam inside the wall: the slide then stops instead of sliding along the wall (test 4:
+   from the south-east the box stops; the mirrored arrival slides). It needs exact alignment (here, half-unit inputs on
+   a 45° path); f64 positions in play rarely hit it, and when a later leg hits it rounding decides (test 6 counts 14 of
+   54 623 moves as knife-edges and compares only the properties there). Pinned as the rule gives it; a seam-aware
+   contact (skipping a face whose far side is a blocking neighbour) would change WALL-02b's contact choice and belongs to
+   the wiring packet or a WALL-02b follow-up.
 
 ## 7. Behaviour to preserve
 
@@ -122,7 +133,44 @@ on whole tiles and the projection on detail is the wiring packet's question (WAL
 
 ## 8. Acceptance checks
 
-Filled in by the oracle commit.
+`cargo test --locked -p rh-sim --lib detail_slide_tests`: 6 tests.
+
+1. `free_moves_are_unchanged_and_blocked_is_the_first_contact`: three free moves end exactly at `b` (bit for bit) with
+   `blocked: false`; sliding along the rail's hull face from touching is free; a start inside the rail's hull is
+   `Penetrating { cell: Some(24) }`.
+2. `slides_along_a_rail_and_a_bevel_and_stops_in_a_concave_corner`: along the horizontal rail (ends (124, 102)) and the
+   vertical rail ((98, 108)); into the NW bevel's diagonal (the last 6 east become 3 east and 3 north, ends (97, 91));
+   head-on into the diagonal (stops at (94, 94)); an inexact contact on the 8 x 8 map's NW bevel (t 31/371) that slides
+   along the diagonal into the north border (ends (91, 38)); the concave corner between walls 17 and 23 diagonally and
+   up the wall (both stop at (106, 102)).
+3. `slides_along_the_map_edge_and_stops_in_its_corner`: along the west edge and into the north-west corner, for the
+   border wall (`MASK_MOVE`, ends (42, 90) and (42, 38)) and for the outside cells (`TILE_LOW`, (10, 90) and (10, 6)).
+4. `one_face_per_contact_stops_a_box_arriving_exactly_at_a_seam`: see "Decision for the owner" (2): the seam tie goes
+   to cell 2's east face, the slide stops at (106, 38); the mirrored arrival slides to (116, 38).
+5. `nonfinite_and_bad_extents_are_refused_and_huge_input_terminates`: refusals as `first_contact`; four huge targets
+   end blocked at a clear point; a start at -1e300 is `Penetrating { cell: None }`.
+6. `the_exact_reference_slide_agrees_on_every_move`: an exact reference written in the test file (WALL-02b's expanded
+   half-planes for every solid of the 8 x 8 map and every outside cell within two cells, each leg's first contact in
+   reduced i128 rationals, the projection off the integer normal in rationals, the four-contact cap). 54 623 moves (four
+   box sizes 10 x 6, 6 x 10, 0.5 x 0.5, 15.5 x 3; five masks; diagonals, slopes 1/2 to 3, free endpoints; coordinates
+   in eighths). Each is compared on the end (1e-9), `blocked`, and the properties: `blocked` equals "the first
+   `first_contact` is `Entering`", a free move ends exactly at `b`, `box_clear` holds at the end, the end is no farther
+   than `|b - a|` (1e-9). Knife-edges (a leg after the first entering two faces with different normals at the same
+   exact `t`, where f64 rounding of the earlier contact decides the face) are compared on the properties only: 14 of
+   54 623, bounded below 1 in 1 000. Coverage floors (measured with the throwaway, then roughly halved): free 11 583,
+   blocked 11 611, penetrating 31 429, two contacts 2 750, three 9, the cap reached 70, diagonal faces 306, out of
+   bounds 3 321, stopped 2 733.
+
+**On the stub** (no slide: a blocked move stays at `a`; WALL-02b's own stubs underneath): all 6 tests are red, each on
+an assertion; the first red is `free_moves_are_unchanged_and_blocked_is_the_first_contact` (WALL-02b's stub reports
+the free move (42, 38) -> (182, 186) as entered, through the three-ray sweep's closed rays). **After WALL-02b's
+implementation is merged** (the state the implementer starts from), with this packet's stub: tests 2, 3, 4 and 6 are
+red (first red: "along the rail: ends at (112, 96) (expected (124, 102))"), tests 1 and 5 are green and pin what must
+not move. The oracle author ran all 6 green, with WALL-02b's 10 tests, against a throwaway of the WALL-02b block and
+this block (not committed). Mutations: a cap of 2 contacts is red in 6 (80 moves); a cap of 3 is green (the cap's
+fourth contact was always at `t` 0 in the sweep: four is a termination backstop, not a tuned number); sweeping each
+later leg to a recomputed endpoint `p + d` through `first_contact` is red in 2 and 6 (the inexact-contact case: the
+leg is no longer parallel to the diagonal and re-enters it at `t` 0 until the cap). Run time of the module: about 5 s.
 
 ## Oracle files (read-only for implementers)
 
@@ -137,11 +185,26 @@ Filled in by the oracle commit.
 
 ## 10. Risk and suggested model tier
 
-`implementer-sonnet`: one file, a short loop over WALL-02b's primitives, no state, tick, RNG, hash, checkpoint or wire.
+`implementer-sonnet`: one file, a short loop over WALL-02b's primitives plus a displacement-form contact helper (the
+throwaway was about 60 lines on top of WALL-02b), no state, tick, RNG, hash, checkpoint or wire. Escalate if the oracle
+seems to need any file other than `detail.rs`, or a change to WALL-02b's outcomes.
 
 ## 11. Known traps
 
-Filled in by the oracle commit.
+- **Sweep each later leg along its displacement, not to a recomputed endpoint.** `first_contact(p, p + d)` computes
+  `(p + d) - p`, which is not `d`: a slide along a diagonal is then a hair into the face and re-enters it at `t` 0
+  until the cap (test 2's inexact contact, test 6). Add a private helper that clips a start and a displacement (the
+  WALL-02b code can be refactored into it, with WALL-02b's oracle still green) and use it for every leg after the
+  first; the first leg may call `first_contact(a, b)`.
+- **Keep every point clear.** `p + t d` can land an ulp inside the hull; check `box_clear` at the contact and step it
+  back toward the leg's start (a few ulps) when it fails. Never move to a point that is not clear (test 6 checks the
+  end).
+- **A free move returns `b` itself** (test 1 compares bits).
+- **Stop on a zero remainder** (`d == (0, 0)` after the projection) and at the cap; never loop on `t == 0` entries.
+- **Do not change `first_contact`'s outcome or tie rule** (WALL-02b's oracle), and add no variant to `BodyContact`.
+- **Huge input.** `(1 - t) d` and the projection stay finite for finite input; NaN must not reach a comparison that
+  decides a move (check the remainder with `==`, not `<`).
+- **No `const` or `static` item in `detail.rs`** (the content audit). Do not edit the tests or `collision.rs`.
 
 ## Notes from previous attempts
 <!-- Coordinator appends on escalation: tier, branch, the gate's failure block. Nothing else. -->
