@@ -79,3 +79,6 @@ mod detail_box_tests;
 // WALL-02c: disc bodies against the detail shapes.
 #[cfg(test)]
 mod detail_disc_tests;
+// WALL-02d: one slide step of a box body against the detail shapes.
+#[cfg(test)]
+mod detail_slide_tests;

@@ -812,3 +812,39 @@ pub(crate) fn first_disc_contact(
         },
     })
 }
+
+// ---- WALL-02d: one slide step of a box body (`docs/backlog/packets/WALL-02d.md` section 6) ----
+
+/// Where a sliding box ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Slide {
+    /// The box ends at `end`; `blocked` is true when the move met a contact (the first leg was `Entering`).
+    Moved { end: Vec2, blocked: bool },
+    /// The box at `a` already overlaps a solid's interior: it does not move (recovery is not this function's).
+    Penetrating { cell: Option<u32> },
+}
+
+/// Moves the box of half-extents (`hx`, `hy`) from `a` toward `b`, sliding along the faces it meets (at most four).
+///
+/// STUB (WALL-02d): no slide; a blocked move stays at `a`.
+pub(crate) fn slide_box(
+    map: &TileMap,
+    details: &DetailSet,
+    a: Vec2,
+    b: Vec2,
+    hx: f64,
+    hy: f64,
+    mask: u8,
+) -> Result<Slide, BodyError> {
+    Ok(match first_contact(map, details, a, b, hx, hy, mask)? {
+        BodyContact::Free => Slide::Moved {
+            end: b,
+            blocked: false,
+        },
+        BodyContact::Penetrating { cell } => Slide::Penetrating { cell },
+        BodyContact::Entering { .. } => Slide::Moved {
+            end: a,
+            blocked: true,
+        },
+    })
+}
