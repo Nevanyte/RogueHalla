@@ -66,6 +66,7 @@ fn corner_x(cut: &Cut, h: (f64, f64), p: Vec2, site: &Site) -> f64 {
     p.x - site.origin - f64::from(cut.n.0.signum()) * h.0
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_site(
     site: &Site,
     cut: &Cut,
