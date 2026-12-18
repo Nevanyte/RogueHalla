@@ -92,9 +92,8 @@ exact face direction (sign flipped at the lateral window), or (a third of chains
 
 ### Results
 
-- Today's code: both tests red on assertions (the end is not clear): 470 and 619 chains of 3 600 and 2 700 break (test 2
-  and test 1 respectively come from the unordered pair; roughly 13 to 23 % of chains hit at least one stuck tick; 1:31
-  is the worst). The 81 existing tests stay green.
+- Today's code: both tests red on assertions (a chain's end is not clear): test 1 breaks 619 of 3 600 chains, test 2
+  470 of 2 700 (a chain stops at its first bad tick), 1:31 the worst. The 81 existing tests stay green.
 - The reviewer's smallest fix alone (`end = b` only when `box_clear(b)`, else `clear_toward(.., 1.0)`): no tick ends not
   clear, but the progress clause stays red: `clear_toward` backs off along `d` from a start parked on the face, so a
   move along the face keeps a fraction of its length or none (ends at `p`).
@@ -128,7 +127,7 @@ The throwaway needed three changes together; fewer leaves the oracle red:
    must not change (it feeds the box and fine tests).
 3. **The 45 degree faces have the same residual.** `general` (parallel tolerance and the second projection in
    `slide_box`) excludes `|nx| == |ny|`; off the grid, a 45 degree face leaves a rounding residual into the face, the
-   next leg enters at a spurious `t`, and the slide stops short (3 of 6 300 chains in the oracle, ends of 1.5 to 3.5
+   next leg enters at a spurious `t`, and the slide stops short (3 of 6 300 chains in the oracle with changes 1 and 2 only, ends of 1.5 to 3.5
    units short). The throwaway used `nx != 0 && ny != 0` in both places (axis faces project exactly); all 81 existing
    tests, the bevel template bit for bit included, stay green.
 - A fix that returns the start when `b` is not clear fails the progress clause (check 2); one that only checks the
