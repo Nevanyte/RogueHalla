@@ -1,0 +1,11 @@
+{
+  "name": "roguehalla-environments",
+  "private": true,
+  "scripts": {
+    "build": "esbuild main.js --bundle --minify --outfile=site/main.js"
+  },
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "three": "^0.180.0"
+  }
+}

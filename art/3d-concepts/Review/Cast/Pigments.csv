@@ -1,0 +1,244 @@
+Hero,Faction,Material,Stop,Before,Final
+Moss,Plague,Rain poncho,1,#0C2733,#0B2834
+Moss,Plague,Rain poncho,2,#104133,#104237
+Moss,Plague,Rain poncho,3,#287859,#1E795E
+Moss,Plague,Rain poncho,4,#368562,#2A8763
+Moss,Plague,Rain poncho,5,#164F46,#15504C
+Moss,Plague,Hood,1,#143638,#11343D
+Moss,Plague,Hood,2,#2D7356,#24745E
+Moss,Plague,Hood,3,#51A470,#49A783
+Moss,Plague,Hood,4,#3B7854,#2C795D
+Moss,Plague,Hood,5,#214342,#17454A
+Moss,Plague,Willow shoulder,1,#28554B,#24544F
+Moss,Plague,Willow shoulder,2,#599F57,#55A368
+Moss,Plague,Willow shoulder,3,#98BD60,#A4C963
+Moss,Plague,Willow shoulder,4,#477944,#407D51
+Moss,Plague,Collar,1,#102534,#112437
+Moss,Plague,Collar,2,#263831,#203C37
+Moss,Plague,Collar,3,#496E3F,#406E49
+Moss,Plague,Collar,4,#749759,#719E5A
+Moss,Plague,Leaf border,1,#788048,#6F8450
+Moss,Plague,Leaf border,2,#B3CF69,#BDD376
+Moss,Plague,Leaf border,3,#65834E,#609059
+Moss,Plague,Leaf border,4,#719849,#6E9955
+Moss,Plague,Leaf border,5,#80B449,#8ABF56
+Moss,Plague,Mulberry lining,1,#211424,#171927
+Moss,Plague,Mulberry lining,2,#3F2343,#39253F
+Moss,Plague,Mulberry lining,3,#240E32,#21182E
+Moss,Plague,Undercoat,1,#161326,#121925
+Moss,Plague,Undercoat,2,#472340,#41263B
+Moss,Plague,Undercoat,3,#532744,#512C43
+Moss,Plague,Undercoat,4,#2A2033,#242336
+Moss,Plague,Brass repairs,1,#6D421E,#64452C
+Moss,Plague,Brass repairs,2,#C68946,#BB8846
+Moss,Plague,Brass repairs,3,#F3D993,#EFD792
+Moss,Plague,Brass repairs,4,#A27C38,#997B41
+Moss,Plague,Mask,1,#BD814B,#AA7149
+Moss,Plague,Mask,2,#FFF4CD,#FFF4D7
+Moss,Plague,Mask,3,#FFE7A5,#F7E5B7
+Moss,Plague,Mask,4,#D28349,#C28655
+Moss,Plague,Mushroom gills,1,#502431,#472332
+Moss,Plague,Mushroom gills,2,#885735,#855137
+Moss,Plague,Mushroom gills,3,#FFCE19,#FFC525
+Moss,Plague,Mushroom gills,4,#E8DE13,#E5DF1B
+Moss,Plague,Mushroom gills,5,#FFEE54,#FFF564
+Varr,Haunted,Mourning cloth,1,#171324,#131825
+Varr,Haunted,Mourning cloth,2,#251B33,#1E2136
+Varr,Haunted,Mourning cloth,3,#232441,#202A40
+Varr,Haunted,Mourning cloth,4,#423553,#3B3856
+Varr,Haunted,Mourning cloth,5,#151021,#101422
+Varr,Haunted,Hood,1,#0C0D1D,#0B0F1D
+Varr,Haunted,Hood,2,#2C2146,#242845
+Varr,Haunted,Hood,3,#473761,#413D63
+Varr,Haunted,Hood,4,#251C35,#1E2136
+Varr,Haunted,Hood,5,#100E1C,#100F1F
+Varr,Haunted,Turned collar,1,#221934,#1D1E35
+Varr,Haunted,Turned collar,2,#584771,#564C75
+Varr,Haunted,Turned collar,3,#372D4E,#323154
+Varr,Haunted,Ragged hem,1,#151120,#101621
+Varr,Haunted,Ragged hem,2,#24162D,#1D1E32
+Varr,Haunted,Ragged hem,3,#4B295A,#412E58
+Varr,Haunted,Cape facing,1,#35243D,#302840
+Varr,Haunted,Cape facing,2,#543454,#563756
+Varr,Haunted,Cape facing,3,#2B1934,#251F35
+Varr,Haunted,Iron plate,1,#110F23,#0E1423
+Varr,Haunted,Iron plate,2,#2E2946,#242E45
+Varr,Haunted,Iron plate,3,#484567,#434D66
+Varr,Haunted,Iron plate,4,#1A152B,#161B2C
+Varr,Haunted,Shadowed plate,1,#150F2D,#12162C
+Varr,Haunted,Shadowed plate,2,#362060,#2B2854
+Varr,Haunted,Shadowed plate,3,#6B3C9A,#614386
+Varr,Haunted,Shadowed plate,4,#342052,#2E2652
+Varr,Haunted,Service sash,1,#402842,#42253A
+Varr,Haunted,Service sash,2,#7B3B5A,#833B49
+Varr,Haunted,Service sash,3,#924353,#A04442
+Varr,Haunted,Service sash,4,#5B2C40,#602C39
+Varr,Haunted,Amethyst,1,#291833,#251940
+Varr,Haunted,Amethyst,2,#74409C,#7242B0
+Varr,Haunted,Amethyst,3,#D8A8FF,#CFABFF
+Varr,Haunted,Amethyst,4,#FFF7FF,#F3FAFF
+Varr,Haunted,Tarnished trim,1,#65492F,#564739
+Varr,Haunted,Tarnished trim,2,#97704D,#92724E
+Varr,Haunted,Tarnished trim,3,#D4A968,#D9B675
+Varr,Haunted,Tarnished trim,4,#A67453,#996E55
+Eldra,Fire,Hair at the crown,1,#741426,#672032
+Eldra,Fire,Hair at the crown,2,#B91819,#AC2323
+Eldra,Fire,Hair at the crown,3,#DF3215,#DC3520
+Eldra,Fire,Hair at the crown,4,#FA5A18,#F95A26
+Eldra,Fire,Vermilion hair,1,#9B1722,#8E1F2B
+Eldra,Fire,Vermilion hair,2,#D12619,#C72923
+Eldra,Fire,Vermilion hair,3,#F94216,#EF4026
+Eldra,Fire,Vermilion hair,4,#FF8222,#FF7B2E
+Eldra,Fire,Vermilion hair,5,#FFCB58,#FFC765
+Eldra,Fire,Loose locks,1,#9F1B20,#92232A
+Eldra,Fire,Loose locks,2,#E33C18,#D93D26
+Eldra,Fire,Loose locks,3,#FF691F,#FC652A
+Eldra,Fire,Loose locks,4,#FF982E,#FFA24C
+Eldra,Fire,Amber tips,1,#FC671B,#FD6B2C
+Eldra,Fire,Amber tips,2,#FFBB38,#FFB449
+Eldra,Fire,Amber tips,3,#F75D17,#F95C25
+Eldra,Fire,Amber tips,4,#E13714,#DA3321
+Eldra,Fire,Amber tips,5,#C2251A,#B8262B
+Eldra,Fire,Amber tips,6,#EE3B12,#EB4020
+Eldra,Fire,Amber tips,7,#FF881C,#FF8C38
+Eldra,Fire,Hair glints,1,#FF7A19,#FF7E33
+Eldra,Fire,Hair glints,2,#FFB438,#FFC65A
+Eldra,Fire,Hair glints,3,#FF8A1D,#FF8D35
+Eldra,Fire,Cinder scarf,1,#921A2A,#821932
+Eldra,Fire,Cinder scarf,2,#E43319,#DE2931
+Eldra,Fire,Cinder scarf,3,#FF4920,#FC3B28
+Eldra,Fire,Cinder scarf,4,#BB191D,#B31A2B
+Eldra,Fire,Cinder scarf,5,#F84721,#EF3730
+Eldra,Fire,Cinder scarf,6,#831325,#761B32
+Eldra,Fire,Scarf folds,1,#BB1918,#AF1E2F
+Eldra,Fire,Scarf folds,2,#F85323,#F8422D
+Eldra,Fire,Scarf folds,3,#FA6B2B,#FF6A37
+Eldra,Fire,Scarf folds,4,#FB8B2A,#FF853D
+Eldra,Fire,Scarf folds,5,#DB2A16,#CF2330
+Eldra,Fire,Scarf folds,6,#FF682B,#FF5734
+Eldra,Fire,Scarlet cape,1,#62132D,#50213A
+Eldra,Fire,Scarlet cape,2,#95132C,#8F1E37
+Eldra,Fire,Scarlet cape,3,#CE1D26,#C42132
+Eldra,Fire,Scarlet cape,4,#F14216,#ED3724
+Eldra,Fire,Scarlet cape,5,#FF8A20,#FF8331
+Eldra,Fire,Cape lining,1,#381E36,#2B2236
+Eldra,Fire,Cape lining,2,#65142D,#551F34
+Eldra,Fire,Cape lining,3,#871B34,#821E37
+Eldra,Fire,Cape lining,4,#B3192B,#A92134
+Eldra,Fire,Cape lining,5,#EC3E21,#E33626
+Eldra,Fire,Cape folds,1,#481931,#352138
+Eldra,Fire,Cape folds,2,#741635,#68203B
+Eldra,Fire,Cape folds,3,#92152B,#8C1D33
+Eldra,Fire,Cape folds,4,#AB1129,#A51B2C
+Eldra,Fire,Cape folds,5,#FA4722,#F04327
+Eldra,Fire,Lifted silk,1,#8C1B2E,#7C2037
+Eldra,Fire,Lifted silk,2,#E03019,#D8292A
+Eldra,Fire,Lifted silk,3,#FA521D,#F74C27
+Eldra,Fire,Lifted silk,4,#FC7720,#FF722C
+Eldra,Fire,Lifted silk,5,#FFBA35,#FFB944
+Eldra,Fire,Split tunic,1,#481D2A,#392134
+Eldra,Fire,Split tunic,2,#77162B,#702037
+Eldra,Fire,Split tunic,3,#B11927,#A71D32
+Eldra,Fire,Split tunic,4,#EC3621,#E4322C
+Eldra,Fire,Split tunic,5,#F94E19,#F54529
+Eldra,Fire,Ink silk,1,#1E1B2E,#161D2D
+Eldra,Fire,Ink silk,2,#332946,#242E42
+Eldra,Fire,Ink silk,3,#453954,#344453
+Eldra,Fire,Ink silk,4,#29223C,#1D2838
+Eldra,Fire,Ink silk,5,#16192C,#111B28
+Eldra,Fire,Stays,1,#16192D,#111B2B
+Eldra,Fire,Stays,2,#303049,#203246
+Eldra,Fire,Stays,3,#49405A,#354657
+Eldra,Fire,Stays,4,#202239,#142536
+Eldra,Fire,Steel,1,#25243A,#182A39
+Eldra,Fire,Steel,2,#58566C,#455D68
+Eldra,Fire,Steel,3,#807084,#7B7881
+Eldra,Fire,Steel,4,#31354E,#27394B
+Eldra,Fire,Sun brass,1,#AD5829,#9B562B
+Eldra,Fire,Sun brass,2,#FFDA80,#F2CE7C
+Eldra,Fire,Sun brass,3,#FFF1BD,#FFF2CE
+Eldra,Fire,Sun brass,4,#DB9039,#D49040
+Eldra,Fire,Sun brass,5,#FFC361,#EDC376
+Torven,Frost,Bear fur,1,#16101B,#12161F
+Torven,Frost,Bear fur,2,#261E2B,#1D242D
+Torven,Frost,Bear fur,3,#4A3943,#403A40
+Torven,Frost,Bear fur,4,#342F41,#233746
+Torven,Frost,Bear fur,5,#23ADF7,#30BDF6
+Torven,Frost,Rime on fur,1,#141321,#101927
+Torven,Frost,Rime on fur,2,#342E3D,#263541
+Torven,Frost,Rime on fur,3,#394B67,#295878
+Torven,Frost,Rime on fur,4,#4AD4FF,#57E2FB
+Torven,Frost,Inner collar,1,#181523,#131A23
+Torven,Frost,Inner collar,2,#312937,#232F3A
+Torven,Frost,Inner collar,3,#423647,#313D4B
+Torven,Frost,Inner collar,4,#252030,#1A2634
+Torven,Frost,Inner collar,5,#231C28,#1D232A
+Torven,Frost,Inner collar,6,#514459,#474958
+Torven,Frost,Inner collar,7,#457F9E,#42889E
+Torven,Frost,Steel,1,#1A2443,#112538
+Torven,Frost,Steel,2,#4C5B80,#395C70
+Torven,Frost,Steel,3,#8EA0C4,#87AFBE
+Torven,Frost,Steel,4,#333852,#2A3E4E
+Torven,Frost,Black iron,1,#10131E,#0B1520
+Torven,Frost,Black iron,2,#242E3C,#172E3B
+Torven,Frost,Black iron,3,#4A5361,#3E5862
+Torven,Frost,Black iron,4,#182136,#132637
+Torven,Frost,Iron fingers,1,#131626,#0E1A27
+Torven,Frost,Iron fingers,2,#536175,#486774
+Torven,Frost,Iron fingers,3,#303647,#263C49
+Torven,Frost,Iron fingers,4,#171827,#101E2B
+Torven,Frost,Azure sash,1,#102453,#0E294D
+Torven,Frost,Azure sash,2,#274FBC,#1B5D9E
+Torven,Frost,Azure sash,3,#3688F0,#2E99DC
+Torven,Frost,Azure sash,4,#123174,#143F6E
+Torven,Frost,Quilted wool,1,#27304B,#1D3345
+Torven,Frost,Quilted wool,2,#303C61,#28465C
+Torven,Frost,Quilted wool,3,#526785,#486F80
+Torven,Frost,Quilted wool,4,#313C59,#294355
+Torven,Frost,Quilted wool,5,#14192F,#121F32
+Torven,Frost,Worn leather,1,#371E20,#34212A
+Torven,Frost,Worn leather,2,#854332,#774239
+Torven,Frost,Worn leather,3,#B16C45,#AE7048
+Torven,Frost,Worn leather,4,#623024,#5C322F
+Torven,Frost,Snow in hair,1,#5C657F,#4F677B
+Torven,Frost,Snow in hair,2,#CDCED4,#C1D1DA
+Torven,Frost,Snow in hair,3,#F6F0E4,#F6F2E5
+Torven,Frost,Snow in hair,4,#C7D3DE,#C0D8E1
+Torven,Frost,Snow in hair,5,#737C97,#677F92
+Torven,Frost,Bun and wisps,1,#737995,#657E93
+Torven,Frost,Bun and wisps,2,#E2DBD7,#D9DFDF
+Torven,Frost,Bun and wisps,3,#FFF7E1,#FDF8E8
+Torven,Frost,Bun and wisps,4,#C9D9E9,#C3DEEB
+Torven,Frost,Bun and wisps,5,#93A5BF,#87AABD
+Torven,Frost,Silver beard,1,#7B7785,#667988
+Torven,Frost,Silver beard,2,#D1D1D1,#C5D4DA
+Torven,Frost,Silver beard,3,#F5F4EE,#F6F5EC
+Torven,Frost,Silver beard,4,#C3CCDF,#B2D0DF
+Torven,Frost,Silver beard,5,#ABA5A7,#97A9B2
+Torven,Frost,Silver beard,6,#FFF7E5,#F2F8F2
+Torven,Frost,Silver beard,7,#FFFCF2,#FFFCEF
+Torven,Frost,Silver beard,8,#D0DFF5,#C2E4F1
+Solvi,Holy,Turquoise silk,1,#073952,#07384B
+Solvi,Holy,Turquoise silk,2,#016F83,#037382
+Solvi,Holy,Turquoise silk,3,#0DA4A3,#0DA9A5
+Solvi,Holy,Turquoise silk,4,#0C6468,#096569
+Solvi,Holy,Ivory silk,1,#C5ACAF,#A4B4C0
+Solvi,Holy,Ivory silk,2,#F5DEB7,#E9E2CC
+Solvi,Holy,Ivory silk,3,#FFF6DC,#FFF6E2
+Solvi,Holy,Ivory silk,4,#FFFFF5,#FFFEF4
+Solvi,Holy,Ivory curls,1,#C7A590,#ABA5A7
+Solvi,Holy,Ivory curls,2,#E9CEAD,#E4D3BF
+Solvi,Holy,Ivory curls,3,#FFF2D4,#FFF3DC
+Solvi,Holy,Ivory curls,4,#FFFFF7,#FFFDF3
+Solvi,Holy,Hammered gold,1,#AC562C,#A65E30
+Solvi,Holy,Hammered gold,2,#F6B744,#F2BA45
+Solvi,Holy,Hammered gold,3,#FFF2A8,#FFF0B1
+Solvi,Holy,Hammered gold,4,#D68730,#D69633
+Solvi,Holy,Sun rays,1,#CE5728,#C75F2E
+Solvi,Holy,Sun rays,2,#FFAA15,#FCB52B
+Solvi,Holy,Sun rays,3,#FFF075,#F5E575
+Solvi,Holy,Sun rays,4,#FFF8AC,#FFF6C4
+Solvi,Holy,Opal,1,#073762,#0C415D
+Solvi,Holy,Opal,2,#0EA8AA,#0BABA0
+Solvi,Holy,Opal,3,#6EF7EB,#72F4D8
+Solvi,Holy,Opal,4,#C9FDFD,#D0FFF0

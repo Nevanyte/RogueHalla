@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f9f6eb">
+<title>RogueHalla · A field guide</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+ <symbol id="icPause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+ <symbol id="icPlay" viewBox="0 0 24 24"><path d="M6.8 4 19 12 6.8 20Z" fill="currentColor"/></symbol>
+ <symbol id="icGray" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.7"/><path d="M12 3.3a8.7 8.7 0 0 1 0 17.4Z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="icDownload" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="icReset" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 .95 6.26M3 4v6h6"/></symbol>
+ <symbol id="icMinus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+ <symbol id="icPlus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+ <symbol id="icBook" viewBox="0 0 24 24"><path d="M12 6Q9 3 2 4v14q7-1 10 2 3-3 10-2V4q-7-1-10 2v14"/></symbol>
+ <symbol id="icModel" viewBox="0 0 24 24"><path d="M12 2 21 7v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10"/></symbol>
+ <symbol id="icArena" viewBox="0 0 24 24"><path d="M12 3 22 9l-10 6L2 9ZM2 14l10 6 10-6"/></symbol>
+ <symbol id="icHero" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+ <symbol id="icLift" viewBox="0 0 24 24"><path d="M2 15l10 5 10-5-4-2M6 13l-4 2M12 15V3m-5 5 5-5 5 5"/></symbol>
+ <symbol id="icState" viewBox="0 0 24 24"><path d="M12 2l2 7 7 3-7 2-2 8-2-8-8-2 8-3ZM20 3v4m-2-2h4"/></symbol>
+ <symbol id="icClose" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+ <symbol id="icNext" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+ <symbol id="icDrag" viewBox="0 0 24 24"><path d="M7 16c-7-2-6-9 5-9s12 7 5 9M10 4l4 3-4 3M12 14v5M9 17l3 2 3-2"/></symbol>
+</defs></svg>
+<div class="paper" aria-hidden="true"><div class="hills"></div><div class="grain"></div></div>
+<div class="page">
+<header>
+ <div class="brand"><img src="mark.svg" width="32" height="35" alt="">RogueHalla<span>Field guide</span></div>
+ <div id="tools">
+  <button id="motion" class="circle" aria-label="Pause motion" title="Pause motion"><svg><use href="#icPause"/></svg></button>
+  <button id="gray" class="circle" aria-label="Grayscale" aria-pressed="false" title="Grayscale"><svg><use href="#icGray"/></svg></button>
+  <a class="save" download="Warren.glb" href="Warren.glb" title="Download 3D model"><svg><use href="#icDownload"/></svg><span>Get GLB</span></a>
+ </div>
+</header>
+<main>
+ <section class="name" aria-live="polite" aria-atomic="true">
+  <div class="eyebrow"><span id="which">01 / 07</span><i></i><span id="region">The Warren</span></div>
+  <h1>Lantern Willow</h1>
+ </section>
+ <section class="copy">
+  <div class="category"><b></b><span id="kind">Bog tree</span><i></i><span id="allegiance">Plague</span></div>
+  <p id="legend"></p>
+  <button id="read" aria-haspopup="dialog"><svg><use href="#icBook"/></svg><span>Field notes</span><svg class="ahead"><use href="#icNext"/></svg></button>
+ </section>
+ <section id="theatre" aria-label="3D exhibit">
+  <div class="sun" aria-hidden="true"><svg viewBox="0 0 400 400">
+   <defs><linearGradient id="haze" x2="0.15" y2="1"><stop stop-color="var(--wash)" stop-opacity=".5"/><stop offset=".55" stop-color="var(--mist)" stop-opacity=".35"/><stop offset="1" stop-color="#fffbee" stop-opacity=".07"/></linearGradient></defs>
+   <circle cx="200" cy="200" r="171" fill="url(#haze)"/>
+   <g fill="none" stroke="var(--gold)" opacity=".5" stroke-width=".64"><circle cx="200" cy="200" r="181"/><circle cx="200" cy="200" r="188" stroke-dasharray="1 9.55"/></g>
+   <path id="glint" d="m200 5 2 11 8 3-8 2-2 11-2-11-8-2 8-3Z" fill="var(--gold)"/>
+   <use href="#glint" transform="rotate(90 200 200)"/><use href="#glint" transform="rotate(-90 200 200)"/>
+  </svg></div>
+  <div class="window" id="window">
+   <img class="still" hidden alt="">
+   <canvas tabindex="0" aria-label="3D model"></canvas>
+   <div class="wait" role="status">Opening the guide…</div>
+   <noscript>Open in a browser with JavaScript enabled to explore the models.</noscript>
+  </div>
+  <div class="zoom">
+   <button id="plus" class="circle" title="Zoom in" aria-label="Zoom in"><svg><use href="#icPlus"/></svg></button>
+   <button id="reset" class="circle" title="Reset view" aria-label="Reset view"><svg><use href="#icReset"/></svg></button>
+   <button id="minus" class="circle" title="Zoom out" aria-label="Zoom out"><svg><use href="#icMinus"/></svg></button>
+  </div>
+ </section>
+ <div class="views">
+  <div role="group" aria-label="Camera views" id="cameras">
+   <button data-mode="folio" aria-pressed="true"><svg><use href="#icModel"/></svg>Model</button>
+   <button data-mode="arena" aria-pressed="false" title="Fixed 50° game view"><svg><use href="#icArena"/></svg>Arena</button>
+   <button data-mode="hero" aria-pressed="false"><svg><use href="#icHero"/></svg><span id="with">With Moss</span></button>
+  </div>
+  <button id="toggle" aria-pressed="false"><svg><use href="#icLift"/></svg><span>Lift canopy</span></button>
+ </div>
+</main>
+<footer>
+ <div class="line"><span class="catalog">Environment studies</span><b></b><span class="hint"><svg><use href="#icDrag"/></svg><span id="how">Drag to orbit · Scroll to zoom</span></span></div>
+ <nav aria-label="Seven models"></nav>
+</footer>
+</div>
+<dialog aria-labelledby="notesTitle">
+ <form method="dialog"><button aria-label="Close field notes" id="close" class="circle" value="close" autofocus><svg><use href="#icClose"/></svg></button></form>
+ <div class="sheet">
+  <div id="plateNo" class="eyebrow"></div>
+  <h2 id="notesTitle"></h2>
+  <div class="subline" id="data"></div>
+  <div class="technical">
+   <figure><div id="diagram"></div><figcaption id="figkey"></figcaption></figure>
+   <div><h3>In the game</h3><p id="play"></p><h3>Look closely</h3><p id="details"></p></div>
+  </div>
+  <div class="tale"><h3>Local tale</h3><p id="story"></p></div>
+  <div class="noteEnd"><span>Original concept lore</span><a class="save" download><svg><use href="#icDownload"/></svg><span>Get GLB</span></a></div>
+ </div>
+</dialog>
+<script src="main.js?v=3"></script>
+</body>
+</html>

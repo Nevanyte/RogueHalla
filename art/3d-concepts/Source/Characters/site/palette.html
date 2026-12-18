@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RogueHalla · Cast palette</title>
+<meta name="theme-color" content="#f8f3e7">
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#342b27;--rust:#a93823;--line:#bc9f73;--paper:#f8f3e7}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px Georgia,'Times New Roman',serif}
+main{position:relative;isolation:isolate;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:linear-gradient(173deg,#f5efe2,#fffcf5 65%,#f2eadb);overflow:hidden;padding:max(2.8vh,env(safe-area-inset-top)) 0 max(3vh,env(safe-area-inset-bottom))}
+main::after{content:"";position:absolute;inset:0;background:url("grain.svg");opacity:.052;pointer-events:none;mix-blend-mode:multiply}
+button,a{font:600 14px Arial,sans-serif;cursor:pointer;touch-action:manipulation;color:inherit;background:none;border:0;padding:0;display:flex;align-items:center;justify-content:center;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible{outline:2px solid #1e6d78;outline-offset:3px}
+header{display:flex;align-items:center;width:min(92%,1540px);justify-content:space-between;gap:1em}
+h1{display:flex;align-items:center;font:bold clamp(17px,1.4vw,24px) Georgia,serif;letter-spacing:.21em;margin:0}
+h1 img{width:1.44em;height:auto;margin-right:.45em}
+h1 span{font:italic 1.1em Georgia;letter-spacing:0;border-left:1px solid var(--line);padding-left:1.1em;margin-left:1em;color:#79634e}
+#open{gap:10px;min-height:44px;color:#8d331e}
+#open svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.5px}
+#open:hover{text-decoration:underline;text-underline-offset:4px}
+nav,.controls{display:flex;align-items:center}
+nav{margin-top:9px;gap:18px;z-index:2}
+.controls,#gray{border:1px solid #b7a17f;border-radius:30px;background:#fffdf880}
+.controls{padding:3px;gap:1px}
+.controls button{min-height:41px;border-radius:28px;min-width:99px}
+#gray{min-height:49px;gap:8px;padding:0 19px}
+#gray i{display:block;height:15px;width:15px;border-radius:12px;border:1px solid currentColor;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.controls [aria-pressed="true"]{background:var(--rust);color:white}
+#gray[aria-pressed="true"]{color:white;background:var(--ink);border-color:var(--ink)}
+.group{width:min(98vw,180vh,1780px);width:min(98vw,180svh,1780px);display:flex;justify-content:space-between;position:relative}
+figure{margin:0;width:20%;text-align:center;display:flex;flex-direction:column;align-items:center}
+.stage{height:clamp(218px,min(30vw,60vh,calc(100svh - 278px)),730px);width:100%;position:relative;pointer-events:none}
+.stage::before{content:"";position:absolute;inset:10% -20% -2%;background:radial-gradient(closest-side,var(--pigment),transparent);opacity:.34;z-index:-1}
+.stage img{height:100%;width:auto;position:absolute;left:50%;transform:translateX(-50%);bottom:0;max-width:none;user-select:none;-webkit-user-select:none}
+.before,.old .after{visibility:hidden}
+.old .before{visibility:visible}
+figcaption{display:grid;justify-items:center;margin-top:0;gap:5px}
+figcaption span{font-size:clamp(25px,2.2vw,42px);letter-spacing:-.04em}
+figcaption small,h2{font:bold 11px Arial,sans-serif;text-transform:uppercase;letter-spacing:.25em;color:var(--accent)}
+.colors{display:flex;justify-content:center;margin-top:6px;width:min(87%,225px)}
+.colors button{min-height:45px;width:20%;position:relative}
+.colors button:before{content:"";display:block;width:100%;height:22px;background:var(--to);box-shadow:inset 0 0 0 1px #3c210f09;clip-path:polygon(8% 8%,48% 2%,98% 4%,96% 31%,92% 77%,92% 97%,61% 95%,5% 100%,0 93%,5% 54%)}
+.colors button:nth-child(even):before{height:24px}
+.old .colors button:before{background:var(--from)}
+.colors button[aria-pressed="true"]::after{content:'';position:absolute;bottom:0;width:6px;height:6px;transform:rotate(45deg);background:var(--ink)}
+@media(hover:hover){.colors button:hover::before{height:29px}}
+.grayscale .group{filter:grayscale(1)}
+#readout{height:48px;font:italic 16px Georgia,serif;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;gap:6px 16px;color:#665442}
+#readout b{font:500 13px monospace;color:#332925;display:inline-flex;align-items:center;gap:7px}
+#readout i{display:inline-block;width:13px;height:13px;box-shadow:inset 0 0 0 1px #3927161c}
+#picker{display:none}
+h2{display:flex;align-items:center;gap:24px;justify-content:center;font-size:17px;color:#7c4a2f;margin:0 0 5px}
+h2:before,h2:after{content:"";height:1px;width:185px;background:#b7a17f}
+.sheet main{background:#faf6ed;display:block;min-height:auto;padding:30px 0 26px}
+.sheet #open,.sheet nav,.sheet #readout,.sheet #picker{display:none}
+.sheet header{justify-content:center;margin:auto auto 18px}
+.sheet h1{font-size:26px}
+.sheet .group{margin:auto}
+.sheet .stage{height:445px}
+.sheet .group+h2{margin-top:32px}
+.sheet figcaption{display:block}
+.sheet figcaption span{font-size:28px}
+.sheet figcaption small{display:none}
+.sheet .colors{width:180px;margin-top:1px}
+.sheet .colors button{min-height:32px}
+.sheet .colors button:before{height:18px}
+@media (max-width:840px) and (orientation:portrait), (max-width:649px){
+ main{padding:max(12px,env(safe-area-inset-top)) 0 max(14px,env(safe-area-inset-bottom))}
+ h1{font-size:15px;letter-spacing:.16em}
+ h1 span{display:none}
+ header{width:90%}
+ #open{font-size:13px;gap:6px}
+ nav{gap:12px;margin-top:7px}
+ .controls button{min-width:83px;min-height:40px;font-size:14px}
+ #gray{font-size:13px;min-height:48px;padding:0 15px;gap:5px}
+ figure{width:100%}
+ .group{justify-content:center;width:100%}
+ figure:not(.current){display:none}
+ .stage{height:min(136vw,calc(100vh - 332px));height:clamp(238px,min(138vw,calc(100svh - 340px)),750px)}
+ .stage::before{inset:10% -20% 0}
+ .stage img{height:var(--fit);bottom:calc(4% - var(--fit) * .04);left:var(--middle,50%)}
+ figure{--fit:96%;--middle:51.5%}
+ [data-hero="Moss"]{--fit:119%;--middle:50.8%}
+ [data-hero="Varr"]{--fit:117%;--middle:51%}
+ [data-hero="Eldra"]{--fit:122%;--middle:57%}
+ [data-hero="Torven"]{--fit:111%;--middle:50%}
+ figcaption{display:flex;gap:14px;align-items:center}
+ figcaption span{font-size:29px}
+ figcaption small{font-size:10px;border-left:1px solid var(--line);padding-left:13px}
+ .colors{margin-top:1px;width:min(72%,260px)}
+ #readout{font-size:15px;gap:4px 10px;height:46px;width:94%}
+ #readout b{font-size:12px;gap:5px}
+ #picker{display:flex;justify-content:space-between;width:min(94%,446px);margin:9px auto 0}
+ #picker button{font:14px Georgia,serif;display:flex;flex-direction:column;gap:6px;width:19%;--size:clamp(41px,13.4vw,55px)}
+ #picker img{width:var(--size);height:var(--size);border-radius:50%;background:radial-gradient(var(--pigment),#fff8e9);border:1px solid #ad956966}
+ #picker [aria-pressed="true"]{color:var(--accent);font-weight:bold}
+ #picker [aria-pressed="true"] img{outline:2px solid var(--accent);outline-offset:2px}
+}
+@media(max-width:360px){.controls button{min-width:72px}#gray{padding:0 10px}nav{gap:7px}#readout{width:82%}}
+@media(max-height:550px) and (min-width:650px){
+ main{padding:7px 0 6px}
+ header{width:94%;height:49px}h1{font-size:14px;letter-spacing:.15em}h1 span{display:none}
+ nav{margin:0;position:absolute;top:7px;left:50%;transform:translateX(-50%);gap:10px}
+ .controls button{min-width:79px}#gray{padding:0 12px}
+ .group{width:min(98vw,180vh)}
+ .stage{height:clamp(136px,min(29vw,calc(100svh - 176px)),343px)}
+ figcaption{gap:2px}figcaption span{font-size:20px}figcaption small{font-size:9px}
+ .colors{margin-top:0}#readout{height:26px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <h1><img src="mark.svg" width="26" height="27" alt="">ROGUEHALLA<span>Cast palette</span></h1>
+ <a id="open" data-gallery="./" href="./#frost"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 1 20 6V16L11 21 2 16V6Z M2 6 11 11 20 6 M11 11V21"/></svg>View in 3D</a>
+</header>
+<nav aria-label="Compare palettes">
+  <div class="controls" role="group" aria-label="Paint version">
+    <button id="prev" aria-pressed="false">Before</button>
+    <button id="final" aria-pressed="true">Final</button>
+  </div>
+  <button id="gray" aria-pressed="false"><i aria-hidden="true"></i>Grayscale</button>
+</nav>
+<div class="group">
+<figure data-hero="Moss" style="--accent:#315d41;--pigment:#b1cd81">
+      <div class="stage"><img src="Moss-before.png" class="before" alt="Moss before the palette pass" width="684" height="856" draggable="false">
+      <img src="Moss.png" class="after" alt="Moss in the final palette" width="684" height="856" draggable="false"></div>
+      <figcaption><span>Moss</span><small>Plague</small></figcaption>
+      <div class="colors" role="group" aria-label="Moss pigment samples"><button style="--from:#3F2343;--to:#39253F" data-material="Mulberry lining" title="Mulberry lining   #3F2343 → #39253F" aria-label="Moss, Mulberry lining   #3F2343 → #39253F" aria-pressed="false"></button><button style="--from:#287859;--to:#1E795E" data-material="Rain poncho" title="Rain poncho   #287859 → #1E795E" aria-label="Moss, Rain poncho   #287859 → #1E795E" aria-pressed="false"></button><button style="--from:#599F57;--to:#55A368" data-material="Willow shoulder" title="Willow shoulder   #599F57 → #55A368" aria-label="Moss, Willow shoulder   #599F57 → #55A368" aria-pressed="false"></button><button style="--from:#FFEE54;--to:#FFF564" data-material="Mushroom gills" title="Mushroom gills   #FFEE54 → #FFF564" aria-label="Moss, Mushroom gills   #FFEE54 → #FFF564" aria-pressed="false"></button><button style="--from:#FFE7A5;--to:#F7E5B7" data-material="Mask" title="Mask   #FFE7A5 → #F7E5B7" aria-label="Moss, Mask   #FFE7A5 → #F7E5B7" aria-pressed="false"></button></div>
+    </figure>
+<figure data-hero="Varr" style="--accent:#67438c;--pigment:#b8a3d2">
+      <div class="stage"><img src="Varr-before.png" class="before" alt="Varr before the palette pass" width="684" height="856" draggable="false">
+      <img src="Varr.png" class="after" alt="Varr in the final palette" width="684" height="856" draggable="false"></div>
+      <figcaption><span>Varr</span><small>Haunted</small></figcaption>
+      <div class="colors" role="group" aria-label="Varr pigment samples"><button style="--from:#251B33;--to:#1E2136" data-material="Mourning cloth" title="Mourning cloth   #251B33 → #1E2136" aria-label="Varr, Mourning cloth   #251B33 → #1E2136" aria-pressed="false"></button><button style="--from:#473761;--to:#413D63" data-material="Hood" title="Hood   #473761 → #413D63" aria-label="Varr, Hood   #473761 → #413D63" aria-pressed="false"></button><button style="--from:#924353;--to:#A04442" data-material="Service sash" title="Service sash   #924353 → #A04442" aria-label="Varr, Service sash   #924353 → #A04442" aria-pressed="false"></button><button style="--from:#74409C;--to:#7242B0" data-material="Amethyst" title="Amethyst   #74409C → #7242B0" aria-label="Varr, Amethyst   #74409C → #7242B0" aria-pressed="false"></button><button style="--from:#D8A8FF;--to:#CFABFF" data-material="Amethyst" title="Amethyst   #D8A8FF → #CFABFF" aria-label="Varr, Amethyst   #D8A8FF → #CFABFF" aria-pressed="false"></button></div>
+    </figure>
+<figure data-hero="Eldra" style="--accent:#ac3926;--pigment:#ed9464">
+      <div class="stage"><img src="Eldra-before.png" class="before" alt="Eldra before the palette pass" width="684" height="856" draggable="false">
+      <img src="Eldra.png" class="after" alt="Eldra in the final palette" width="684" height="856" draggable="false"></div>
+      <figcaption><span>Eldra</span><small>Fire</small></figcaption>
+      <div class="colors" role="group" aria-label="Eldra pigment samples"><button style="--from:#453954;--to:#344453" data-material="Ink silk" title="Ink silk   #453954 → #344453" aria-label="Eldra, Ink silk   #453954 → #344453" aria-pressed="false"></button><button style="--from:#95132C;--to:#8F1E37" data-material="Scarlet cape" title="Scarlet cape   #95132C → #8F1E37" aria-label="Eldra, Scarlet cape   #95132C → #8F1E37" aria-pressed="false"></button><button style="--from:#E43319;--to:#DE2931" data-material="Cinder scarf" title="Cinder scarf   #E43319 → #DE2931" aria-label="Eldra, Cinder scarf   #E43319 → #DE2931" aria-pressed="false"></button><button style="--from:#FF8222;--to:#FF7B2E" data-material="Vermilion hair" title="Vermilion hair   #FF8222 → #FF7B2E" aria-label="Eldra, Vermilion hair   #FF8222 → #FF7B2E" aria-pressed="false"></button><button style="--from:#FFDA80;--to:#F2CE7C" data-material="Sun brass" title="Sun brass   #FFDA80 → #F2CE7C" aria-label="Eldra, Sun brass   #FFDA80 → #F2CE7C" aria-pressed="false"></button></div>
+    </figure>
+<figure data-hero="Torven" style="--accent:#235b8e;--pigment:#95c8e3">
+      <div class="stage"><img src="Torven-before.png" class="before" alt="Torven before the palette pass" width="684" height="856" draggable="false">
+      <img src="Torven.png" class="after" alt="Torven in the final palette" width="684" height="856" draggable="false"></div>
+      <figcaption><span>Torven</span><small>Frost</small></figcaption>
+      <div class="colors" role="group" aria-label="Torven pigment samples"><button style="--from:#342F41;--to:#233746" data-material="Bear fur" title="Bear fur   #342F41 → #233746" aria-label="Torven, Bear fur   #342F41 → #233746" aria-pressed="false"></button><button style="--from:#4C5B80;--to:#395C70" data-material="Steel" title="Steel   #4C5B80 → #395C70" aria-label="Torven, Steel   #4C5B80 → #395C70" aria-pressed="false"></button><button style="--from:#3688F0;--to:#2E99DC" data-material="Azure sash" title="Azure sash   #3688F0 → #2E99DC" aria-label="Torven, Azure sash   #3688F0 → #2E99DC" aria-pressed="false"></button><button style="--from:#4AD4FF;--to:#57E2FB" data-material="Rime on fur" title="Rime on fur   #4AD4FF → #57E2FB" aria-label="Torven, Rime on fur   #4AD4FF → #57E2FB" aria-pressed="false"></button><button style="--from:#C3CCDF;--to:#B2D0DF" data-material="Silver beard" title="Silver beard   #C3CCDF → #B2D0DF" aria-label="Torven, Silver beard   #C3CCDF → #B2D0DF" aria-pressed="false"></button></div>
+    </figure>
+<figure data-hero="Solvi" style="--accent:#8a5b14;--pigment:#ecd276">
+      <div class="stage"><img src="Solvi-before.png" class="before" alt="Solvi before the palette pass" width="684" height="856" draggable="false">
+      <img src="Solvi.png" class="after" alt="Solvi in the final palette" width="684" height="856" draggable="false"></div>
+      <figcaption><span>Solvi</span><small>Holy</small></figcaption>
+      <div class="colors" role="group" aria-label="Solvi pigment samples"><button style="--from:#073952;--to:#07384B" data-material="Turquoise silk" title="Turquoise silk   #073952 → #07384B" aria-label="Solvi, Turquoise silk   #073952 → #07384B" aria-pressed="false"></button><button style="--from:#0DA4A3;--to:#0DA9A5" data-material="Turquoise silk" title="Turquoise silk   #0DA4A3 → #0DA9A5" aria-label="Solvi, Turquoise silk   #0DA4A3 → #0DA9A5" aria-pressed="false"></button><button style="--from:#F6B744;--to:#F2BA45" data-material="Hammered gold" title="Hammered gold   #F6B744 → #F2BA45" aria-label="Solvi, Hammered gold   #F6B744 → #F2BA45" aria-pressed="false"></button><button style="--from:#C5ACAF;--to:#A4B4C0" data-material="Ivory silk" title="Ivory silk   #C5ACAF → #A4B4C0" aria-label="Solvi, Ivory silk   #C5ACAF → #A4B4C0" aria-pressed="false"></button><button style="--from:#FFF2D4;--to:#FFF3DC" data-material="Ivory curls" title="Ivory curls   #FFF2D4 → #FFF3DC" aria-label="Solvi, Ivory curls   #FFF2D4 → #FFF3DC" aria-pressed="false"></button></div>
+    </figure>
+</div>
+<div id="readout" role="status">Select a swatch to compare its colors</div>
+<div id="picker" role="group" aria-label="Heroes">
+<button data-pick="Moss" style="--accent:#315d41;--pigment:#b1cd81" aria-pressed="false"><img width="44" height="44" src="Moss.webp" alt="">Moss</button>
+<button data-pick="Varr" style="--accent:#67438c;--pigment:#b8a3d2" aria-pressed="false"><img width="44" height="44" src="Varr.webp" alt="">Varr</button>
+<button data-pick="Eldra" style="--accent:#ac3926;--pigment:#ed9464" aria-pressed="false"><img width="44" height="44" src="Eldra.webp" alt="">Eldra</button>
+<button data-pick="Torven" style="--accent:#235b8e;--pigment:#95c8e3" aria-pressed="false"><img width="44" height="44" src="Torven.webp" alt="">Torven</button>
+<button data-pick="Solvi" style="--accent:#8a5b14;--pigment:#ecd276" aria-pressed="false"><img width="44" height="44" src="Solvi.webp" alt="">Solvi</button>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const group=$('.group'), readout=$('#readout'), hint=readout.textContent;
+const press=(e,active)=>e.setAttribute('aria-pressed',String(active));
+function version(old){
+ group.classList.toggle('old',old);
+ press($('#prev'),old);
+ press($('#final'),!old);
+}
+$('#prev').onclick=()=>version(true);
+$('#final').onclick=()=>version(false);
+$('#gray').onclick=e=>press(e.currentTarget,document.body.classList.toggle('grayscale'));
+const reset=()=>{
+ all('.colors button').forEach(b=>press(b,false));
+ readout.textContent=hint;
+};
+function showHero(name){
+ const figure=all('figure').find(f=>f.dataset.hero.toLowerCase()===name.toLowerCase()) || $('[data-hero="Torven"]');
+ const selected=figure.dataset.hero;
+ all('figure').forEach(el=>el.classList.toggle('current',el===figure));
+ all('#picker button').forEach(b=>press(b,b.dataset.pick===selected));
+ $('#open').href=$('#open').dataset.gallery+'#'+selected.toLowerCase();
+ reset();
+}
+all('[data-pick]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.pick.toLowerCase()});
+window.addEventListener('hashchange',()=>showHero(location.hash.slice(1)));
+showHero(location.hash.slice(1));
+all('.colors button').forEach(b=>b.onclick=()=>{
+ const same=b.getAttribute('aria-pressed')==='true';
+ showHero(b.closest('figure').dataset.hero);
+ if(same)return;
+ press(b,true);
+ readout.textContent=b.dataset.material;
+ const line=document.createElement('b');
+ for(const key of ['--from','--to']){
+  const color=b.style.getPropertyValue(key).trim();
+  if(key==='--to')line.append(' → ');
+  const dot=document.createElement('i');
+  dot.style.backgroundColor=color;
+  line.append(dot,color);
+ }
+ readout.append(line);
+});
+</script>
+</body>
+</html>

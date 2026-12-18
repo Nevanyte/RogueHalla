@@ -1,0 +1,51 @@
+[
+  {
+    "id":"Warren","zone":"The Warren","label":"Warren","title":"Lantern Willow","kind":"Bog tree","faction":"Plague","hero":"Moss",
+    "text":"Ferrymen once hung lights from the willow to mark the three dry crossings. The boats have rotted away. At dusk, the yellow fungi still light the way.",
+    "play":"Three dry causeways cross a ring of slowing bog. The trunk, its raised roots and three separate stumps break up movement.",
+    "detail":"Bell-shaped lamps hang below the willow. The fungi around the hollow share the sulfur yellow of the caps on Moss’s shoulder.",
+    "grid":"bog","size":"29 × 29 tiles","toggle":"Lift canopy","undo":"Restore canopy","pose":[0.18,0.383],"place":[0.12,0.021,7.45],"focus":[0.15,0.257,0,2.74,5.55,8.15,9.75],"ink":"356852","wash":"b0d3b4","gold":"d5a34b","mist":"ebf3dd","sky":"95bbac","mote":"fff190","motion":"spores"
+  },
+  {
+    "id":"Scorch","zone":"The Scorch","label":"Scorch","title":"Three Mouths","kind":"Volcano","faction":"Fire","hero":"Eldra",
+    "text":"The foundry keepers hung a brass bell at each spillway. One note meant a shift change. Three meant the mountain had taken the forge.",
+    "play":"Three two-tile outlets feed separate lava streams. The middle run reaches farthest. Their bends and pools outside the crater change with the map.",
+    "detail":"Peach light catches on the broken basalt. Three scorched bell posts mark the last solid ground before the channels fork away.",
+    "grid":"volcano","size":"22 × 22 tiles + streams","toggle":"Hide streams","undo":"Show streams","pose":[0.265,0.506],"place":[4.98,-0.028,13.72],"focus":[0.216,0.321,2.74,1.844,11.72,7.06,9.18],"ink":"9c402f","wash":"e9ac8a","gold":"dda150","mist":"fcead9","sky":"be8e8b","mote":"ffb85e","motion":"embers"
+  },
+  {
+    "id":"Gallows","zone":"The Gallows","label":"Gallows","title":"The Last Appeal","kind":"Church & graveyard","faction":"Sentenced","hero":"Varr",
+    "text":"A prisoner could ask for a final hearing while the bell was ringing. After the magistrates cut its rope, the condemned began leaving four marks on each stone.",
+    "play":"A five-tile main gate faces a three-tile church door. Low fences divide two burial plots. Inside, pillars frame the elite camp.",
+    "detail":"Varr’s broken clasp crowns the belfry. Four marks link the headstones to a torn service banner under the stained glass.",
+    "grid":"church","size":"29 × 29 tiles","toggle":"Lift roof","undo":"Restore roof","pose":[0.227,0.399],"place":[-0.123,0.06,5.48],"focus":[0.094,0.226,-0.31,2.364,3.46,7.051,9.56],"ink":"654b7b","wash":"c0accc","gold":"b89256","mist":"f3eaf2","sky":"928ba8","mote":"d8b4fd","motion":"wisps"
+  },
+  {
+    "id":"Rime","zone":"The Rime","label":"Rime","title":"The White Vault","kind":"Glacier cave","faction":"Frost","hero":"Torven",
+    "text":"Before crossing the Mere, the wardens rubbed the six-spoke seal for luck. Long after the road vanished under ice, the lowest spoke stayed polished.",
+    "play":"The only mouth is three tiles wide. A strip of dry ground separates it from the lake. Ice and stone islands divide the routes inside the chamber.",
+    "detail":"Two blue pennants frame the dark entry. The seal above the icicles repeats Torven’s belt clasp. The lake edge is a detachable study.",
+    "grid":"cave","size":"29 × 29 tiles + shore","toggle":"Reveal cave","undo":"Restore glacier","pose":[0.29,0.353],"place":[-0.135,-0.034,16.36],"focus":[0.131,0.218,0,2.371,15.38,7.087,10.508],"ink":"276083","wash":"acccdf","gold":"c19458","mist":"ecf7fa","sky":"86a9c0","mote":"fbffff","motion":"snow"
+  },
+  {
+    "id":"Sanctum","zone":"The Sanctum","label":"Sanctum","title":"The Borrowed Sun","kind":"Open hall & shrine","faction":"Holy","hero":"Solvi",
+    "text":"Pilgrims say the sunwheel keeps a little of every prayer. Only the oldest mosaic shows the light travelling up from the worshippers’ hands.",
+    "play":"Thirty-two piers leave a seven-tile nave open to the sky. Two campsites sit on its axis. The rear shrine encloses a three-by-three healing floor.",
+    "detail":"Ivory, turquoise and a sunwheel with four long rays echo Solvi’s ceremonial dress. The flowering trees grow from broken outer piers, clear of the nave.",
+    "grid":"hall","size":"37 × 37 tiles","toggle":"Lift shrine roof","undo":"Restore roof","pose":[0.28,0.441],"place":[0.04,0.075,-7.944],"focus":[0.018,0.251,0,2.57,-9.112,8.01,10.672],"ink":"876025","wash":"e3c693","gold":"c99642","mist":"f9f3d8","sky":"b4c6af","mote":"ff99aa","motion":"petals"
+  },
+  {
+    "id":"Coliseum","zone":"The Coliseum","label":"Coliseum","title":"The Last Hour","kind":"Central arena","faction":"Shared","hero":"Torven",
+    "text":"The heralds turn the great glass when a fight begins. At the last grain, all four pairs of doors meet. A name must leave the roll before they open again.",
+    "play":"When patience runs out, the survivors arrive here. Four gates seal until the next death. This is the first of eight pillar layouts.",
+    "detail":"An hourglass faces both ways above each four-tile gate. Eight brass fire bowls mark the entrances, even when the doors are shut.",
+    "grid":"coliseum","size":"18 × 18 tiles + road","toggle":"Seal gates","undo":"Open gates","pose":[0.387,0.592],"place":[0.208,0.069,10.151],"focus":[0.305,0.265,0,2.39,8.72,7.04,9.7],"ink":"943833","wash":"e4b5a4","gold":"c39151","mist":"f8eddd","sky":"c49982","mote":"ffc673","motion":"dust"
+  },
+  {
+    "id":"Coffer","zone":"All regions","label":"Chest","title":"The Third Share","kind":"Camp reward chest","faction":"Shared","hero":"Eldra",
+    "text":"Five guilds put their colors on the coffer. Each wanted a lock of its own. The locksmith gave them one clasp and three places at the table.",
+    "play":"The shared camp reward has three option slots. The cards shown here illustrate the opening motion. The game supplies the actual choices.",
+    "detail":"Five enamel studs carry the faction colors. A three-leaf clasp lifts with the lid, revealing three separate lined compartments.",
+    "grid":null,"size":"1.6-tile chest","toggle":"Open chest","undo":"Close chest","pose":[0.42,0.41],"place":[-1.399,0.006,-0.094],"focus":[0.113,0.269,-0.273,0.811,0,2.645,4.32],"ink":"8b5031","wash":"bcd6bd","gold":"c99442","mist":"faf8dc","sky":"9ab8a5","mote":"ffe599","motion":"motes"
+  }
+]

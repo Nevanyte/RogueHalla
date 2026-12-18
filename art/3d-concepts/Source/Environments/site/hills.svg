@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="f" x1="0" x2=".08" y1="0" y2="1"><stop/><stop offset=".8" stop-opacity="0"/></linearGradient>
+ <g id="tree"><path d="M0 1V-50M-7-5-2-47 2-41 4-6Z"/><path d="m0-62-6 24 4-3-8 15 5-2-8 13 8-3-10 13 14-4 14 2-9-10 7 1-7-12 6 1-7-14 3 2Z"/></g>
+ <g id="wood">
+ <use href="#tree" transform="translate(0 -7) scale(.35)"/><use href="#tree" transform="translate(8 -4) scale(.6)"/><use href="#tree" transform="translate(16 2) scale(.47)"/><use href="#tree" transform="translate(27 6) scale(.81)"/><use href="#tree" transform="translate(36 5) scale(.52)"/><use href="#tree" transform="translate(45 5) scale(.27)"/><use href="#tree" transform="translate(51 7) scale(.59)"/></g>
+ <filter id="ink" x="-5%" y="-4%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".019 .043" numOctaves="3" seed="24" result="r"/><feDisplacementMap in="SourceGraphic" in2="r" scale="12" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs>
+<g filter="url(#ink)">
+ <g fill="url(#f)" opacity=".66">
+  <path d="M0 258 22 279 51 295 72 337 81 334 127 405 150 413 163 401 189 415 203 444 236 463 255 443 275 447 309 492 352 456 369 452 389 427 411 429 424 393 445 378 449 366 476 381 516 432 541 423 603 455 638 449 704 495 770 462 800 492 880 422 916 458 1015 391 1064 418 1150 354 1214 371 1247 305 1274 286 1291 237 1302 244 1321 264 1337 246 1360 207 1384 178 1400 212 1405 205 1440 230V577H0Z"/>
+  <path d="M0 166 26 236 68 280 108 387 67 345 25 366 0 323ZM1440 105 1405 120 1375 182 1353 232 1340 263 1390 247 1440 280Z"/>
+ </g>
+ <g fill="url(#f)">
+  <path d="M0 367 45 377 91 444 122 467 153 502 225 516 294 572 383 573 429 551 465 503 502 479 521 448 567 428 582 461 608 476 669 521 724 571H0Z"/>
+  <path d="M1440 283 1397 313 1371 358 1356 351 1332 396 1301 411 1283 439 1247 452 1218 449 1185 485 1131 499 1063 563 916 621H1440Z"/>
+ </g>
+ <g fill="url(#f)">
+  <path d="M0 451 65 498 95 512 133 555 173 570 258 598 296 627 345 636 454 739 0 695ZM1440 401 1366 451 1339 472 1300 480 1248 525 1160 556 1094 585 1018 682H1440Z"/>
+ </g>
+</g>
+<g opacity=".72">
+ <use href="#wood" transform="translate(-5 466) rotate(19) scale(1.72)"/><use href="#wood" transform="translate(82 521) rotate(22) scale(1.3)"/><use href="#wood" transform="translate(161 569) rotate(10) scale(1.3)"/><use href="#wood" transform="translate(226 593) rotate(13) scale(.77)"/>
+ <use href="#wood" transform="translate(1446 408) scale(-1.96 1.96) rotate(21)"/><use href="#wood" transform="translate(1341 470) scale(-1.37 1.37) rotate(6)"/><use href="#wood" transform="translate(1298 489) scale(-1.13 1.13) rotate(28)"/><use href="#wood" transform="translate(1245 525) scale(-1.07 1.07) rotate(11)"/>
+</g>
+</svg>

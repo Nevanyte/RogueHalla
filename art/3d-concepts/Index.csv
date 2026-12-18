@@ -1,0 +1,13 @@
+Name,Identity,Group,Blender,GLB,FBX,Blender scene triangles,Blender SHA256
+Eldra,Fire,Character,Blender/Eldra.blend,GLB/Eldra.glb,,44734,c8c13b37fe04d245119729fd920441d1cd971e14c566d552ba49b9af3fbb7d2c
+Varr,Haunted / Sentenced,Character,Blender/Varr.blend,GLB/Varr.glb,,27446,6ff2fe2ac58d328bf4f26e0f8494ec22890901f72cb427caf3319b4f99a2cfca
+Moss,Plague,Character,Blender/Moss.blend,GLB/Moss.glb,,29878,7fa0a75143ee99e2f9057aa4cf8ffd8bfcf8610976a14acbc45f8734320d8c69
+Torven,Frost,Character,Blender/Torven.blend,GLB/Torven.glb,,47838,db31b0395071e7c34abc4a91281db7b044fe57e2b008069e011a4454a776082a
+Solvi,Holy,Character,Blender/Solvi.blend,GLB/Solvi.glb,,47948,8fb824a777413b5514f5588a1be0665e89331abc24da66cc8ce27d0942750ad6
+Warren,Lantern Willow,Environment,Blender/Warren.blend,GLB/Warren.glb,Unity/Models/Warren.fbx,33560,58bac65309b6d3800772d9b9852442cbbbc7391e57be0efee4f4563787407307
+Scorch,Three Mouths,Environment,Blender/Scorch.blend,GLB/Scorch.glb,Unity/Models/Scorch.fbx,24549,115b2bc14ddb52d72e26168d6cf8a3c8618c4b4cdf849e3a282a6c97847870b6
+Gallows,The Last Appeal,Environment,Blender/Gallows.blend,GLB/Gallows.glb,Unity/Models/Gallows.fbx,38088,614c126b6b89c7292568eb97686495f4ebc87fb06d1b6c70490b0c494a5aa734
+Rime,The White Vault,Environment,Blender/Rime.blend,GLB/Rime.glb,Unity/Models/Rime.fbx,29274,e536b8165092227920f3074b749adfbefc372b0e4647c5998af5ceadc65b0a62
+Sanctum,The Borrowed Sun,Environment,Blender/Sanctum.blend,GLB/Sanctum.glb,Unity/Models/Sanctum.fbx,37030,3ccffd7978b2ba94deea35ae077ac2522a301ddc0b401b84f2ecfa403cb68d03
+Coliseum,The Last Hour,Environment,Blender/Coliseum.blend,GLB/Coliseum.glb,Unity/Models/Coliseum.fbx,28994,a1a7f7edbfc817beb821891605db1fe47f3594bf2e11d9be2b7ea6cee3fbb829
+Coffer,The Third Share,Environment,Blender/Coffer.blend,GLB/Coffer.glb,Unity/Models/Coffer.fbx,8828,db041bbfc1323d26620b0ad06a1d1f9f06c8581696e15d3a0a440b504a04b8d8

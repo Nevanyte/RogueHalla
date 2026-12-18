@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="none">
+<defs>
+<linearGradient id="far" x2="0" y2="1"><stop stop-color="#8c96a3" stop-opacity=".5"/><stop offset="1" stop-color="#cec7c2" stop-opacity=".05"/></linearGradient>
+<linearGradient id="near" x2=".03" y2="1"><stop stop-color="#576173" stop-opacity=".76"/><stop offset=".73" stop-color="#83859a" stop-opacity=".28"/><stop offset="1" stop-color="#ddd6c4" stop-opacity="0"/></linearGradient>
+<linearGradient id="haze" x2="0" y2="1"><stop stop-color="#fff0d5" stop-opacity="0"/><stop offset=".45" stop-color="#fff5df" stop-opacity=".91"/><stop offset="1" stop-color="#ffdfb8" stop-opacity="0"/></linearGradient>
+<linearGradient id="fog" x2="0" y2="1"><stop stop-color="#fff6e6" stop-opacity="0"/><stop offset="1" stop-color="#fff6e6"/></linearGradient>
+<filter id="paper" x="-5%" y="-10%" width="110%" height="120%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".031 .056" numOctaves="4" result="warp"/><feDisplacementMap in="SourceGraphic" in2="warp" scale="23" xChannelSelector="G" yChannelSelector="B"/></filter>
+<path id="crag" d="M-30 715L27 663 41 652 62 601 78 546 94 537 109 486 116 533 126 543 145 618 155 609 167 571 190 634 212 645 235 624 243 598 263 559 282 602 291 650 323 671 335 654 359 665 384 686 439 705 486 719 498 695 523 670 544 701 687 767 831 826H-30Z"/>
+<path id="edge" d="M-20 597L18 635 64 659 97 720 114 696 131 735 165 721 179 730 209 675 221 656 228 673 234 721 249 693 258 719 277 726 310 763 335 759 377 793 424 797 459 807 542 811 688 881-20 902Z"/>
+</defs>
+<g filter="url(#paper)">
+ <g fill="url(#far)" opacity=".72">
+ <use href="#crag" transform="translate(-75 45) scale(1.1 .91)"/>
+ <use href="#crag" transform="translate(1672 -225) scale(-1.2 1.27)"/>
+ <use href="#crag" transform="translate(1691 115) scale(-1.75 .84)" opacity=".42"/>
+ </g>
+ <path fill="url(#haze)" d="M-30 574Q320 683 760 633T1633 559V758H-30Z"/>
+ <g fill="url(#near)" opacity=".76">
+ <use href="#crag" transform="translate(-185 7) scale(1.03 1.06)"/>
+ <use href="#edge" transform="translate(1650 -166) scale(-1.14 1.18)"/>
+ <use href="#edge" transform="translate(12 -7)"/>
+ <use href="#crag" transform="translate(1887 254) scale(-1.64 .77)" opacity=".56"/>
+ </g>
+ <g fill="#f5d2b8" opacity=".56"><path d="M-20 747L314 775 180 773 330 800 753 821 812 897 -20 893Z"/><path d="M1637 757L1264 781 1526 774 1162 810 1011 816 639 880 1660 899Z"/></g>
+ <g fill="#4a485b" opacity=".27">
+ <path d="M-20 690 50 755 83 758 128 789 168 793 302 826 424 829 522 850 433 862 93 851-20 863Z"/>
+ <path d="M1630 684 1567 700 1529 761 1468 772 1449 797 1353 799 1246 832 1111 841 964 869 1630 857Z"/>
+ </g>
+</g>
+<path fill="url(#fog)" d="M0 723H1600V1005H0Z"/>
+<g fill="#fffefa" opacity=".52"><path d="M0 614Q69 629 214 645L65 638 393 664 0 650Z"/><path d="M1600 604L1271 649 1504 628 1397 646 1600 631Z"/><path d="M961 734L1537 692 1233 710 1527 683 1600 687Z"/></g>
+<g fill="#d86332" opacity=".61">
+ <path d="M246 582q-12 8-14 20 16-3 14-20m83 133-7 7 6 2zm-34-176-6 8 6-2zm53 67 11-19-1 13zm831-108 17-14-8 14zm221 98-10 4 2-6zm-105 49q23-6 22-19-20 6-22 19zm-160 50 9-8-8-1zm274-165 12-5-6 10zm-990 196-17-1 5 6z"/>
+</g>
+</svg>
