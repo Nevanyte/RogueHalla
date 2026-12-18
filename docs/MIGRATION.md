@@ -4,6 +4,69 @@ The single status record of the Rust + Unity + AWS migration. **Only the coordin
 [REQUIREMENTS.md](REQUIREMENTS.md). Invariants and their validation status: [CONTRACTS.md](CONTRACTS.md). Remaining work:
 [backlog/README.md](backlog/README.md). Decisions: [adr/](adr/README.md).
 
+## WALL-02 merged on `coord/WALL-01` (2026-12-17): shape and collision math of the 2D detail study; not yet on the integration branch
+
+**Owner direction:** "Start WALL-02" and "Keep going through WALL-02c without stopping" (2026-12-17, chat), the
+decision the study asks for after WALL-01. **New test-only Rust inside D5 and D10, authorized by that request; this entry
+is its record.** It covers study section 2 (pure math): rays, boxes, discs and one slide step. **Nothing is pushed;
+`main` and `origin/feature/unity-rework` are untouched; nothing deployed; the local `feature/unity-rework` is still
+stale (see the WALL-01 entry).**
+
+- **Where it is.** `coord/WALL-01` @ the records commit after `c46841d5e`, still cut from
+  `origin/feature/unity-rework` @ `28aca146c`. Merges, in order:
+  - WALL-02a `89d92100b` (`agent/sonnet/WALL-02a` @ `1f3f538ca`): half-plane solids (`Face`, `Solid`, `solid_at`;
+    `Template::contains` removed, as the WALL-01 review asked) and `first_ray_hit`.
+  - WALL-02a-fix `0e3b5a13e` (`agent/sonnet/WALL-02a-fix` @ `ddef7ab5c`): a ray starting far outside the map is an
+    immediate contact and never overflows.
+  - WALL-02b `e2aa97a21` (`agent/sonnet/WALL-02b` @ `dac5ee8f7`): `box_clear` and `first_contact` (expanded hull,
+    interiors only).
+  - WALL-02c `549c65dca` (`agent/sonnet/WALL-02c` @ `7b5d57a13`): `disc_clear` and `first_disc_contact` (rounded
+    expansion, vertex features `8 + k`, radius <= 0 refused).
+  - WALL-02d `3e7f11264` (`agent/sonnet/WALL-02d` @ `b364b2d4b`) and WALL-02d-fix `c46841d5e` (coordinator,
+    `agent/opus/WALL-02d-fix` @ `67225e27c`): `slide_box`, a projection slide of at most four contacts whose end is
+    always clear.
+- **What it is.** All under `#[cfg(test)]` in `crates/rh-sim/src/collision/detail.rs` with four test modules
+  (`detail_{ray,box,disc,slide}_tests.rs`). **Nothing production can reach changes:** no state, hash, tick, RNG, wire,
+  checkpoint, replay, observation or content hash; no identity moves; no DEVIATIONS row (none is due until a production
+  or admitted map carries detail).
+- **Full gate** with pgtest on `c46841d5e`, `--base 28aca146c`: **GATE PASS (full)**, nothing skipped. Log
+  `.agent-runs/gate/20261217T191055-coord-WALL-01-full.log` in the `wall-01` worktree. 469 Rust result lines, 5,354
+  passed, 0 failed, 82 ignored (56 `collision::detail` tests); C# 2745/2745; **Unity EditMode 2876/2876** (the licence
+  worked this time); both Postgres suites, the parity report, the headless smoke and the release-only checks ran.
+  - The first full run (`20261217T191043-…`) defaulted to the stale local `feature/unity-rework` as base, saw 804
+    changed files and stopped on protected paths before any test. Gates on this machine need `--base 28aca146c` (or
+    `origin/feature/unity-rework`) until the local branch is moved.
+  - Build env as WALL-01: `CARGO_INCREMENTAL=0`, debug info off, `STRIP=none` for dev and test profiles.
+- **Oracles.** Each packet's oracle was red on assertions on its stub (`--oracle-check --base coord/WALL-01`, logs
+  under `.agent-runs/gate/` in the oracle worktrees): WALL-02a 10 of 11 red; WALL-02a-fix red by the overflow panic;
+  WALL-02b 8 of 10; WALL-02c 7 of 9; WALL-02d 4 of 6 on the real WALL-02b. Oracle authors on Opus (02a–d); the
+  oracle-author split section 2's third item into 02c (discs) and 02d (slide). Every reference test compares against an
+  exact rational or exact-predicate reference (02c: 117,259 moves; 02d: 54,623 moves).
+- **Reviews.** WALL-02a: reviewer LAND WITH NOTES (1, closed by WALL-02a-fix: reviewer LAND). WALL-02b: LAND.
+  WALL-02c: LAND. WALL-02d: LAND WITH NOTES (2: the step-back could go negative past try 54; a free later leg whose
+  rounded end was not clear stopped at its start), both closed by WALL-02d-fix, a coordinator fix of a few lines (one
+  `clear_toward` helper; no oracle, as neither case could be constructed; proved by the 56 detail tests and the full
+  gate). **reviewer-opus on the integration: LAND WITH NOTES (1)**: `slide_box` on a bevel overflows to `Err(NonFinite)`
+  when the remaining move exceeds about 1.27e308. Real moves are speed × tick; **carried to WALL-03**, which caps
+  displacement before the call (and may halve-then-double the projection), not a fix packet now.
+- **Owner decisions this work raises** (defaults in force until he decides; none blocks more test-only work):
+  1. **Projection slide vs live X-then-Y.** WALL-02d pins a projection slide (only it slides along a 45° bevel); live
+     walk (`walk.ts:144-155`, `systems/terrain/walk.rs:176-200`) resolves X then Y, and study section 09 asks to keep
+     that order. Default: nothing wired; WALL-03C chooses.
+  2. **Seam stop.** One face per contact plus the lowest-cell tie key: a box corner arriving exactly at the corner
+     where two side-by-side wall cells meet takes the lower cell's inner face and stops (14 of 54,623 sweep moves). The
+     Opus review traced that the stall **repeats every tick** while the key is held. Default: pinned as the rule gives
+     it; fixing it changes WALL-02b's contact choice and belongs with the wiring.
+  3. **Legacy doubts kept:** grid-line ownership on the high side (legacy raycast DDA); legacy `segmentClear` blocks
+     exact grazes that the exact sweeps let pass (pinned one way only); zero box extent or disc radius refused where
+     legacy `geometry.ts:102` treats a zero radius as a point.
+- **For WALL-03 (from the reviews; none is a note):** a body starting inside a solid gets `Penetrating` and does not
+  move, where legacy `sweep_box` lets it walk out: WALL-03 needs the study's recovery rule (section 06 item 4), e.g. a
+  Frost wall raised on a body. Cap displacement before calling (also covers disc vertex tests above ~1e154). The
+  literals 1e-9 (disc junction) and 1e-16 (step-back) join the template numbers for registration at promotion.
+  `detail::box_clear` shares a name with `geometry::box_clear`. The numerical vectors for the C# port are the oracle
+  tables in the four test modules; exporting them as a fixture is a later packet (`protocol/fixtures` is protected).
+
 ## WALL-01 merged on `coord/WALL-01` (2026-12-17): first packet of the 2D collision detail study; not yet on the integration branch
 
 **Owner direction for this work:** "Please use a mix of opus and sonnet sub agents to follow this plan" and "Please

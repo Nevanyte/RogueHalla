@@ -286,6 +286,11 @@ The live server moves to a 40 Hz (25 ms) step; parity, captures and fixtures sta
 | P-MAP-4 | Client art data: decor/props from the public seed (cosmetic, unhashed), zone art inputs for Unity | P-MAP-2, P-UI-8 | Coarse | shared/propKinds.ts, client/src/render/zoneArt/* |
 | WALL-01 | A test-only table of per-cell detail shapes (thin rails, bevelled wall corners, a test-only post) and one point query over it; no production behaviour change (owner direction 2026-12-16, inside D5/D10) | none | Done (`768a52353` on `coord/WALL-01`; [spec](packets/WALL-01.md)) | shared/map.ts (whole tiles only) |
 | WALL-01-fix | A terrain layer shorter than the grid reads zero; detail admission never panics on it | WALL-01 | Done (`a99d733b1` on `coord/WALL-01`; [spec](packets/WALL-01-fix.md)) | shared/map.ts |
+| WALL-02a | Half-plane solids for every template and the first ray hit against them (legacy DDA visit set); test-only (owner direction 2026-12-17) | WALL-01 | Done (`89d92100b` on `coord/WALL-01`; [spec](packets/WALL-02a.md)) | shared/geometry.ts raycast |
+| WALL-02a-fix | A ray starting far outside the map is an immediate contact and never overflows | WALL-02a | Done (`0e3b5a13e` on `coord/WALL-01`; [spec](packets/WALL-02a-fix.md)) | shared/geometry.ts |
+| WALL-02b | Box clearance and first contact against the half-plane solids (expanded hull, interiors only) | WALL-02a | Done (`e2aa97a21` on `coord/WALL-01`; [spec](packets/WALL-02b.md)) | shared/geometry.ts boxClear |
+| WALL-02c | Disc clearance and first contact (rounded expansion, vertex features) | WALL-02b | Done (`549c65dca` on `coord/WALL-01`; [spec](packets/WALL-02c.md)) | shared/geometry.ts circleClear, segmentClear |
+| WALL-02d | One projection slide step of a box, at most four contacts, end always clear; fix `c46841d5e` closes its two review notes | WALL-02b | Done (`3e7f11264`, fix `c46841d5e` on `coord/WALL-01`; [spec](packets/WALL-02d.md)) | shared/walk.ts (X then Y; see owner decision 1 in MIGRATION) |
 
 ### 5. Networking and client prediction
 
