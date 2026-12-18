@@ -8,6 +8,12 @@ use crate::{
     Vec2,
 };
 
+// WALL-02e: fine rows (several convex parts of any edge direction per cell) and their admission.
+mod fine;
+#[allow(unused_imports)]
+// STUB (WALL-02e): the oracle uses both; the implementer may drop this allow.
+pub(crate) use fine::{FineError, FineRow};
+
 /// Dictionary version 1 (WALL-01 section 6). Local coordinates are closed [0,32] x [0,32], x east, y south.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -260,6 +266,9 @@ pub(crate) struct RayContact {
 pub(crate) struct Feature {
     pub(crate) index: u8,
     pub(crate) normal: Vec2,
+    /// The part of the owner cell's solid (its position in a fine row); 0 for templates, whole squares and outside
+    /// cells.
+    pub(crate) part: u8,
 }
 
 /// A query coordinate was NaN or infinite.
@@ -424,6 +433,7 @@ fn clip(
         feature.map(|i| Feature {
             index: i as u8,
             normal: solid.faces()[i].normal(),
+            part: 0,
         })
     } else {
         None
@@ -603,6 +613,7 @@ fn contact_along(
         feature: Feature {
             index: face as u8,
             normal,
+            part: 0,
         },
     })
 }
@@ -823,6 +834,7 @@ pub(crate) fn first_disc_contact(
             feature: Feature {
                 index: index as u8,
                 normal,
+                part: 0,
             },
         },
     })
