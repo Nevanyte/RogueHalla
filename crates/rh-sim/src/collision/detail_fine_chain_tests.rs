@@ -110,7 +110,7 @@ fn run_site(
             let speed = 2.3 + 9.0 * unit(pick);
             let (ux, uy) = if tick == 0 || (mode == 2 && pick.below(4) == 0) {
                 let a = (pick.below(400) as f64 + unit(pick)) * std::f64::consts::TAU / 400.0;
-                (a.cos(), a.sin())
+                (crate::math::cos(a), crate::math::sin(a))
             } else if mode == 0 && last.is_some() {
                 let (lx, ly) = last.unwrap();
                 let l = (lx * lx + ly * ly).sqrt();
