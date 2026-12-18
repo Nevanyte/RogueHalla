@@ -178,7 +178,90 @@ swept bounding box meets, plus the outside ring) therefore still hold. Test 7 wo
 
 ## 8. Acceptance checks
 
-To be completed with the oracle commit.
+`cargo test --locked -p rh-sim --lib collision::detail_fine`: 14 tests (11 in `detail_fine_tests.rs`, 3 in
+`detail_fine_ref_tests.rs`), plus the 56 frozen WALL-01/02 tests unchanged. Every map is 7 x 7, owner cell 24 = (3,3) at
+world (96,96), unless the test says otherwise; the box is the foot (10, 6) unless named.
+
+1. `admission_refuses_untrusted_rows_by_name_and_never_panics`: the seven templates as fine rows, the coefficient
+   bounds (±64, ±4096), a 1-unit sliver, a 1 x 1 post, a 1:31 cut, four parts of four cuts and fine rows on WALL and LOW
+   bases are admitted, and `shape_at` is `None` on a fine cell. Refused by name: more than `w*h` rows, out of range,
+   perimeter, class 0/3/4/255, 0 and 5 parts, 5 cuts, nine bad cuts (65, -65, (0,0), c ±4097, `i32::MIN`/`MAX`), five
+   empty parts (outside the square west and east, a segment, a point, a zero-width diagonal band), duplicate,
+   descending; and the check order of section 6.
+2. `templates_as_fine_rows_answer_bit_for_bit`: each template as a one-part fine row, and the bevels with doubled
+   coefficients, give results `==` to the template set (t, cell, face, normal bits, part 0) for `point_blocked`,
+   `first_ray_hit` and `first_contact` (two box sizes) over 11 x 169 x 25 moves on grid, cut and vertex lines.
+3. `one_unit_slivers_stop_long_moves`: a 1-unit sliver `[0,32] x [16,17]` stops a ray south (t 72/150, face 5) and
+   north (77/150, face 7), the foot south (66/150) and north (61/160), a 1 x 1 box (71.5/150); a 1-unit upright wall
+   stops the foot in a 200-unit move east (60/200, face 4); a sliver one unit tall on a 1:31 slope
+   (`(1,-31,-496)`, `(-1,31,527)`) stops a ray at local x 31 (73/150) and the foot (342/775, its south-west corner on the
+   slope), both with normal `(1,-31)/√962`.
+4. `gaps_at_exact_body_width`: posts 20 apart let the foot (20 wide) pass, in one cell and across the boundary of cells
+   23 and 24, and the box between them is clear; 19 apart they stop it at 66/140 (part 1 in one cell; cell 24 or 23,
+   whichever post moved). Full-height posts 1 unit apart: a ray down the gap passes, a 1 x 1 box in it is free, a ray on
+   a post's face stops (56/150, face 1); touching posts: the seam ray reports part 0, a ray inside the second post part
+   1, a small box over the seam both parts at 55.5/150, part 0.
+5. `shallow_and_steep_slopes`: `(1,-31,-496)` and `(2,-62,-992)`: ray t 1118/2325 and foot t 342/775 with the unit
+   normal; `(-31,1,-496)` moving east: ray 1118/2325, foot 811/2170; the foot touching the slope is clear, an eighth
+   further is not.
+6. `an_l_inside_one_cell_is_concave` (part 0 `[0,32] x [24,32]`, part 1 `[0,8] x [0,32]`): points in and out of the
+   concavity; a ray into the inner corner meets both parts at t 0.5 and reports part 0's face 5; a ray onto the left
+   bar (0.6, part 1 face 6); an 8 x 8 box into the corner (0.5, part 0 face 5); boxes in the concavity are clear where
+   the L's convex hull would block; resting on the bottom bar and moving west enters the left bar (16/24), finishing
+   touching is free.
+7. `parts_across_cells_meet_as_one_surface` (a sliver from world x 80 to 112 split at the cell boundary 96): no gap
+   (the seam point is blocked; a ray down the seam, a grid line, enters cell 24 at 72/150; the foot over the seam
+   enters both cells at 66/150 and reports the lower cell 23); no snag (the foot resting on top or under the bottom
+   moves across the seam freely); the ends are met in their own cells (20/130 cell 23, 58/130 cell 24).
+8. `a_part_stays_inside_its_cell`: parts `x >= 30`, `y <= 2` and `x + y <= 8` leave the foot clear in the east, north
+   and north-west neighbours (each overlaps the unclipped half-plane), moving away is free, moving onto the part from
+   the neighbour enters at 0.6 (face 2) and 0.3 (face 0).
+9. `a_slanted_parts_box_hull_has_support_sides`: a part whose south-most point is the vertex (16, 20) stops the foot
+   moving north at 17/28 through support side 19 (without it: 24/56, ten units early), the box ten units below the
+   half-planes' corner is clear; a part whose east-most point is (20, 16) stops the foot moving west at 0.48 through
+   side 18; a flat bottom reports its real face 7, not side 19.
+10. `a_contact_names_its_part`: a plus of a square and a rail: the ray at the centre reports the first-listed part, at
+    the arm the rail, in either order; the foot entering the rail's end reports part 1 face 0; a ray starting inside
+    part 0 and on part 1's face reports no face, and with the order swapped part 0's face 5 at t 0; a box inside a part
+    is `Penetrating { cell: Some(24) }`.
+11. `a_fine_row_blocks_with_its_own_class`: a LOW sliver on a WALL base blocks move and melee, not sight (the ray for
+    sight passes); a WALL sliver on a LOW base blocks all three; the rest of the WALL base is open.
+12. `the_reference_reproduces_the_frozen_template_answers` (green on the stub, a check of the reference): the
+    reference on the seven templates written as fine rows equals the frozen template code on 6 000 random moves (boxes
+    of six sizes, five masks, starts and box corners on vertices and cut lines), rays and points.
+13. `the_exact_reference_agrees_on_points_and_rays_over_random_fine_shapes`: 40 random 6 x 6 worlds (fine rows on about
+    half the inner cells, 1-4 parts each: posts, rails and slivers down to 1 unit, bands along any direction, rectangles
+    cut by a slanted cut, 1-4 random cuts; WALL/LOW rows over FLOOR, WALL and LOW bases), 16 000 points and 16 000
+    segments, compared with the exact reference (closed parts, `floor` ownership for points, every cell for general
+    segments): `point_blocked` exactly, `first_ray_hit` t (1e-12), cell, part, face, normal. Coverage floors (measured
+    with the throwaway, about halved): hits 5 000, hits on fine cells 900, on a later part 400, on a general-slope face
+    250, starts inside 1 000, blocked points 4 000.
+14. `the_exact_reference_agrees_on_boxes_over_random_fine_shapes`: the same generator, 20 000 box moves (six sizes,
+    five masks; half aimed so a box corner or side lands on a part's vertex or an eighth off it) and `box_clear` at each
+    start, against the exact reference (the open Minkowski hull of each part with its support sides, i128 rationals,
+    least `(t, cell, part, face)`). Floors: entering 2 500, penetrating 5 000, free 1 800 (touching 60), entering at 0
+    100, a later part 600, a general-slope face 340, a support side 90, ties between parts of one cell 230, between
+    cells 75, moves of 64 units or more 6 000.
+
+**On the stub** (`checked_fine` admits nothing, so a fine cell keeps its base tile; `Feature::part` is 0): 13 of the
+14 are red, each on an assertion (first lines: "centre, square first: no contact", "LOW sliver on a WALL base",
+"north onto the apex: Free (expected entering at t 0.607...)", "gap 19: Free", "ray south: no contact", the refusal
+`None` for 50 rows, "point (4.0, 28.0)", "point (96.0, 112.5)", "shallow: no contact", the template-as-fine-row box,
+3 907 and 9 071 sweep disagreements). Green on the stub, by design: `the_reference_reproduces_the_frozen_template_answers`
+(it checks the reference against the frozen template code). The 56 frozen tests are green on the stub.
+
+**Against a throwaway implementation** (not committed; about 250 lines in `detail.rs` and `fine.rs`): all 70
+`collision::detail` tests green, module run time about 6 s in debug (the two sweeps 5-6 s each, in parallel). Mutations
+of the throwaway, each red:
+
+| Mutation | Red tests |
+|---|---|
+| only part 0 of a row is used (the other parts ignored) | 5: tests 4, 6, 10, 13, 14 |
+| face normals not normalised (`L = 1`) | 4: tests 3, 5, 13, 14 |
+| no support sides in the box hull | 2: tests 9, 14 |
+| parts not clipped to their cell (the square's sides moved out by 1 000) | 6: tests 2, 4, 8, 10, 13, 14 |
+| ties prefer the last part instead of the first | 12 (8 of the 11 named, 13, 14, and the frozen WALL-02b and 02d reference sweeps) |
+
 
 ## Oracle files (read-only for implementers)
 
@@ -194,11 +277,42 @@ To be completed with the oracle commit.
 
 ## 10. Risk and suggested model tier
 
-To be completed with the oracle commit.
+`implementer-sonnet`: one crate, test-only, no state, tick, RNG, hash, wire or identity; the throwaway was about 250
+lines (admission with exact vertex enumeration, parts in `solid_at`, the part in three tie keys, the support sides).
+The risk is numerical and in the frozen oracle: templates must stay bit-identical (test 2 and the 56 frozen tests).
+Escalate to `implementer-opus` if the reference sweep shows disagreements the implementer cannot trace, or if a frozen
+test would need a change (stop and report instead).
+
+`detail.rs` is 942 lines; the readability rule caps a Rust file at 1 500. Keep the admission and the part geometry
+(vertices, area, support) in `detail/fine.rs`.
 
 ## 11. Known traps
 
-To be completed with the oracle commit.
+- **The box hull of a general part needs its support sides.** WALL-02b shifts each face by `hx|nx| + hy|ny|`; that is
+  the Minkowski hull only if the face list holds the part's tight axis sides. For every template it does; for a
+  slanted part whose extreme is a vertex it does not, and the box stops up to ten units early (test 9, the sweep's
+  support-side floor). Add sides 16-19 at the part's extreme vertex coordinates, and give them the highest indices so a
+  real face of the same extent wins the tie (templates unchanged).
+- **Compute vertices exactly.** Vertices are intersections of integer lines: `x = (c1*b2 - c2*b1) / det`,
+  `y = (a1*c2 - a2*c1) / det`, feasibility `a*xn + b*yn <= c*det` (with `det > 0`) in `i64`/`i128`. Take the extreme by
+  exact comparison and convert it with one division: it is then exact whenever representable, and a box touching a
+  dyadic vertex stays touching (free) in f64. Admission's positive-area test is exact the same way (three feasible
+  vertices not collinear); a float area test misjudges 1:31 slivers.
+- **Normals.** `Face::normal` assumes |n| 1 or √2. Keep the template values bit for bit (axis: `±1`; `|nx| == |ny|`:
+  `±FRAC_1_SQRT_2`, also for `(2,2)`), and divide by `crate::math::sqrt(nx² + ny²)` otherwise (tests 2, 5).
+- **`i8` faces.** Coefficients up to 64 fit, but `c` up to 4096 and any arithmetic on `nx * x` must not overflow:
+  widen `Face` to `i32` (or `i16`) and convert untrusted `i32` input with range checks before any multiplication
+  (`i32::MIN.abs()` panics in debug).
+- **The tie key gains the part:** `(t, cell, part, face)` in the ray (with "no face" first) and the box; penetration
+  stays the least cell. The ray's early exit (`t > best.t`) is unchanged.
+- **The normal of a box contact** is looked up today through `details.shape_at(c)` (templates only): carry the normal
+  (or the part) with the best candidate instead.
+- **Every part includes the square's four sides** (faces 0-3) even when its cuts are redundant with them; never build a
+  part from its cuts alone (test 8).
+- **Allocation.** The queries are test-only today but will be hot later: keep per-query work on the stack (`Solid` is
+  `Copy`; a fixed `[Solid; 4]` per cell is enough).
+- **No `const` or `static` item** in `detail.rs` or `fine.rs` (the content audit); limits are literals. Do not edit the
+  tests or `collision.rs`.
 
 ## Notes from previous attempts
 <!-- Coordinator appends on escalation: tier, branch, the gate's failure block. Nothing else. -->
