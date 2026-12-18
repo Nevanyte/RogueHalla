@@ -92,3 +92,6 @@ mod detail_fine_tests;
 mod detail_fine_disc_tests;
 #[cfg(test)]
 mod detail_fine_slide_tests;
+// WALL-02f-fix: chained slides along general slopes end clear.
+#[cfg(test)]
+mod detail_fine_chain_tests;
