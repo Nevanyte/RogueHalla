@@ -839,9 +839,41 @@ pub(crate) enum Slide {
     Penetrating { cell: Option<u32> },
 }
 
+/// The point `p + s*d` if the box is clear there, otherwise the nearest clear point found by
+/// stepping `s` back toward 0 (relative steps 1e-16, 2e-16, ... below 1, so never past `p`);
+/// `p` itself (assumed clear) if none is. Rounding of `p + s*d` can put an exact contact or a
+/// free leg's end a hair inside a solid; this keeps the slide's end clear without stopping it.
+#[allow(clippy::too_many_arguments)]
+fn clear_toward(
+    map: &TileMap,
+    details: &DetailSet,
+    p: Vec2,
+    d: Vec2,
+    s: f64,
+    hx: f64,
+    hy: f64,
+    mask: u8,
+) -> Result<Vec2, BodyError> {
+    let mut f = s;
+    let mut back = 1e-16;
+    while f > 0.0 {
+        let c = Vec2 {
+            x: p.x + f * d.x,
+            y: p.y + f * d.y,
+        };
+        if box_clear(map, details, c, hx, hy, mask)? {
+            return Ok(c);
+        }
+        if back >= 1.0 {
+            break;
+        }
+        f = s * (1.0 - back);
+        back *= 2.0;
+    }
+    Ok(p)
+}
+
 /// Moves the box of half-extents (`hx`, `hy`) from `a` toward `b`, sliding along the faces it meets (at most four).
-///
-/// STUB (WALL-02d): no slide; a blocked move stays at `a`.
 pub(crate) fn slide_box(
     map: &TileMap,
     details: &DetailSet,
@@ -874,15 +906,7 @@ pub(crate) fn slide_box(
                 let end = if contacts == 0 {
                     b
                 } else {
-                    Vec2 {
-                        x: p.x + d.x,
-                        y: p.y + d.y,
-                    }
-                };
-                let end = if contacts == 0 || box_clear(map, details, end, hx, hy, mask)? {
-                    end
-                } else {
-                    p
+                    clear_toward(map, details, p, d, 1.0, hx, hy, mask)?
                 };
                 return Ok(Slide::Moved {
                     end,
@@ -891,22 +915,7 @@ pub(crate) fn slide_box(
             }
             BodyContact::Entering { t, feature, .. } => {
                 contacts += 1;
-                // Move to the contact, stepping back toward the leg's start until the box is clear.
-                let mut s = t;
-                let mut back = 1e-16;
-                let mut q = p;
-                for _ in 0..60 {
-                    let c = Vec2 {
-                        x: p.x + s * d.x,
-                        y: p.y + s * d.y,
-                    };
-                    if box_clear(map, details, c, hx, hy, mask)? {
-                        q = c;
-                        break;
-                    }
-                    s = t * (1.0 - back);
-                    back *= 2.0;
-                }
+                let q = clear_toward(map, details, p, d, t, hx, hy, mask)?;
                 let rest = 1.0 - t;
                 let (rx, ry) = (rest * d.x, rest * d.y);
                 let n = feature.normal;
