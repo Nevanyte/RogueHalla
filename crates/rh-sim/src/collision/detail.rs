@@ -643,10 +643,19 @@ fn contact_along(
                     };
                     let num = c + (hx * nx.abs() + hy * ny.abs()) - (nx * lx + ny * ly);
                     let den = nx * dx + ny * dy;
+                    // A general face (neither an axis nor a 45 degree direction) is parallel to the move when the
+                    // dot product is only the rounding left by an earlier projection onto it.
+                    let general = nx != 0.0 && ny != 0.0 && nx.abs() != ny.abs();
+                    let parallel = den == 0.0
+                        || general
+                            && den.abs()
+                                <= 1e-12
+                                    * crate::math::sqrt(nx * nx + ny * ny)
+                                    * (dx.abs() + dy.abs());
                     if num.is_nan() || num <= 0.0 {
                         inside = false;
                     }
-                    if den == 0.0 {
+                    if parallel {
                         if num <= 0.0 {
                             excluded = true;
                         }
@@ -1031,6 +1040,14 @@ pub(crate) fn slide_box(
                     x: rx - dot * n.x,
                     y: ry - dot * n.y,
                 };
+                // A general face leaves rounding into or out of the face: project the remainder once more.
+                if n.x != 0.0 && n.y != 0.0 && n.x.abs() != n.y.abs() {
+                    let dot = d.x * n.x + d.y * n.y;
+                    d = Vec2 {
+                        x: d.x - dot * n.x,
+                        y: d.y - dot * n.y,
+                    };
+                }
                 p = q;
                 if contacts == 4 || d.x == 0.0 && d.y == 0.0 {
                     return Ok(Slide::Moved {
