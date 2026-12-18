@@ -291,6 +291,9 @@ The live server moves to a 40 Hz (25 ms) step; parity, captures and fixtures sta
 | WALL-02b | Box clearance and first contact against the half-plane solids (expanded hull, interiors only) | WALL-02a | Done (`e2aa97a21` on `coord/WALL-01`; [spec](packets/WALL-02b.md)) | shared/geometry.ts boxClear |
 | WALL-02c | Disc clearance and first contact (rounded expansion, vertex features) | WALL-02b | Done (`549c65dca` on `coord/WALL-01`; [spec](packets/WALL-02c.md)) | shared/geometry.ts circleClear, segmentClear |
 | WALL-02d | One projection slide step of a box, at most four contacts, end always clear; fix `c46841d5e` closes its two review notes | WALL-02b | Done (`3e7f11264`, fix `c46841d5e` on `coord/WALL-01`; [spec](packets/WALL-02d.md)) | shared/walk.ts (X then Y; see owner decision 1 in MIGRATION) |
+| WALL-02e | Fine detail shapes (any integer edge, 1-unit features, up to four convex parts per cell) behind a test-only admission door; points, rays and boxes over parts (owner direction 2026-12-18) | WALL-02d | Done (`2f5c752fa` on `coord/WALL-01`; [spec](packets/WALL-02e.md)) | none (legacy has no partial cell) |
+| WALL-02f | Discs and the projection slide over fine detail shapes | WALL-02e | Done (`6339a95bb` on `coord/WALL-01`; [spec](packets/WALL-02f.md)) | shared/geometry.ts circleClear |
+| WALL-02f-fix | A chained slide along a general face ends clear and keeps moving (reviewer-opus note on 02e/02f) | WALL-02f | Done (`1a78cff31` on `coord/WALL-01`; [spec](packets/WALL-02f-fix.md)) | shared/walk.ts |
 
 ### 5. Networking and client prediction
 

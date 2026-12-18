@@ -4,6 +4,76 @@ The single status record of the Rust + Unity + AWS migration. **Only the coordin
 [REQUIREMENTS.md](REQUIREMENTS.md). Invariants and their validation status: [CONTRACTS.md](CONTRACTS.md). Remaining work:
 [backlog/README.md](backlog/README.md). Decisions: [adr/](adr/README.md).
 
+## Finer detail merged on `coord/WALL-01` (2026-12-18): fine collision shapes, WALL-02e, 02f and 02f-fix; not yet on the integration branch
+
+**Owner direction:** "Please make sure the new rust engine works on much finer details" (2026-12-18, chat). **New
+test-only Rust inside D5 and D10, authorized by that request; this entry is its record.** Coordinator reading, told to
+the owner before work began: shapes far finer than the seven templates. That means any integer edge direction, features
+down to 1 world unit (1/32 of a tile), and up to four convex parts per cell, so concave shapes work. Points, rays, boxes,
+discs and slides must stay exact on them, and the seven templates must stay bit for bit. **Nothing is pushed; `main` and
+`origin/feature/unity-rework` are untouched; nothing deployed.**
+
+- **Where it is.** `coord/WALL-01` @ the records commit after `1a78cff31`, still cut from `origin/feature/unity-rework`
+  @ `28aca146c`. Merges, in order:
+  - WALL-02e `2f5c752fa` (`agent/sonnet/WALL-02e` @ `4e4f80533`): fine rows (`FineRow`, one to four parts per cell,
+    each the cell square cut by up to four integer half-planes with |nx|, |ny| <= 64 and |c| <= 4096) behind a third,
+    test-only admission door `DetailSet::checked_fine` that refuses untrusted rows by name (`FineError`, ten cases,
+    exact integer vertex arithmetic, no overflow for any `i32`); general unit normals (templates bit for bit);
+    `point_blocked`, `first_ray_hit`, `box_clear` and `first_contact` over parts; `Feature::part`; tie key
+    `(t, cell, part, face)`; box support sides 16-19 at a slanted part's extreme vertices.
+  - WALL-02f `6339a95bb` (`agent/sonnet/WALL-02f` @ `c8caa4c9f`): `disc_clear`, `first_disc_contact` and `slide_box`
+    over parts (offset edge r·|N|, vertex edge found by nearest start instead of exact float equality, a relative
+    parallel test for faces that are not axes).
+  - WALL-02f-fix `1a78cff31` (`agent/sonnet/WALL-02f-fix` @ `9466aa977`): a slide whose free first leg ends a rounding
+    hair inside a sloped face redoes that leg strictly and slides; 45° faces get the same treatment off the 1/8 grid.
+- **What it is.** All under `#[cfg(test)]` in `crates/rh-sim/src/collision/detail.rs` and `detail/fine.rs`, with five
+  new test modules (`detail_fine_tests.rs`, `detail_fine_ref_tests.rs`, `detail_fine_disc_tests.rs`,
+  `detail_fine_slide_tests.rs`, `detail_fine_chain_tests.rs`). **Nothing production can reach changes:** no state,
+  hash, tick, RNG, wire, checkpoint, replay, observation or content hash; no identity moves; no DEVIATIONS row.
+- **What is proved** (83 `collision::detail` tests: the 56 WALL-01/02 tests unchanged, 27 new):
+  - A 1-unit sliver stops rays, boxes and discs on moves of 130-200 units; posts exactly a body's width apart let it
+    through and 1 unit closer stop it; 1:31 slopes; an L inside one cell blocks only where it is solid (boxes fit in its concavity, where its convex hull would block);
+    parts split across a cell seam meet as one surface; a part never leaks out of its cell; every contact names its part;
+    each template written as a fine row answers bit for bit.
+  - Seeded sweeps against exact references written independently of the code: i128 rationals for points, rays
+    (16,000 each) and boxes (20,000 moves), exact integer predicates for discs, an exact rational slide; coverage floors
+    on later parts, general-slope faces, support sides and ties.
+  - Chained slides: a box walked tick after tick along 1:31, 3:7, 1:2 and 64:63 slopes (and 45° and flat controls),
+    at off-grid speeds and angles, on a 7x7 map and near world 4,800 on a 160x160 map: every tick ends clear and within
+    1e-9 of the exact slide.
+- **Full gate** with pgtest on `1a78cff31`, `--base 28aca146c`: **GATE PASS (full)**, nothing skipped. Log `.agent-runs/gate/20261218T073824-coord-WALL-01-full.log` in the
+  `wall-01` worktree: 5,381 passed, 0 failed, 82 ignored (83 `collision::detail` tests); C# 2745/2745; **Unity EditMode
+  2876/2876**; both Postgres suites, the parity report, the headless smoke and the release-only checks ran. (The gate on `6339a95bb`, before the
+  fix, also passed: `20261218T055927-coord-WALL-01-full.log`, 5,379 passed, 0 failed, 82 ignored; C# 2745/2745; Unity
+  EditMode 2876/2876.)
+- **Oracles.** WALL-02e (Opus oracle-author): 13 of 14 red on the stub (`--oracle-check --base coord/WALL-01`, log
+  `20261218T040750`); mutations (later parts ignored, normals not normalised, no support sides, parts not clipped,
+  ties reversed) each red. WALL-02f (same author, rebased onto the 02e merge): 4 of 11 red on the real 02e
+  (`20261218T050338`); the exact-equality vertex lookup and the sticking slide are caught by the sweeps. WALL-02f-fix
+  (Sonnet oracle-author): 2 of 2 red (619 of 3,600 and 470 of 2,700 chains stuck), `20261218T064136`.
+- **Reviews.** WALL-02e: reviewer LAND. WALL-02f: reviewer LAND (both tolerance choices judged sound for the admitted
+  bounds). **reviewer-opus on the 02e/02f integration: LAND WITH NOTES (1)**: a box sliding along a general slope ended
+  a hair inside the hull on about 0.3% of along-face ticks and was stuck for good (demonstrated with a scratch probe;
+  the sweeps missed it because every input sat on the 1/8 grid). Closed by WALL-02f-fix: **reviewer-opus LAND**.
+- **Decisions taken (coordinator, reported, not queued):** four cuts per part (a part is at most an octagon, so face
+  indices 0-7, disc vertices 8-15 and box support sides 16-19 stay disjoint; more complex outlines use more parts); a
+  fine row supersedes its whole base square, on any base class; `blocks_as` is WALL or LOW only. The seam stop of
+  WALL-02 decision 2 also occurs on fine parts split across cells (a box corner arriving exactly on the seam from one
+  side stops, the mirror slides); pinned as the rule gives it, decided with that decision.
+- **For WALL-03** (from the reviews; none blocks test-only work):
+  - One admission door: `checked_fine` builds a set without template rows; templates as fine rows are proven bit for
+    bit, so production can use one representation and must refuse a cell listed twice.
+  - Per-query cost: `cell_at` copies a `Parts` value (about 0.7 KB by layout arithmetic, not measured) for every cell
+    visited, templates included; `Face::normal` takes a square root per face per call; `slide_box` now runs one extra
+    `box_clear` per free first leg. Precompute unit normals and |N| at admission and borrow parts; the performance
+    proof should count these.
+  - `BodyContact::Free` and `first_contact` docs should state the near-parallel tolerance on faces that are not axes
+    (|n·d| <= 1e-12·|N|·(|dx|+|dy|)); it matters if WALL-03 calls `first_contact` directly.
+  - Movement chained through concave corners, multi-part cells and template corners off the 1/8 grid is not yet
+    covered by a chained probe; WALL-03's movement oracle should chain ticks through corners.
+  - `detail.rs` is about 1,100 lines of a 1,500 cap: move the disc and slide code into `detail/` before wiring.
+  - Register the literals 1e-12 (parallel tolerance, vertex lookup) with WALL-02's 1e-9 and 1e-16.
+
 ## WALL-02 merged on `coord/WALL-01` (2026-12-17): shape and collision math of the 2D detail study; not yet on the integration branch
 
 **Owner direction:** "Start WALL-02" and "Keep going through WALL-02c without stopping" (2026-12-17, chat), the
