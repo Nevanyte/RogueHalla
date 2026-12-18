@@ -855,7 +855,7 @@ pub(crate) fn first_disc_contact(
             let (ox, oy) = (tx as f64 * TILE, ty as f64 * TILE);
             for (part, solid) in parts.solids().iter().enumerate() {
                 let part = part as u8;
-                let (edges, n) = disc_edges(&solid, ox, oy);
+                let (edges, n) = disc_edges(solid, ox, oy);
                 let edges = &edges[..n];
                 if solid.contains(a.x - ox, a.y - oy)
                     || edges
