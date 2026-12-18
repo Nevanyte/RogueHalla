@@ -114,7 +114,83 @@ reference (end within 1e-9).
 
 ## 8. Acceptance checks
 
-ACCEPTANCE_PLACEHOLDER
+Eleven tests, all in the two oracle files. Named cases on a 7 x 7 floor map, owner cell 24 at world (96, 96); local
+coordinates in a cell are 0..32, `rect(x0, y0, x1, y1)` is WALL-02e's helper.
+
+`detail_fine_disc_tests.rs` (radius 12 unless stated):
+
+1. `one_unit_slivers_stop_a_disc`: sliver `rect(0,16,32,17)`, disc from (112,50) to (112,180): t 50/130, face 5,
+   normal (0,-1). At x 133 (5 east of the end vertex): its rounded corner, t (62 - √119)/130, index 13 (8 + face 5),
+   normal (5, -√119)/12. The 1:31 sliver `x - 31y <= -496`, `-x + 31y <= 527`: t (46 + y)/130 with
+   y = (512 - 12√962)/31, face 4, normal (1,-31)/√962. Ending tangent is free.
+2. `gaps_at_exact_disc_width`: posts `rect(3,16,4,17)` and `rect(28,16,29,17)` (gap 24): free, and `disc_clear`
+   between them; gap 23 (`rect(27,..)`): part 1's corner, index 12, t (62 - √23)/130, normal (-11, -√23)/12, not
+   clear. Across cells 23 and 24 (posts at world 91..92 and 116..117 / 115..116), the disc at x 104: same answers,
+   cell 24 part 0.
+3. `slanted_vertices_are_rounded_corners`: roof `x + 2y <= 52`, `-x + 2y <= 20` (apex (16,18)), disc moving north
+   from (112,170) to (112,110): the apex circle, t 11/15, index 12, normal (0,1); the tripled cuts give the same; clear
+   at distance exactly 12, not at 11.875. The vertex region of a slanted part; the exact-equality lookup trap (section
+   11) is caught by test 6, whose shapes have vertices f64 does not reach from both edges.
+4. `concave_corners_seams_and_cell_bounds_for_discs`: the L (parts `rect(4,20,28,28)`, `rect(4,4,12,28)`), radius 4
+   from local (24,8) to (8,24): t 0.5, part 0, face 5. The sliver split at the seam of cells 23/24: t 50/130 on
+   cell 23 (lower cell wins the tie), tangent along the top free. A part `x >= 30` in cell 24: a disc at (140,112) in
+   the east neighbour is clear touching, at 139.875 not, and moving away is free.
+5. `templates_as_fine_rows_give_the_template_disc_contacts`: each of the 7 templates as a one-part fine row equals
+   the template's `first_disc_contact` for 11 x 11 starts x 25 ends x radii {12, 4} (`assert_eq!`, bit for bit).
+6. `the_exact_predicate_reference_agrees_on_discs_over_random_fine_shapes`: 30 worlds of WALL-02e's generator (seed
+   "WELL02f1") x 300 moves (radii 12, 6, 0.5, 3.25; half aimed at reachable part vertices), plus `disc_clear` at every
+   start. Reference: exact integer predicates on a 2^-26 grid (point-in-or-near-polygon, segment-near monotone in t),
+   bisection per part; production's t must lie in the least bracket (±1e-12), its (cell, part, feature) must be a
+   part whose bracket can hold the least entry and a feature closest at a bracket end, its normal the face's unit
+   normal (edges) or (p(t) - v)/r within 1e-6 (vertices). Floors (about half of measured): entering 1600, vertex
+   features 600, general-slope edges 500, vertices after a general edge 140, later parts 380, penetrating 1800,
+   free 1000.
+
+`detail_fine_slide_tests.rs` (the foot is 10 x 6):
+
+7. `a_slide_along_a_1_in_31_slope_keeps_moving`: slope `x - 31y <= -496` in cell 24, foot from (104,96) to (120,120):
+   contact t 11/26, end exactly (96 + 11754/481, 96 + 5034/481) within 1e-9, blocked; the doubled cut gives the same;
+   a move along the slope from touching (centre local (17.75, 10.25) to (25.5, 10.5)) is free and ends exactly at its
+   target. The sticking trap (section 11) is caught by test 11; this case pins the exact numbers.
+8. `an_l_stops_a_slide_in_its_inner_corner_and_lets_it_round_the_outer`: box 4 x 4 into the L's inner corner stops at
+   (112,112) (two approaches); over the left bar's outer corner it slides to (119.5, 96).
+9. `parts_across_cells_slide_without_a_snag_and_the_seam_stop_is_pinned`: the sliver split at the 23/24 seam: from
+   the west (64,96) to (104,116) ends (104,106); from the east (140,96) to (100,116) ends (100,106); the corner
+   arriving exactly on the seam point from the north-east stops at (106,106) (the seam stop, section 6); from the
+   north-west it slides to (96,106).
+10. `templates_as_fine_rows_slide_bit_for_bit`: each template as a fine row equals the template's `slide_box`.
+11. `the_exact_reference_slide_agrees_over_random_fine_shapes`: 30 worlds (seed "WELL02f2") x 6 extents x 5 masks x 12
+    moves = 10 800. Reference: checked i128 rationals over each part's box hull (faces plus support sides), the same
+    four-contact projection on the integer normal. Production's end within 1e-9 and `blocked` equal, except where
+    the reference marks a later leg a knife-edge (two faces of different normals at one exact t, or a leg that
+    grazes a part: runs along a face line not parallel to the one slid on, or touches a part at one point); there,
+    and on every move, the properties: `blocked` equals `first_contact` entering, a free end is `b`, the end is
+    `box_clear`, no distance gained. Floors: free 1100, blocked 1900, penetrating 2100, two or more contacts 700;
+    knife-edges under 5 % (measured 255 of 10 800).
+
+### Results (stub and throwaway)
+
+- On the stub (WALL-02e's stub: `checked_fine` admits nothing): all 11 red on assertions (named cases report `Free`
+  or an unblocked end; the template comparisons differ; the sweeps disagree on 5011 disc and 4216 slide checks); the
+  56 frozen tests and WALL-02e's reference test stay green.
+- Throwaway (WALL-02e's throwaway plus about 60 lines: `unit` = `sqrt(nx² + ny²)`, edge links by face topology with a
+  1e-9 fallback, the part in the disc's tie key and feature, a relative 1e-12 parallel test for general faces in the
+  box clip, and after each projection a re-projection that removes any residual into the face): all 81
+  `collision::detail` tests green (70 frozen and WALL-02e, 11 here), about 50 s in debug for the module.
+
+### Mutations (on the throwaway; none committed)
+
+| Mutation | Red (of 81 in `collision::detail`) |
+|---|---|
+| Vertex lookup by exact equality `find(\|m\| m.start == v)` (today's code) | 1: test 6 |
+| `unit` kept 1 or √2 | 2: tests 1, 6 |
+| General normals not normalised | 8: tests 1, 7, 6, 11 and WALL-02e's four (slivers, slopes, both sweeps) |
+| Disc ignores parts after the first | 2: tests 2, 6 |
+| Disc reports part 0 for every contact | 1: test 6 |
+| No fix for the projection residual (slide sticks on general faces) | 1: test 11 |
+
+The throwaway before its two slide fixes (relative parallel test, re-projection) disagreed on 44 of 10 800 sweep
+moves, all a later leg entering the same general face at t 0 or scraping it.
 
 ## Oracle files (read-only for implementers)
 
@@ -131,7 +207,7 @@ ACCEPTANCE_PLACEHOLDER
 ## 10. Risk and suggested model tier
 
 `implementer-sonnet`: one file, test-only, no state, tick, RNG, hash, wire or identity. The throwaway change was about
-THROWAWAY_LINES lines on top of the WALL-02e throwaway. The risk is numerical (the two traps below) under a frozen
+60 lines on top of the WALL-02e throwaway. The risk is numerical (the two traps below) under a frozen
 oracle of 70 tests. Escalate to `implementer-opus` if the slide sweep shows stuck legs the implementer cannot remove
 without changing a frozen result.
 
@@ -144,14 +220,14 @@ without changing a frozen result.
   vertex with `find(|m| m.start == v)`, comparing an end computed along one face (`p + hi * t`) with a start computed
   along another (`p' + lo' * t'`). For axis and 45° faces with the template numbers both are exact; for a 1:2 or 1:31
   cut they differ in the last bits, the lookup finds nothing and the vertex circle is skipped: a disc passes through
-  a slanted part's rounded corner (test 3, the apex; the sweep's vertex floor). Link edges by topology (the face that
+  a slanted part's rounded corner (test 6 goes red). Link edges by topology (the face that
   clips an edge's end is the next edge's face) or compute vertices exactly (WALL-02e's integer vertices), never by
   float equality.
 - **A slide along a general face must not stick.** `d - (d . n) n` with an f64 unit normal leaves a residual of about
   1e-16 into or out of the face. The next leg starts touching (after `clear_toward`); a residual into the face makes
   `first_contact` report `Entering` at `t` 0 (or a spurious small `t`), the slide projects again and stops at the cap or
-  on a zero remainder, short of the exact end. Test 1 (the 1:31 slope) and the sweep compare the end with the exact
-  slide within 1e-9.
+  on a zero remainder, short of the exact end. Test 11 compares the end with the exact slide within 1e-9 (red without
+  a fix); test 7 pins the numbers on a 1:31 slope.
 - **Normals must be unit length** for the projection (WALL-02e's rule); a raw integer normal moves the box off the
   face.
 - **The tie key gains the part** in the disc's `offer` (`(t, cell, part, index)`), and the reported `Feature::part`.
