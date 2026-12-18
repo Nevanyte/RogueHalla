@@ -8,6 +8,10 @@ use crate::{
     Vec2,
 };
 
+// WALL-02e: fine rows (several convex parts of any edge direction per cell) and their admission.
+mod fine;
+pub(crate) use fine::{FineError, FineRow};
+
 /// Dictionary version 1 (WALL-01 section 6). Local coordinates are closed [0,32] x [0,32], x east, y south.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -46,6 +50,8 @@ pub(crate) enum DetailError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DetailSet {
     rows: Vec<(u32, Template)>,
+    /// Fine cells (WALL-02e), sorted by cell; a fine cell has no template.
+    fine: Vec<fine::FineCell>,
 }
 
 impl Template {
@@ -137,7 +143,17 @@ impl DetailSet {
             }
             out.push((cell, template));
         }
-        Ok(Self { rows: out })
+        Ok(Self {
+            rows: out,
+            fine: Vec::new(),
+        })
+    }
+
+    fn fine_at(&self, cell: u32) -> Option<&fine::FineCell> {
+        self.fine
+            .binary_search_by_key(&cell, |f| f.cell)
+            .ok()
+            .map(|i| &self.fine[i])
     }
 
     /// The template admitted on `cell`, if any.
@@ -150,23 +166,46 @@ impl DetailSet {
 }
 
 /// One closed half-plane `nx * x + ny * y <= c` of a solid, in local cell coordinates, with small integer data.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Face {
-    nx: i8,
-    ny: i8,
+    nx: i32,
+    ny: i32,
     c: i32,
 }
 
 /// The solid of a cell: its faces in the fixed order (square sides west, north, east, south, then the template's cuts).
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Solid {
     faces: [Face; 8],
     len: usize,
+    /// A fine part's exact extreme vertex coordinates (xmin, ymin, xmax, ymax) as (numerator, denominator); `None` for
+    /// templates and whole squares, whose faces already are their tight axis sides.
+    ext: Option<[(i64, i64); 4]>,
+}
+
+/// The solids of one cell: one for a template, a whole square or an outside cell, up to four for a fine cell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Parts {
+    solids: [Solid; 4],
+    len: usize,
+}
+
+impl Parts {
+    fn one(solid: Solid) -> Self {
+        Self {
+            solids: [solid; 4],
+            len: 1,
+        }
+    }
+
+    fn solids(&self) -> &[Solid] {
+        &self.solids[..self.len]
+    }
 }
 
 impl Solid {
     fn new(cuts: &[Face]) -> Self {
-        let f = |nx: i8, ny: i8, c: i32| Face { nx, ny, c };
+        let f = |nx: i32, ny: i32, c: i32| Face { nx, ny, c };
         let mut faces = [f(0, 0, 0); 8];
         faces[0] = f(-1, 0, 0);
         faces[1] = f(0, -1, 0);
@@ -178,11 +217,12 @@ impl Solid {
         Self {
             faces,
             len: 4 + cuts.len(),
+            ext: None,
         }
     }
 
     fn of(template: Option<Template>) -> Self {
-        let f = |nx: i8, ny: i8, c: i32| Face { nx, ny, c };
+        let f = |nx: i32, ny: i32, c: i32| Face { nx, ny, c };
         match template {
             None => Self::new(&[]),
             Some(Template::HorizontalRail) => Self::new(&[f(0, -1, -12), f(0, 1, 20)]),
@@ -195,6 +235,14 @@ impl Solid {
                 Self::new(&[f(-1, 0, -12), f(0, -1, -12), f(1, 0, 20), f(0, 1, 20)])
             }
         }
+    }
+
+    /// The support sides' offsets (xmin, ymin, xmax, ymax) of a fine part, each converted by one division.
+    fn support_faces(&self) -> Option<[f64; 4]> {
+        self.ext.map(|e| {
+            let d = |(n, q): (i64, i64)| n as f64 / q as f64;
+            [d(e[0]), d(e[1]), d(e[2]), d(e[3])]
+        })
     }
 
     fn faces(&self) -> &[Face] {
@@ -210,36 +258,60 @@ impl Solid {
 
 impl Face {
     fn normal(&self) -> Vec2 {
-        let s = if self.nx != 0 && self.ny != 0 {
-            std::f64::consts::FRAC_1_SQRT_2
+        let (nx, ny) = (self.nx, self.ny);
+        if nx == 0 || ny == 0 {
+            Vec2 {
+                x: f64::from(nx.signum()),
+                y: f64::from(ny.signum()),
+            }
+        } else if nx.abs() == ny.abs() {
+            let s = std::f64::consts::FRAC_1_SQRT_2;
+            Vec2 {
+                x: f64::from(nx.signum()) * s,
+                y: f64::from(ny.signum()) * s,
+            }
         } else {
-            1.0
-        };
-        Vec2 {
-            x: f64::from(self.nx) * s,
-            y: f64::from(self.ny) * s,
+            let l =
+                crate::math::sqrt(f64::from(nx) * f64::from(nx) + f64::from(ny) * f64::from(ny));
+            Vec2 {
+                x: f64::from(nx) / l,
+                y: f64::from(ny) / l,
+            }
         }
     }
 }
 
-/// The solid of cell `(tx, ty)` for `mask`, or `None` when it does not block. Out of bounds blocks every mask.
-fn solid_at(map: &TileMap, details: &DetailSet, tx: i64, ty: i64, mask: u8) -> Option<Solid> {
+/// The solids of cell `(tx, ty)` for `mask`, or `None` when it does not block. Out of bounds blocks every mask.
+fn cell_at(map: &TileMap, details: &DetailSet, tx: i64, ty: i64, mask: u8) -> Option<Parts> {
     if map.tile(tx, ty).is_none() {
-        return Some(Solid::of(None));
+        return Some(Parts::one(Solid::of(None)));
     }
     let cell = (ty as u64) * u64::from(map.w) + tx as u64;
-    if let Some(template) = u32::try_from(cell).ok().and_then(|c| details.shape_at(c)) {
-        return (template.blocks_as() & mask != 0).then(|| Solid::of(Some(template)));
+    let cell = u32::try_from(cell).ok();
+    if let Some(template) = cell.and_then(|c| details.shape_at(c)) {
+        return (template.blocks_as() & mask != 0).then(|| Parts::one(Solid::of(Some(template))));
     }
-    map.blocked(tx, ty, mask).then(|| Solid::of(None))
+    if let Some(fine) = cell.and_then(|c| details.fine_at(c)) {
+        return (fine.blocks_as & mask != 0).then_some(fine.parts);
+    }
+    map.blocked(tx, ty, mask)
+        .then(|| Parts::one(Solid::of(None)))
+}
+
+/// The first solid of a cell (discs and slides still see one part; WALL-02f).
+fn solid_at(map: &TileMap, details: &DetailSet, tx: i64, ty: i64, mask: u8) -> Option<Solid> {
+    cell_at(map, details, tx, ty, mask).map(|p| p.solids[0])
 }
 
 /// Is world point `p` blocked for `mask`? Out of bounds is blocked for every mask, as `TileMap::blocked`.
 pub(crate) fn point_blocked(map: &TileMap, details: &DetailSet, p: Vec2, mask: u8) -> bool {
     let (tx, ty) = (world_to_tile(p.x), world_to_tile(p.y));
-    match solid_at(map, details, tx, ty, mask) {
+    match cell_at(map, details, tx, ty, mask) {
         None => false,
-        Some(solid) => solid.contains(p.x - tx as f64 * TILE, p.y - ty as f64 * TILE),
+        Some(parts) => parts
+            .solids()
+            .iter()
+            .any(|s| s.contains(p.x - tx as f64 * TILE, p.y - ty as f64 * TILE)),
     }
 }
 
@@ -260,6 +332,9 @@ pub(crate) struct RayContact {
 pub(crate) struct Feature {
     pub(crate) index: u8,
     pub(crate) normal: Vec2,
+    /// The part of the owner cell's solid (its position in a fine row); 0 for templates, whole squares and outside
+    /// cells.
+    pub(crate) part: u8,
 }
 
 /// A query coordinate was NaN or infinite.
@@ -281,18 +356,20 @@ pub(crate) fn first_ray_hit(
         return Err(NonFinite);
     }
     let (dx, dy) = (b.x - a.x, b.y - a.y);
-    let mut best: Option<RayContact> = None;
-    let consider = |tx: i64, ty: i64, best: &mut Option<RayContact>| {
-        let Some(solid) = solid_at(map, details, tx, ty, mask) else {
+    let mut best: Option<(RayContact, u8)> = None;
+    let consider = |tx: i64, ty: i64, best: &mut Option<(RayContact, u8)>| {
+        let Some(parts) = cell_at(map, details, tx, ty, mask) else {
             return;
         };
         let cell = map
             .tile(tx, ty)
             .map(|_| ((ty as u64) * u64::from(map.w) + tx as u64) as u32);
         let (lx, ly) = (a.x - tx as f64 * TILE, a.y - ty as f64 * TILE);
-        if let Some(c) = clip(&solid, lx, ly, dx, dy, cell) {
-            if best.is_none_or(|cur| contact_key_less(&c, &cur)) {
-                *best = Some(c);
+        for (part, solid) in parts.solids().iter().enumerate() {
+            if let Some(c) = clip(solid, lx, ly, dx, dy, cell, part as u8) {
+                if best.is_none_or(|cur| contact_key_less(&c, part as u8, &cur.0, cur.1)) {
+                    *best = Some((c, part as u8));
+                }
             }
         }
     };
@@ -303,7 +380,7 @@ pub(crate) fn first_ray_hit(
     if map.tile(tx, ty).is_none() {
         // An out-of-bounds start is a contact at the origin; the face is only known when the clip found one.
         return Ok(Some(match best {
-            Some(c) if c.t == 0.0 => c,
+            Some((c, _)) if c.t == 0.0 => c,
             _ => RayContact {
                 t: 0.0,
                 cell: None,
@@ -311,12 +388,12 @@ pub(crate) fn first_ray_hit(
             },
         }));
     }
-    if matches!(best, Some(c) if c.cell.is_none()) {
-        return Ok(best);
+    if matches!(best, Some((c, _)) if c.cell.is_none()) {
+        return Ok(best.map(|b| b.0));
     }
     let len = crate::math::sqrt(dx * dx + dy * dy);
     if len == 0.0 {
-        return Ok(best);
+        return Ok(best.map(|b| b.0));
     }
     let step_x: i64 = if dx > 0.0 {
         1
@@ -350,7 +427,7 @@ pub(crate) fn first_ray_hit(
         if t > 1.0 || budget == 0 {
             break;
         }
-        if matches!(best, Some(c) if t > c.t) {
+        if matches!(best, Some((c, _)) if t > c.t) {
             break;
         }
         budget -= 1;
@@ -369,18 +446,19 @@ pub(crate) fn first_ray_hit(
             t_max_y = (edge(ty, step_y) - a.y) / dy;
         }
         consider(tx, ty, &mut best);
-        if matches!(best, Some(c) if c.cell.is_none()) {
+        if matches!(best, Some((c, _)) if c.cell.is_none()) {
             break;
         }
     }
-    Ok(best)
+    Ok(best.map(|b| b.0))
 }
 
-/// `(t, cell, face index)` order, with an out-of-bounds cell before every in-map cell.
-fn contact_key_less(x: &RayContact, y: &RayContact) -> bool {
+/// `(t, cell, part, face index)` order, with an out-of-bounds cell before every in-map cell and a missing face before
+/// any face.
+fn contact_key_less(x: &RayContact, px: u8, y: &RayContact, py: u8) -> bool {
     let fx = x.feature.map(|f| f.index);
     let fy = y.feature.map(|f| f.index);
-    (x.t, x.cell, fx).partial_cmp(&(y.t, y.cell, fy)) == Some(std::cmp::Ordering::Less)
+    (x.t, x.cell, px, fx).partial_cmp(&(y.t, y.cell, py, fy)) == Some(std::cmp::Ordering::Less)
 }
 
 /// Cyrus-Beck clip of the segment (start `(ax, ay)` local, direction `(dx, dy)`, parameter [0, 1]) against a solid.
@@ -391,6 +469,7 @@ fn clip(
     dx: f64,
     dy: f64,
     cell: Option<u32>,
+    part: u8,
 ) -> Option<RayContact> {
     let mut lo = f64::NEG_INFINITY;
     let mut hi = 1.0_f64;
@@ -424,6 +503,7 @@ fn clip(
         feature.map(|i| Feature {
             index: i as u8,
             normal: solid.faces()[i].normal(),
+            part,
         })
     } else {
         None
@@ -530,72 +610,89 @@ fn contact_along(
     let (y0, y1) = range(a.y.min(b.y) - hy, a.y.max(b.y) + hy, h);
 
     let mut penetrated: Option<Option<u32>> = None;
-    let mut best: Option<(f64, Option<u32>, usize)> = None;
+    let mut best: Option<(f64, Option<u32>, u8, usize, Vec2)> = None;
     for ty in y0..=y1 {
         for tx in x0..=x1 {
-            let Some(solid) = solid_at(map, details, tx, ty, mask) else {
+            let Some(parts) = cell_at(map, details, tx, ty, mask) else {
                 continue;
             };
             let cell = map
                 .tile(tx, ty)
                 .map(|_| ((ty as u64) * u64::from(map.w) + tx as u64) as u32);
             let (lx, ly) = (a.x - tx as f64 * TILE, a.y - ty as f64 * TILE);
-            let mut inside = true;
-            let mut excluded = false;
-            let mut lo = f64::NEG_INFINITY;
-            let mut hi = f64::INFINITY;
-            let mut face = 0usize;
-            for (i, f) in solid.faces().iter().enumerate() {
-                let (nx, ny) = (f64::from(f.nx), f64::from(f.ny));
-                let num = f64::from(f.c) + (hx * nx.abs() + hy * ny.abs()) - (nx * lx + ny * ly);
-                let den = nx * dx + ny * dy;
-                if num.is_nan() || num <= 0.0 {
-                    inside = false;
-                }
-                if den == 0.0 {
-                    if num <= 0.0 {
-                        excluded = true;
+            for (part, solid) in parts.solids().iter().enumerate() {
+                let mut inside = true;
+                let mut excluded = false;
+                let mut lo = f64::NEG_INFINITY;
+                let mut hi = f64::INFINITY;
+                let mut face = 0usize;
+                let mut normal = Vec2 { x: 0.0, y: 0.0 };
+                // The solid's faces, then (fine parts) the four support sides 16-19 of its extreme vertices.
+                let support = solid.support_faces();
+                let count = solid.faces().len() + if support.is_some() { 4 } else { 0 };
+                for i in 0..count {
+                    let (nx, ny, c, index, n) = if let Some(f) = solid.faces().get(i) {
+                        (
+                            f64::from(f.nx),
+                            f64::from(f.ny),
+                            f64::from(f.c),
+                            i,
+                            f.normal(),
+                        )
+                    } else {
+                        let k = i - solid.faces().len();
+                        let s = support.map_or([0.0; 4], |s| s);
+                        let (ax, ay) = [(-1.0, 0.0), (0.0, -1.0), (1.0, 0.0), (0.0, 1.0)][k];
+                        let c = if k < 2 { -s[k] } else { s[k] };
+                        (ax, ay, c, 16 + k, Vec2 { x: ax, y: ay })
+                    };
+                    let num = c + (hx * nx.abs() + hy * ny.abs()) - (nx * lx + ny * ly);
+                    let den = nx * dx + ny * dy;
+                    if num.is_nan() || num <= 0.0 {
+                        inside = false;
                     }
-                } else if den < 0.0 {
-                    let entry = num / den;
-                    if entry > lo {
-                        lo = entry;
-                        face = i;
-                    }
-                } else {
-                    let exit = num / den;
-                    if exit < hi {
-                        hi = exit;
+                    if den == 0.0 {
+                        if num <= 0.0 {
+                            excluded = true;
+                        }
+                    } else if den < 0.0 {
+                        let entry = num / den;
+                        if entry > lo {
+                            lo = entry;
+                            face = index;
+                            normal = n;
+                        }
+                    } else {
+                        let exit = num / den;
+                        if exit < hi {
+                            hi = exit;
+                        }
                     }
                 }
-            }
-            if inside {
-                if penetrated.is_none_or(|cur| cell < cur) {
-                    penetrated = Some(cell);
+                if inside {
+                    if penetrated.is_none_or(|cur| cell < cur) {
+                        penetrated = Some(cell);
+                    }
+                    continue;
                 }
-                continue;
-            }
-            if excluded || !(lo >= 0.0 && lo < hi && lo < 1.0) {
-                continue;
-            }
-            let key = (lo + 0.0, cell, face);
-            if best.is_none_or(|cur| key.partial_cmp(&cur) == Some(std::cmp::Ordering::Less)) {
-                best = Some(key);
+                if excluded || !(lo >= 0.0 && lo < hi && lo < 1.0) {
+                    continue;
+                }
+                let key = (lo + 0.0, cell, part as u8, face);
+                let better = best.is_none_or(|cur| {
+                    key.partial_cmp(&(cur.0, cur.1, cur.2, cur.3)) == Some(std::cmp::Ordering::Less)
+                });
+                if better {
+                    best = Some((key.0, key.1, key.2, key.3, normal));
+                }
             }
         }
     }
     if let Some(cell) = penetrated {
         return Ok(BodyContact::Penetrating { cell });
     }
-    let Some((t, cell, face)) = best else {
+    let Some((t, cell, part, face, normal)) = best else {
         return Ok(BodyContact::Free);
-    };
-    let normal = match cell {
-        Some(c) => {
-            let template = details.shape_at(c);
-            Solid::of(template).faces()[face].normal()
-        }
-        None => Solid::of(None).faces()[face].normal(),
     };
     Ok(BodyContact::Entering {
         t,
@@ -603,6 +700,7 @@ fn contact_along(
         feature: Feature {
             index: face as u8,
             normal,
+            part,
         },
     })
 }
@@ -823,6 +921,7 @@ pub(crate) fn first_disc_contact(
             feature: Feature {
                 index: index as u8,
                 normal,
+                part: 0,
             },
         },
     })

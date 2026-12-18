@@ -82,3 +82,8 @@ mod detail_disc_tests;
 // WALL-02d: one slide step of a box body against the detail shapes.
 #[cfg(test)]
 mod detail_slide_tests;
+// WALL-02e: fine detail shapes (several convex parts of any edge direction) for points, rays and boxes.
+#[cfg(test)]
+mod detail_fine_ref_tests;
+#[cfg(test)]
+mod detail_fine_tests;
