@@ -562,10 +562,22 @@ pub(crate) fn first_contact(
     hy: f64,
     mask: u8,
 ) -> Result<BodyContact, BodyError> {
-    contact_along(map, details, a, b, b.x - a.x, b.y - a.y, hx, hy, mask)
+    contact_along(
+        map,
+        details,
+        a,
+        b,
+        b.x - a.x,
+        b.y - a.y,
+        hx,
+        hy,
+        mask,
+        false,
+    )
 }
 
 /// `first_contact` for a start `a` and an explicit displacement `(dx, dy)`; `b` only bounds the cells to visit.
+/// `strict` turns the near-parallel tolerance off (only `slide_box` redoing a free first leg whose end is not clear).
 #[allow(clippy::too_many_arguments)]
 fn contact_along(
     map: &TileMap,
@@ -577,6 +589,7 @@ fn contact_along(
     hx: f64,
     hy: f64,
     mask: u8,
+    strict: bool,
 ) -> Result<BodyContact, BodyError> {
     if !(a.x.is_finite()
         && a.y.is_finite()
@@ -643,11 +656,13 @@ fn contact_along(
                     };
                     let num = c + (hx * nx.abs() + hy * ny.abs()) - (nx * lx + ny * ly);
                     let den = nx * dx + ny * dy;
-                    // A general face (neither an axis nor a 45 degree direction) is parallel to the move when the
-                    // dot product is only the rounding left by an earlier projection onto it.
-                    let general = nx != 0.0 && ny != 0.0 && nx.abs() != ny.abs();
+                    // A face that is not an axis (a general or 45 degree face) is parallel to the move when the dot
+                    // product is only the rounding left by a projection onto it. This applies to first legs too;
+                    // `strict` (slide_box redoing a free first leg whose end is not clear) bypasses it.
+                    let general = nx != 0.0 && ny != 0.0;
                     let parallel = den == 0.0
                         || general
+                            && !strict
                             && den.abs()
                                 <= 1e-12
                                     * crate::math::sqrt(nx * nx + ny * ny)
@@ -800,7 +815,7 @@ pub(crate) fn disc_clear(
 ///
 /// For every blocking solid whose cell meets the swept disc (the ring of outside cells included), the entry is the
 /// least root of an offset edge (inside the closed edge slab, moving inward) or of a vertex circle (in the vertex's
-/// open region, `D > 0`); the least `(t, cell, feature index)` wins. A start overlapping a solid is penetration.
+/// open region, `D > 0`); the least `(t, cell, part, feature index)` wins. A start overlapping a solid is penetration.
 pub(crate) fn first_disc_contact(
     map: &TileMap,
     details: &DetailSet,
@@ -1020,7 +1035,17 @@ pub(crate) fn slide_box(
             }
             BodyContact::Free => {
                 let end = if contacts == 0 {
-                    b
+                    if box_clear(map, details, b, hx, hy, mask)? {
+                        b
+                    } else {
+                        // Rounding put `b` a hair inside a face: redo the first leg strictly so it enters and slides.
+                        let redo = contact_along(map, details, a, b, d.x, d.y, hx, hy, mask, true)?;
+                        if matches!(redo, BodyContact::Entering { .. }) {
+                            contact = redo;
+                            continue;
+                        }
+                        clear_toward(map, details, p, d, 1.0, hx, hy, mask)?
+                    }
                 } else {
                     clear_toward(map, details, p, d, 1.0, hx, hy, mask)?
                 };
@@ -1041,7 +1066,7 @@ pub(crate) fn slide_box(
                     y: ry - dot * n.y,
                 };
                 // A general face leaves rounding into or out of the face: project the remainder once more.
-                if n.x != 0.0 && n.y != 0.0 && n.x.abs() != n.y.abs() {
+                if n.x != 0.0 && n.y != 0.0 {
                     let dot = d.x * n.x + d.y * n.y;
                     d = Vec2 {
                         x: d.x - dot * n.x,
@@ -1059,7 +1084,7 @@ pub(crate) fn slide_box(
                     x: p.x + d.x,
                     y: p.y + d.y,
                 };
-                contact = contact_along(map, details, p, e, d.x, d.y, hx, hy, mask)?;
+                contact = contact_along(map, details, p, e, d.x, d.y, hx, hy, mask, false)?;
             }
         }
     }
