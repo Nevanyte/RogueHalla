@@ -487,6 +487,22 @@ pub(crate) fn first_contact(
     hy: f64,
     mask: u8,
 ) -> Result<BodyContact, BodyError> {
+    contact_along(map, details, a, b, b.x - a.x, b.y - a.y, hx, hy, mask)
+}
+
+/// `first_contact` for a start `a` and an explicit displacement `(dx, dy)`; `b` only bounds the cells to visit.
+#[allow(clippy::too_many_arguments)]
+fn contact_along(
+    map: &TileMap,
+    details: &DetailSet,
+    a: Vec2,
+    b: Vec2,
+    dx: f64,
+    dy: f64,
+    hx: f64,
+    hy: f64,
+    mask: u8,
+) -> Result<BodyContact, BodyError> {
     if !(a.x.is_finite()
         && a.y.is_finite()
         && b.x.is_finite()
@@ -504,7 +520,6 @@ pub(crate) fn first_contact(
     {
         return Ok(BodyContact::Penetrating { cell: None });
     }
-    let (dx, dy) = (b.x - a.x, b.y - a.y);
     let range = |lo: f64, hi: f64, n: i64| {
         let first = (lo / TILE).ceil() - 1.0;
         let last = (hi / TILE).floor();
@@ -811,4 +826,108 @@ pub(crate) fn first_disc_contact(
             },
         },
     })
+}
+
+// ---- WALL-02d: one slide step of a box body (`docs/backlog/packets/WALL-02d.md` section 6) ----
+
+/// Where a sliding box ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Slide {
+    /// The box ends at `end`; `blocked` is true when the move met a contact (the first leg was `Entering`).
+    Moved { end: Vec2, blocked: bool },
+    /// The box at `a` already overlaps a solid's interior: it does not move (recovery is not this function's).
+    Penetrating { cell: Option<u32> },
+}
+
+/// Moves the box of half-extents (`hx`, `hy`) from `a` toward `b`, sliding along the faces it meets (at most four).
+///
+/// STUB (WALL-02d): no slide; a blocked move stays at `a`.
+pub(crate) fn slide_box(
+    map: &TileMap,
+    details: &DetailSet,
+    a: Vec2,
+    b: Vec2,
+    hx: f64,
+    hy: f64,
+    mask: u8,
+) -> Result<Slide, BodyError> {
+    let mut contact = first_contact(map, details, a, b, hx, hy, mask)?;
+    let mut p = a;
+    let mut d = Vec2 {
+        x: b.x - a.x,
+        y: b.y - a.y,
+    };
+    let mut contacts = 0;
+    loop {
+        match contact {
+            BodyContact::Penetrating { cell } => {
+                return Ok(if contacts == 0 {
+                    Slide::Penetrating { cell }
+                } else {
+                    Slide::Moved {
+                        end: p,
+                        blocked: true,
+                    }
+                });
+            }
+            BodyContact::Free => {
+                let end = if contacts == 0 {
+                    b
+                } else {
+                    Vec2 {
+                        x: p.x + d.x,
+                        y: p.y + d.y,
+                    }
+                };
+                let end = if contacts == 0 || box_clear(map, details, end, hx, hy, mask)? {
+                    end
+                } else {
+                    p
+                };
+                return Ok(Slide::Moved {
+                    end,
+                    blocked: contacts > 0,
+                });
+            }
+            BodyContact::Entering { t, feature, .. } => {
+                contacts += 1;
+                // Move to the contact, stepping back toward the leg's start until the box is clear.
+                let mut s = t;
+                let mut back = 1e-16;
+                let mut q = p;
+                for _ in 0..60 {
+                    let c = Vec2 {
+                        x: p.x + s * d.x,
+                        y: p.y + s * d.y,
+                    };
+                    if box_clear(map, details, c, hx, hy, mask)? {
+                        q = c;
+                        break;
+                    }
+                    s = t * (1.0 - back);
+                    back *= 2.0;
+                }
+                let rest = 1.0 - t;
+                let (rx, ry) = (rest * d.x, rest * d.y);
+                let n = feature.normal;
+                let dot = rx * n.x + ry * n.y;
+                d = Vec2 {
+                    x: rx - dot * n.x,
+                    y: ry - dot * n.y,
+                };
+                p = q;
+                if contacts == 4 || d.x == 0.0 && d.y == 0.0 {
+                    return Ok(Slide::Moved {
+                        end: p,
+                        blocked: true,
+                    });
+                }
+                let e = Vec2 {
+                    x: p.x + d.x,
+                    y: p.y + d.y,
+                };
+                contact = contact_along(map, details, p, e, d.x, d.y, hx, hy, mask)?;
+            }
+        }
+    }
 }
