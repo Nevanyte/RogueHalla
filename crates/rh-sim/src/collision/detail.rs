@@ -298,11 +298,6 @@ fn cell_at(map: &TileMap, details: &DetailSet, tx: i64, ty: i64, mask: u8) -> Op
         .then(|| Parts::one(Solid::of(None)))
 }
 
-/// The first solid of a cell (discs and slides still see one part; WALL-02f).
-fn solid_at(map: &TileMap, details: &DetailSet, tx: i64, ty: i64, mask: u8) -> Option<Solid> {
-    cell_at(map, details, tx, ty, mask).map(|p| p.solids[0])
-}
-
 /// Is world point `p` blocked for `mask`? Out of bounds is blocked for every mask, as `TileMap::blocked`.
 pub(crate) fn point_blocked(map: &TileMap, details: &DetailSet, p: Vec2, mask: u8) -> bool {
     let (tx, ty) = (world_to_tile(p.x), world_to_tile(p.y));
@@ -758,11 +753,7 @@ fn disc_edges(solid: &Solid, ox: f64, oy: f64) -> ([Option<DiscEdge>; 8], usize)
             n: (nx, ny),
             t: (tx, ty),
             c: f64::from(f.c) + nx * ox + ny * oy,
-            unit: if m == 1.0 {
-                1.0
-            } else {
-                std::f64::consts::SQRT_2
-            },
+            unit: crate::math::sqrt(m),
             start: (px + lo * tx + ox, py + lo * ty + oy),
             end: (px + hi * tx + ox, py + hi * ty + oy),
         });
@@ -835,75 +826,92 @@ pub(crate) fn first_disc_contact(
     let big_a = dx * dx + dy * dy;
 
     let mut penetrated: Option<Option<u32>> = None;
-    let mut best: Option<(f64, Option<u32>, usize, Vec2)> = None;
-    let mut offer = |key: (f64, Option<u32>, usize), normal: Vec2| {
+    let mut best: Option<(f64, Option<u32>, u8, usize, Vec2)> = None;
+    let mut offer = |key: (f64, Option<u32>, u8, usize), normal: Vec2| {
         let better = best.is_none_or(|cur| {
-            (key.0, key.1, key.2).partial_cmp(&(cur.0, cur.1, cur.2))
-                == Some(std::cmp::Ordering::Less)
+            key.partial_cmp(&(cur.0, cur.1, cur.2, cur.3)) == Some(std::cmp::Ordering::Less)
         });
         if better {
-            best = Some((key.0, key.1, key.2, normal));
+            best = Some((key.0, key.1, key.2, key.3, normal));
         }
     };
     for ty in y0..=y1 {
         for tx in x0..=x1 {
-            let Some(solid) = solid_at(map, details, tx, ty, mask) else {
+            let Some(parts) = cell_at(map, details, tx, ty, mask) else {
                 continue;
             };
             let cell = map
                 .tile(tx, ty)
                 .map(|_| ((ty as u64) * u64::from(map.w) + tx as u64) as u32);
             let (ox, oy) = (tx as f64 * TILE, ty as f64 * TILE);
-            let (edges, n) = disc_edges(&solid, ox, oy);
-            let edges = &edges[..n];
-            if solid.contains(a.x - ox, a.y - oy)
-                || edges
-                    .iter()
-                    .flatten()
-                    .any(|e| segment_dist2((a.x, a.y), e.start, e.end) < r2)
-            {
-                if penetrated.is_none_or(|cur| cell < cur) {
-                    penetrated = Some(cell);
+            for (part, solid) in parts.solids().iter().enumerate() {
+                let part = part as u8;
+                let (edges, n) = disc_edges(&solid, ox, oy);
+                let edges = &edges[..n];
+                if solid.contains(a.x - ox, a.y - oy)
+                    || edges
+                        .iter()
+                        .flatten()
+                        .any(|e| segment_dist2((a.x, a.y), e.start, e.end) < r2)
+                {
+                    if penetrated.is_none_or(|cur| cell < cur) {
+                        penetrated = Some(cell);
+                    }
+                    continue;
                 }
-                continue;
-            }
-            for e in edges.iter().flatten() {
-                // Offset edge.
-                let den = e.n.0 * dx + e.n.1 * dy;
-                if den < 0.0 {
-                    let t = (e.c + r * e.unit - (e.n.0 * a.x + e.n.1 * a.y)) / den;
-                    if (0.0..1.0).contains(&t) {
-                        let (px, py) = (a.x + t * dx, a.y + t * dy);
-                        let u = (px - e.start.0) * e.t.0 + (py - e.start.1) * e.t.1;
-                        let len = (e.end.0 - e.start.0) * e.t.0 + (e.end.1 - e.start.1) * e.t.1;
-                        if (-junction..=len + junction).contains(&u) {
-                            offer((t + 0.0, cell, e.face), solid.faces()[e.face].normal());
+                for e in edges.iter().flatten() {
+                    // Offset edge.
+                    let den = e.n.0 * dx + e.n.1 * dy;
+                    if den < 0.0 {
+                        let t = (e.c + r * e.unit - (e.n.0 * a.x + e.n.1 * a.y)) / den;
+                        if (0.0..1.0).contains(&t) {
+                            let (px, py) = (a.x + t * dx, a.y + t * dy);
+                            let u = (px - e.start.0) * e.t.0 + (py - e.start.1) * e.t.1;
+                            let len = (e.end.0 - e.start.0) * e.t.0 + (e.end.1 - e.start.1) * e.t.1;
+                            if (-junction..=len + junction).contains(&u) {
+                                offer(
+                                    (t + 0.0, cell, part, e.face),
+                                    solid.faces()[e.face].normal(),
+                                );
+                            }
                         }
                     }
-                }
-                // Vertex circle at this edge's end.
-                let v = e.end;
-                let Some(next) = edges.iter().flatten().find(|m| m.start == v) else {
-                    continue;
-                };
-                let (ax, ay) = (a.x - v.0, a.y - v.1);
-                let bh = ax * dx + ay * dy;
-                let c = ax * ax + ay * ay - r2;
-                let disc = bh * bh - big_a * c;
-                if disc > 0.0 {
-                    let t = (-bh - crate::math::sqrt(disc)) / big_a;
-                    if (0.0..1.0).contains(&t) {
-                        let (qx, qy) = (a.x + t * dx - v.0, a.y + t * dy - v.1);
-                        if qx * e.t.0 + qy * e.t.1 > junction
-                            && qx * next.t.0 + qy * next.t.1 < -junction
+                    // Vertex circle at this edge's end.
+                    let v = e.end;
+                    // The edge leaving `v`: the one whose start is nearest (exact for axis and 45 degree faces).
+                    let mut next: Option<(&DiscEdge, f64)> = None;
+                    for m in edges.iter().flatten() {
+                        let (sx, sy) = (m.start.0 - v.0, m.start.1 - v.1);
+                        let d2 = sx * sx + sy * sy;
+                        if m.face != e.face
+                            && d2 < 1e-12
+                            && next.is_none_or(|(_, best_d2)| d2 < best_d2)
                         {
-                            offer(
-                                (t + 0.0, cell, 8 + e.face),
-                                Vec2 {
-                                    x: qx / r,
-                                    y: qy / r,
-                                },
-                            );
+                            next = Some((m, d2));
+                        }
+                    }
+                    let Some((next, _)) = next else {
+                        continue;
+                    };
+                    let (ax, ay) = (a.x - v.0, a.y - v.1);
+                    let bh = ax * dx + ay * dy;
+                    let c = ax * ax + ay * ay - r2;
+                    let disc = bh * bh - big_a * c;
+                    if disc > 0.0 {
+                        let t = (-bh - crate::math::sqrt(disc)) / big_a;
+                        if (0.0..1.0).contains(&t) {
+                            let (qx, qy) = (a.x + t * dx - v.0, a.y + t * dy - v.1);
+                            if qx * e.t.0 + qy * e.t.1 > junction
+                                && qx * next.t.0 + qy * next.t.1 < -junction
+                            {
+                                offer(
+                                    (t + 0.0, cell, part, 8 + e.face),
+                                    Vec2 {
+                                        x: qx / r,
+                                        y: qy / r,
+                                    },
+                                );
+                            }
                         }
                     }
                 }
@@ -915,13 +923,13 @@ pub(crate) fn first_disc_contact(
     }
     Ok(match best {
         None => BodyContact::Free,
-        Some((t, cell, index, normal)) => BodyContact::Entering {
+        Some((t, cell, part, index, normal)) => BodyContact::Entering {
             t,
             cell,
             feature: Feature {
                 index: index as u8,
                 normal,
-                part: 0,
+                part,
             },
         },
     })
