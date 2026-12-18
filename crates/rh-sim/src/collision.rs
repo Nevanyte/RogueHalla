@@ -87,3 +87,8 @@ mod detail_slide_tests;
 mod detail_fine_ref_tests;
 #[cfg(test)]
 mod detail_fine_tests;
+// WALL-02f: discs and the slide over fine detail shapes.
+#[cfg(test)]
+mod detail_fine_disc_tests;
+#[cfg(test)]
+mod detail_fine_slide_tests;
