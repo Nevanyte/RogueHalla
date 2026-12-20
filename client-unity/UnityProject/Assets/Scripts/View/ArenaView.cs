@@ -518,7 +518,8 @@ namespace Roguehalla.Client
                     if (FrostWallPresenter.IsQuestCage(field)) PresentQuestCage(field);
                     else PresentQuestCue(field);
                 }
-                if (collections.Quests != null)
+                if (collections.Quests != null && _fieldwork != null) _fieldwork.Dropped(collections.Quests.Drops);
+                else if (collections.Quests != null)
                     foreach (var reward in collections.Quests.Drops) PresentQuestReward(reward);
                 foreach (var p in collections.Props)
                 {
@@ -714,7 +715,6 @@ namespace Roguehalla.Client
         public static float ProjectileScreenAngleDeg(float facing) { return Mathf.Atan2(-Mathf.Sin(facing) * GroundSquash, Mathf.Cos(facing)) * Mathf.Rad2Deg; }
         void PresentQuestReward(QuestDropView reward)
         {
-            if (_fieldwork != null) { _fieldwork.Dropped(in reward); return; }
             var at = WorldPoint((float)reward.X, (float)reward.Y);
             int order = 2000 + Mathf.RoundToInt((float)(reward.Y * .5));
             Prop("shadow", at, new Vector2(.82f, .31f), Color.white, order - 1);
