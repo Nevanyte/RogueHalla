@@ -8,8 +8,8 @@ namespace Roguehalla.Client
 {
     /// <summary>
     /// Terrain chips (legacy ui/terrainChips.ts): a row directly under the vitals stack naming what the ground under the local player
-    /// is doing, plus the "Home ground" line. The text comes from <see cref="TerrainChips"/>; this file only reads the terrain code
-    /// under the predicted position and draws. Rebuilt only when the code, mode, faction or visibility changes.
+    /// can do, plus the "Home ground" line. TerrainChips describes the base tile. A player's actual slow can differ
+    /// because of server-side resistance and immunity. No client movement or status depends on the chip.
     /// </summary>
     public sealed partial class MatchHud
     {
@@ -127,6 +127,11 @@ namespace Roguehalla.Client
         public void ShowTerrain(bool visible, byte terrain, byte terrainMode, FactionId? faction)
         {
             int key = visible ? 1 | terrain << 1 | terrainMode << 9 | (faction.HasValue ? (int)faction.Value + 1 : 0) << 17 : 0;
+            // A terrain preview describes the base tile. A player on that tile
+            // may have Warm Coat, Hazard Walker or other slow resistance.
+            // The ground plane alone cannot confirm an active movement penalty.
+            bool playerBog = visible && terrain == 5 && _session?.Me != null;
+            if (playerBog) key |= 1 << 25;
             if (_terrainRow == null)
             {
                 if (key == 0 || _hud == null) return;
@@ -155,8 +160,8 @@ namespace Roguehalla.Client
                 var chip = TerrainChipAt(i);
                 var tone = ChipColor(chips[i].Id);   // legacy terrainChips.css --c
                 chip.Label.color = tone; chip.Rect.GetComponent<UnityEngine.UI.Outline>().effectColor = tone;
-                chip.Label.text = chips[i].Glyph + " " + chips[i].Label;
-                chip.Hint.Text = chips[i].Explanation;
+                chip.Label.text = chips[i].Glyph + " " + (playerBog ? "BOG" : chips[i].Label);
+                chip.Hint.Text = playerBog ? "Bog can slow you by up to 30%. Warm Coat prevents this." : chips[i].Explanation;
                 chip.Rect.gameObject.SetActive(true);
             }
             _terrainShown = count;

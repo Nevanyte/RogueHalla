@@ -44,7 +44,7 @@ namespace Roguehalla.Client
 
         /// <summary>A final death in a match that is still being played, outside practice: Spectate is offered.</summary>
         bool CanSpectate =>
-            _session != null && _session.LastResult != null && _session.LastResult.Outcome == 2 &&
+            CurrentCardResult?.Outcome == 2 &&
             _session.State == SessionState.InMatch && _session.Phase == MatchPhase.Active &&
             !(_client != null && _client.ConfirmedPractice) && ActiveSpectator != null;
 

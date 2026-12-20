@@ -73,7 +73,7 @@ namespace Roguehalla.Client
         }
         public void Begin() { _stamp++; }
 
-        /// <summary>Presented head bands and health bars, used by the camp reward plaque.</summary>
+        /// <summary>Presented head bands and health bars reserved by overhead cues.</summary>
         public void FighterHeaderRects(List<Rect> into)
         {
             foreach (var art in _active.Values)
@@ -83,6 +83,27 @@ namespace Roguehalla.Client
                 float halfWidth = Mathf.Min(.52f, body.extents.x * .70f);
                 float height = Mathf.Min(.68f, body.extents.y * .75f);
                 into.Add(new Rect(body.center.x - halfWidth, body.max.y - height, halfWidth * 2f, height));
+                if (art.HpBack.enabled) into.Add(CombatHudPlacement.FromBounds(art.HpBack.bounds));
+            }
+        }
+
+        /// <summary>Visible figure envelopes and tracks reserved for camp labels. These are presentation bounds only.</summary>
+        public void FighterCampRects(List<Rect> into)
+        {
+            foreach (var art in _active.Values)
+            {
+                if (art.Stamp != _stamp || art.Dead || !art.VisibleForCombatCue || !art.Root.activeInHierarchy ||
+                    art.Body == null || !art.Body.enabled) continue;
+                var b = art.Body.bounds;
+                if (art.ReadoutCrown > 0f)
+                {
+                    // The sprite is a proxy for the fitted figure. Use the calibrated
+                    // crown for height and its full proxy width as a conservative guard.
+                    var foot = art.Root.transform.position;
+                    into.Add(Rect.MinMaxRect(Mathf.Min(b.min.x, foot.x), foot.y - .06f,
+                        Mathf.Max(b.max.x, foot.x), foot.y + art.ReadoutCrown + .06f));
+                }
+                else into.Add(CombatHudPlacement.FromBounds(b));
                 if (art.HpBack.enabled) into.Add(CombatHudPlacement.FromBounds(art.HpBack.bounds));
             }
         }

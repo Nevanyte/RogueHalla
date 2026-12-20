@@ -38,8 +38,12 @@ namespace Roguehalla.Client
         {
             var theme = UiTheme.Current;
             _rewardStrip = HudUi.At(_panel, "CampRewards", 0f, 0f, 240f, 150f);
-            HudUi.Surface(_rewardStrip, theme.SurfaceRaised, theme.CornerRadiusSmall, theme.Border, false, false);
-            MapFrameInk.Attach(_rewardStrip, MapFrameInk.Finish.Rail);
+            // A RectMask2D clips descendants. Keep the plate and frame inside the same clip as the facts.
+            _rewardClip = _rewardStrip.gameObject.AddComponent<RectMask2D>();
+            _rewardClip.enabled = false;
+            var plate = HudUi.Inset(_rewardStrip, "Plate", 0f, 0f, 0f, 0f);
+            HudUi.Surface(plate, theme.SurfaceRaised, theme.CornerRadiusSmall, theme.Border, false, false);
+            MapFrameInk.Attach(plate, MapFrameInk.Finish.Rail);
             _rewardHeading = HudUi.Label(_rewardStrip, "CampHeading", "BONUS PER KILL", 12f, theme.Accent,
                 TextAlignmentOptions.MidlineLeft, false, UiFontRole.Display);
             var header = _rewardHeading.rectTransform;

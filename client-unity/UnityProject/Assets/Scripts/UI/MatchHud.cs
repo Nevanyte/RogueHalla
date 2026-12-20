@@ -114,10 +114,40 @@ namespace Roguehalla.Client
             RefreshHeaderActionsVisibility();
         }
 
+        MatchClient.ResultSeat _resultSeat;
+        WireResult _retiredResult;
+
+        WireResult CurrentCardResult
+        {
+            get
+            {
+                var result = _session?.LastResult;
+                return ReferenceEquals(result, _retiredResult) ? null : result;
+            }
+        }
+
+        // A reconnect can keep the Session and LastResult while replacing the
+        // player or match. Only compare match identifiers on a timeline reset.
+        void ResetCardTimeline()
+        {
+            var result = CurrentCardResult;
+            if (result == null || _resultSeat.Matches(_session, result)) return;
+            _retiredResult = result;
+            _lastResult = _pendingResult = null;
+            _resultSeat = default;
+            ActiveSpectator?.Stop();
+            _results.gameObject.SetActive(false);
+            _dirty = true;
+        }
+
         void JoinAgain()
         {
             if (_showcaseAudio != null) _showcaseAudio.UnlockFromUserGesture();
-            _client.Join(_client.Profile, _faction);
+            if (_client == null || _session == null) return;
+            // A terminal Training run can replay immediately. Retiring a
+            // still-open spectator seat requires the visible results card.
+            if (_session.State == SessionState.InMatch && (_results == null || !_results.gameObject.activeInHierarchy)) return;
+            _client.JoinFromResults(_session, _lastResult, _resultSeat, _faction);
         }
 
         void ApplyTextScale()
@@ -192,6 +222,8 @@ namespace Roguehalla.Client
             ClearPulses();
             ResetActionClock();
             BindPlayerFlows(null);
+            _resultSeat = default;
+            _retiredResult = null;
             _session = null;
         }
         public void ShowMenu()
@@ -232,7 +264,14 @@ namespace Roguehalla.Client
         void Collections(CollectionsView view) { RefreshCollections(view); RefreshPlayerFlows(); _dirty = _rewardsDirty = true; }
         void Events(ServerMsg.Events events)
         {
-            if (_session?.LastResult != null) UnbindTrainingSession();
+            if (_session?.LastResult != null)
+            {
+                // The subscription already rejects callbacks from old timelines and bindings.
+                foreach (var item in events.List)
+                    if (item.Kind == EventKind.Result && ReferenceEquals(item.Result, _session.LastResult))
+                        _resultSeat = new MatchClient.ResultSeat(_session, item.Result);
+                UnbindTrainingSession();
+            }
             if (_session != null)
             {
                 if (_playerFlowEpoch != _session.TimelineEpoch) ResetPlayerFlowTimeline();
@@ -256,6 +295,11 @@ namespace Roguehalla.Client
             RefreshSettlementRow();
             TickOwnerVitals(Time.unscaledDeltaTime);
             if (_session != null && _session.ReconnectAttempt != _bannerAttempt) _dirty = true;
+            // A final batch may include the last snapshot of the match.
+            // Wake once at the end of the death pose, even on a quiet socket.
+            if (_pendingResult != null && !ReferenceEquals(_pendingResult, _lastResult) &&
+                Time.unscaledTime >= _pendingResultAt && ReferenceEquals(_pendingResult, CurrentCardResult))
+                _dirty = true;
             if (!_dirty || _session == null) return;
             _dirty = false;
             int phase = _session.Snapshots.Newest == null ? -1 : _session.Snapshots.Newest.Phase;
@@ -298,21 +342,22 @@ namespace Roguehalla.Client
             if (_rewardsDirty) { _rewardsDirty = false; RefreshRewards(); }
             else if (_rewards.gameObject.activeSelf && _session.Collections.RewardChests.Count > 0)
             { var cs = _session.Collections.RewardChests; RefreshChestClock(cs[_chestIndex % cs.Count]); RefreshChestHint(cs.Count > 1); }
-            if (_session.LastResult != null && !ReferenceEquals(_lastResult, _session.LastResult))
+            var receipt = CurrentCardResult;
+            if (receipt != null && !ReferenceEquals(_lastResult, receipt))
             {
                 // Legacy main.ts DEATH_RESULTS_DELAY_MS: a killed player sees the "YOU DIED" line and the fall for 1.5 s before the results card
                 // replaces it; every other outcome shows at once.
-                if (!ReferenceEquals(_pendingResult, _session.LastResult))
-                { _pendingResult = _session.LastResult; _pendingResultAt = Time.unscaledTime + (_pendingResult.Outcome == 2 ? DeathResultsDelay : 0f); }
+                if (!ReferenceEquals(_pendingResult, receipt))
+                { _pendingResult = receipt; _pendingResultAt = Time.unscaledTime + (_pendingResult.Outcome == 2 ? DeathResultsDelay : 0f); }
             }
-            if (_session.LastResult != null && !ReferenceEquals(_lastResult, _session.LastResult) && Time.unscaledTime >= _pendingResultAt)
+            if (receipt != null && !ReferenceEquals(_lastResult, receipt) && Time.unscaledTime >= _pendingResultAt)
             {
-                _lastResult = _session.LastResult; var r = _lastResult;
+                _lastResult = receipt; var r = _lastResult;
                 ShowResultFacts(r);
                 ClosePlayerFlows();
                 _results.gameObject.SetActive(true); _rewards.gameObject.SetActive(false); HideChestInk();
             }
-            if ((_session.State == SessionState.Failed || _session.State == SessionState.Rejected || _session.State == SessionState.Ended) && _session.LastResult == null && !PlayerFlowVisible && !_menu.gameObject.activeSelf)
+            if ((_session.State == SessionState.Failed || _session.State == SessionState.Rejected || _session.State == SessionState.Ended) && receipt == null && !PlayerFlowVisible && !_menu.gameObject.activeSelf)
             {
                 ShowResultMessage(banner + "\nNo authoritative result received.");
                 _results.gameObject.SetActive(true);

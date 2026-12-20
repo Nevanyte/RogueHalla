@@ -171,7 +171,7 @@ namespace Roguehalla.Client
             _weaponRange = new WeaponRangePresenter(Child("Weapon range guide"));
             _worldMarks = new WorldMarks(Child("World markers"), null, true); _campLabels = new CampRespawnLabels(Child("Camp respawn labels"));
             _campLabels.NameRectSource = _actors.FighterNameRects;
-            _campLabels.HeaderRectSource = _actors.FighterHeaderRects;
+            _campLabels.HeaderRectSource = _actors.FighterCampRects;
             _worldIndicators = new WorldIndicators(Child("World indicators")); _vignette = new HurtVignette(transform); _worldMarks.LocalCluster = _worldIndicators.LocalCluster = _actors.TryLocalClusterRect;
             _patience = new CampPatienceOutlines(Child("Camp patience outlines")); _carrierFlags = new QuestCarrierFlags(Child("Quest carrier flags"));
             // the drawn actors: the presenter that Present()s every observed fighter, the local player included

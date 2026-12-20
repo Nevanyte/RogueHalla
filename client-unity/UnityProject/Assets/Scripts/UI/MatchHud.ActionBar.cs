@@ -114,9 +114,9 @@ namespace Roguehalla.Client
                 CombatControlInk.Slot(button, false);
                 _weaponIcons[i] = MythicUi.Icon(rect, "WeaponIcon", MythicGlyph.Sword, 26f);
                 _weaponIcons[i].rectTransform.anchorMin = _weaponIcons[i].rectTransform.anchorMax = new Vector2(.5f, 1f);
-                _weaponIcons[i].rectTransform.pivot = new Vector2(.5f, 1f); _weaponIcons[i].rectTransform.anchoredPosition = new Vector2(0, -12);
-                _slotNames[i] = HudUi.Label(HudUi.At(rect, "Name", 4, 42, HudRegions.WeaponSlotWidth - 8, 14), "Label", "Empty", theme.SizeSmall, AbilityTile.EmptyTextColour(theme), TextAlignmentOptions.Center);
-                _slotScaling[i] = HudUi.Label(HudUi.At(rect, "Scaling", 2, 59, HudRegions.WeaponSlotWidth - 4, 11), "Label", "", theme.SizeMicro, theme.TextSecondary, TextAlignmentOptions.Center, wrap: true);
+                _weaponIcons[i].rectTransform.pivot = new Vector2(.5f, 1f); _weaponIcons[i].rectTransform.anchoredPosition = new Vector2(0, -8);
+                _slotNames[i] = HudUi.Label(HudUi.At(rect, "Name", 4, 35.5f, HudRegions.WeaponSlotWidth - 8, 14), "Label", "Empty", theme.SizeSmall, AbilityTile.EmptyTextColour(theme), TextAlignmentOptions.Center);
+                _slotScaling[i] = HudUi.Label(HudUi.At(rect, "Scaling", 2, 53, HudRegions.WeaponSlotWidth - 4, 11), "Label", "", theme.SizeMicro, theme.TextSecondary, TextAlignmentOptions.Center, wrap: true);
                 var barBox = HudUi.Box(rect, "AttackBar", HudAnchor.BottomLeft, 6f, 4f, HudRegions.WeaponSlotWidth - 12f, 3f);
                 var bar = barBox.gameObject.AddComponent<UnityEngine.UI.Image>();
                 bar.sprite = UiSprites.Flat(); bar.color = theme.Accent; bar.raycastTarget = false;
@@ -248,7 +248,7 @@ namespace Roguehalla.Client
             {
                 if (Bootstrap.UseSculpture && wish.HasValue && FrostWallInk.IsWall(wish.Value.Ability, HudContent))
                 {
-                    CombatControlInk.Icon(_wishAbilityTile.Icon, null, FrostWallInk.Get(), Color.white, _wishAbilityTile.IconOpacity);
+                    CombatControlInk.Icon(_wishAbilityTile.Icon, null, FrostWallInk.Portrait(), Color.white, _wishAbilityTile.IconOpacity);
                 }
                 else
                 {

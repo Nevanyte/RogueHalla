@@ -286,6 +286,40 @@ namespace Roguehalla.Client
             if (y + height * .5f > bounds.yMax - inset) y = bottom.y - gap - height * .5f;
             x = ClampCenter(x, width * .5f, bounds.xMin + inset, bounds.xMax - inset);
             y = ClampCenter(y, height * .5f, bounds.yMin + inset, bounds.yMax - inset);
+            if (Bootstrap.UseSculpture && _detail.Length != 0)
+            {
+                // Measure visible controls in overlay space. The pickup and quest buttons
+                // can share a row, and either can scale independently of the spell bar.
+                float halfW = width * .5f, halfH = height * .5f;
+                Rect Panel() => new Rect(x - halfW, y - halfH, width, height);
+                void ClearPrompt(Transform item)
+                {
+                    if (!(item is RectTransform prompt) || !prompt.gameObject.activeInHierarchy) return;
+                    prompt.GetWorldCorners(_worldCorners);
+                    Vector2 lo = ToOverlay(_worldCorners[0], canvasCamera);
+                    Vector2 hi = ToOverlay(_worldCorners[2], canvasCamera);
+                    if (Panel().Overlaps(Rect.MinMaxRect(lo.x, lo.y, hi.x, hi.y))
+                        && hi.y + gap + height <= bounds.yMax - inset)
+                        y = hi.y + gap + halfH;
+                }
+
+                var bar = targetRect.parent;
+                if (bar != null)
+                {
+                    ClearPrompt(bar.Find("Pickup"));
+                    if (bar.parent != null) ClearPrompt(bar.parent.Find("QuestRewards/QuestActionLauncher"));
+                }
+
+                // Reserve the projected champion from head to feet. Prefer the left
+                // side over the minimap corner, or go above if the column is too narrow.
+                var hero = Rect.MinMaxRect(bounds.center.x - bounds.width * .04f, bounds.yMax - bounds.height * .612f,
+                    bounds.center.x + bounds.width * .04f, bounds.yMax - bounds.height * .423f);
+                if (Panel().Overlaps(hero))
+                {
+                    if (hero.xMin - gap - width >= bounds.xMin + inset) x = hero.xMin - gap - halfW;
+                    else if (hero.yMax + gap + height <= bounds.yMax - inset) y = hero.yMax + gap + halfH;
+                }
+            }
             _panel.anchoredPosition = new Vector2(x, y);
         }
 

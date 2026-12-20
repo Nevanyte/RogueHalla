@@ -91,9 +91,11 @@ namespace Roguehalla.Client
                 var slot = _slots[i];
                 if (slot == null) continue;
                 fit.Place((RectTransform)slot.transform, HudAnchor.BottomLeft, i == 0 ? 0 : 127, bottom, 67, 76);
-                if (_weaponIcons[i] != null) fit.Place(_weaponIcons[i].rectTransform, HudAnchor.TopCenter, 0, 3, 24, 24);
-                fit.Label(_slotNames[i], 2, 25, 63, 25, 19, 16);
-                fit.Label(_slotScaling[i], 2, 49, 63, 24, 16, 10, true);
+                // A full dominant scaling line can take four rows on this tile.
+                // Its existing hover and focus hint keeps the delivered numbers.
+                fit.DetailInHint(_slotScaling[i]);
+                if (_weaponIcons[i] != null) fit.Place(_weaponIcons[i].rectTransform, HudAnchor.TopCenter, 0, 5, 32, 32);
+                fit.Label(_slotNames[i], 2, 38, 63, 27, 21, 16);
                 if (_attackBars[i] != null)
                     fit.Place(_attackBars[i].rectTransform, HudAnchor.BottomLeft, 5, 4, 57, 3);
             }

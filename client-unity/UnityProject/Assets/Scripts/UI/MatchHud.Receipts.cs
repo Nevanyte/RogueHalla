@@ -57,6 +57,7 @@ namespace Roguehalla.Client
         void ResetHudTimeline()
         {
             ResetPlayerFlowTimeline();
+            ResetCardTimeline();
             ResetReceiptInk();
         }
 

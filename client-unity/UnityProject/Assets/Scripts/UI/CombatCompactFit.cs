@@ -93,8 +93,22 @@ namespace Roguehalla.Client
             t.alignment = TextAlignmentOptions.Midline;
         }
 
+        // Preserve controls which were already hidden. A narrow fit is entered
+        // once per transition, so number changes never allocate or toggle these.
+        readonly List<TMP_Text> _detailsInHint = new List<TMP_Text>(2);
+
+        internal void DetailInHint(TMP_Text text)
+        {
+            if (text == null || !text.enabled) return;
+            _detailsInHint.Add(text);
+            text.enabled = false;
+        }
+
         internal void Restore()
         {
+            foreach (var text in _detailsInHint)
+                if (text != null) text.enabled = true;
+            _detailsInHint.Clear();
             for (int i = 0; i < _rects.Count; i++) _rects[i].Restore();
             for (int i = 0; i < _texts.Count; i++) _texts[i].Restore();
             _rects.Clear(); _texts.Clear();

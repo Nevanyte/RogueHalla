@@ -9,6 +9,8 @@ namespace Roguehalla.Client
         static readonly Sprite[] Marks = new Sprite[25];
         static Texture2D _page;
         static bool _tried;
+        static Sprite _wallPortrait;
+        static bool _portraitTried;
 
         internal static Sprite Award(byte id)
         {
@@ -39,7 +41,23 @@ namespace Roguehalla.Client
 
         internal static Sprite Wall() => At(5, "IceWall");
 
-        internal static bool Contains(Sprite item) => _page != null && item != null && item.texture == _page;
+        // The Wish portrait and the small spell mark share a drawing. Import both sizes directly
+        // so an observed wall needs no GPU copy, synchronous readback or readable atlas on Web.
+        internal static Sprite WallPortrait()
+        {
+            if (!Bootstrap.UseSculpture) return null;
+            if (_portraitTried) return _wallPortrait;
+            _portraitTried = true;
+            var paint = Resources.Load<Texture2D>("SpellArt/FrostWall");
+            if (paint == null || paint.width != 64 || paint.height != 64) return null;
+            _wallPortrait = Sprite.Create(paint, new Rect(0, 0, 64, 64), new Vector2(.5f, .5f), 64, 0, SpriteMeshType.FullRect);
+            _wallPortrait.name = "Frost Wall";
+            _wallPortrait.hideFlags = HideFlags.HideAndDontSave;
+            return _wallPortrait;
+        }
+
+        internal static bool Contains(Sprite item) =>
+            item != null && (item == _wallPortrait || (_page != null && item.texture == _page));
 
         static Sprite At(int slot, string key)
         {

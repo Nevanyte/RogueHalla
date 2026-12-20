@@ -61,6 +61,9 @@ namespace Roguehalla.Client
         bool _compactKeyOn;
         ScrollRect _compactKeyScroll;
         RectTransform _compactBody;
+        RectMask2D _rewardClip;
+        Transform _clipSpace;
+        float _rewardTop;
         Transform _contactTextParent;
         readonly RectTransform[] _compactRows = new RectTransform[CompactMapKeyLayout.Count];
         readonly TMP_Text[] _compactLabels = new TMP_Text[CompactMapKeyLayout.Count];
@@ -85,6 +88,9 @@ namespace Roguehalla.Client
             _compactBody.anchoredPosition = Vector2.zero;
             _compactKeyScroll.viewport = viewport;
             _compactKeyScroll.content = _compactBody;
+            var canvas = _panel.GetComponentInParent<Canvas>(true);
+            _clipSpace = canvas != null ? canvas.rootCanvas.transform : _panel;
+            _compactKeyScroll.onValueChanged.AddListener(FollowCompactKey);
             _contactTextParent = _contactsText.transform.parent;
             var theme = UiTheme.Current;
             string[] words = { "Next step", "Other objective", "You", "Creatures", "Players",
@@ -132,7 +138,7 @@ namespace Roguehalla.Client
             if (on) { BuildCompactKey(); return; }
             if (_compactKeyScroll == null) return;
             _compactKeyScroll.gameObject.SetActive(false);
-            if (_rewardStrip != null) _rewardStrip.SetParent(_panel, false);
+            if (_rewardClip != null) _rewardClip.enabled = false;
             _inViewHeading.rectTransform.SetParent(_contactRail, false);
             _contactsText.rectTransform.SetParent(_contactTextParent, false);
             var rect = _contactsText.rectTransform;
@@ -191,8 +197,9 @@ namespace Roguehalla.Client
             float y = CompactMapKeyLayout.Height(w, scale) + 8f;
             if (_rewardStrip != null && _briefRewards)
             {
-                _rewardStrip.SetParent(_compactBody, false);
-                HudUi.Place(_rewardStrip, HudAnchor.TopLeft, 0f, y, w, _rewardHeight - 9f);
+                _rewardTop = y;
+                _rewardClip.enabled = true;
+                HudUi.Place(_rewardStrip, HudAnchor.TopLeft, 0f, 0f, w, _rewardHeight - 9f);
                 var elite = _rewardStrip.Find("Elite/EliteText")?.GetComponent<TMP_Text>();
                 if (elite != null) FixSize(elite, size);
                 var box = _rewardStrip.Find("Elite") as RectTransform;
@@ -206,6 +213,27 @@ namespace Roguehalla.Client
             FixSize(_contactsText, size);
             _compactContactTop = y; _compactWidth = w; _compactScale = scale;
             RefreshCompactContacts();
+            FollowCompactKey(Vector2.zero);
+        }
+
+        // Keep the single strip on the panel for the planning and wide layouts. The same cells
+        // follow the legend when it scrolls. A local mask also survives closing and reopening Tab.
+        void FollowCompactKey(Vector2 unused)
+        {
+            if (!_compactKeyOn || !_briefRewards || _rewardStrip == null) return;
+            var content = _compactBody.rect;
+            _rewardStrip.position = _compactBody.TransformPoint(content.xMin, content.yMax - _rewardTop, 0f);
+
+            // RectMask2D takes padding in canvas units. Measure even while the panel is inactive,
+            // since the first layout can happen before the map is shown.
+            var view = _compactKeyScroll.viewport;
+            float top = view.InverseTransformPoint(_rewardStrip.position).y;
+            float h = _rewardStrip.rect.height;
+            float unit = Mathf.Abs(_clipSpace.InverseTransformVector(view.TransformVector(Vector3.up)).y);
+            float below = Mathf.Clamp(view.rect.yMin - (top - h), 0f, h);
+            float above = Mathf.Clamp(top - view.rect.yMax, 0f, h);
+            var inset = new Vector4(0f, below * unit, 0f, above * unit);
+            if (_rewardClip.padding != inset) _rewardClip.padding = inset;
         }
 
         // Called only when the displayed contact copy or layout changes.

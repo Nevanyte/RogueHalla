@@ -131,7 +131,7 @@ namespace Roguehalla.Client
         /// labels must not intersect any of them. ArenaView sets it to the presenter's name rects (one line there, owned by another packet).
         /// </summary>
         public System.Action<List<Rect>> NameRectSource;
-        /// <summary>Heads and health bars the camp reward plaque should yield to.</summary>
+        /// <summary>Visible figure envelopes and health bars the camp labels should yield to.</summary>
         public System.Action<List<Rect>> HeaderRectSource;
 
         /// <summary>
@@ -194,7 +194,7 @@ namespace Roguehalla.Client
             if (dt < 0f || fresh) dt = 0f;
             bool reduced = ReducedMotion();
             for (int i = 0; i < _lifts.Count; i++) { var s = _lifts[i]; s.Seen = false; _lifts[i] = s; }
-            FetchNames();
+            FetchObstacles();
             DrawBadges(dt, fresh, reduced); DrawBeacons(dt, reduced); DrawRows(dt, reduced);
             for (int i = _lifts.Count - 1; i >= 0; i--)
             {
@@ -206,13 +206,13 @@ namespace Roguehalla.Client
         }
 
         // The state of one camp's label of one kind; a camp not drawn for a while starts again at its wanted lift.
-        float TextLift(int index, int kind, float wanted, float dt, bool reduced)
+        float TextLift(int index, int kind, Rect home, float wanted, float dt, bool reduced)
         {
             for (int i = 0; i < _lifts.Count; i++)
             {
                 var s = _lifts[i];
                 if (s.Seen || s.Index != index || s.Kind != kind) continue;
-                s.Lift = s.Lift.Step(wanted, dt, reduced); s.Seen = true; s.Unseen = 0f; _lifts[i] = s;
+                s.Lift = ClearLift(s.Lift, home, wanted, dt, reduced); s.Seen = true; s.Unseen = 0f; _lifts[i] = s;
                 return s.Lift.Value;
             }
             var n = new LiftState { Index = index, Kind = kind, Lift = LabelLift.Start(wanted), Seen = true };
@@ -220,10 +220,30 @@ namespace Roguehalla.Client
             return n.Lift.Value;
         }
 
-        readonly List<Rect> _names = new List<Rect>();
-        readonly List<Rect> _badgeObstacles = new List<Rect>();
+        // Preserve the glide for names, reward plates and ward text. If that
+        // intermediate position would hide a body, use the nearest safe goal.
+        LabelLift ClearLift(LabelLift lift, Rect home, float wanted, float dt, bool reduced)
+        {
+            var next = lift.Step(wanted, dt, reduced);
+            if (next.Value == wanted) return next;
+            home.y += next.Value;
+            for (int i = _bodyStart; i < _obstacles.Count; i++)
+                if (home.Overlaps(_obstacles[i])) return LabelLift.Start(wanted);
+            return next;
+        }
+
+        int _bodyStart;
+        readonly List<Rect> _obstacles = new List<Rect>();
         readonly Dictionary<TextMeshPro, SpriteRenderer> _plates = new Dictionary<TextMeshPro, SpriteRenderer>();
-        void FetchNames() { _names.Clear(); if (NameRectSource != null) NameRectSource(_names); }
+        void FetchObstacles()
+        {
+            _obstacles.Clear();
+            if (WorldLabelVisibility.Hidden ||
+                (_rows.Count == 0 && _wards.Count == 0 && _badges.Count == 0 && _badgeStates.Count == 0)) return;
+            NameRectSource?.Invoke(_obstacles);
+            _bodyStart = _obstacles.Count;
+            HeaderRectSource?.Invoke(_obstacles);
+        }
 
         static Sprite _plate;
         static Sprite PlateSprite()
@@ -253,25 +273,18 @@ namespace Roguehalla.Client
             plate.transform.localScale = new Vector3(b.size.x + .3f, b.size.y + .16f, 1f);
         }
 
-        // How far up the label must go from its base to clear every fighter name (one line at a time, as before), measured with the label
-        // at its base. baseYMin is the plate's lower edge there.
-        float WantedClear(TextMeshPro label, out float baseYMin)
+        // The plate is measured at its home position before applying the lift.
+        Rect LabelHome(TextMeshPro label)
         {
-            _plates.TryGetValue(label, out var plate);
-            baseYMin = 0f;
-            if (plate == null) return 0f;
-            var pb = plate.bounds; var rect = new Rect(pb.min.x, pb.min.y, pb.size.x, pb.size.y);
-            baseYMin = rect.yMin;
-            float total = 0f;
-            for (int pass = 0; pass < 8 && _names.Count > 0; pass++)
-            {
-                float lift = 0f;
-                for (int i = 0; i < _names.Count; i++)
-                    if (rect.Overlaps(_names[i])) lift = Mathf.Max(lift, _names[i].yMax - rect.yMin + .04f);
-                if (lift <= 0f) break;
-                total += lift; rect.y += lift;
-            }
-            return total;
+            if (!_plates.TryGetValue(label, out var plate) || plate == null) return default;
+            return CombatHudPlacement.FromBounds(plate.bounds);
+        }
+
+        float WantedClear(Rect home, float minimum = 0f)
+        {
+            var placed = home;
+            placed.y += minimum;
+            return CombatHudPlacement.Lift(placed, _obstacles).y - home.y;
         }
 
         void DrawRows(float dt, bool reduced)
@@ -287,7 +300,8 @@ namespace Roguehalla.Client
                 label.transform.position = home;
                 if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
                 if (changed || !_plates.ContainsKey(label)) FitPlate(label, _plates);
-                float lift = TextLift(row.Index, 0, WantedClear(label, out _), dt, reduced);
+                Rect box = LabelHome(label);
+                float lift = TextLift(row.Index, 0, box, WantedClear(box), dt, reduced);
                 if (lift > 0f) label.transform.position = home + new Vector3(0f, lift, 0f);
             }
             for (int i = Used; i < _labels.Count; i++) if (_labels[i].gameObject.activeSelf) _labels[i].gameObject.SetActive(false);
@@ -315,12 +329,11 @@ namespace Roguehalla.Client
 
         static Color32 Rgba(uint rgb, byte alpha) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, alpha); }
 
-        float WantedBadge(CampBadgeRow b, int n)
+        static Rect BadgeHome(CampBadgeRow b, int n)
         {
             var c = ArenaView.WorldPoint((float)b.WorldX, (float)b.WorldY + BadgeOffsetUnits);
             float w = n * BadgeStep + .3f;
-            var rect = new Rect(c.x - w * .5f, c.y - PlaqueHeight * .5f, w, PlaqueHeight);
-            return CombatHudPlacement.Lift(rect, _badgeObstacles).y - rect.y;
+            return new Rect(c.x - w * .5f, c.y - PlaqueHeight * .5f, w, PlaqueHeight);
         }
 
         static int IconCount(CampBadgeRow b) { return (b.IconKey != null ? 1 : 0) + (b.EliteIconKey != null ? 1 : 0); }
@@ -338,26 +351,21 @@ namespace Roguehalla.Client
                 return;
             }
             for (int i = 0; i < _badgeStates.Count; i++) { var s = _badgeStates[i]; s.Seen = false; s.Drawn = false; _badgeStates[i] = s; }
-            _badgeObstacles.Clear();
-            if (_badges.Count > 0 || _badgeStates.Count > 0)
-            {
-                _badgeObstacles.AddRange(_names);
-                HeaderRectSource?.Invoke(_badgeObstacles);
-            }
             float step = dt / FadeSeconds;
             for (int i = 0; i < _badges.Count; i++)
             {
                 var b = _badges[i];
                 int n = IconCount(b);
                 if (n == 0) continue;
-                float wanted = WantedBadge(b, n);
+                var home = BadgeHome(b, n);
+                float wanted = WantedClear(home);
                 int at = -1;
                 for (int j = 0; j < _badgeStates.Count; j++) if (!_badgeStates[j].Seen && _badgeStates[j].Index == b.Index) { at = j; break; }
                 if (at >= 0)
                 {
                     var s = _badgeStates[at];
                     s.Row = b; s.Seen = true; s.Gone = 0f;
-                    s.Lift = s.Lift.Step(wanted, dt, reduced);
+                    s.Lift = ClearLift(s.Lift, home, wanted, dt, reduced);
                     s.Alpha = reduced ? 1f : Mathf.Min(1f, s.Alpha + step);
                     _badgeStates[at] = s;
                 }
@@ -368,6 +376,13 @@ namespace Roguehalla.Client
             {
                 var s = _badgeStates[i];
                 if (s.Seen) continue;
+                // A badge can linger briefly after its row disappears.
+                // Keep it out of a crossing fighter during that fade too.
+                if (_bodyStart < _obstacles.Count)
+                {
+                    var home = BadgeHome(s.Row, IconCount(s.Row));
+                    s.Lift = ClearLift(s.Lift, home, WantedClear(home), dt, reduced);
+                }
                 s.Gone += dt;
                 if (s.Gone > LingerSeconds) s.Alpha = reduced ? 0f : s.Alpha - step;
                 if (s.Alpha <= 0f) _badgeStates.RemoveAt(i); else _badgeStates[i] = s;
@@ -421,10 +436,9 @@ namespace Roguehalla.Client
                 label.transform.position = home;
                 if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
                 if (changed || !_plates.ContainsKey(label)) FitPlate(label, _plates);
-                float wanted = WantedClear(label, out float baseYMin);
-                // A camp with a badge too: the text wants a gap above the plaque as drawn; the lift glides to it.
-                if (PlaqueTop(w.Index, out float top)) wanted = Mathf.Max(wanted, top + WardGap - baseYMin);
-                float lift = TextLift(w.Index, 1, wanted, dt, reduced);
+                Rect box = LabelHome(label);
+                float gap = PlaqueTop(w.Index, out float top) ? Mathf.Max(0f, top + WardGap - box.yMin) : 0f;
+                float lift = TextLift(w.Index, 1, box, WantedClear(box, gap), dt, reduced);
                 if (lift > 0f) label.transform.position = home + new Vector3(0f, lift, 0f);
             }
             for (int i = BeaconsUsed; i < _beacons.Count; i++) if (_beacons[i].gameObject.activeSelf) _beacons[i].gameObject.SetActive(false);
