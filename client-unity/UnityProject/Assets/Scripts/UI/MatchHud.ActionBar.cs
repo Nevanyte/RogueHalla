@@ -63,7 +63,7 @@ namespace Roguehalla.Client
         void ResetActionClock()
         {
             _hudClock.Reset();
-            _previousFlash = _previousReadyPulse = 0f;
+            ResetReceiptInk();
             _attackReadyAtMs = 0d; _attackCooldownTotal = 1f;
             WriteAttackBars(0d);
         }
@@ -73,6 +73,7 @@ namespace Roguehalla.Client
         {
             if (_session != null && _session.Latest != null) _hudClock.OnServerTime(_session.ServerTimeMs, HudLocalMs());
             TickWishTileMotion();
+            TickDealInk();
             TickPulses();
             if (!_hudClock.Ready) return;
             double now = _hudClock.Now(HudLocalMs());
@@ -92,6 +93,7 @@ namespace Roguehalla.Client
 
         /// <summary>The Shift and Q ability tiles of the row.</summary>
         AbilityTile[] _questTiles = new AbilityTile[2];
+        readonly UnityEngine.UI.Image[] _spellMarks = new UnityEngine.UI.Image[2];
 
         void CreateWeaponBar()
         {
@@ -108,6 +110,7 @@ namespace Roguehalla.Client
                 var button = _slots[i] = rect.gameObject.AddComponent<UnityEngine.UI.Button>();
                 button.targetGraphic = image; button.onClick.AddListener(() => Swap(slot));
                 HudUi.ApplyColors(button, theme.SurfaceRaised);
+                CombatControlInk.Slot(button, false);
                 _weaponIcons[i] = MythicUi.Icon(rect, "WeaponIcon", MythicGlyph.Sword, 26f);
                 _weaponIcons[i].rectTransform.anchorMin = _weaponIcons[i].rectTransform.anchorMax = new Vector2(.5f, 1f);
                 _weaponIcons[i].rectTransform.pivot = new Vector2(.5f, 1f); _weaponIcons[i].rectTransform.anchoredPosition = new Vector2(0, -12);
@@ -118,6 +121,7 @@ namespace Roguehalla.Client
                 bar.sprite = UiSprites.Flat(); bar.color = theme.Accent; bar.raycastTarget = false;
                 bar.type = UnityEngine.UI.Image.Type.Filled; bar.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
                 bar.fillOrigin = 0; bar.fillAmount = 0f; bar.enabled = false;
+                CombatControlInk.FillArt(bar, "ink.meter");
                 _attackBars[i] = bar;
                 var active = HudUi.Fill(rect, "ActiveWeapon", theme.BorderStrong);
                 active.sprite = UiSprites.Frame(theme, theme.CornerRadius); active.type = UnityEngine.UI.Image.Type.Sliced;
@@ -130,6 +134,7 @@ namespace Roguehalla.Client
             var chipImage = HudUi.Surface(chip, Color.white, theme.CornerRadius, theme.Border, true, true);
             _swapChip = chip.gameObject.AddComponent<UnityEngine.UI.Button>(); _swapChip.targetGraphic = chipImage;
             HudUi.ApplyColors(_swapChip, theme.SurfaceRaised);
+            CombatControlInk.Swap(_swapChip);
             _swapChip.onClick.AddListener(() => { if (_inventoryShown.HasValue) Swap((byte)(_inventoryShown.Value.ActiveSlot == 0 ? 1 : 0)); });
             HudUi.Label(HudUi.At(chip, "Key", 0, 6, HudRegions.SwapWidth, 14), "Label", "Space", theme.SizeSmall, theme.TextPrimary, TextAlignmentOptions.Center, true);
             HudUi.Label(HudUi.At(chip, "Caption", 0, 23, HudRegions.SwapWidth, 11), "Label", "SWAP", 7f, theme.TextSecondary, TextAlignmentOptions.Center);
@@ -148,6 +153,7 @@ namespace Roguehalla.Client
             {
                 var tile = _questTiles[i] = new AbilityTile(_weaponBar, "QuestSpell" + (i + 1), HudRegions.AbilityElement(4 + i), RowRaise, keys[i], _root);
                 _questSlotTiles[i] = tile.Root;
+                _spellMarks[i] = PaperHallArt.SpellSlot(tile.Root);
                 tile.Show(AbilityFace.Empty, "", QuestSpellHint(i, false));
             }
         }
@@ -156,6 +162,8 @@ namespace Roguehalla.Client
         {
             _wishAbilityTile = new AbilityTile(_weaponBar, "WishTile", HudRegions.AbilityElement(3), RowRaise, "R", _root, MythicGlyph.Wish);
             _wishTile = _wishAbilityTile.Root;
+            if (Bootstrap.UseSculpture) _wishReadyInk = PaperMark(_wishTile, "WishReadyInk",
+                UiBrushAccents.Kind.WishReady, .045f, .047f, .532f, .243f);
             _wishHint = _wishAbilityTile.Hint; _wishHint.Text = "R · Wish\nAwaiting server";
             _wishAbilityTile.Show(AbilityFace.Empty, AbilityFaces.NoWishLabel);
             // Cast / ready feedback: a faction-tinted wash over the tile, behind its text (driven by TickWishTileMotion).
@@ -174,8 +182,10 @@ namespace Roguehalla.Client
             var row = HudUi.Box(_weaponBar, "Consumables", new HudRegion(HudRegionAnchor.BottomCenter, 0f, 0f, HudRegions.ConsumablesWidth, HudRegions.ConsumablesHeight));
             // Heal chip: [E] Heal  N large - M small  Healing xN.
             _potionButton = HudUi.Button(row, "Potion", null, HudAnchor.BottomLeft, 0, 0, 200f, HudRegions.ConsumablesHeight, UsePotion, radius: 5f);
+            CombatControlInk.Slot(_potionButton, false);
             var heal = _potionButton.transform;
             _potionIcon = MythicUi.Icon(heal, "PotionIcon", MythicGlyph.Potion, 14f);
+            CombatControlInk.Icon(_potionIcon, "icon.Potion", _potionIcon.sprite, _potionIcon.color);
             _potionIcon.rectTransform.anchorMin = _potionIcon.rectTransform.anchorMax = new Vector2(0, .5f);
             _potionIcon.rectTransform.pivot = new Vector2(0, .5f); _potionIcon.rectTransform.anchoredPosition = new Vector2(8, 0);
             HudUi.Label(HudUi.At(heal, "Key", 26, 8, 12, 12), "Label", "E", theme.SizeTiny, theme.TextSecondary);
@@ -187,6 +197,7 @@ namespace Roguehalla.Client
             // Wind chip: "+50% speed · Active Ns" while the owner's boost runs, else "Walk over emblems" (ApplyInventoryHints).
             var wind = HudUi.Box(row, "Wind", HudAnchor.BottomRight, 0, 0, 146f, HudRegions.ConsumablesHeight);
             HudUi.Surface(wind, Tone(theme.SurfaceRaised, HudUi.PlateAlpha), 5f, theme.Border, false, true);
+            CombatControlInk.Wind(wind);
             HudUi.Label(HudUi.At(wind, "Name", 8, 7, 30, 14), "Label", "Wind", theme.SizeSmall, theme.Info, bold: true);
             _windText = HudUi.Label(HudUi.At(wind, "Text", 42, 7, 100, 14), "Label", "Walk over emblems", theme.SizeSmall, theme.TextPrimary);
             _windText.GetComponent<MythicTextScale>().MinSize = 7f;   // the text-size fit shrinks "+50% speed · Active 120s" to about 7.5
@@ -230,7 +241,21 @@ namespace Roguehalla.Client
         {
             if (_wishAbilityTile == null) return;
             _wishMotion.Observe(wish, serverTimeMs, HudSeconds);
+            TickWishTileMotion();
             _wishAbilityTile.Show(AbilityFaces.Wish(wish, serverTimeMs), AbilityFaces.WishLabel(wish, WishNameFor(wish)));
+            if (_wishAbilityTile.Icon != null)
+            {
+                if (Bootstrap.UseSculpture && wish.HasValue && FrostWallInk.IsWall(wish.Value.Ability, HudContent))
+                {
+                    CombatControlInk.Icon(_wishAbilityTile.Icon, null, FrostWallInk.Get(), Color.white, _wishAbilityTile.IconOpacity);
+                }
+                else
+                {
+                    var art = wish.HasValue ? PaperHallArt.Ability(wish.Value.Ability) : null;
+                    CombatControlInk.Icon(_wishAbilityTile.Icon, wish.HasValue ? CombatControlInk.Ability(wish.Value.Ability) : "icon.Wish",
+                        art != null ? art : MythicUi.GlyphSprite(MythicGlyph.Wish), MythicUi.GlyphColor(MythicGlyph.Wish), _wishAbilityTile.IconOpacity);
+                }
+            }
             if (wish.HasValue) _wishAbilityTile.Cooldown(wish.Value.ReadyAt, wish.Value.RechargeMs); else _wishAbilityTile.Cooldown(0d, 0d);
             double now = ActionNowMs(serverTimeMs);
             _wishAbilityTile.SweepAt(now);
@@ -240,8 +265,10 @@ namespace Roguehalla.Client
         /// <summary>Draws the Wish tile with no Wish delivered (after a rebind, a menu or a spectator view).</summary>
         void ClearWishTile()
         {
+            ResetWishInk();
             if (_wishAbilityTile == null) return;
             _wishAbilityTile.Show(AbilityFace.Empty, AbilityFaces.NoWishLabel);
+            CombatControlInk.Icon(_wishAbilityTile.Icon, "icon.Wish", MythicUi.GlyphSprite(MythicGlyph.Wish), MythicUi.GlyphColor(MythicGlyph.Wish), _wishAbilityTile.IconOpacity);
             _wishAbilityTile.Cooldown(0d, 0d);
         }
 
@@ -253,10 +280,12 @@ namespace Roguehalla.Client
         {
             if (_wishGlow == null || _wishTile == null) return;
             float now = HudSeconds, flash = _wishMotion.Flash(now), pulse = _wishMotion.ReadyPulse(now);
+            bool quiet = UiMotion.Reduced;
+            if (_wishReadyInk != null) ShowInk(_wishReadyInk, pulse <= 0f ? 0f : quiet ? 1f : .38f + .62f * pulse);
             // The pop belongs to HudPulses (the one scale writer): ask for it on the edges of the two animations.
             if (flash > _previousFlash + .3f || (_previousReadyPulse <= 0f && pulse > 0f)) Pulse(_wishTile);
             _previousFlash = flash; _previousReadyPulse = pulse;
-            float alpha = Mathf.Clamp01(.6f * flash + .4f * pulse);
+            float alpha = quiet ? (flash > 0f ? .24f : 0f) : Mathf.Clamp01(.6f * flash + .4f * pulse);
             if (alpha <= .004f) { if (_wishGlow.enabled) _wishGlow.enabled = false; return; }
             Color color = UiTheme.Current.FactionColor(_faction); color.a = alpha;
             _wishGlow.enabled = true; _wishGlow.color = color;

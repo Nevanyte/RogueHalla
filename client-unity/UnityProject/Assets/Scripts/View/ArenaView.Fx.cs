@@ -93,6 +93,7 @@ namespace Roguehalla.Client
             _shotsForPresentedActors = null;
             _pendingFx.Clear();
             _scheduledFx.Clear();
+            ClearBrush();
             _wishes.Reset();
             _wishFx.Reset(); _campAttack.Clear(); _hitZones?.Clear(); _worldIndicators?.Clear(); _vignette?.Clear(); _patience?.Update(null, null, null, false, null); _carrierFlags?.Update(null, null, null);
             _actors.CancelFades(); _visionFog.Reset();
@@ -108,14 +109,19 @@ namespace Roguehalla.Client
         void PresentFx(PendingFx f)
         {
                 if (f.Kind == FxKind.Heal && Indicators.HealText(f.Amount) == null) return;      // heals under 1 are not shown
-                if (!_actors.TryPosition(f.Subject, out var p)) return;
+                if (!_actors.VisibleBody(f.Subject) || !_actors.TryPosition(f.Subject, out var p)) return;
                 _actors.ConfirmedCue(f.Subject, f.Kind, (WeaponId)f.Weapon, f.A, f.WindupMs);
+                StrokeFromFx(f, p);
                 if (f.Kind == FxKind.Windup || f.Kind == FxKind.Cancel) return;
+                // The fitted figure and its ink own contact. Preserve the number,
+                // plate and light, while leaving the sprite route unchanged.
+                bool sculptedContact = _actors.HasSculpture(f.Subject) &&
+                    (f.Kind == FxKind.Hit || f.Kind == FxKind.Block || f.Kind == FxKind.Stagger);
                 if (f.Kind == FxKind.Hit || f.Kind == FxKind.Block)
                 {
-                    FactionId? pigment = _actors.TrySoundContext(f.By, out _, out var faction, out _, out _) ? faction : (FactionId?)null;
-                    var delta = _actors.TryPosition(f.By, out var source) ? p - source : Vector3.right;
-                    _sparks.Hit(p, f.Kind == FxKind.Block, ref _sparkRng, pigment, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, f.Passive);
+                    FactionId? pigment = _actors.VisibleBody(f.By) && _actors.TrySoundContext(f.By, out _, out var faction, out _, out _) ? faction : (FactionId?)null;
+                    var delta = _actors.VisibleBody(f.By) && _actors.TryPosition(f.By, out var source) ? p - source : Vector3.right;
+                    _sparks.Hit(p, f.Kind == FxKind.Block, ref _sparkRng, pigment, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, f.Passive, sculptedContact);
                 }
                 if (f.Kind == FxKind.Swing)
                 {
@@ -123,8 +129,10 @@ namespace Roguehalla.Client
                         _hitZones.Swing(f.Subject, f.Weapon, f.X, f.Y, f.A, Time.unscaledTime);
                     // Melee has the ground stroke and the attack animation. The
                     // above-actor impact rim belongs to a delivered contact.
-                    if (WeaponShapes.TryGet(f.Weapon, out _)) return;
+                    return;
                 }
+                // Block and stagger already have their own figure response.
+                if (sculptedContact && f.Kind != FxKind.Hit) return;
                 if (_flashes.Count >= 48) return;
                 var flash = _flashPool.Count > 0 ? _flashPool.Pop() : CreateFlash();
                 flash.Actor = f.Subject; flash.Position = p + new Vector3(0, .65f); flash.Start = Time.unscaledTime; flash.Duration = f.Kind==FxKind.Hit || f.Kind==FxKind.SigHit ? .55f : .2f;
@@ -132,8 +140,11 @@ namespace Roguehalla.Client
                 flash.Color = f.Kind == FxKind.Block ? new Color(.65f, .85f, 2) : new Color(2, 1.4f, .6f);
                 bool number = f.Kind == FxKind.Hit || f.Kind == FxKind.SigHit || f.Kind == FxKind.Heal;
                 string healText = f.Kind == FxKind.Heal ? Indicators.HealText(f.Amount) : null;
-                var mark = f.Kind == FxKind.SigHit ? StormInkHitMarks.ForSignature(f.SigKind) :
-                    f.Kind == FxKind.Heal ? StormInkHitMarks.Heal : null;
+                // Keep receipts and their plates. A fitted recipient already has a single moving brush mark.
+                bool fitted = _actors.HasSculpture(f.Subject);
+                var mark = f.Kind == FxKind.SigHit && !(fitted && InkCanvas.SupportsSignatureImpact(f.SigKind))
+                    ? StormInkHitMarks.ForSignature(f.SigKind)
+                    : f.Kind == FxKind.Heal && !fitted ? StormInkHitMarks.Heal : null;
                 flash.InkMark = mark != null;
                 if (flash.InkMark)
                 {
@@ -145,7 +156,7 @@ namespace Roguehalla.Client
                     flash.Brush.sprite = mark;
                 }
                 flash.Brush?.gameObject.SetActive(flash.InkMark);
-                flash.Sprite.gameObject.SetActive(f.Kind != FxKind.SigHit && f.Kind != FxKind.Heal);
+                flash.Sprite.gameObject.SetActive(!sculptedContact && f.Kind != FxKind.SigHit && f.Kind != FxKind.Heal);
                 flash.Text.gameObject.SetActive(number); flash.Plate.gameObject.SetActive(number);
                 if(number)
                 {
@@ -191,19 +202,21 @@ namespace Roguehalla.Client
         {
             _numberObstacles.Clear();
             bool reduced = ShowcaseSettings.Current != null && ShowcaseSettings.Current.ReducedMotion;
+            DrawStrokes(reduced);
             for (int i = _flashes.Count - 1; i >= 0; i--)
             {
                 var f = _flashes[i]; float t = (Time.unscaledTime - f.Start) / f.Duration;
-                if (t >= 1 || !_actors.Contains(f.Actor)) { f.Sprite.gameObject.SetActive(false); f.Brush?.gameObject.SetActive(false); f.Text.gameObject.SetActive(false); f.Plate.gameObject.SetActive(false); _flashes.RemoveAt(i); _flashPool.Push(f); continue; }
+                if (t >= 1 || !_actors.VisibleBody(f.Actor)) { f.Sprite.gameObject.SetActive(false); f.Brush?.gameObject.SetActive(false); f.Text.gameObject.SetActive(false); f.Plate.gameObject.SetActive(false); _flashes.RemoveAt(i); _flashPool.Push(f); continue; }
                 var ink = f.InkMark ? f.Brush : f.Sprite;
                 ink.transform.position = f.InkMark && _actors.TryPosition(f.Actor, out var actorPosition)
                     ? actorPosition + (Vector3)f.InkOffset : f.Position;
-                ink.transform.localScale = Vector3.one * f.Size * (reduced ? 1 : 1 + t * .55f);
-                // Keep the silhouette readable even when confirmed hits overlap rapidly.
-                // Damage text retains its longer lifetime; the hollow impact rim fades quickly.
                 float age = Time.unscaledTime - f.Start;
+                float settle = reduced ? 1 : 1 - Mathf.Pow(1 - Mathf.Clamp01(age / .17f), 3);
+                ink.transform.localScale = Vector3.one * f.Size * (f.InkMark ? .86f + .26f * settle : .77f + .38f * settle);
+                // Keep the silhouette readable even when confirmed hits overlap rapidly.
+                // The soft pigment contact ends before the brighter outer shards.
                 var c = f.InkMark ? Color.white : f.Color;
-                c.a = f.InkMark ? Mathf.Clamp01((.25f - age) / .15f) : .55f * Mathf.Clamp01(1 - age / .16f);
+                c.a = f.InkMark ? Mathf.Clamp01((.25f - age) / .15f) : (reduced ? .13f : .39f) * Mathf.Clamp01(1 - age / .11f);
                 ink.color = c;
                 if (!f.Plate.gameObject.activeSelf) continue;
                 var rise = reduced ? 0f : t * NumberRise;
@@ -224,6 +237,7 @@ namespace Roguehalla.Client
         Flash CreateFlash()
         {
             var sprite=ShowcaseSprites.Create(_fxRoot,"Confirmed impact","ring",30000,Color.white,Vector2.one,Vector3.zero,false);
+            sprite.sprite = WishFxArt.Get(WishFxArt.FireWash);
             var go=new GameObject("Confirmed damage amount");go.transform.SetParent(_fxRoot,false);
             var text=go.AddComponent<TextMeshPro>();text.font=TMP_Settings.defaultFontAsset;text.fontSize=3;text.alignment=TextAlignmentOptions.Center;
             text.fontSharedMaterial=OverheadIndicators.OutlinedMaterial(text.font);text.rectTransform.sizeDelta=new Vector2(3,1);text.GetComponent<MeshRenderer>().sortingOrder=30001;

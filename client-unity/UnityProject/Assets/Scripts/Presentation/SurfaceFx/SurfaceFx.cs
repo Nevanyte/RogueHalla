@@ -45,6 +45,16 @@ namespace Roguehalla.Client
         readonly SurfaceFxMesh _tracks, _fluids;
         readonly SurfaceFootsteps _steps;
         readonly Material _material;
+        readonly Material _strokeMaterial;
+        readonly SurfaceStrokeBatch _strokeTracks, _strokeFluids;
+        readonly SurfaceWaves _waves;
+        static bool WavesEnabled => AtmosphereQuality.SurfaceRipples && AtmosphereQuality.SurfaceFluidCap > 0
+            && AtmosphereQuality.SurfaceGlisten && !AtmosphereQuality.ReducedMotion;
+        void Pressure(in FootEvent ev, float weight)
+        {
+            if (_waves == null || !WavesEnabled) return;
+            _waves.Push(ev.X / 32, ev.Y / 32, ev.DirX, ev.DirY, ev.Size, weight);
+        }
         readonly RippleInfo[] _ripples = new RippleInfo[MaxRipples];
         int _rippleNext;
         readonly System.Random _rng = new System.Random(77);
@@ -72,8 +82,16 @@ namespace Roguehalla.Client
             if (_material == null) _material = new Material(Shader.Find("Sprites/Default")) { mainTexture = SurfaceFxAtlas.Texture };
             _tracks = new SurfaceFxMesh(root, "Prints", SurfaceFxQuality.MaxTracks, _material, TrackSortingOrder);
             _fluids = new SurfaceFxMesh(root, "Ripples and wakes", SurfaceFxQuality.MaxFluids, _material, FluidSortingOrder);
+            var strokeShader = Bootstrap.UseSculpture ? Resources.Load<Shader>("Shaders/RhSurfaceStroke") : null;
+            if (strokeShader != null && strokeShader.isSupported)
+            {
+                _waves = new SurfaceWaves(surfaceAt);
+                _strokeMaterial = new Material(strokeShader) { name = "Surface relief strokes" };
+                _strokeTracks = new SurfaceStrokeBatch(root, _strokeMaterial, 128, TrackSortingOrder, surfaceAt, _tracks);
+                _strokeFluids = new SurfaceStrokeBatch(root, _strokeMaterial, 64, FluidSortingOrder, surfaceAt, _fluids);
+            }
             UnityEngine.Audio.AudioMixerGroup group = null;
-            try { var cat = Resources.Load<ShowcaseCatalog>("Showcase/Catalog"); if (cat != null) group = AudioDiag.RouteGroup(cat.SfxGroup); } catch (Exception) { }
+            try { var bank = ShowcaseSoundBank.Load(); if (bank != null) group = AudioDiag.RouteGroup(bank.SfxGroup); } catch (Exception) { }
             _steps = new SurfaceFootsteps(root, VoicePicker.DefaultVoices, group);
             ApplyQuality();
             AtmosphereQuality.Changed += ApplyQuality;
@@ -83,19 +101,35 @@ namespace Roguehalla.Client
         {
             AtmosphereQuality.Changed -= ApplyQuality; Live.Remove(this);
             if (Current == this) Current = null;
+            _waves?.Dispose();
             _tracks.Destroy(); _fluids.Destroy();
-            if (_root != null) UnityEngine.Object.Destroy(_root.gameObject);
+            _strokeTracks?.Dispose(); _strokeFluids?.Dispose();
+            SurfaceFxMesh.Release(_strokeMaterial);
+            SurfaceFxMesh.Release(_material);
+            if (_root) SurfaceFxMesh.Release(_root.gameObject);
         }
 
         void ApplyQuality()
         {
             if (_root == null) { AtmosphereQuality.Changed -= ApplyQuality; return; }   // the arena that owned this was destroyed
+            if (!WavesEnabled) _waves?.Clear();
             _tracks.SetCap(AtmosphereQuality.SurfaceTrackCap);
             _fluids.SetCap(AtmosphereQuality.SurfaceRipples ? AtmosphereQuality.SurfaceFluidCap : 0);
+            _strokeTracks?.SetLimit(_tracks.Capacity);
+            _strokeFluids?.SetLimit(_fluids.Capacity);
+            if (_strokeMaterial) _strokeMaterial.SetFloat("_RhGroundMotion", AtmosphereQuality.ReducedMotion ? 0 : 1);
         }
 
         /// <summary>Hook target: the actor presenter calls this for every delivered actor, every present (and for nothing else).</summary>
         public void Note(uint id, float x, float y, ActorKind kind, bool local, bool dead, float lookHeight, bool walking, float phase, int walkFrames)
+            => NoteCore(id, x, y, kind, local, dead, lookHeight, walking, phase, walkFrames, null);
+
+        internal void NoteSculpted(uint id, float x, float y, ActorKind kind, bool local, bool dead,
+            float lookHeight, bool walking, float phase, int walkFrames, SculptedFootContacts contacts)
+            => NoteCore(id, x, y, kind, local, dead, lookHeight, walking, phase, walkFrames, contacts);
+
+        void NoteCore(uint id, float x, float y, ActorKind kind, bool local, bool dead,
+            float lookHeight, bool walking, float phase, int walkFrames, SculptedFootContacts contacts)
         {
             _now = Clock();
             if (local) { _localX = x; _localY = y; _haveLocal = true; }
@@ -109,7 +143,28 @@ namespace Roguehalla.Client
             };
             _tracker.ClearEvents();
             _tracker.Observe(o);
-            for (int i = 0; i < _tracker.EventCount; i++) Handle(_tracker.Events[i], kind);
+            for (int i = 0; i < _tracker.EventCount; i++)
+            {
+                var ev = _tracker.Events[i];
+                if (contacts != null && ev.Kind == FootEventKind.Print) continue;
+                Handle(ev, kind);
+            }
+            if (contacts == null) return;
+            if (SurfaceFxTable.IsWet(o.Surface)) contacts.Wet();
+            while (contacts.Take(out var plant))
+            {
+                var plantSurface = (FxSurface)(byte)_surfaceAt(plant.x, plant.y);
+                bool wet = SurfaceFxTable.IsWet(plantSurface);
+                if (wet) contacts.Wet();
+                float wetness = wet ? 1 : contacts.TakeDryWetness();
+                var style = !wet && wetness > 0 ? PrintStyle.Wet : SurfaceFxTable.For(plantSurface).Print;
+                if (!wet && style == PrintStyle.None) continue;
+                var ev = new FootEvent { Kind = FootEventKind.Print, Id = id, Local = local,
+                    Mob = kind != ActorKind.Player, X = plant.x, Y = plant.y, DirX = plant.dx,
+                    DirY = plant.dy, Foot = plant.side, Surface = plantSurface, Style = style,
+                    Wetness = wetness, Size = o.Size };
+                Print(ev, kind);
+            }
         }
 
         void Handle(in FootEvent ev, ActorKind kind)
@@ -154,23 +209,44 @@ namespace Roguehalla.Client
             }
             Vector2 u = Vec(sd.x, sd.y) * wid, v = Vec(d.x, d.y) * len;
             var r = SurfaceFxAtlas.Rect(cell); if (mirror) { float t = r.x; r.x = r.z; r.z = t; }
-            _tracks.Add(c, u, v, r, col, _now, life, fade, 1f, 1f, style, SunWorld);
+            bool nativePrint = _strokeTracks != null && _strokeTracks.Print(c, d, len, wid, ev.Style, sf, col, _now, life, fade, ev.Foot == 1);
+            if (!nativePrint) _tracks.Add(c, u, v, r, col, _now, life, fade, 1f, 1f, style, SunWorld);
+            // One brief, low-contrast dry-brush drag behind the local foot.
+            // Preserve the original print, surface and track budget. Reduced
+            // motion and classic mode retain the original presentation.
+            if (!nativePrint && Bootstrap.UseSculpture && ev.Local && !AtmosphereQuality.ReducedMotion &&
+                (ev.Style == PrintStyle.Snow || ev.Style == PrintStyle.Sand || ev.Style == PrintStyle.Mud))
+            {
+                Color32 slip = ev.Style == PrintStyle.Snow ? Col(.55f, .66f, .79f, .44f) :
+                    ev.Style == PrintStyle.Sand ? Col(.38f, .25f, .13f, .39f) : Col(.22f, .15f, .10f, .35f);
+                Vector2 behind = c - Vec(d.x, d.y) * (.57f * s);
+                _tracks.Add(behind, u * .53f, Vec(d.x, d.y) * (.72f * s),
+                    SurfaceFxAtlas.Rect(SurfaceFxAtlas.Scuff), slip, _now, .85f, .42f, 1f, 1f, style, SunWorld);
+            }
             PrintsEmitted++;
             LogLine("print surface=" + sf + " style=" + ev.Style + " actor=" + Kind(ev) + " foot=" + ev.Foot + " at=" + (int)ev.X + "," + (int)ev.Y);
         }
 
         // ---- water and bog ----
-        void Ring(Vector2 c, int cell, Color32 col, float birth, WaterSpec spec, float extentTiles, float sizeScale, WaterReaction reaction, float style = 0)
+        void Ring(Vector2 c, int cell, Color32 col, float birth, WaterSpec spec, float extentTiles, float sizeScale,
+            WaterReaction reaction, float style = 0, Vector2 axis = default, bool right = false)
         {
             if (_fluids.Capacity == 0) return;
             Vector2 u = Vec(extentTiles, 0), v = Vec(0, extentTiles);
-            _fluids.Add(c, u, v, SurfaceFxAtlas.Rect(cell), col, birth, spec.Life, spec.Life * .85f, spec.SizeFrom * sizeScale, spec.SizeTo * sizeScale, style, SunWorld);
+            var scaled = spec;
+            scaled.SizeFrom *= sizeScale; scaled.SizeTo *= sizeScale;
+            bool primary = cell == SurfaceFxAtlas.RingThin || cell == SurfaceFxAtlas.RingThick;
+            bool nativeRing = _strokeFluids != null && (primary
+                ? _strokeFluids.Ring(c, extentTiles, reaction, col, birth, scaled)
+                : _strokeFluids.Accent(c, extentTiles, reaction, cell, col, birth, scaled, axis, right));
+            if (!nativeRing) _fluids.Add(c, u, v, SurfaceFxAtlas.Rect(cell), col, birth, spec.Life, spec.Life * .85f, spec.SizeFrom * sizeScale, spec.SizeTo * sizeScale, style, SunWorld);
             var info = new RippleInfo { World = c, Birth = birth, Life = spec.Life, Diameter = extentTiles * spec.SizeTo * sizeScale * .82f, Reaction = reaction };
             if (cell == SurfaceFxAtlas.RingThin || cell == SurfaceFxAtlas.RingThick) { _ripples[_rippleNext] = info; _rippleNext = (_rippleNext + 1) % MaxRipples; }
         }
 
         void Footfall(in FootEvent ev, ActorKind kind)
         {
+            Pressure(ev, 1f);
             var reaction = ev.Surface == FxSurface.Bog ? WaterReaction.Bog : WaterReaction.Shallow;
             Vector2 c = Ground(ev.X, ev.Y); float s = ev.Size;
             if (reaction == WaterReaction.Shallow)
@@ -181,14 +257,16 @@ namespace Roguehalla.Client
                 Ring(c, SurfaceFxAtlas.RingThin, Col(.86f, .97f, .95f, spec.Alpha * .8f), _now + .09f, inner, 1.6f * s, 1f, reaction);
                 float a = Rnd() * Mathf.PI * 2f; Vector2 sd = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
                 var sp = new WaterSpec { Life = .5f, SizeFrom = .55f, SizeTo = 1.25f, Alpha = .6f };
-                Ring(c, SurfaceFxAtlas.Splash, Col(.92f, 1f, 1f, sp.Alpha), _now, sp, .9f * s, 1f, reaction);
+                Ring(c, SurfaceFxAtlas.Splash, Col(.92f, 1f, 1f, sp.Alpha), _now, sp, .9f * s, 1f, reaction,
+                    axis: new Vector2(ev.DirX, ev.DirY), right: ev.Foot == 1);
             }
             else
             {
                 var spec = WaterFxModel.Ring(reaction);
                 Ring(c, SurfaceFxAtlas.RingThick, Col(.17f, .21f, .07f, spec.Alpha), _now, spec, 1.6f * s, 1f, reaction);
                 var glow = new WaterSpec { Life = .9f, SizeFrom = .5f, SizeTo = 1.1f, Alpha = .3f };
-                Ring(c, SurfaceFxAtlas.Glow, Col(.62f, .78f, .22f, glow.Alpha), _now, glow, 1.4f * s, 1f, reaction, 5);
+                Ring(c, SurfaceFxAtlas.Glow, Col(.62f, .78f, .22f, glow.Alpha), _now, glow, 1.4f * s, 1f, reaction, 5,
+                    new Vector2(ev.DirX, ev.DirY), ev.Foot == 1);
                 for (int i = 0; i < 2; i++)
                 {
                     var bub = new WaterSpec { Life = .9f + Rnd() * .4f, SizeFrom = .3f, SizeTo = 1f, Alpha = .55f };
@@ -205,26 +283,32 @@ namespace Roguehalla.Client
             if (!AtmosphereQuality.SurfaceRipples) return;
             var reaction = ev.Surface == FxSurface.Bog ? WaterReaction.Bog : WaterReaction.Shallow;
             Vector2 c = Ground(ev.X, ev.Y), d = new Vector2(ev.DirX, ev.DirY); float s = ev.Size;
+            Pressure(ev, .16f);
             var spec = WaterFxModel.Wake(reaction);
-            if (reaction == WaterReaction.Shallow)
+            Color32 strokeColor = reaction == WaterReaction.Shallow ? Col(.84f, .96f, .94f, spec.Alpha) : Col(.12f, .15f, .06f, spec.Alpha);
+            bool nativeWake = _strokeFluids != null && _strokeFluids.Wake(c, d, s, reaction, strokeColor, _now, spec);
+            if (!nativeWake)
             {
-                for (int side = -1; side <= 1; side += 2)
+                if (reaction == WaterReaction.Shallow)
                 {
-                    float ang = side * 25f * Mathf.Deg2Rad; float ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
-                    Vector2 back = new Vector2(-d.x, -d.y); Vector2 arm = new Vector2(back.x * ca - back.y * sa, back.x * sa + back.y * ca);
-                    Vector2 armSide = new Vector2(-arm.y, arm.x);
-                    float len = 1.1f * s;
-                    Vector2 mid = c + Vec(arm.x, arm.y) * (len * .5f);
-                    _fluids.Add(mid, Vec(armSide.x, armSide.y) * (.5f * s), Vec(arm.x, arm.y) * len, SurfaceFxAtlas.Rect(SurfaceFxAtlas.Streak), Col(.84f, .96f, .94f, spec.Alpha), _now, spec.Life, spec.Life * .8f, spec.SizeFrom, spec.SizeTo, 0, SunWorld);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        float ang = side * 25f * Mathf.Deg2Rad; float ca = Mathf.Cos(ang), sa = Mathf.Sin(ang);
+                        Vector2 back = new Vector2(-d.x, -d.y); Vector2 arm = new Vector2(back.x * ca - back.y * sa, back.x * sa + back.y * ca);
+                        Vector2 armSide = new Vector2(-arm.y, arm.x);
+                        float len = 1.1f * s;
+                        Vector2 mid = c + Vec(arm.x, arm.y) * (len * .5f);
+                        _fluids.Add(mid, Vec(armSide.x, armSide.y) * (.5f * s), Vec(arm.x, arm.y) * len, SurfaceFxAtlas.Rect(SurfaceFxAtlas.Streak), Col(.84f, .96f, .94f, spec.Alpha), _now, spec.Life, spec.Life * .8f, spec.SizeFrom, spec.SizeTo, 0, SunWorld);
+                    }
+                    var dist = new WaterSpec { Life = 1.6f, SizeFrom = .6f, SizeTo = 1.2f, Alpha = .16f };
+                    Ring(c, SurfaceFxAtlas.Smudge, Col(.55f, .75f, .75f, dist.Alpha), _now, dist, 1.1f * s, 1f, reaction);
                 }
-                var dist = new WaterSpec { Life = 1.6f, SizeFrom = .6f, SizeTo = 1.2f, Alpha = .16f };
-                Ring(c, SurfaceFxAtlas.Smudge, Col(.55f, .75f, .75f, dist.Alpha), _now, dist, 1.1f * s, 1f, reaction);
-            }
-            else
-            {
-                Vector2 side = new Vector2(-d.y, d.x);
-                Vector2 mid = c + Vec(-d.x, -d.y) * (.45f * s);
-                _fluids.Add(mid, Vec(side.x, side.y) * (.55f * s), Vec(d.x, d.y) * (1.1f * s), SurfaceFxAtlas.Rect(SurfaceFxAtlas.Trough), Col(.12f, .15f, .06f, spec.Alpha), _now, spec.Life, spec.Life * .8f, spec.SizeFrom, spec.SizeTo, 0, SunWorld);
+                else
+                {
+                    Vector2 side = new Vector2(-d.y, d.x);
+                    Vector2 mid = c + Vec(-d.x, -d.y) * (.45f * s);
+                    _fluids.Add(mid, Vec(side.x, side.y) * (.55f * s), Vec(d.x, d.y) * (1.1f * s), SurfaceFxAtlas.Rect(SurfaceFxAtlas.Trough), Col(.12f, .15f, .06f, spec.Alpha), _now, spec.Life, spec.Life * .8f, spec.SizeFrom, spec.SizeTo, 0, SunWorld);
+                }
             }
             RipplesEmitted++;
             LogLine("wake surface=" + ev.Surface + " reaction=" + reaction + " actor=" + Kind(ev));
@@ -340,13 +424,23 @@ namespace Roguehalla.Client
                 float h = cam.orthographicSize + 1.5f, w = cam.orthographicSize * cam.aspect + 1.5f; var p = cam.transform.position;
                 view = new Vector4(p.x - w, p.y - h, p.x + w, p.y + h); cull = true;
             }
+            if (_waves != null)
+            {
+                if (!WavesEnabled) _waves.Clear();
+                else if (_haveLocal || cull)
+                    _waves.Tick(dt, _haveLocal ? _localX / 32 : cam.transform.position.x,
+                        _haveLocal ? _localY / 32 : -cam.transform.position.y / ArenaView.GroundSquash);
+                else _waves.Clear();
+            }
             _tracks.Flush(_now, view, cull);
             _fluids.Flush(_now, view, cull);
+            _strokeTracks?.Flush(_now, view, cull);
+            _strokeFluids?.Flush(_now, view, cull);
             if (DebugLog && _now >= _nextBeat) { _nextBeat = _now + 5f; LogLine("beat prints=" + PrintsEmitted + " drawn=" + _tracks.LastDrawn + " cap=" + _tracks.Capacity + " recycled=" + _tracks.Recycled + " ripples=" + RipplesEmitted + " fluidsDrawn=" + _fluids.LastDrawn + " steps=" + StepsPlayed + "/" + StepsRequested + " walkers=" + _tracker.WalkerCount); }
             Census();
         }
 
         /// <summary>Drops every mark and tracker state (a new match or a clock cut).</summary>
-        public void Reset() { _tracker.Reset(); _tracks.Clear(); _fluids.Clear(); Array.Clear(_ripples, 0, _ripples.Length); _haveLocal = false; }
+        public void Reset() { _waves?.Clear(); _tracker.Reset(); _tracks.Clear(); _fluids.Clear(); _strokeTracks?.Clear(); _strokeFluids?.Clear(); Array.Clear(_ripples, 0, _ripples.Length); _haveLocal = false; }
     }
 }

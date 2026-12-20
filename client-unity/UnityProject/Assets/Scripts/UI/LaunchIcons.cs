@@ -3,14 +3,10 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>The pictograms on the launch screen; <c>LaunchIcons</c> draws them into one atlas.</summary>
+    /// <summary>Actions represented on the launch screen.</summary>
     public enum LaunchIcon { Shop, Wardrobe, Titles, Achievements, Leaderboard, Counters, Arena, Training, Profile, Guide, Resume, Key, Play, Check }
 
-    /// <summary>
-    /// The launch screen's pictograms: one mip-mapped atlas of white, analytically anti-aliased shapes evaluated per texel from signed
-    /// distance functions (the same construction as <see cref="MapGlyphs"/>), tinted by the Image colour so they carry no colour of their
-    /// own and stay crisp at any legacy scale and devicePixelRatio. Shapes live in a [-1, 1] square (x right, y up).
-    /// </summary>
+    /// <summary>Uses the painted launch silhouettes and native state tint. The generated distance atlas is a fallback.</summary>
     public static class LaunchIcons
     {
         public const int Cell = 64, Grid = 4, AtlasSize = Cell * Grid;
@@ -19,6 +15,8 @@ namespace Roguehalla.Client
 
         public static Sprite Sprite(LaunchIcon icon)
         {
+            var painted = PaperHallArt.Launch(icon);
+            if (painted != null) return painted;
             Ensure();
             int i = (int)icon;
             if (Sprites[i] != null) return Sprites[i];

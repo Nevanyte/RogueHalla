@@ -21,10 +21,12 @@ namespace Roguehalla.Client
         {
             _planningRail = HudUi.At(_panel, "PlanningDecisions", 0, 0, 340, 340);
             HudUi.Surface(_planningRail, theme.Surface, theme.CornerRadiusLarge, theme.Border, true, true);
+            MapFrameInk.Attach(_planningRail, MapFrameInk.Finish.Rail);
             _status = HudUi.Label(_panel, "MapStatus", "", 16f, theme.TextPrimary, TextAlignmentOptions.TopLeft, true, UiFontRole.Body, true);
             _spawnHeading = HudUi.Label(_planningRail, "SpawnHeading", "Spawn point", 14f, theme.TextSecondary, TextAlignmentOptions.MidlineLeft, true);
             _boonHeading = HudUi.Label(_planningRail, "BoonHeading", "Optional boon", 14f, theme.TextSecondary, TextAlignmentOptions.MidlineLeft, true);
             _ready = LaunchUi.Button(_planningRail, "Ready", 0, 0, 308, 44, LaunchUi.Look.Primary, Ready);
+            MapFrameInk.Attach((RectTransform)_ready.transform, MapFrameInk.Finish.Chip);
             _readyLabel = HudUi.Label(_ready.transform, "Label", "READY", 18f, theme.OutlineDark, TextAlignmentOptions.Center, true);
             _readyDetail = HudUi.Label(_planningRail, "ReadyDetail", "", 15f, theme.TextSecondary, TextAlignmentOptions.TopLeft, false, UiFontRole.Body, true);
             for (byte i = 0; i < _spawns.Length; i++)
@@ -33,6 +35,7 @@ namespace Roguehalla.Client
                 _spawns[i] = BuildPlanChoice("Spawn" + i, (i + 1).ToString(), () => PickSpawn(pick));
                 _boons[i] = BuildPlanChoice("Boon" + i, "", () => PickBoon(pick));
                 _spawnMarks[i] = HudUi.Button(_large.transform, "SpawnMarker" + i, (i + 1).ToString(), HudAnchor.Center, 0, 0, 44, 34, () => PickSpawn(pick), 16f);
+                if (Bootstrap.UseSculpture) MakeSpawnSeal(_spawnMarks[i], theme);
                 UiFocusHalo.Attach(_spawnMarks[i], theme.CornerRadius);
                 _spawnMarks[i].gameObject.SetActive(false);
             }
@@ -43,7 +46,9 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             var button = HudUi.Button(_planningRail, name, "", HudAnchor.TopLeft, 0, 0, 150, 54, pick);
             HudUi.Label(button.transform, "Label", text, 16f, theme.TextPrimary, TextAlignmentOptions.Center, true, UiFontRole.Body, true);
+            if (Bootstrap.UseSculpture) button.transform.Find("Label").GetComponent<MythicTextScale>().BaseSize = 13f;
             UiFocusHalo.Attach(button, theme.CornerRadius);
+            MapFrameInk.Attach((RectTransform)button.transform, MapFrameInk.Finish.Chip);
             return button;
         }
 
@@ -54,9 +59,8 @@ namespace Roguehalla.Client
                 (plan.Boons.Count > 0 ? 4 : 0) | (plan.Boons.Count > 1 ? 8 : 0);
         }
 
-        void ApplyPlanningLayout(MapScreenLayout layout, int choices)
+        void ApplyPlanningLayout(MapScreenLayout layout, MapRect rail, int choices)
         {
-            var rail = layout.Right;
             const float inset = 16f, gap = 8f;
             float width = rail.W - inset * 2f;
             int rows = ((choices & SpawnChoices) != 0 ? 1 : 0) + ((choices & BoonChoices) != 0 ? 1 : 0);
@@ -162,8 +166,21 @@ namespace Roguehalla.Client
             rect.anchoredPosition = Vector2.zero;
             marker.interactable = canPick;
             var label = marker.GetComponentInChildren<TMP_Text>();
-            label.text = key + (selected ? " [S]" : taken ? " [X]" : pending ? " …" : "");
-            label.color = selected ? theme.Success : taken ? theme.TextSecondary : theme.TextPrimary;
+            if (Bootstrap.UseSculpture)
+            {
+                // The adjacent choice spells out Selected, Taken and Pending.
+                // Use an ivory numeral and invert its seal for the chosen spawn.
+                label.text = key;
+                label.color = selected ? theme.SurfaceRaised : taken ? theme.TextSecondary : theme.TextPrimary;
+                var seal = (RectTransform)label.transform.parent;
+                seal.GetComponent<UnityEngine.UI.Image>().color = selected ? theme.Success : theme.SurfaceRaised;
+                HudUi.SetFrame(seal, selected ? theme.Success : pending ? theme.Accent : taken ? theme.Border : theme.BorderStrong);
+            }
+            else
+            {
+                label.text = key + (selected ? " [S]" : taken ? " [X]" : pending ? " …" : "");
+                label.color = selected ? theme.Success : taken ? theme.TextSecondary : theme.TextPrimary;
+            }
             HudUi.SetFrame(rect, selected ? theme.Success : canPick ? theme.BorderStrong : theme.Border);
         }
 

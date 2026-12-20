@@ -43,7 +43,7 @@ namespace Roguehalla.Client
         readonly PendingEventCue[] _pendingEvents = new PendingEventCue[PendingEventCapacity];
         int _pendingFxCount;
         int _pendingEventCount;
-        ShowcaseCatalog _catalog, _loadedCatalog; bool _catalogLoaded;
+        ShowcaseSoundBank _catalog, _loadedCatalog; bool _catalogLoaded;
         ShowcaseAudio _configuredAudio;
         int _swingIndex, _hitIndex, _blockIndex, _wishIndex, _eventIndex, _deathIndex;
 
@@ -149,7 +149,7 @@ namespace Roguehalla.Client
             if (_music == null || _ambience == null) return;
             // Resources never change at run time: one lookup. Resources.Load by path every frame cost about 0.6 ms of main thread on the
             // web player (?perf=1, soundscape section), more than every other script but the actor presenter together.
-            if (!_catalogLoaded) { _catalogLoaded = true; _loadedCatalog = Resources.Load<ShowcaseCatalog>("Showcase/Catalog"); }
+            if (!_catalogLoaded) { _catalogLoaded = true; _loadedCatalog = ShowcaseSoundBank.Load(); }
             var catalog = _loadedCatalog;
             if (_catalog != catalog)
             {
@@ -301,7 +301,7 @@ namespace Roguehalla.Client
             }
         }
 
-        ShowcaseCatalog Catalog { get { return _catalog; } }
+        ShowcaseSoundBank Catalog { get { return _catalog; } }
 
         void OnEvents(ServerMsg.Events message)
         {

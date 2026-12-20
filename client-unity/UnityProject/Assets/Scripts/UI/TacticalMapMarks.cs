@@ -106,6 +106,7 @@ namespace Roguehalla.Client
         public void SetMap(MapBlob map)
         {
             _map = map;
+            _stampFrame = default;
             _ping.Active = false;
             if (map == null) { _actors.Clear(); _contactMarks.Clear(); _marked.Clear(); RefreshContactLabels(); _route.Clear(); _chests.Clear(); _self = null; ClearDelivered(); _camps.Clear(); _wards.Clear(); _chestRows.Clear(); _realIcons = 0; for (int r = 0; r <= MapZones.Count; r++) _zoneFound[r] = false; ClearCampTexts(); ClearCover(); CampKey.Forget(); }
             else if (map.Regions != null) MapZones.LabelTiles(map.Regions, map.W, map.H, out _zoneFound, out _zoneX, out _zoneY);
@@ -125,7 +126,21 @@ namespace Roguehalla.Client
         /// <summary>How many times the layer's scale changed (P-UI-TABMAP-MARKS-1).</summary>
         public int LayerChanges { get; private set; }
         /// <summary>The layer's scale changed: the zone labels follow it and the mesh redraws.</summary>
-        public void LayerChanged() { EnsureCover(); LayerChanges++; PlaceCampTexts(true); RefreshBadgeTexts(); RefreshZoneLabels(ZonePass.Forced); SetVerticesDirty(); }
+        public void LayerChanged()
+        {
+            EnsureCover();
+            LayerChanges++;
+            FitStamps();
+            PlaceCampTexts(true);
+            if (Large && Bootstrap.UseSculpture)
+            {
+                RefreshCampClocks();
+                RefreshBadgeIcons();
+            }
+            RefreshBadgeTexts();
+            RefreshZoneLabels(ZonePass.Forced);
+            SetVerticesDirty();
+        }
 
         void Update()
         {
@@ -239,8 +254,9 @@ namespace Roguehalla.Client
                 }
             }
             ComputeCover();
-            RefreshCampClocks();
+            FitStamps();
             PlaceCampTexts(false);
+            RefreshCampClocks();
             RefreshBadgeTexts();
             RefreshContactLabels();
             RefreshChestTexts();
@@ -284,6 +300,7 @@ namespace Roguehalla.Client
         /// <summary>Respawn countdowns of cleared camps: pooled labels, reused across presentations.</summary>
         void RefreshCampClocks()
         {
+            _placedClocks.Clear();
             int used = 0;
             if (_map != null)
                 for (int i = 0; i < _camps.Count; i++)
@@ -295,8 +312,9 @@ namespace Roguehalla.Client
                     var p = At(new Vector2((float)camp.WorldX, (float)camp.WorldY));
                     if (used >= _campClocks.Count)
                     {
-                        var label = HudUi.Label(transform, "CampClock" + used, "", 9f, new Color32(0xb4, 0xc9, 0xdc, 255), TextAlignmentOptions.Center, false, UiFontRole.Display);
+                        var label = HudUi.Label(transform, "CampClock" + used, "", 9f, new Color32(0xb4, 0xc9, 0xdc, 255), TextAlignmentOptions.Center, false, Bootstrap.UseSculpture ? UiFontRole.Body : UiFontRole.Display);
                         var rect = label.rectTransform; rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f); rect.pivot = new Vector2(.5f, .5f); rect.sizeDelta = new Vector2(48f, 14f);
+                        if (Bootstrap.UseSculpture) label.fontSharedMaterial = OverheadIndicators.OutlinedMaterial(label.font);
                         label.raycastTarget = false;
                         _campClocks.Add(label);
                     }
@@ -312,6 +330,7 @@ namespace Roguehalla.Client
                         var box = new Rect(at - size * .5f, size);
                         if (box.Overlaps(ring.Value)) text.rectTransform.anchoredPosition = new Vector2(at.x, ring.Value.yMin - 2f - size.y * .5f);
                     }
+                    if (CloseKey) FitClock(text, p, i);
                 }
             for (int i = used; i < _campClocks.Count; i++) if (_campClocks[i].gameObject.activeSelf) _campClocks[i].gameObject.SetActive(false);
             CampClocksShown = used;
@@ -387,8 +406,9 @@ namespace Roguehalla.Client
         {
             while (_badgeTexts.Count <= i)
             {
-                var label = HudUi.Label(transform, "CampBadgeText" + _badgeTexts.Count, "", 9f, new Color32(0xe5, 0xed, 0xf7, 255), TextAlignmentOptions.Left, false, UiFontRole.Display);
+                var label = HudUi.Label(transform, "CampBadgeText" + _badgeTexts.Count, "", 9f, new Color32(0xe5, 0xed, 0xf7, 255), TextAlignmentOptions.Left, false, Bootstrap.UseSculpture ? UiFontRole.Body : UiFontRole.Display);
                 var rect = label.rectTransform; rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f); rect.sizeDelta = new Vector2(40f, 14f);
+                if (Bootstrap.UseSculpture) label.fontSharedMaterial = OverheadIndicators.OutlinedMaterial(label.font);
                 label.raycastTarget = false;
                 _badgeTexts.Add(label);
             }
@@ -400,6 +420,15 @@ namespace Roguehalla.Client
             var t = BadgeText(used++);
             if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
             if (t.text != text) t.text = text;
+            if (Bootstrap.UseSculpture)
+            {
+                float height = CloseKey ? 11f : 14f;
+                if (t.rectTransform.sizeDelta.y != height)
+                {
+                    t.rectTransform.sizeDelta = new Vector2(40f, height);
+                    t.GetComponent<MythicTextScale>().Refit();
+                }
+            }
             t.color = color;
             t.alignment = align < 0 ? TextAlignmentOptions.Left : align > 0 ? TextAlignmentOptions.Right : TextAlignmentOptions.Center;
             t.rectTransform.pivot = new Vector2(align < 0 ? 0f : align > 0 ? 1f : .5f, .5f);
@@ -448,10 +477,12 @@ namespace Roguehalla.Client
                         _badgeIcons.Add(image);
                     }
                     var icon = _badgeIcons[used++];
-                    float size = IconSize;
+                    float size = StampWidth(i);
                     if (!icon.gameObject.activeSelf) icon.gameObject.SetActive(true);
-                    icon.sprite = CampRespawnLabels.Art(b.IconKey);
-                    var c = Rgb(b.IconRgb); if (b.Dim) c.a = 110;
+                    var stamp = Bootstrap.UseSculpture ? InkHudArt.Stat(CampAmountKey.KindOf(b.IconKey)) : null;
+                    icon.sprite = stamp != null ? stamp : CampRespawnLabels.Art(b.IconKey);
+                    var c = stamp != null ? new Color32(255, 255, 255, 255) : Rgb(b.IconRgb);
+                    if (b.Dim) c.a = 110;
                     icon.color = c;
                     icon.rectTransform.sizeDelta = new Vector2(size, size);
                     icon.rectTransform.anchoredPosition = p;
@@ -460,7 +491,11 @@ namespace Roguehalla.Client
             CampBuffGlyphsDrawn = glyphs; CampDimGlyphsDrawn = dim;
         }
 
-        float IconSize => Large ? 15f : 12f;
+        // Scale only painted marks, never their anchors, the owner's route, clocks or text layer.
+        float FieldStampScale => Large && Bootstrap.UseSculpture ? Mathf.Clamp(rectTransform.rect.width / 385f, .52f, 1f) : 1f;
+        bool InkMini => !Large && Bootstrap.UseSculpture;
+        float MiniRoom => Mathf.InverseLerp(164f, 260f, rectTransform.rect.width);
+        float IconSize => Large ? 15f * FieldStampScale : InkMini ? 12f + 1.5f * MiniRoom : 12f;
 
         static Color32 Rgb(uint rgb) { return new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255); }
 
@@ -489,7 +524,7 @@ namespace Roguehalla.Client
                 var p = At(new Vector2((float)camp.WorldX, (float)camp.WorldY));
                 CampMarkersDrawn++;
                 float a = camp.Dim ? .45f : 1f;
-                if (camp.IconKey != null) { BadgesDrawn++; Glyph(vh, p, 17f * s, MapGlyph.Disc, Alpha(ink, .9f * a)); }
+                if (camp.IconKey != null) { BadgesDrawn++; Glyph(vh, p, (InkMini ? StampWidth(i) + 4f : 17f * s), MapGlyph.Disc, Alpha(ink, .9f * a)); }
                 else Marker(vh, p, 6f * s, MapGlyph.Disc, Alpha(Rgb(camp.IconRgb), a), Alpha(ink, a));
                 if (camp.Engaged) { EngagedRingsDrawn++; Glyph(vh, p, 22f * s, MapGlyph.Ring, Alpha(theme.TextSecondary, .55f)); }
                 if (camp.Elite)
@@ -514,7 +549,7 @@ namespace Roguehalla.Client
                 var p = ZoneAt(region);
                 var glyph = MapGlyphs.ForShape(MapZones.Shape(region));
                 Color zone = theme.ZoneColor(region);
-                float size = Large ? 22f : 11f;
+                float size = Large ? 22f * Mathf.Lerp(.38f, 1f, FieldStampScale) : 11f;
                 if (Large)
                 {
                     // A soft dark plate behind icon and name keeps them readable on the zone tint.
@@ -525,50 +560,56 @@ namespace Roguehalla.Client
                 Glyph(vh, p, size, glyph, Alpha(zone, Large ? 1f : .9f));
                 if (region == MapZones.Holy) Glyph(vh, p, size * .28f, MapGlyph.Disc, Alpha(zone, 1f));
             }
-            DrawCamps(vh, theme, ink, s);
+            TraceAmounts(vh, ink);
+            DrawCamps(vh, theme, ink, s * FieldStampScale);
             DrawBadges(vh, ink, s);
-            for (int i = 1; i < _route.Count; i++) LineAA(vh, At(_route[i - 1]), At(_route[i]), 2f, Alpha(theme.Accent, .8f));
+            // A quiet ink under-stroke keeps the personal route legible on pale terrain.
+            if (HubMapInk.Texture != null)
+                for (int i = 1; i < _route.Count; i++) LineAA(vh, At(_route[i - 1]), At(_route[i]), (InkMini ? 4.3f : 3.5f), Alpha(ink, .75f));
+            for (int i = 1; i < _route.Count; i++) LineAA(vh, At(_route[i - 1]), At(_route[i]), (InkMini ? 2.4f : 2f), Alpha(theme.Accent, InkMini ? 1f : .8f));
             foreach (var point in _route) Marker(vh, At(point), 7f, MapGlyph.Disc, theme.Accent, ink);
             // The box is drawn only with a map, as its label is (RefreshChestTexts). Chest seconds are not dropped under a
             // contact dot, unlike camp clocks: legacy draws chest blips above the dots (minimapMarkers.ts:60-65).
             if (_map != null) foreach (var row in _chestRows)
                 GlyphXY(vh, ChestTextAt(At(new Vector2((float)row.WorldX, (float)row.WorldY))), (row.Text.Length * 6f + 8f) * s, 12f * s, MapGlyph.Square, Alpha(ink, .85f)); // badge box
             foreach (var point in _chests) Marker(vh, At(point), 11f * s, MapGlyph.Plus, theme.Accent, ink);
+            float pointSize = s * Mathf.Lerp(.24f, 1f, FieldStampScale);
             foreach (var point in _delivered)
             {
                 var p = At(point.At);
                 if (!rectTransform.rect.Contains(p)) continue;
                 switch (point.Kind)
                 {
-                    case PointKind.Objective: Marker(vh, p, 13f * s, MapGlyph.Cross, theme.TextPrimary, ink); break;
-                    case PointKind.TrackedObjective: Marker(vh, p, 16f * s, MapGlyph.Cross, theme.Accent, ink); break;
-                    case PointKind.PublicObjective: Marker(vh, p, 14f * s, MapGlyph.Ring, theme.Accent, ink); break;
-                    case PointKind.QuestReward: Marker(vh, p, 9f * s, MapGlyph.Square, theme.Accent, ink); break;
-                    case PointKind.RebirthEgg: Marker(vh, p, 10f * s, MapGlyph.DiamondRing, theme.TextPrimary, ink); break;
-                    case PointKind.HatchingEgg: Marker(vh, p, 14f * s, MapGlyph.DiamondRing, theme.Accent, ink); break;
-                    case PointKind.Crown: Marker(vh, p, 16f * s, MapGlyph.Diamond, theme.Accent, ink); break;
-                    case PointKind.Smuggler: Marker(vh, p, 14f * s, MapGlyph.Square, theme.Accent, ink); break;
-                    case PointKind.Fort: Marker(vh, p, 16f * s, MapGlyph.Plus, theme.Info, ink); break;
-                    case PointKind.Meditation: Marker(vh, p, 15f * s, MapGlyph.DiamondRing, theme.TextPrimary, ink); break;
-                    case PointKind.Bounty: Marker(vh, p, 16f * s, MapGlyph.Cross, theme.Accent, ink); break;
+                    case PointKind.Objective: Marker(vh, p, 13f * pointSize, MapGlyph.Cross, theme.TextPrimary, ink); break;
+                    case PointKind.TrackedObjective: Marker(vh, p, 16f * pointSize, MapGlyph.Cross, theme.Accent, ink); break;
+                    case PointKind.PublicObjective: Marker(vh, p, 14f * pointSize, MapGlyph.Ring, theme.Accent, ink); break;
+                    case PointKind.QuestReward: Marker(vh, p, 9f * pointSize, MapStamp.Parcel, theme.Accent, ink); break;
+                    case PointKind.RebirthEgg: Marker(vh, p, 10f * pointSize, MapGlyph.DiamondRing, theme.TextPrimary, ink); break;
+                    case PointKind.HatchingEgg: Marker(vh, p, 14f * pointSize, MapGlyph.DiamondRing, theme.Accent, ink); break;
+                    case PointKind.Crown: Marker(vh, p, 16f * pointSize, MapGlyph.Diamond, theme.Accent, ink); break;
+                    case PointKind.Smuggler: Marker(vh, p, 14f * pointSize, MapStamp.Smuggler, theme.Accent, ink); break;
+                    case PointKind.Fort: Marker(vh, p, 16f * pointSize, MapStamp.Fort, theme.Info, ink); break;
+                    case PointKind.Meditation: Marker(vh, p, 15f * pointSize, MapStamp.Shrine, theme.TextPrimary, ink); break;
+                    case PointKind.Bounty: Marker(vh, p, 16f * pointSize, MapGlyph.Cross, theme.Accent, ink); break;
                     case PointKind.Giver:
-                        Marker(vh, p, 13f * s, MapGlyph.Diamond, theme.TextPrimary, ink);
-                        Glyph(vh, p, 5f * s, MapGlyph.Disc, ink);
+                        Marker(vh, p, 13f * pointSize, MapGlyph.Diamond, theme.TextPrimary, ink);
+                        Glyph(vh, p, 5f * pointSize, MapGlyph.Disc, ink);
                         break;
                     case PointKind.Merchant:
-                        Marker(vh, p, 13f * s, MapGlyph.Ring, theme.TextPrimary, ink);
-                        Glyph(vh, p, 5f * s, MapGlyph.Disc, theme.TextPrimary);
+                        Marker(vh, p, 13f * pointSize, MapGlyph.Ring, theme.TextPrimary, ink);
+                        Glyph(vh, p, 5f * pointSize, MapGlyph.Disc, theme.TextPrimary);
                         break;
                 }
             }
             // Creatures under players, so a player marker is never hidden by a crowd of mobs.
+            float contactWidth = InkMini ? 7f + MiniRoom : 6.5f;
             for (int pass = 0; pass < 2; pass++)
                 foreach (var actor in _actors)
                 {
                     if (actor.Id == _selfId) continue;
                     bool player = actor.Kind == ActorKind.Player;
                     if (player != (pass == 1)) continue;
-                    FactionMark(vh, At(new Vector2(actor.X, actor.Y)), (player ? 12f : 6.5f) * s, actor.Faction, theme, ink);
+                    FactionMark(vh, At(new Vector2(actor.X, actor.Y)), (player ? 12f : contactWidth) * s, actor.Faction, theme, ink);
                 }
             // P-AUG-UI-3: every Marked Man holder is public (rows, not actors): a danger diamond ringed in warning, above the dots.
             foreach (var mark in _marked)
@@ -580,9 +621,10 @@ namespace Roguehalla.Client
             if (_self.HasValue)
             {
                 var p = At(_self.Value);
-                Glyph(vh, p, 26f * s, MapGlyph.Ring, Alpha(theme.TextPrimary, .75f));
+                Glyph(vh, p, 26f * s, MapGlyph.Ring, Alpha(theme.TextPrimary, InkMini ? 1f : .75f));
                 Glyph(vh, p, 17f * s, MapGlyph.Disc, ink);
                 Glyph(vh, p, 12f * s, MapGlyph.Disc, theme.Info);
+                if (InkMini) Glyph(vh, p, 4f, MapGlyph.Disc, theme.TextPrimary);
             }
             foreach (var at in _questCarriers)
                 Marker(vh, At(at), 21f * s, MapGlyph.Ring, theme.Accent, ink);
@@ -607,7 +649,17 @@ namespace Roguehalla.Client
             Color32 color = theme.FactionColor((int)faction.Value);
             MapGlyph glyph = faction == FactionId.Fire ? MapGlyph.Triangle : faction == FactionId.Sentenced ? MapGlyph.Diamond :
                 faction == FactionId.Plague ? MapGlyph.Trefoil : faction == FactionId.Frost ? MapGlyph.Asterisk : MapGlyph.Ring;
-            Marker(vh, point, size, glyph, color, ink);
+            if (InkMini)
+            {
+                Glyph(vh, point, size + 4f, glyph, ink);
+                // Raise the value at the dry edge so the smaller silhouettes
+                // remain distinct over both black basalt and pale sand.
+                Color32 warm = new Color32(255, 242, 196, color.a);
+                Color32 edge = Color32.Lerp(color, warm, .44f);
+                Color32 mid = Color32.Lerp(color, warm, .13f);
+                ContactQuad(vh, point, size, size, MapGlyphs.Uv(glyph), color, edge, mid);
+            }
+            else Marker(vh, point, size, glyph, color, ink);
             if (faction == FactionId.Holy) Glyph(vh, point, size * .3f, MapGlyph.Disc, color);
         }
 
@@ -618,17 +670,32 @@ namespace Roguehalla.Client
             Glyph(vh, p, size, glyph, color);
         }
 
+        static void Marker(VertexHelper vh, Vector2 p, float size, MapStamp stamp, Color32 color, Color32 ink)
+        {
+            var uv = HubMapInk.Uv(stamp);
+            PaintQuad(vh, p, size + 4f, size + 4f, uv, ink);
+            PaintQuad(vh, p, size, size, uv, color);
+        }
+
         static void Glyph(VertexHelper vh, Vector2 p, float size, MapGlyph glyph, Color32 color) { GlyphXY(vh, p, size, size, glyph, color); }
 
         static void GlyphXY(VertexHelper vh, Vector2 p, float width, float height, MapGlyph glyph, Color32 color)
+            => PaintQuad(vh, p, width, height, MapGlyphs.Uv(glyph), color);
+
+        static void PaintQuad(VertexHelper vh, Vector2 p, float width, float height, Rect uv, Color32 color)
         {
             if (color.a == 0 || width <= 0f) return;
+            ContactQuad(vh, p, width, height, uv, color, color, color);
+        }
+
+        static void ContactQuad(VertexHelper vh, Vector2 p, float width, float height, Rect uv, Color32 color, Color32 edge, Color32 mid)
+        {
             // The atlas cell is 64 texels with a 26 texel glyph radius, so scale the quad to put the glyph at the asked size.
             float k = 64f / 52f; float hw = width * k * .5f, hh = height * k * .5f;
-            var uv = MapGlyphs.Uv(glyph); int i = vh.currentVertCount;
+            int i = vh.currentVertCount;
             vh.AddVert(new Vector3(p.x - hw, p.y - hh), color, new Vector2(uv.xMin, uv.yMin));
-            vh.AddVert(new Vector3(p.x - hw, p.y + hh), color, new Vector2(uv.xMin, uv.yMax));
-            vh.AddVert(new Vector3(p.x + hw, p.y + hh), color, new Vector2(uv.xMax, uv.yMax));
+            vh.AddVert(new Vector3(p.x - hw, p.y + hh), edge, new Vector2(uv.xMin, uv.yMax));
+            vh.AddVert(new Vector3(p.x + hw, p.y + hh), mid, new Vector2(uv.xMax, uv.yMax));
             vh.AddVert(new Vector3(p.x + hw, p.y - hh), color, new Vector2(uv.xMax, uv.yMin));
             vh.AddTriangle(i, i + 1, i + 2); vh.AddTriangle(i + 2, i + 3, i);
         }

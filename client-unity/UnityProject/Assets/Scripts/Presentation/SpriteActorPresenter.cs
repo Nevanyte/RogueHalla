@@ -17,6 +17,8 @@ namespace Roguehalla.Client
         readonly List<uint> _remove = new List<uint>();
         readonly List<OverheadElement> _barLayout = new List<OverheadElement>();
         readonly ShowcaseCatalog _catalog;
+        bool _deferCatalog;
+        internal void DeferVisualCatalog() { _deferCatalog = true; }
         Sprite _questArchivist;
         int _stamp;
         const float ActorVisualScale = 1.2f;
@@ -53,6 +55,7 @@ namespace Roguehalla.Client
             foreach (var pair in _active)
             {
                 var a = pair.Value;
+                a.Figure?.Reset();
                 ClearWeaponMotion(a);
                 a.HitUntil = a.BlockUntil = 0; a.WishUntil = 0;
                 a.Gait.Reset();
@@ -62,6 +65,7 @@ namespace Roguehalla.Client
                 a.HoldDeathFrame = a.Dead;
             }
         }
+        internal bool VisibleBody(uint id) => _active.TryGetValue(id, out var art) && art.Root.activeSelf;
         public bool TryPosition(uint id, out Vector3 position)
         {
             if (_active.TryGetValue(id, out var art)) { position = art.Root.transform.position; return true; }
@@ -131,6 +135,7 @@ namespace Roguehalla.Client
         }
         void Release(Art art)
         {
+            RemoveFigure(art);
             if (IsCreature(art.Fade.Kind)) MobArt.Destroyed++;
             art.Light.SetVisible(false);
             art.Barrier.enabled = false;
@@ -159,6 +164,11 @@ namespace Roguehalla.Client
                     if (IsCreature(kind)) MobArt.Created++;
                     BeginEnter(a, local, kind, IsCreature(kind) ? VisionFade.EnterStartAlpha(status) : 0f);
                 }
+            }
+            if (!local && a.Gesture >= InkMove.WardensCage)
+            {
+                a.Gesture = InkMove.None;
+                a.WishUntil = 0;
             }
             if (IsCreature(kind)) a.Look = LookOf(kind, faction, mob, archetypeKey);
             a.Stamp = _stamp; a.Fade.Note(id, local, status, kind);
@@ -189,12 +199,30 @@ namespace Roguehalla.Client
             }
             a.Dead=dead;a.VisibleForCombatCue=!dead && hiddenAlpha > 0f;a.WeaponId=weapon; a.Faction=faction; a.Kind=kind; a.MobType=mob;
             // The server's archetype key (catalog key) picks the look; a key the catalog lacks falls back to the faction/type mapping.
+            bool replaceBody = StageFigure(a, hiddenAlpha);
+            bool useClock = replaceBody || (_sculpture != null && hiddenAlpha <= 0f);
+            var facts = _deferCatalog && useClock ? SculptureActorFacts.Load() : null;
+            bool figureOnly = facts != null && facts.Ready;
+            ShowcaseCatalog catalog = _catalog;
+            if (_deferCatalog && !figureOnly) catalog = LegacyVisualCatalog.Load();
             string key = ShowcaseActorLook.AppearanceKey(kind, faction, mob, archetypeKey);
-            a.Appearance = !neutral && _catalog != null ? _catalog.Find(key) : null;
-            if (a.Appearance == null && !neutral && _catalog != null && ShowcaseActorLook.IsArchetypeLook(archetypeKey))
-                a.Appearance = _catalog.Find(ShowcaseActorLook.AppearanceKey(kind, faction, mob));
-            if (a.Appearance == null && _catalog != null && kind == ActorKind.Player) a.Appearance = _catalog.Find("hero");
-            if (a.Appearance == null && _catalog != null && !neutral) a.Appearance = _catalog.Find("knight");
+            a.Appearance = neutral ? null : figureOnly ? facts.Find(key) : catalog?.Find(key);
+            if (a.Appearance == null && !neutral && ShowcaseActorLook.IsArchetypeLook(archetypeKey))
+            {
+                string fallbackKey = ShowcaseActorLook.AppearanceKey(kind, faction, mob);
+                a.Appearance = figureOnly ? facts.Find(fallbackKey) : catalog?.Find(fallbackKey);
+            }
+            if (a.Appearance == null && !neutral && kind == ActorKind.Player)
+                a.Appearance = figureOnly ? facts.Find("hero") : catalog?.Find("hero");
+            if (a.Appearance == null && !neutral)
+                a.Appearance = figureOnly ? facts.Find("knight") : catalog?.Find("knight");
+            // A malformed or incomplete generated index must not erase an unknown classic look.
+            if (figureOnly && !neutral && a.Appearance == null)
+            {
+                figureOnly = false;
+                catalog = LegacyVisualCatalog.Load();
+                a.Appearance = catalog?.Find(key) ?? catalog?.Find("knight");
+            }
             ApplyFrameLaunches(id);
             bool trackedWeapon = !dead && hiddenAlpha > 0f && HasWeaponTrack(a);
             bool hauntedFists = HasHauntedFists(a);
@@ -239,14 +267,16 @@ namespace Roguehalla.Client
             bool isMob = kind != ActorKind.Player;
             bool reduced = ShowcaseSettings.Current != null && ShowcaseSettings.Current.ReducedMotion;
             var appearance = a.Appearance;
-            var fireAxeArt = kind == ActorKind.Player && faction == FactionId.Fire &&
+            float fallAngle = 0f;
+            Sprite[] frames = appearance?.Idle;
+            float? measuredHeight = null;
+            var fireAxeArt = !figureOnly && kind == ActorKind.Player && faction == FactionId.Fire &&
                 (weapon == WeaponId.Axe || weapon == WeaponId.Sword || weapon == WeaponId.Bow)
                 ? StormInkFireAxeAuthoring.Load() : null;
-            float fallAngle = dead && (appearance == null || appearance.Death == null || appearance.Death.Length == 0) ? 75f : 0f;
-            Sprite[] frames=appearance?.Idle;
+            fallAngle = dead && (appearance == null || appearance.Death == null || appearance.Death.Length == 0) ? 75f : 0f;
             float fps=appearance!=null ? appearance.IdleFPS : 10;
             float elapsed=Time.unscaledTime;bool loop=true,walkPhase=false,useWeaponPhase=false;
-            var fireSwordArt = PrepareFireSwordPresentation(id, kind, faction, weapon, facing,
+            var fireSwordArt = figureOnly ? null : PrepareFireSwordPresentation(id, kind, faction, weapon, facing,
                 ref phase, ref weaponProgress, ref poseFacing, ref useWeaponPhase);
             if(appearance!=null)
             {
@@ -268,84 +298,104 @@ namespace Roguehalla.Client
                 else if(a.Gait.Walking && appearance.Walk.Length>0)
                 { frames=appearance.Walk;fps=appearance.WalkFPS;walkPhase=true; }
             }
-            float? measuredHeight = null;
             Sprite shieldBody = null, axeBody = null, swordBody = null, bowBody = null;
             float fireSwordAngleOffset = 0f;
             int fireSwordDepthOffset = 0;
-            if (frames != null && frames.Length > 0)
+            if (!figureOnly)
             {
-                // Catalog arrays are direction-major, with exactly eight source directions. Facing is artwork only.
-                int count = frames.Length / 8;
-                // Flare: SW,W,NW,N,NE,E,SE,S; server facing zero is screen east.
-                int direction = ((Mathf.RoundToInt((useWeaponPhase ? poseFacing : facing) / (Mathf.PI / 4)) + 5) % 8 + 8) % 8;
-                int rawFrame=walkPhase ? 0 : Mathf.Max(0,Mathf.FloorToInt(elapsed*Mathf.Max(1,fps)));
-                int frame = dead && a.HoldDeathFrame ? count - 1 :
-                    reduced ? (dead ? count-1 : 0) : walkPhase ? Gait.FrameIndex(a.Gait.Phase,count) : loop ? rawFrame%Mathf.Max(1,count) : Mathf.Min(count-1,rawFrame);
-                if (useWeaponPhase)
+                if (frames != null && frames.Length > 0)
                 {
-                    // The assembled sheet's wind-up and contact poses meet the delivered combat phases.
-                    frame = phase == StormInkWeaponMotion.Phase.Ready ? 0 :
-                        phase == StormInkWeaponMotion.Phase.Strike ? count / 2 : count - 1;
+                    // Catalog arrays are direction-major, with exactly eight source directions. Facing is artwork only.
+                    int count = frames.Length / 8;
+                    // Flare: SW,W,NW,N,NE,E,SE,S; server facing zero is screen east.
+                    int direction = ((Mathf.RoundToInt((useWeaponPhase ? poseFacing : facing) / (Mathf.PI / 4)) + 5) % 8 + 8) % 8;
+                    int frame = dead && a.HoldDeathFrame ? count - 1 :
+                        reduced ? (dead ? count-1 : 0) : walkPhase ? Gait.FrameIndex(a.Gait.Phase,count) :
+                        GestureFrame(a, gaitNow, elapsed, fps, count, dead, loop);
+                    if (useWeaponPhase)
+                    {
+                        // The assembled sheet's wind-up and contact poses meet the delivered combat phases.
+                        frame = phase == StormInkWeaponMotion.Phase.Ready ? 0 :
+                            phase == StormInkWeaponMotion.Phase.Strike ? count / 2 : count - 1;
+                    }
+                    // A two-frame catalog attack has no separate recovery drawing. Its duration
+                    // still drives the action, while painted art uses all four authored pose slots.
+                    int inkFrame = useWeaponPhase ? phase == StormInkWeaponMotion.Phase.Ready ? 0 :
+                        phase == StormInkWeaponMotion.Phase.Strike ? 2 : 3 : frame;
+                    var painted = StormInkActors.Frame(kind, faction, mob, appearance, frames, direction,
+                        inkFrame, useWeaponPhase ? 4 : count, out bool mirror);
+                    // The Saint’s non-transferable wand belongs to the painted left hand in every frame.
+                    if (saint && weapon != WeaponId.Wand) painted = null;
+                    paintedWand = saint && painted != null;
+                    Sprite unarmed = hauntedFists && !dead && hiddenAlpha > 0f
+                        ? HauntedFistsFrame(a, facing, gaitNow, reduced) : null;
+                    if (useWeaponPhase || phase == StormInkWeaponMotion.Phase.Block && frames == appearance.Block)
+                        shieldBody = StormInkActors.HolyShieldFrame(kind, faction, weapon, direction, phase);
+                    if (!dead && hiddenAlpha > 0f && (useWeaponPhase || frames == appearance.Idle || frames == appearance.Walk))
+                    {
+                        int row = StormInkActors.PoseRow(direction);
+                        int stage = reduced || fireAxeArt == null ? 0 : walkPhase
+                            ? Gait.FrameIndex(a.Gait.Phase, fireAxeArt.StrideStagesFor(row)) : fireAxeArt.IdleStage(row, elapsed);
+                        bool stride = fireAxeArt != null ? walkPhase : walkPhase && frame * 2 >= count;
+                        SelectFireWeaponBody(a, id, kind, faction, weapon, direction, phase, weaponProgress,
+                            useWeaponPhase, stride, stage, reduced, fireSwordArt, out axeBody, out swordBody,
+                            out fireSwordAngleOffset, out fireSwordDepthOffset);
+                        bowBody = SelectFireBowBody(a, id, kind, faction, weapon, direction, phase, weaponProgress,
+                            useWeaponPhase, stride, stage, fireAxeArt);
+                    }
+                    a.Body.sprite = unarmed ?? shieldBody ?? swordBody ?? bowBody ?? axeBody ?? painted ?? frames[Mathf.Min(frames.Length - 1, direction * count + frame)];
+                    bool paintedPox = IsPox(a) && painted != null;
+                    float height = paintedWand ? 1.24f : paintedPox ? PoxHeight : appearance.WorldHeight;
+                    if (axeBody != null && fireAxeArt != null && fireAxeArt.TryHand(axeBody, false, out _))
+                        measuredHeight = height = fireAxeArt.WorldHeight;
+                    if (swordBody != null && fireSwordArt != null && fireSwordArt.TryHand(swordBody, false, out _))
+                        measuredHeight = height = fireSwordArt.WorldHeight;
+                    if (bowBody != null) measuredHeight = height = StormInkFireBowAuthoring.Load().WorldHeight;
+                    if (paintedWand) measuredHeight = height + .15f;
+                    if (paintedPox) measuredHeight = height + .41f;
+                    float fall = painted != null && dead && frames == appearance.Death
+                        ? (count > 1 ? frame / (float)(count - 1) : 1f) : 0f;
+                    if (fall > 0f) fallAngle = (mirror ? -78f : 78f) * fall;
+                    // Mirror the transform so the child contrast outline follows the same brush contour.
+                    a.Body.transform.localScale = new Vector3(mirror ? -height : height, height, height);
+                    a.Body.transform.localPosition = new Vector3(Mathf.Sin(fallAngle * Mathf.Deg2Rad) * height * fall * .45f, paintedWand ? -.02f : paintedPox ? -.04f : .08f, 0);
                 }
-                // A two-frame catalog attack has no separate recovery drawing. Its duration
-                // still drives the action, while painted art uses all four authored pose slots.
-                int inkFrame = useWeaponPhase ? phase == StormInkWeaponMotion.Phase.Ready ? 0 :
-                    phase == StormInkWeaponMotion.Phase.Strike ? 2 : 3 : frame;
-                var painted = StormInkActors.Frame(kind, faction, mob, appearance, frames, direction,
-                    inkFrame, useWeaponPhase ? 4 : count, out bool mirror);
-                // The Saint’s non-transferable wand belongs to the painted left hand in every frame.
-                if (saint && weapon != WeaponId.Wand) painted = null;
-                paintedWand = saint && painted != null;
-                Sprite unarmed = hauntedFists && !dead && hiddenAlpha > 0f
-                    ? HauntedFistsFrame(a, facing, gaitNow, reduced) : null;
-                if (useWeaponPhase || phase == StormInkWeaponMotion.Phase.Block && frames == appearance.Block)
-                    shieldBody = StormInkActors.HolyShieldFrame(kind, faction, weapon, direction, phase);
-                if (!dead && hiddenAlpha > 0f && (useWeaponPhase || frames == appearance.Idle || frames == appearance.Walk))
+                else if (neutral)
                 {
-                    int row = StormInkActors.PoseRow(direction);
-                    int stage = reduced || fireAxeArt == null ? 0 : walkPhase
-                        ? Gait.FrameIndex(a.Gait.Phase, fireAxeArt.StrideStagesFor(row)) : fireAxeArt.IdleStage(row, elapsed);
-                    bool stride = fireAxeArt != null ? walkPhase : walkPhase && frame * 2 >= count;
-                    SelectFireWeaponBody(a, id, kind, faction, weapon, direction, phase, weaponProgress,
-                        useWeaponPhase, stride, stage, reduced, fireSwordArt, out axeBody, out swordBody,
-                        out fireSwordAngleOffset, out fireSwordDepthOffset);
-                    bowBody = SelectFireBowBody(a, id, kind, faction, weapon, direction, phase, weaponProgress,
-                        useWeaponPhase, stride, stage, fireAxeArt);
+                    if (_questArchivist == null) _questArchivist = Resources.Load<Sprite>("StormInk/Actors/QuestArchivist");
+                    a.Body.sprite = _questArchivist;
+                    a.Body.transform.localScale = Vector3.one * 1.55f;
+                    a.Body.transform.localPosition = new Vector3(0, .08f, 0);
                 }
-                a.Body.sprite = unarmed ?? shieldBody ?? swordBody ?? bowBody ?? axeBody ?? painted ?? frames[Mathf.Min(frames.Length - 1, direction * count + frame)];
-                bool paintedPox = IsPox(a) && painted != null;
-                float height = paintedWand ? 1.24f : paintedPox ? PoxHeight : appearance.WorldHeight;
-                if (axeBody != null && fireAxeArt != null && fireAxeArt.TryHand(axeBody, false, out _))
-                    measuredHeight = height = fireAxeArt.WorldHeight;
-                if (swordBody != null && fireSwordArt != null && fireSwordArt.TryHand(swordBody, false, out _))
-                    measuredHeight = height = fireSwordArt.WorldHeight;
-                if (bowBody != null) measuredHeight = height = StormInkFireBowAuthoring.Load().WorldHeight;
-                if (paintedWand) measuredHeight = height + .15f;
-                if (paintedPox) measuredHeight = height + .41f;
-                float fall = painted != null && dead && frames == appearance.Death
-                    ? (count > 1 ? frame / (float)(count - 1) : 1f) : 0f;
-                if (fall > 0f) fallAngle = (mirror ? -78f : 78f) * fall;
-                // Mirror the transform so the child contrast outline follows the same brush contour.
-                a.Body.transform.localScale = new Vector3(mirror ? -height : height, height, height);
-                a.Body.transform.localPosition = new Vector3(Mathf.Sin(fallAngle * Mathf.Deg2Rad) * height * fall * .45f, paintedWand ? -.02f : paintedPox ? -.04f : .08f, 0);
-            }
-            else if (neutral)
-            {
-                if (_questArchivist == null) _questArchivist = Resources.Load<Sprite>("StormInk/Actors/QuestArchivist");
-                a.Body.sprite = _questArchivist;
-                a.Body.transform.localScale = Vector3.one * 1.55f;
-                a.Body.transform.localPosition = new Vector3(0, .08f, 0);
+                else
+                {
+                    a.Body.sprite = ShowcaseSprites.Get("rune");
+                    a.Body.transform.localScale = new Vector3(.8f, 1.35f, 1);
+                    a.Body.transform.localPosition = new Vector3(0, .55f, 0);
+                }
             }
             else
             {
+                // The actual body and weapon are rendered by the sculpture. Keep a bounded
+                // local proxy for sorting/gesture geometry; no sprite-sheet lookup is needed.
                 a.Body.sprite = ShowcaseSprites.Get("rune");
-                a.Body.transform.localScale = new Vector3(.8f, 1.35f, 1);
-                a.Body.transform.localPosition = new Vector3(0, .55f, 0);
+                float height = appearance != null ? appearance.WorldHeight : 1.6f;
+                if (frames != null && frames.Length > 0)
+                {
+                    if (saint) measuredHeight = 1.24f + .15f;
+                    else if (IsPox(a)) measuredHeight = PoxHeight + .41f;
+                }
+                a.Body.transform.localScale = new Vector3(.8f * height, height, height);
+                a.Body.transform.localPosition = new Vector3(0, .08f, 0);
             }
             // Overheads follow the look's body height (Appearance.WorldHeight), so a tall or short look keeps its cluster just above its head.
             float headY = appearance != null && frames != null && frames.Length > 0 ? .08f + (measuredHeight ?? appearance.WorldHeight) : 1.68f;
             // CONTRAST: the overhead cluster clears the figure's real top (hat, horns, a raised bow), not only the catalog height, so a bar never cuts the head's contour.
-            if (appearance != null && frames != null && frames.Length > 0) headY = Mathf.Max(headY, HeadTop(appearance) + ActorOutlineModel.Width * 1.2f);
+            if (appearance != null && frames != null && frames.Length > 0)
+            {
+                float top = figureOnly && facts.TryHeadTop(appearance, out float bakedTop) ? bakedTop : HeadTop(appearance);
+                headY = Mathf.Max(headY, top + ActorOutlineModel.Width * 1.2f);
+            }
             float lift = headY - 1.68f;
             // Creatures keep their true colours while the death clip plays; the grey tint comes only once it has ended (or when there is no clip).
             bool clipPlaying = dead && IsCreature(kind) && appearance != null && appearance.Death != null && appearance.Death.Length > 0
@@ -354,6 +404,7 @@ namespace Roguehalla.Client
             if (!dead && a.WishTintAmount > 0f) a.Body.color = Color.Lerp(a.Body.color, a.WishTint, a.WishTintAmount);
             a.Body.sortingOrder = order;
             a.Body.transform.localRotation = Quaternion.Euler(0, 0, fallAngle);
+            DrawGesture(a, gaitNow, poseFacing, phase, weaponProgress, reduced, neutral);
             // CONTRAST: the dark rim and the pale halo are gone; the adaptive outline (SpriteOutline) is synced at the end of Present.
             int factionArt = faction.HasValue ? (int)faction.Value : -1;
             a.Identity.Present(factionArt,kind,mob,order,!dead,lift);
@@ -388,8 +439,18 @@ namespace Roguehalla.Client
                 Dead = dead || neutral, HpPct = Mathf.Clamp01(hp / 100f) * 100f, BarrierPct = barrierShare * 100f,
             };
             OverheadStack.Build(in barFacts, _barLayout);
+            ActorOverheadInk.Bars(a.HpBack, a.Hp, a.Barrier, Models != null);
             a.Hp.enabled = a.HpBack.enabled = a.Barrier.enabled = false;
-            float barBase = 1.8f + lift - OverheadStack.ToUnits(33.2f);   // the bar's centre stays where it was; the layout's y is up from the feet
+            // Native figures have a projected 3D crown. Keep the legacy head
+            // proxy for body effects and for every non-sculpted/fallback actor.
+            float crown = 0f;
+            bool fitted = replaceBody && a.Figure != null && !dead &&
+                SculptedReadoutCrown.TryGet(a.Figure.Key, out crown);
+            a.ReadoutCrown = fitted ? crown : 0f;
+            float barY = fitted
+                ? (CarriedHeight.Fit(a.Figure.Key, a.WeaponId, crown) + .08f) / ActorVisualScale + OverheadStack.ToUnits(2f)
+                : 1.8f + lift;
+            float barBase = barY - OverheadStack.ToUnits(33.2f);
             for (int i = 0, n = WorldLabelVisibility.Hidden ? 0 : _barLayout.Count; i < n; i++)
             {
                 var e = _barLayout[i];
@@ -401,13 +462,14 @@ namespace Roguehalla.Client
                         r = a.Hp;
                         a.Hp.color = (Color)(e.Tone == OverheadTone.Green ? theme.Success : e.Tone == OverheadTone.Amber ? theme.Warning : theme.Danger);
                         break;
-                    case OverheadKind.BarrierFill: r = a.Barrier; a.Barrier.color = (Color)theme.Info; break;
+                    case OverheadKind.BarrierFill: r = a.Barrier; a.Barrier.color = Models != null ? new Color32(45, 215, 195, 255) : (Color)theme.Info; break;
                     default: continue;
                 }
                 r.enabled = true;
                 r.transform.localPosition = new Vector3(OverheadStack.ToUnits(e.X), barBase + OverheadStack.ToUnits(e.Y + e.H * .5f), 0);
                 r.transform.localScale = new Vector3(OverheadStack.ToUnits(e.W), OverheadStack.ToUnits(e.H), 1);
             }
+            if (Models != null && a.HpBack.enabled) a.TrackAnchor = a.HpBack.transform.position;
             int ringSteps = dead || (isMob && !neutral) ? 0 : Mathf.Clamp(barrierRingStep, (byte)0, (byte)8);
             for (int i = 0; i < a.BarrierRing.Length; i++)
             {
@@ -418,97 +480,108 @@ namespace Roguehalla.Client
                 segment.color = (Color)theme.Info;
                 segment.sortingOrder = order + 10;
             }
-            a.WeaponSupport.enabled = false;
-            bool drawingString = false;
-            var fireBowBodyArt = FireBowBodySource(bowBody);
-            if (a.PoxCenser != null) a.PoxCenser.enabled = false;
-            bool bespokeCleaver = trackedWeapon && PresentPoxCleaver(a, StormInkActors.PoseRowForFacing(poseFacing), order, hiddenAlpha, dead);
-            if (trackedWeapon && !bespokeCleaver && !paintedWand)
+            if (!figureOnly)
             {
-                int poseRow = StormInkActors.PoseRowForFacing(poseFacing);
-                var pose = StormInkWeaponMotion.Sample(faction.Value, weapon.Value, phase, weaponProgress, poseRow, reduced);
-                pose = RegionalWeaponPose(a, pose, phase, weaponProgress, poseRow, reduced);
-                if (useWeaponPhase && shieldBody == null && axeBody == null && swordBody == null)
-                    a.Body.transform.localRotation = Quaternion.Euler(0, 0, pose.BodyLean);
-                var authored = StormInkWeaponArt.Get(weapon.Value, poseRow);
-                var sprite = authored != null ? authored : ShowcaseSprites.Get(StormInkWeaponMotion.KeyFor(weapon.Value));
-                float scale = EquipmentScale(a);
-                var signedScale = new Vector3(authored == null && pose.FlipFallback ? -scale : scale, scale, scale);
-                var offset = SpriteSocket(sprite, StormInkWeaponArt.Grip(weapon.Value, poseRow), signedScale);
-
-                bool leftHand = StormInkWeaponMotion.PrimaryHand(weapon.Value) == StormInkWeaponMotion.Hand.Left;
-                bool registered = TryWeaponHand(a, leftHand, out var handUv);
-                Vector3 grip = registered ? BodySocket(a.Body, handUv) : (Vector3)pose.Grip;
-                float angle = weapon == WeaponId.Axe && axeBody != null && fireAxeArt != null && phase == StormInkWeaponMotion.Phase.Guard
-                    ? fireAxeArt.GuardAxeAngle(pose.Angle, poseRow) : pose.Angle;
-                if (swordBody != null) angle += fireSwordAngleOffset;
-                Vector3 supportFromGrip = Vector3.zero;
-                Vector3? drawPalm = null;
-                if (axeBody == null && pose.HasSupport && useWeaponPhase)
+                a.WeaponSupport.enabled = false;
+                bool drawingString = false;
+                var fireBowBodyArt = FireBowBodySource(bowBody);
+                if (a.PoxCenser != null) a.PoxCenser.enabled = false;
+                bool bespokeCleaver = trackedWeapon && PresentPoxCleaver(a, StormInkActors.PoseRowForFacing(poseFacing), order, hiddenAlpha, dead);
+                if (trackedWeapon && !bespokeCleaver && !paintedWand)
                 {
-                    supportFromGrip = SpriteSocket(sprite, StormInkWeaponArt.Support(weapon.Value, poseRow), signedScale) - offset;
-                    if (registered && TryWeaponHand(a, !leftHand, out var supportUv))
+                    int poseRow = StormInkActors.PoseRowForFacing(poseFacing);
+                    var pose = StormInkWeaponMotion.Sample(faction.Value, weapon.Value, phase, weaponProgress, poseRow, reduced);
+                    pose = RegionalWeaponPose(a, pose, phase, weaponProgress, poseRow, reduced);
+                    if (useWeaponPhase && shieldBody == null && axeBody == null && swordBody == null)
+                        a.Body.transform.localRotation = Quaternion.Euler(0, 0, pose.BodyLean);
+                    var authored = StormInkWeaponArt.Get(weapon.Value, poseRow);
+                    var sprite = authored != null ? authored : ShowcaseSprites.Get(StormInkWeaponMotion.KeyFor(weapon.Value));
+                    float scale = EquipmentScale(a);
+                    var signedScale = new Vector3(authored == null && pose.FlipFallback ? -scale : scale, scale, scale);
+                    var offset = SpriteSocket(sprite, StormInkWeaponArt.Grip(weapon.Value, poseRow), signedScale);
+
+                    bool leftHand = StormInkWeaponMotion.PrimaryHand(weapon.Value) == StormInkWeaponMotion.Hand.Left;
+                    bool registered = TryWeaponHand(a, leftHand, out var handUv);
+                    Vector3 grip = registered ? BodySocket(a.Body, handUv) : (Vector3)pose.Grip;
+                    float angle = weapon == WeaponId.Axe && axeBody != null && fireAxeArt != null && phase == StormInkWeaponMotion.Phase.Guard
+                        ? fireAxeArt.GuardAxeAngle(pose.Angle, poseRow) : pose.Angle;
+                    if (swordBody != null) angle += fireSwordAngleOffset;
+                    Vector3 supportFromGrip = Vector3.zero;
+                    Vector3? drawPalm = null;
+                    if (axeBody == null && pose.HasSupport && useWeaponPhase)
                     {
-                        // Both palms can guide angle when close enough to the fixed weapon geometry.
-                        // The painted primary palm remains the pivot and the sprite keeps its uniform size.
-                        var supportPalm = BodySocket(a.Body, supportUv);
-                        var palms = supportPalm - grip;
-                        if (weapon == WeaponId.Bow && authored != null && !a.LocalCue)
-                            drawPalm = supportPalm;
-                        else if (palms.sqrMagnitude > .001f && Mathf.Abs(palms.magnitude - supportFromGrip.magnitude) < .10f)
+                        supportFromGrip = SpriteSocket(sprite, StormInkWeaponArt.Support(weapon.Value, poseRow), signedScale) - offset;
+                        if (registered && TryWeaponHand(a, !leftHand, out var supportUv))
                         {
-                            float restAngle = Mathf.Atan2(supportFromGrip.y, supportFromGrip.x) * Mathf.Rad2Deg;
-                            float palmsAngle = Mathf.Atan2(palms.y, palms.x) * Mathf.Rad2Deg;
-                            angle += Mathf.Clamp(Mathf.DeltaAngle(angle + restAngle, palmsAngle), -18f, 18f);
+                            // Both palms can guide angle when close enough to the fixed weapon geometry.
+                            // The painted primary palm remains the pivot and the sprite keeps its uniform size.
+                            var supportPalm = BodySocket(a.Body, supportUv);
+                            var palms = supportPalm - grip;
+                            if (weapon == WeaponId.Bow && authored != null && !a.LocalCue)
+                                drawPalm = supportPalm;
+                            else if (palms.sqrMagnitude > .001f && Mathf.Abs(palms.magnitude - supportFromGrip.magnitude) < .10f)
+                            {
+                                float restAngle = Mathf.Atan2(supportFromGrip.y, supportFromGrip.x) * Mathf.Rad2Deg;
+                                float palmsAngle = Mathf.Atan2(palms.y, palms.x) * Mathf.Rad2Deg;
+                                angle += Mathf.Clamp(Mathf.DeltaAngle(angle + restAngle, palmsAngle), -18f, 18f);
+                            }
                         }
                     }
-                }
 
-                var rotation = Quaternion.Euler(0, 0, angle);
-                a.Weapon.sprite = sprite;
-                a.Weapon.sortingOrder = order + (pose.Behind ? -2 : 2) +
-                    fireSwordDepthOffset;
-                a.Weapon.transform.localScale = signedScale;
-                a.Weapon.transform.localRotation = rotation;
-                a.Weapon.transform.localPosition = grip - rotation * offset;
-                if (drawPalm.HasValue)
-                {
-                    a.Bowstring ??= StormInkBowstring.Create(a.Root.transform);
-                    drawingString = a.Bowstring != null;
-                    int? stringOrder = fireBowBodyArt != null && fireBowBodyArt.StringBehindBody(bowBody)
-                        ? order - 1 : (int?)null;
-                    a.Bowstring?.Draw(a.Weapon, a.OutBody, poseRow, drawPalm.Value, hiddenAlpha, stringOrder);
+                    var rotation = Quaternion.Euler(0, 0, angle);
+                    a.Weapon.sprite = sprite;
+                    a.Weapon.sortingOrder = order + (pose.Behind ? -2 : 2) +
+                        fireSwordDepthOffset;
+                    a.Weapon.transform.localScale = signedScale;
+                    a.Weapon.transform.localRotation = rotation;
+                    a.Weapon.transform.localPosition = grip - rotation * offset;
+                    if (drawPalm.HasValue)
+                    {
+                        a.Bowstring ??= StormInkBowstring.Create(a.Root.transform);
+                        drawingString = a.Bowstring != null;
+                        int? stringOrder = fireBowBodyArt != null && fireBowBodyArt.StringBehindBody(bowBody)
+                            ? order - 1 : (int?)null;
+                        a.Bowstring?.Draw(a.Weapon, a.OutBody, poseRow, drawPalm.Value, hiddenAlpha, stringOrder);
+                    }
+                    if (axeBody == null && pose.HasSupport && useWeaponPhase && !registered)
+                    {
+                        var support = a.WeaponSupport;
+                        support.enabled = true;
+                        support.sortingOrder = order + (pose.SupportBehind ? -1 : 3);
+                        support.transform.localPosition = grip + rotation * supportFromGrip;
+                        support.transform.localRotation = rotation;
+                        var wrap = StormInkWeaponMotion.SupportWrap(faction.Value);
+                        wrap.a = hiddenAlpha;
+                        support.color = wrap;
+                    }
                 }
-                if (axeBody == null && pose.HasSupport && useWeaponPhase && !registered)
+                else if (!bespokeCleaver && !paintedWand)
                 {
-                    var support = a.WeaponSupport;
-                    support.enabled = true;
-                    support.sortingOrder = order + (pose.SupportBehind ? -1 : 3);
-                    support.transform.localPosition = grip + rotation * supportFromGrip;
-                    support.transform.localRotation = rotation;
-                    var wrap = StormInkWeaponMotion.SupportWrap(faction.Value);
-                    wrap.a = hiddenAlpha;
-                    support.color = wrap;
+                    a.Weapon.sortingOrder = order + 2;
+                    a.Weapon.transform.localPosition = new Vector3(Mathf.Cos(facing) * .42f, .6f - Mathf.Sin(facing) * .12f, 0);
+                    a.Weapon.sprite = weapon.HasValue
+                        ? StormInkWeaponArt.Get(weapon.Value, StormInkActors.PoseRowForFacing(facing)) ??
+                            ShowcaseSprites.Get(StormInkWeaponMotion.KeyFor(weapon.Value))
+                        : null;
+                    a.Weapon.transform.localRotation = Quaternion.Euler(0, 0, -facing * Mathf.Rad2Deg - 90);
+                    a.Weapon.transform.localScale = Vector3.one * (weapon == WeaponId.Fists ? .35f : StormInkWeaponMotion.Size / ActorVisualScale);
                 }
+                if (!drawingString) a.Bowstring?.Clear(a.Weapon, a.OutBody);
+                a.Weapon.color = weapon == WeaponId.Fists ? new Color(.9f, .86f, .72f, hiddenAlpha) : new Color(1f, 1f, 1f, hiddenAlpha);
+                a.Weapon.enabled = !paintedWand && !hauntedFists && !dead && weapon.HasValue && hiddenAlpha > 0f;
+                PresentManacles(a, trackedWeapon && a.Weapon.enabled, phase, weaponProgress, poseFacing, reduced, order);
+                BindArtistSources(a, weapon, trackedWeapon ? poseFacing : facing,
+                    axeBody != null || swordBody != null || bowBody != null ? fireAxeArt : null, swordBody != null ? fireSwordArt : null,
+                    fireBowBodyArt);
             }
-            else if (!bespokeCleaver && !paintedWand)
+            else
             {
-                a.Weapon.sortingOrder = order + 2;
-                a.Weapon.transform.localPosition = new Vector3(Mathf.Cos(facing) * .42f, .6f - Mathf.Sin(facing) * .12f, 0);
-                a.Weapon.sprite = weapon.HasValue
-                    ? StormInkWeaponArt.Get(weapon.Value, StormInkActors.PoseRowForFacing(facing)) ??
-                        ShowcaseSprites.Get(StormInkWeaponMotion.KeyFor(weapon.Value))
-                    : null;
-                a.Weapon.transform.localRotation = Quaternion.Euler(0, 0, -facing * Mathf.Rad2Deg - 90);
-                a.Weapon.transform.localScale = Vector3.one * (weapon == WeaponId.Fists ? .35f : StormInkWeaponMotion.Size / ActorVisualScale);
+                a.Weapon.enabled = false;
+                a.WeaponSupport.enabled = false;
+                a.Bowstring?.Clear(a.Weapon, a.OutBody);
+                if (a.PoxCenser) a.PoxCenser.enabled = false;
+                a.Manacles?.Hide();
             }
-            if (!drawingString) a.Bowstring?.Clear(a.Weapon, a.OutBody);
-            a.Weapon.color = weapon == WeaponId.Fists ? new Color(.9f, .86f, .72f, hiddenAlpha) : new Color(1f, 1f, 1f, hiddenAlpha);
-            a.Weapon.enabled = !paintedWand && !hauntedFists && !dead && weapon.HasValue && hiddenAlpha > 0f;
-            PresentManacles(a, trackedWeapon && a.Weapon.enabled, phase, weaponProgress, poseFacing, reduced, order);
-            BindArtistSources(a, weapon, trackedWeapon ? poseFacing : facing,
-                axeBody != null || swordBody != null || bowBody != null ? fireAxeArt : null, swordBody != null ? fireSwordArt : null,
-                fireBowBodyArt);
             a.Status.enabled = false; // the generic status cue is replaced by the per-status glyphs (OverheadIndicators)
             a.Status.sortingOrder = order + 6; a.Status.color = color;
             a.Status.transform.localPosition = new Vector3(.55f, 1.5f, 0);
@@ -535,14 +608,23 @@ namespace Roguehalla.Client
                 SyncPlates(a, darkGround);
             }
             // Geometry for the overhead cluster; PresentIndicators adds the facts only the caller has.
-            var fx = a.IndFacts; float barY = 1.8f + lift;
-            fx.Order = order; fx.HeadY = headY; fx.BarY = barY; fx.Dead = dead; fx.Local = local; fx.Mob = kind == ActorKind.RegionalMob || kind == ActorKind.TrainingDummy;
+            var fx = a.IndFacts;
+            fx.Order = order; fx.HeadY = headY; fx.BarY = 1.8f + lift; fx.FittedBarY = fitted ? barY : 0f; fx.Dead = dead; fx.Local = local; fx.Mob = kind == ActorKind.RegionalMob || kind == ActorKind.TrainingDummy;
             fx.Elite = elite; fx.Dummy = kind == ActorKind.TrainingDummy; fx.HpPct = hp; fx.Effects = effects; fx.Name = fx.Mob ? (kind == ActorKind.TrainingDummy ? "Training dummy" : label) : null;
             fx.Reduced = reduced; fx.BarrierStep = ringSteps; fx.Sig = signature;
             a.IndFacts = fx;
+            PoseFigure(a, facing, order, hiddenAlpha, reduced, replaceBody);
             // SURFACE-FX HOOK: delivered actors only (see SurfaceFx); prints, ripples and footsteps come from here and nowhere else.
             // A fighter that is hidden from this viewer (not drawn at all) leaves no prints, ripples or footsteps either.
-            if (Fx != null && !hideAll) Fx.Note(id, x, y, kind, local, dead, appearance != null ? appearance.WorldHeight : 1.6f, a.Gait.Walking, a.Gait.Phase, appearance != null && appearance.Walk != null ? appearance.Walk.Length / 8 : 0);
+            if (Fx != null && !hideAll)
+            {
+                var contacts = replaceBody ? a.Figure?.ContactsAt(Now()) : null;
+                float height = appearance != null ? appearance.WorldHeight : 1.6f;
+                int walkFramesAtFoot = appearance != null && appearance.Walk != null ? appearance.Walk.Length / 8 : 0;
+                if (contacts != null)
+                    Fx.NoteSculpted(id, x, y, kind, local, dead, height, a.Gait.Walking, a.Gait.Phase, walkFramesAtFoot, contacts);
+                else Fx.Note(id, x, y, kind, local, dead, height, a.Gait.Walking, a.Gait.Phase, walkFramesAtFoot);
+            }
         }
 
         Art Create()

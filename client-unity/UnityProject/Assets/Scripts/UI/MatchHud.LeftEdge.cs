@@ -7,7 +7,7 @@ namespace Roguehalla.Client
 {
     /// <summary>
     /// The two folds of the left edge (P-UI-LEFT-EDGE-1): the plate's GAINED table folds into its header line and the champion
-    /// combat panel folds into its head row. Open by default; a click stores the choice on the device, nothing else does.
+    /// combat panel folds into its head row. The first 3D view starts compact. Only a click stores the choice.
     /// </summary>
     public sealed partial class MatchHud
     {
@@ -72,7 +72,11 @@ namespace Roguehalla.Client
         void FoldGains(bool folded, bool store)
         {
             _gainsFolded = folded;
-            if (store) UiDisplayPreferences.StoreGainsFolded(folded);
+            if (store)
+            {
+                UiDisplayPreferences.StoreGainsFolded(folded);
+                if (Bootstrap.UseSculpture) _gainsHint?.DismissToggleHint();
+            }
             PlaceGainsParts();
             SetPlateMode(_plateActive);
             FollowPlate();
@@ -82,7 +86,11 @@ namespace Roguehalla.Client
         void FoldChampion(bool folded, bool store)
         {
             _championFolded = folded;
-            if (store) UiDisplayPreferences.StoreChampionFolded(folded);
+            if (store)
+            {
+                UiDisplayPreferences.StoreChampionFolded(folded);
+                if (Bootstrap.UseSculpture) _damageHint?.DismissToggleHint();
+            }
             if (_championHud == null) return;
             _championBody.gameObject.SetActive(!folded);
             _championGlyph.text = LeftEdgeText.FoldGlyph(folded);

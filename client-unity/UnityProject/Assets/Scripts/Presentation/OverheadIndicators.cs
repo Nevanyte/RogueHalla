@@ -24,6 +24,8 @@ namespace Roguehalla.Client
             public byte Tier, Brand, Tax;         // mark tier 0..4, brand 0..100, tax percent
         }
 
+        internal const float NameInset = 8f;
+
         public struct Facts
         {
             public int Order;            // the actor's sorting order
@@ -32,6 +34,8 @@ namespace Roguehalla.Client
             public bool Dead, Local, Mob, Elite, Dummy;
             public float HpPct;
             public int Bounty;
+            internal bool Sculpted;
+            internal float FittedBarY;  // only the health and name stack uses the figure's measured crown
             public bool HasSecondary; public WeaponId Secondary;
             public bool Locked;
             public ushort Effects;
@@ -62,7 +66,7 @@ namespace Roguehalla.Client
         readonly List<StatusAnchor> _anchors = new List<StatusAnchor>();   // this frame's status art spots (StatusAnchors.Build)
         readonly List<OverheadElement> _stack = new List<OverheadElement>();   // this frame's layout (OverheadStack.Build)
         int _bounty = -1; string _nameText;
-        NameKind _nameKind; bool _namePale;   // the colours follow the ground: set by SetNameGround, kept by Update
+        NameKind _nameKind; bool _namePale, _sculptedLook;   // the colours follow the ground: set by SetNameGround, kept by Update
         float _textFade = 1f;
         Color _numberBase, _nameBase;
 
@@ -70,13 +74,13 @@ namespace Roguehalla.Client
 
         public OverheadIndicators(Transform root)
         {
-            _crown = Sprite(root, "Bounty crown", IndicatorArt.Get("crown"), 9);
+            _crown = Sprite(root, "Bounty crown", MatchInkArt.Crown, 9);
             _badgeBack = Sprite(root, "Secondary weapon backer", ShowcaseSprites.Get("bar"), 9);
             _badgeEdge = Sprite(root, "Secondary weapon edge", ShowcaseSprites.Get("bar"), 8);
-            _badgeIcon = Sprite(root, "Secondary weapon icon", ShowcaseSprites.Get("weapon0"), 10);
+            _badgeIcon = Sprite(root, "Secondary weapon icon", MatchInkArt.Weapon(WeaponId.Sword), 10);
             for (int i = 0; i < _glyphs.Length; i++)
             {
-                _glyphs[i] = Sprite(root, "Status " + GlyphKeys[i], IndicatorArt.Get(GlyphKeys[i]), 9);
+                _glyphs[i] = Sprite(root, "Status " + GlyphKeys[i], MatchInkArt.Status((StatusKind)i), 9);
             }
             var t0 = UiTheme.Current;
             _lockDark = Sprite(root, "Attack lock ring shade", ShowcaseSprites.Get("ring"), -7);
@@ -86,7 +90,7 @@ namespace Roguehalla.Client
             _hunt = Sprite(root, "Sentenced hunt ring", GroundMarkArt.Ring(t0.FactionColor((int)FactionId.Sentenced), true), -6);
             _root = Sprite(root, "Rooted ring", GroundMarkArt.Ring(t0.TextPrimary), -5);
             _zone = Sprite(root, "Zoned ring", GroundMarkArt.Ring(t0.Info), -5);
-            _wishIcon = Sprite(root, "Wish icon", IndicatorArt.Get("snow"), 12);
+            _wishIcon = Sprite(root, "Wish icon", MatchInkArt.Wish((byte)AbilityId.Freeze), 12);
             _number = Text(root, "Bounty number", 3.1f, FontStyles.Bold);
             _name = Text(root, "Name", 2.5f, FontStyles.Normal);
             _extras = new OverheadExtras(root);
@@ -160,10 +164,10 @@ namespace Roguehalla.Client
         /// <summary>Height of the drawn name line in world units.</summary>
         public float NameWorldHeight { get { return _name.preferredHeight * _name.transform.lossyScale.y; } }
         /// <summary>Moves the name label (centre) to a world point for this frame (pack anchor, stacking); <see cref="Update"/> resets it next frame.</summary>
-        public void MoveName(float worldX, float worldY) { var p = _name.transform.position; _name.transform.position = new Vector3(worldX, worldY + _shift, p.z); }
-        float _shift; bool _eliteSeen;
+        public void MoveName(float worldX, float worldY) { var p = _name.transform.position; _name.transform.position = new Vector3(worldX + _side, worldY + _shift, p.z); }
+        float _shift, _side; bool _eliteSeen;
         /// <summary>Where the name sits without the layout's lift (the base point of the merge and of the layout box).</summary>
-        public Vector3 NameBasePosition { get { var p = _name.transform.position; return new Vector3(p.x, p.y - _shift, p.z); } }
+        public Vector3 NameBasePosition { get { var p = _name.transform.position; return new Vector3(p.x - _side, p.y - _shift, p.z); } }
         /// <summary>Adds this cluster's parts to the latest box of the layout; a pack's carrier hands in its name alone.</summary>
         public void AddClusterParts(OverheadBoxLayout layout, bool nameOnly = false)
         {
@@ -171,16 +175,18 @@ namespace Roguehalla.Client
             OverheadCluster.AddParts(layout, _stack, _eliteSeen, _name.transform.lossyScale.y, NameWorldWidth, NameWorldHeight);
         }
         /// <summary>Moves every enabled element of the cluster so the whole sits <paramref name="lift"/> world units above where Update placed it.</summary>
-        public void LiftCluster(float lift)
+        public void LiftCluster(float lift) => PlaceCluster(lift, 0f);
+
+        internal void PlaceCluster(float lift, float side)
         {
-            float dy = lift - _shift;
-            _shift = lift;
-            if (dy == 0f) return;
-            var up = new Vector3(0f, dy, 0f);
+            float dx = side - _side, dy = lift - _shift;
+            _shift = lift; _side = side;
+            if (dy == 0f && dx == 0f) return;
+            var up = new Vector3(dx, dy, 0f);
             if (_name.gameObject.activeSelf) _name.transform.position += up;
             if (_number.gameObject.activeSelf) _number.transform.position += up;
             Up(_crown, up); Up(_wishIcon, up); Up(_badgeBack, up); Up(_badgeEdge, up); Up(_badgeIcon, up);
-            _extras.Shift(dy);
+            _extras.Shift(up);
         }
         static void Up(SpriteRenderer r, Vector3 up) { if (r.enabled) r.transform.position += up; }
         /// <summary>A pack's one name, or a hovered or locked mob's, reads at full strength instead of the legacy idle .5.</summary>
@@ -203,7 +209,7 @@ namespace Roguehalla.Client
         void ApplyNameLook()
         {
             var look = NamePalette.Colours(_nameKind, _namePale);
-            var mat = OutlinedMaterial(_name.font, _namePale);
+            var mat = ActorOverheadInk.LabelMaterial(_name.font, _namePale, _sculptedLook);
             if (_name.fontSharedMaterial != mat) _name.fontSharedMaterial = mat;
             // Only the colour changes: the label keeps the alpha it has now (a pack name's fade, set by the presenter, survives the frame the palette flips).
             float a = _name.color.a; _nameBase = Rgb(look.Face); _nameBase.a = 1f;
@@ -220,6 +226,17 @@ namespace Roguehalla.Client
         internal bool HasSignatureCue => _extras.HasSignatureCue;
         internal Rect SignatureCueBounds => _extras.SignatureCueBounds;
         internal void PlaceSignatureCue(Vector2 centre) => _extras.PlaceSignatureCue(centre);
+
+        internal void AddBodyBadges(List<Rect> into)
+        {
+            foreach (var glyph in _glyphs)
+            {
+                if (!glyph.enabled || glyph.color.a <= 0f) continue;
+                // Rings belong on the floor. Only reserve the small body marks.
+                var area = CombatHudPlacement.FromBounds(glyph.bounds);
+                if (area.height <= .80f) into.Add(area);
+            }
+        }
 
         internal void AddIndicatorObstacles(List<Rect> into)
         {
@@ -258,7 +275,7 @@ namespace Roguehalla.Client
             foreach (var g in _glyphs) g.enabled = false;
             _lockDark.enabled = false;
             _number.gameObject.SetActive(false); _name.gameObject.SetActive(false);
-            _bounty = -1; _nameText = null; _textFade = 1f; _shift = 0f; _eliteSeen = false;
+            _bounty = -1; _nameText = null; _textFade = 1f; _shift = _side = 0f; _eliteSeen = false;
             if (_namePale) { _namePale = false; ApplyNameLook(); }
             if (_extras != null) _extras.HideAll();
         }
@@ -278,6 +295,7 @@ namespace Roguehalla.Client
             if (f.Dead) { HideAll(); return; }
             if (WorldLabelVisibility.Hidden) { if (!_hiddenByMap) { _hiddenByMap = true; HideAll(); } return; }
             _hiddenByMap = false;
+            if (_sculptedLook != f.Sculpted) { _sculptedLook = f.Sculpted; ApplyNameLook(); }
             var theme = UiTheme.Current;
             _extras.Update(in f, theme);
 
@@ -298,13 +316,38 @@ namespace Roguehalla.Client
                 Stat1 = f.M.Top1, Stat2 = f.M.Top2, MarkTier = Mathf.Clamp(f.M.Tier, 0, 4),
             };
             OverheadStack.Build(in sf, _stack);
-            float dy = f.BarY - U(33.2f), nameTopPx = 35.2f;
+            // Bring the name and the marks above it closer without moving the bar or its side cues.
+            float body = f.BarY - U(33.2f);
+            float dy = f.FittedBarY > 0 ? f.FittedBarY - U(33.2f + NameInset) : body;
+            float nameTopPx = 35.2f;
+            // Local build seals beside the name keep a second row of
+            // badges from lifting the whole readout over a nearby head.
+            bool inline = f.FittedBarY > 0 && f.Local && wantName && f.Bounty == 0 && f.M.Tier == 0;
+            float nextBadge = sf.NameWidthPx * .5f + 10.2f;
             bool haveNumber = false; int stats = 0;
+            float aboveNumber = 0f;
             _crown.enabled = _wishIcon.enabled = _badgeBack.enabled = _badgeEdge.enabled = _badgeIcon.enabled = false;
             _extras.ClearBuildMarks();
             for (int i = 0; i < _stack.Count; i++)
             {
                 var e = _stack[i];
+                // Describe the smaller seals to both the renderer and the placement pass.
+                if (f.Sculpted)
+                {
+                    ActorOverheadInk.Fit(ref e, f.Bounty > 0);
+                    if (inline && (e.Kind == OverheadKind.StatMark || e.Kind == OverheadKind.SecondaryWeapon))
+                    {
+                        e.X = nextBadge;
+                        nextBadge += 16f;
+                        e.Y = 50.7f - e.H * .5f;
+                    }
+                    _stack[i] = e;
+                }
+                if (aboveNumber > e.Y && (e.Kind == OverheadKind.SecondaryWeapon || e.Kind == OverheadKind.StatMark))
+                {
+                    e.Y = aboveNumber;
+                    _stack[i] = e;
+                }
                 float cx = U(e.X), cy = dy + U(e.Y + e.H * .5f);
                 switch (e.Kind)
                 {
@@ -326,7 +369,7 @@ namespace Roguehalla.Client
                     {
                         // The local fighter's own Wish left of the name (PlayerView.setWishIcon): the ability glyph in its faction colour when ready, grey while recharging.
                         _wishIcon.enabled = true;
-                        _wishIcon.sprite = IndicatorArt.Get(WishGlyph(f.WishAbility));
+                        _wishIcon.sprite = MatchInkArt.Wish(f.WishAbility);
                         _wishIcon.transform.localPosition = new Vector3(cx, cy, 0); _wishIcon.transform.localScale = new Vector3(U(e.W), U(e.H), 1);
                         _wishIcon.color = e.Tone == OverheadTone.WishReady ? (Color)theme.FactionColor(WishFaction(f.WishAbility)) : (Color)theme.TextSecondary;
                         _wishIcon.sortingOrder = f.Order + 12;
@@ -343,10 +386,13 @@ namespace Roguehalla.Client
                     case OverheadKind.BountyNumber:
                     {
                         haveNumber = true;
-                        if (_bounty != f.Bounty) { _bounty = f.Bounty; _number.text = e.Text; }
+                        if (f.Sculpted) aboveNumber = e.Y + e.H + 3f;
+                        bool bountyChanged = _bounty != f.Bounty;
+                        if (bountyChanged) { _bounty = f.Bounty; _number.text = e.Text; }
                         _numberBase = (Color)theme.Accent; var bc = _numberBase; bc.a *= _textFade; _number.color = bc;
                         _number.gameObject.SetActive(true);
                         _number.transform.localPosition = new Vector3(cx, cy, 0);
+                        if (bountyChanged && f.Sculpted) _number.ForceMeshUpdate();
                         _number.GetComponent<MeshRenderer>().sortingOrder = f.Order + 12;
                         break;
                     }
@@ -354,12 +400,17 @@ namespace Roguehalla.Client
                     {
                         float size = U(e.W); var pos = new Vector3(cx, cy, 0);
                         _badgeBack.enabled = _badgeEdge.enabled = _badgeIcon.enabled = true;
+                        _badgeBack.sprite = _badgeEdge.sprite = ActorOverheadInk.Back(f.Sculpted);
                         _badgeEdge.transform.localPosition = pos; _badgeEdge.transform.localScale = new Vector3(size + .05f, size + .05f, 1);
                         _badgeEdge.color = (Color)theme.Border; _badgeEdge.sortingOrder = f.Order + 10;
                         _badgeBack.transform.localPosition = pos; _badgeBack.transform.localScale = new Vector3(size, size, 1);
                         _badgeBack.color = (Color)theme.Surface; _badgeBack.sortingOrder = f.Order + 11;
-                        _badgeIcon.sprite = ShowcaseSprites.Get("weapon" + Mathf.Clamp((int)e.Variant, 0, 5));
-                        _badgeIcon.transform.localPosition = pos; _badgeIcon.transform.localScale = Vector3.one * ((WeaponId)e.Variant == WeaponId.Fists ? .55f : .62f);
+                        var offhand = (WeaponId)Mathf.Clamp((int)e.Variant, 0, 5);
+                        _badgeIcon.sprite = f.Sculpted ? MatchInkArt.Weapon(offhand) : ShowcaseSprites.Get("weapon" + (int)offhand);
+                        // A tactical cut has a full cell. Keep the entire painted stroke inside its backer.
+                        float side = f.Sculpted ? size * .86f : offhand == WeaponId.Fists ? .55f : .62f;
+                        _badgeIcon.transform.localPosition = pos;
+                        _badgeIcon.transform.localScale = Vector3.one * side;
                         _badgeIcon.color = (Color)theme.TextPrimary; _badgeIcon.sortingOrder = f.Order + 12;
                         break;
                     }
@@ -368,7 +419,7 @@ namespace Roguehalla.Client
             }
             if (!haveNumber) { _number.gameObject.SetActive(false); _bounty = -1; }
             _extras.EliteStar(in f, dy + U(nameTopPx) + OverheadCluster.EliteStarRise, theme);   // the elite star sits just above the name (MobView)
-            _shift = 0f; _eliteSeen = f.Elite;   // every cluster element is at its base place now: the layout lifts from here
+            _shift = _side = 0f; _eliteSeen = f.Elite;   // every cluster element is at its base place now: the layout lifts from here
 
             // Statuses (StatusArt.ts): each delivered effect bit is art at its fixed legacy anchor on the body, in legacy draw order (no badge row,
             // no plates). Anchors are fixed pixels relative to the feet and do not scale with the archetype. Rooted and zoned keep their ground rings.
@@ -386,7 +437,7 @@ namespace Roguehalla.Client
                 // The three concentric body rings are sized from their own envelope (38, 36, 31 px) so they stay distinguishable together; the rest use the capped badge size.
                 float side = ring ? U(Mathf.Min(a.W, a.H) * .6f) : U(Mathf.Min(Mathf.Min(a.W, a.H), 16f));   // the existing glyph art is badge-sized: it is centred on the anchor, not stretched to the envelope
                 g.enabled = true; g.color = GlyphColour(Indicators.StatusOrder[(int)a.Kind].Bit, theme);
-                g.transform.localPosition = new Vector3(U(a.X), dy + U(a.Y + a.H * .5f), -.001f * a.Order);
+                g.transform.localPosition = new Vector3(U(a.X), body + U(a.Y + a.H * .5f), -.001f * a.Order);
                 g.transform.localScale = new Vector3(side, side, 1);
                 g.sortingOrder = f.Order + 9;
             }
@@ -416,10 +467,6 @@ namespace Roguehalla.Client
             }
         }
 
-        static string WishGlyph(byte ability)
-        {
-            switch ((AbilityId)ability) { case AbilityId.Freeze: return "snow"; case AbilityId.Swarm: return "swarm"; case AbilityId.Trial: return "chain"; case AbilityId.Blaze: return "flame"; default: return "faststand"; }
-        }
         static int WishFaction(byte ability)
         {
             switch ((AbilityId)ability) { case AbilityId.Freeze: return (int)FactionId.Frost; case AbilityId.Swarm: return (int)FactionId.Plague; case AbilityId.Trial: return (int)FactionId.Sentenced; case AbilityId.Blaze: return (int)FactionId.Fire; default: return (int)FactionId.Holy; }

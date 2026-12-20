@@ -31,15 +31,15 @@ namespace Roguehalla.Client
         void OnEdge(in WishStatusEdge e, double now)
         {
             if (!Pos(e.Id, out var P)) return;
-            if ((e.Ended & WishEffectBits.Stunned) != 0 && IsIceStun(P)) AddCue(new Cue { Type = CueType.Shatter, Start = now, Dur = 650, Pos = P, Seed = e.Id });
-            if ((e.Ended & WishEffectBits.LastStand) != 0) AddCue(new Cue { Type = CueType.Radiant, Start = now, Dur = 800, Pos = P, Seed = e.Id });
-            if ((e.Ended & WishEffectBits.Zoned) != 0) AddCue(new Cue { Type = CueType.Break, Start = now, Dur = 550, Pos = P, Seed = e.Id });
+            if ((e.Ended & WishEffectBits.Stunned) != 0 && IsIceStun(P)) AddCue(new Cue { Type = CueType.Shatter, Start = now, Dur = 650, Pos = P, Target = e.Id, Seed = e.Id });
+            if ((e.Ended & WishEffectBits.LastStand) != 0) AddCue(new Cue { Type = CueType.Radiant, Start = now, Dur = 800, Pos = P, Target = e.Id, Seed = e.Id });
+            if ((e.Ended & WishEffectBits.Zoned) != 0) AddCue(new Cue { Type = CueType.Break, Start = now, Dur = 550, Pos = P, Target = e.Id, Seed = e.Id });
         }
 
         bool IsIceStun(Vector3 p)
         {
             // Styled as ice when a Freeze landing was delivered at this spot a moment ago; any other stun is plain.
-            if (_smoothMs - _freezeAt > 2200) return false;
+            if (_smoothMs < _freezeAt || _smoothMs - _freezeAt > 2200) return false;
             return (p - W(_freezeX, _freezeY)).sqrMagnitude < 1f;
         }
 
@@ -48,27 +48,31 @@ namespace Roguehalla.Client
             bool ice = IsIceStun(P);
             Color ic = Fac(3);
             float formed = ice ? (reduced ? 1f : WishFxModel.EaseOut(WishFxModel.Phase(now, _freezeAt, 250))) : 0f;
+            bool framed = _actors.FrameStun(id, formed);
             if (ice)
             {
-                _actors.SetWishTint(id, ic, .6f * formed);
+                _actors.SetWishTint(id, ic, (framed ? .135f : .6f) * formed);
                 SafeRing(WishFxArt.Band, P, 1.0f * (.7f + .3f * formed), A(Mix(ic, Color.white, .15f), .9f * formed), RingOrder);
-                for (int k = 0; k < 7; k++)
+                if (!framed)
                 {
-                    float h = WishFxModel.Hash01(seed + (uint)k * 7);
-                    float ang = (k / 7f + h * .06f) * 6.2832f; float sy = Mathf.Sin(ang);
-                    float height = (.85f + .6f * h) * formed;
-                    Vector3 b = P + new Vector3(Mathf.Cos(ang) * .62f, sy * .2f + .08f, 0);
-                    float lean = Mathf.Cos(ang) * -18f;
-                    int o = sy < 0 ? order + 1 : order - 2;
-                    _pen.Draw(WishFxArt.Shard, b + new Vector3(0, height * .5f, 0), new Vector2(.58f, height * 1.1f), lean, A(Deep(ic, 1f), .85f), o - 1);
-                    _pen.Draw(WishFxArt.Shard, b + new Vector3(0, height * .5f, 0), new Vector2(.46f, height), lean, A(Mix(ic, Color.white, .3f), .97f), o);
+                    for (int k = 0; k < 7; k++)
+                    {
+                        float h = WishFxModel.Hash01(seed + (uint)k * 7);
+                        float ang = (k / 7f + h * .06f) * 6.2832f; float sy = Mathf.Sin(ang);
+                        float height = (.85f + .6f * h) * formed;
+                        Vector3 b = P + new Vector3(Mathf.Cos(ang) * .62f, sy * .2f + .08f, 0);
+                        float lean = Mathf.Cos(ang) * -18f;
+                        int o = sy < 0 ? order + 1 : order - 2;
+                        _pen.Draw(WishFxArt.Shard, b + new Vector3(0, height * .5f, 0), new Vector2(.58f, height * 1.1f), lean, A(Deep(ic, 1f), .85f), o - 1);
+                        _pen.Draw(WishFxArt.Shard, b + new Vector3(0, height * .5f, 0), new Vector2(.46f, height), lean, A(Mix(ic, Color.white, .3f), .97f), o);
+                    }
+                    // An ice cap over the shoulders reads as the frozen pose.
+                    _pen.Draw(WishFxArt.Soft, P + new Vector3(0, 1f, 0), new Vector2(1.5f, 2.1f), 0, A(Mix(ic, Color.white, .3f), .22f * formed), order + 1);
                 }
-                // An ice cap over the shoulders reads as the frozen pose.
-                _pen.Draw(WishFxArt.Soft, P + new Vector3(0, 1f, 0), new Vector2(1.5f, 2.1f), 0, A(Mix(ic, Color.white, .3f), .22f * formed), order + 1);
             }
             else _actors.SetWishTint(id, Mix(Fac(4), Color.white, .4f), .08f);
             // Stars circle over the head (above the bars) while the stun lasts, ice or not.
-            for (int k = 0; k < 3; k++)
+            if (!framed || !_ink.Dazed(P, t, seed, ice)) for (int k = 0; k < 3; k++)
             {
                 float a = (reduced ? 0f : t * 2.2f) + k * 2.094f;
                 Vector3 sp = P + new Vector3(Mathf.Cos(a) * .55f, 3.15f + Mathf.Sin(a) * .1f, 0);
@@ -81,20 +85,37 @@ namespace Roguehalla.Client
         void DrawJudged(Vector3 P, int order, uint seed, float t, bool reduced, uint id)
         {
             Color v = Fac(1);
-            _actors.SetWishTint(id, v, .16f);
+            bool fitted = _actors.HasSculpture(id);
+            _actors.SetWishTint(id, v, fitted ? .055f : .16f);
             float pulse = WishFxModel.Pulse(t, 2f, reduced);
             SafeRing(WishFxArt.Dashed, P, .8f, A(Mix(v, Color.white, .35f), .9f), RingOrder + 2, .7f);
             Ring("sigil1", P, .5f, A(Mix(v, Color.white, .4f), .55f + .2f * pulse), RingOrder + 3);
-            // Two chains cross the torso.
-            for (int s = 0; s < 2; s++)
+            if (fitted)
             {
-                Vector3 a = P + new Vector3(s == 0 ? -.5f : .5f, 1.75f, 0), b = P + new Vector3(s == 0 ? .5f : -.5f, .3f, 0);
-                for (int k = 0; k < 5; k++)
+                // The floor and scales carry the fact. Keep the chain links at
+                // the flanks so the actual chest and equipment remain visible.
+                for (int side = -1; side <= 1; side += 2)
+                for (int k = 0; k < 2; k++)
                 {
-                    Vector3 q = Vector3.Lerp(a, b, (k + .5f) / 5f); Vector3 d = b - a;
-                    float rot = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg + (k % 2 == 0 ? 0f : 90f);
-                    _pen.Draw(WishFxArt.Chain, q, new Vector2(.3f, .19f), rot, A(Deep(v, 1f), .65f), order);
-                    _pen.Draw(WishFxArt.Chain, q, new Vector2(.25f, .15f), rot, A(Mix(v, Color.white, .5f), .95f), order + 1);
+                    Vector3 q = P + new Vector3(side * (.81f + .08f * k), .64f + .27f * k, 0);
+                    float rot = side * (54f + (k == 0 ? 0f : 90f));
+                    _pen.Draw(WishFxArt.Chain, q, new Vector2(.24f, .15f), rot, A(Deep(v, 1f), .63f), order);
+                    _pen.Draw(WishFxArt.Chain, q, new Vector2(.19f, .11f), rot, A(Mix(v, Color.white, .53f), .87f), order + 1);
+                }
+            }
+            else
+            {
+                // Classic presentation retains its original two crossing chains.
+                for (int s = 0; s < 2; s++)
+                {
+                    Vector3 a = P + new Vector3(s == 0 ? -.5f : .5f, 1.75f, 0), b = P + new Vector3(s == 0 ? .5f : -.5f, .3f, 0);
+                    for (int k = 0; k < 5; k++)
+                    {
+                        Vector3 q = Vector3.Lerp(a, b, (k + .5f) / 5f); Vector3 d = b - a;
+                        float rot = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg + (k % 2 == 0 ? 0f : 90f);
+                        _pen.Draw(WishFxArt.Chain, q, new Vector2(.3f, .19f), rot, A(Deep(v, 1f), .65f), order);
+                        _pen.Draw(WishFxArt.Chain, q, new Vector2(.25f, .15f), rot, A(Mix(v, Color.white, .5f), .95f), order + 1);
+                    }
                 }
             }
             Vector3 mp = P + new Vector3(1.05f, 1.9f + (reduced ? 0f : .06f * Mathf.Sin(t * 2f)), 0);
@@ -105,11 +126,23 @@ namespace Roguehalla.Client
         void DrawHoly(Vector3 P, int order, uint seed, float t, bool reduced, float dt, in ActorNote n)
         {
             Color h = Fac(4); float pulse = WishFxModel.Pulse(t + seed * .001f, 1.0f, reduced);
-            _actors.SetWishTint(n.Id, Mix(h, Color.white, .5f), .14f + .06f * pulse);
+            if (_actors.HasSculpture(n.Id))
+            {
+                // Keep the central sculpture clear. Short side strokes and a
+                // quiet ground rim carry the status without an opaque bubble.
+                _actors.SetWishTint(n.Id, Mix(h, Color.white, .5f), .045f + .02f * pulse);
+                _ink.Mantle(P, pulse, seed, true);
+                SafeRing(WishFxArt.Band, P, .76f, A(h, .4f + .12f * pulse), RingOrder + 4, .6f);
+                if ((n.Effects & WishEffectBits.Haste) != 0 && n.Kind == ActorKind.Player && !reduced)
+                    DrawSpeedStreaks(P, order, n.Id, h, dt);
+                return;
+            }
+            _actors.SetWishTint(n.Id, Mix(h, Color.white, .5f), .07f + .035f * pulse);
+            _ink.Mantle(P, pulse, seed);
             // Behind the body: a column of light, a bubble and its rim (the shield of light).
             _pen.Draw(WishFxArt.Column, P + new Vector3(0, 2.1f, 0), new Vector2(1.75f, 4.4f), 0, A(Deep(h, 1f), .3f), order - 5);
-            _pen.Draw(WishFxArt.Column, P + new Vector3(0, 2.1f, 0), new Vector2(1.55f, 4.4f), 0, A(h, .55f + .15f * pulse), order - 4);
-            _pen.Draw(WishFxArt.Disc, P + new Vector3(0, 1f, 0), new Vector2(2.0f, 2.35f), 0, A(h, .34f + .08f * pulse), order - 3);
+            _pen.Draw(WishFxArt.Column, P + new Vector3(0, 2.1f, 0), new Vector2(1.55f, 4.4f), 0, A(h, .18f + .06f * pulse), order - 4);
+            _pen.Draw(WishFxArt.Disc, P + new Vector3(0, 1f, 0), new Vector2(2.0f, 2.35f), 0, A(h, .115f + .04f * pulse), order - 3);
             _pen.Draw(WishFxArt.Hairline, P + new Vector3(0, 1f, 0), new Vector2(2.06f, 2.42f), 0, A(Deep(h, 1f), .8f), order - 3);
             _pen.Draw(WishFxArt.Hairline, P + new Vector3(0, 1f, 0), new Vector2(2.0f, 2.35f), 0, A(Mix(h, Color.white, .35f), 1f), order - 2);
             // In front: a thin rim at the feet and the halo above the bars.
@@ -150,7 +183,7 @@ namespace Roguehalla.Client
                 float h1 = WishFxModel.Hash01(seed + (uint)i), h2 = WishFxModel.Hash01(seed + (uint)i + 40);
                 float ang = h1 * 6.2832f + (reduced ? 0f : t * (1.4f + h2 * 1.8f) * (i % 2 == 0 ? 1f : -1f));
                 Vector3 p = P + new Vector3(Mathf.Cos(ang) * (.35f + .35f * h2), .35f + h2 * 1.4f + (reduced ? 0f : .1f * Mathf.Sin(t * 4f + i)), 0);
-                Fly(p, ang + 1.57f, .14f, Mix(g, Color.white, .3f), order + 1, .9f, t, i);
+                _ink.Wing(p, ang + 1.57f, .14f, .9f, t, i);
             }
             if (!reduced) for (int q = EmitCount(ref _acc[4], dt, 6f * Mathf.Min(1.5f, Quality.Particles)); q > 0; q--) _particles.Float(P + new Vector3((Random01(ref _rng) - .5f) * .9f, .3f + Random01(ref _rng), 0), new Vector3(0, .25f), .1f, 1.0f, A(Mix(g, Color.white, .2f), .75f));
         }

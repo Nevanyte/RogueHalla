@@ -66,8 +66,15 @@ namespace Roguehalla.Client
         void ZonePlate(int region, out Vector2 centre, out Vector2 size)
         {
             var at = ZoneAt(region);
+            if (_namesInKey) { centre = at; size = new Vector2(22f, 22f); return; }
             if (_zoneNow[region] < 0) { centre = at + new Vector2(0f, -12f); size = new Vector2(104f, 56f); return; }
             var d = _zoneOff[region];
+            if (FieldStampScale < 1f)
+            {
+                centre = at + d;
+                size = _zoneBox[region] + new Vector2(10f, 4f);
+                return;
+            }
             centre = at + d * .5f; size = new Vector2(104f + Mathf.Abs(d.x), 32f + Mathf.Abs(d.y));
         }
 
@@ -88,6 +95,7 @@ namespace Roguehalla.Client
         {
             if (_zoneLabelHost != null) return _zoneLabelHost;
             var host = new GameObject("Zone labels", typeof(RectTransform));
+            if (_namesInKey) host.SetActive(false);
             var parent = transform.parent != null ? transform.parent : transform;
             host.transform.SetParent(parent, false);
             _zoneLabelHost = (RectTransform)host.transform;
@@ -211,12 +219,14 @@ namespace Roguehalla.Client
             {
                 var camp = _camps[i];
                 var p = At(new Vector2((float)camp.WorldX, (float)camp.WorldY));
-                float box = camp.IconKey != null ? 17f * s : 6f * s + 4f;
+                float fit = FieldStampScale;
+                float box = camp.IconKey != null ? (fit < 1f ? StampWidth(i) + 1f : 17f * s) : 6f * s * fit + 4f;
                 MapLabelPlacement.AddBox(into, p.x, p.y, box, box);
-                if (camp.Elite) MapLabelPlacement.AddBox(into, p.x, p.y + 13.5f, 6f * s + 4f, 6f * s + 4f);
+                if (camp.Elite) MapLabelPlacement.AddBox(into, p.x, p.y + 13.5f * fit, 6f * s * fit + 4f, 6f * s * fit + 4f);
                 if (i < _ctCount && _ctPlaces[i] != CampTextPlacement.None && _ctRects[i].W > 0f) into.Add(_ctRects[i]);
-                if (clockLabel != null && camp.Clock != null && !ChestBadges.Replaces(_chestRows, camp.Index)) AddMeasured(into, clockLabel, camp.Clock, p.x, p.y - 16f, 0);
+                if (!CloseKey && clockLabel != null && camp.Clock != null && !ChestBadges.Replaces(_chestRows, camp.Index)) AddMeasured(into, clockLabel, camp.Clock, p.x, p.y - 16f, 0);
             }
+            if (CloseKey) into.AddRange(_placedClocks);
             if (Large)
                 for (int i = 0; i < _wards.Count; i++)
                 {

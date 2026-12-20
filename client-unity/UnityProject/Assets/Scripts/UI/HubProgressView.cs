@@ -25,7 +25,7 @@ namespace Roguehalla.Client
             readonly List<TMP_Text> _rows = new List<TMP_Text>();
             readonly List<TMP_Text> _details = new List<TMP_Text>();
             public RowPool(RectTransform content, bool leaderboardRows) { _content = content; _leaderboardRows = leaderboardRows; }
-            public void Set(IReadOnlyList<string> values)
+            public void Set(IReadOnlyList<string> values, IReadOnlyList<string> ids = null)
             {
                 for (int i = 0; i < values.Count; i++)
                 {
@@ -43,6 +43,7 @@ namespace Roguehalla.Client
                         detail.gameObject.SetActive(lineBreak >= 0);
                     }
                     else row.text = values[i];
+                    HubPaint.AchievementMark(row, ids != null && i < ids.Count ? ids[i] : null);
                     row.transform.parent.gameObject.SetActive(true);
                 }
                 for (int i = values.Count; i < _rows.Count; i++)
@@ -62,6 +63,7 @@ namespace Roguehalla.Client
                 detail = null;
                 var panel = MythicUi.Panel(parent, "ProgressRow" + index, Vector2.zero, Vector2.one,
                     index % 2 == 0 ? ShowcasePalette.PanelRaised : ShowcasePalette.Panel, false);
+                HubPaint.Card(panel);
                 // Wrapped leaderboard names used to increase individual row heights at narrow widths.
                 var layout = panel.gameObject.AddComponent<LayoutElement>();
                 layout.minHeight = leaderboardRows ? 0 : 58; layout.preferredHeight = -1;
@@ -90,6 +92,8 @@ namespace Roguehalla.Client
         Button[] _tabs = new Button[3];
         Button _close, _monthPrevious, _monthNext, _ownRank;
         TMP_Text _monthLabel;
+        ShowcaseSettings _settings;
+        TMP_Text[] _headings;
         ScrollRect[] _scrolls = new ScrollRect[3];
         RowPool[] _rows = new RowPool[3];
         AccountCoordinator _owner;
@@ -139,6 +143,16 @@ namespace Roguehalla.Client
             _monthLabel = MythicUi.Text(_card, "SelectedMonth", "", new Vector2(.095f, .015f), new Vector2(.25f, .07f), 16, ShowcasePalette.MutedText, TextAlignmentOptions.Center);
             _monthNext = MythicUi.Button(_card, "NextMonth", "›", new Vector2(.255f, .015f), new Vector2(.31f, .07f), () => MoveMonth(1), MythicUi.ButtonStyle.Quiet);
             _ownRank = MythicUi.Button(_card, "ToggleOwnRank", "INCLUDE MY RANK · OFF", new Vector2(.70f, .015f), new Vector2(.965f, .07f), ToggleOwnRank, MythicUi.ButtonStyle.Quiet);
+            HubPaint.Control(_close); HubPaint.Control(_monthPrevious); HubPaint.Control(_monthNext); HubPaint.Control(_ownRank);
+            for (int i = 0; i < _tabs.Length; i++) HubPaint.Control(_tabs[i]);
+            if (HubPaint.Enabled)
+            {
+                // Cache fixed controls before the rows exist. The scrolling data keeps its full text size.
+                _headings = _card.GetComponentsInChildren<TMP_Text>(true);
+                _settings = root.GetComponentInParent<ShowcaseSettings>();
+                if (_settings != null) _settings.Changed += FitHeadings;
+                FitHeadings();
+            }
             LoadCatalog();
             if (_flow != null) { _selectedName = _flow.Snapshot.SelectedName; _flow.Changed += OnFlowChanged; }
             Show(HubProgressTab.Profile); SetVisible(false);
@@ -147,10 +161,19 @@ namespace Roguehalla.Client
         /// <summary>Docks the card in the shared hub panel area for the current window (see <see cref="HubPanelDock"/>).</summary>
         public void ApplyViewport(HudViewport viewport) { HubPanelDock.Apply(_card, viewport); }
 
+        void FitHeadings()
+        {
+            if (_headings == null) return;
+            foreach (var label in _headings)
+                if (label != null && label.enableAutoSizing) label.fontSizeMin = Mathf.Min(12, label.fontSizeMax);
+        }
+
         public void Show(HubProgressTab tab)
         {
             if (tab < HubProgressTab.Profile || tab > HubProgressTab.Leaderboard) throw new ArgumentOutOfRangeException(nameof(tab));
             _tab = tab;
+            HubPaint.Wash(_card, tab == HubProgressTab.Profile ? "screen:plate.profile" :
+                tab == HubProgressTab.Achievements ? "screen:plate.achievements" : "screen:plate.leaderboard");
             for (int i = 0; i < _scrolls.Length; i++) _scrolls[i].gameObject.SetActive(i == (int)tab);
             for (int i = 0; i < _tabs.Length; i++) SetTabStyle(_tabs[i], i == (int)tab);
             bool board = tab == HubProgressTab.Leaderboard;
@@ -172,6 +195,7 @@ namespace Roguehalla.Client
             _root.gameObject.SetActive(visible);
             if (visible)
             {
+                FitHeadings();
                 _root.SetAsLastSibling();
                 if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(_scrolls[(int)_tab].gameObject);
                 RefreshCurrent();
@@ -300,7 +324,9 @@ namespace Roguehalla.Client
 
         void RenderAchievements(AccountFullProfile profile)
         {
-            _rows[(int)HubProgressTab.Achievements].Set(BuildAchievementRows(profile, _achievementCatalog));
+            var ids = new List<string>();
+            var rows = BuildAchievementRows(profile, _achievementCatalog, ids);
+            _rows[(int)HubProgressTab.Achievements].Set(rows, ids);
         }
 
         void RenderLeaderboard(AccountLeaderboard board)
@@ -374,6 +400,10 @@ namespace Roguehalla.Client
         { foreach (var pair in map.OrderBy(x => x.Key, StringComparer.Ordinal)) output.Add(SafeText(pair.Key) + "  ·  " + FormatCount(pair.Value)); }
         public static IReadOnlyList<string> BuildAchievementRows(AccountFullProfile profile, IReadOnlyList<AccountAchievementDefinition> catalog)
         {
+            return BuildAchievementRows(profile, catalog, null);
+        }
+        static IReadOnlyList<string> BuildAchievementRows(AccountFullProfile profile, IReadOnlyList<AccountAchievementDefinition> catalog, List<string> ids)
+        {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             catalog = catalog ?? Array.Empty<AccountAchievementDefinition>();
             var values = new List<string>(); var known = new HashSet<string>(StringComparer.Ordinal);
@@ -381,13 +411,14 @@ namespace Roguehalla.Client
             {
                 if (entry == null || string.IsNullOrEmpty(entry.Id)) continue;
                 known.Add(entry.Id);
+                ids?.Add(entry.Id);
                 bool earned = profile.Achievements.TryGetValue(entry.Id, out long when);
                 values.Add((earned ? "EARNED  ·  " : "NOT RECORDED  ·  ") + SafeText(entry.Name) + "\n" + SafeText(entry.Description) +
                     (entry.Rewards.Count == 0 ? "" : "\nREWARDS  ·  " + string.Join(", ", entry.Rewards.Select(SafeText))) +
                     (earned ? "\nRECORDED  ·  " + FormatTimestamp(when) : ""));
             }
             foreach (var pair in profile.Achievements.OrderBy(x => x.Key, StringComparer.Ordinal))
-                if (!known.Contains(pair.Key)) values.Add("UNKNOWN ACHIEVEMENT  ·  " + SafeText(pair.Key) + "\nServer record  ·  " + FormatTimestamp(pair.Value));
+                if (!known.Contains(pair.Key)) { ids?.Add(null); values.Add("UNKNOWN ACHIEVEMENT  ·  " + SafeText(pair.Key) + "\nServer record  ·  " + FormatTimestamp(pair.Value)); }
             if (values.Count == 0) values.Add("No achievement records are available.");
             return values.AsReadOnly();
         }
@@ -436,7 +467,7 @@ namespace Roguehalla.Client
             viewport.gameObject.AddComponent<RectMask2D>();
             content = MythicUi.Rect(viewport, "Content", new Vector2(0, 1), new Vector2(1, 1)); content.pivot = new Vector2(.5f, 1);
             var layout = content.gameObject.AddComponent<VerticalLayoutGroup>(); layout.childAlignment = TextAnchor.UpperCenter; layout.spacing = leaderboardRows ? 10 : 8;
-            layout.padding = new RectOffset(8, 8, 8, 8); layout.childControlWidth = true; layout.childControlHeight = leaderboardRows; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            layout.padding = new RectOffset(8, 8, 8, 8); layout.childControlWidth = true; layout.childControlHeight = leaderboardRows || HubPaint.Enabled; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
             content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.viewport = viewport; scroll.content = content; scroll.scrollSensitivity = 42;
             frame.gameObject.AddComponent<KeyboardScrollPane>().Initialize(scroll);
@@ -444,6 +475,7 @@ namespace Roguehalla.Client
         }
         static void SetTabStyle(Button button, bool selected)
         {
+            HubPaint.Selection(button, selected);
             var colors = button.colors; colors.normalColor = selected ? MythicUi.SelectedFill : ShowcasePalette.PanelRaised;
             colors.highlightedColor = MythicUi.HoverFill; colors.selectedColor = colors.highlightedColor; button.colors = colors;
             var label = button.GetComponentInChildren<TMP_Text>(); if (label != null) label.color = selected ? ShowcasePalette.Text : ShowcasePalette.MutedText;
@@ -456,6 +488,7 @@ namespace Roguehalla.Client
         }
         void OnDestroy()
         {
+            if (_settings != null) _settings.Changed -= FitHeadings;
             if (_flow != null) _flow.Changed -= OnFlowChanged;
             InvalidateReads();
         }

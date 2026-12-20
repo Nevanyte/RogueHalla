@@ -18,7 +18,9 @@ namespace Roguehalla.Client
         const float EdgeLight = 1.3f, EdgeDark = 2.8f; // sim units: narrow light hairline over a dark edge
         const float BrushMs = 88f, RimMs = HitZoneModel.SweepMs;
         // base fan (centre + rings) + 2 outline strips (dark, light) each = arc strip + two side strips
-        const int FanVerts = 1 + Rings * (Arc + 1), StripVerts = 2 * (Arc + 1) + 8, TotalVerts = FanVerts + 2 * StripVerts;
+        const int FanVerts = 1 + Rings * (Arc + 1), StripVerts = 2 * (Arc + 1) + 8;
+        const int WashSteps = 12, WashCount = 2, WashLanes = 3;
+        const int WashStart = FanVerts + 2 * StripVerts, TotalVerts = WashStart + WashCount * (WashSteps + 1) * WashLanes;
 
         sealed class Zone
         {
@@ -203,6 +205,14 @@ namespace Roguehalla.Client
                 for (int i = 0; i < Arc; i++) { int a = o + i * 2; t.Add(a); t.Add(a + 1); t.Add(a + 2); t.Add(a + 2); t.Add(a + 1); t.Add(a + 3); }
                 for (int k = 0; k < 2; k++) { int a = o + 2 * (Arc + 1) + k * 4; t.Add(a); t.Add(a + 1); t.Add(a + 2); t.Add(a + 2); t.Add(a + 1); t.Add(a + 3); }
             }
+            for (int s = 0; s < WashCount; s++)
+            for (int i = 0; i < WashSteps; i++)
+            for (int lane = 0; lane < WashLanes - 1; lane++)
+            {
+                int a = WashStart + (s * (WashSteps + 1) + i) * WashLanes + lane;
+                int b = a + WashLanes;
+                t.Add(a); t.Add(b); t.Add(a + 1); t.Add(a + 1); t.Add(b); t.Add(b + 1);
+            }
             return t.ToArray();
         }
 
@@ -254,7 +264,48 @@ namespace Roguehalla.Client
                     z.V[vi] = P(ex, ey); z.C[vi++] = col; z.V[vi] = P(ex + inx * w, ey + iny * w); z.C[vi++] = col;
                 }
             }
+            WriteWash(z);
             z.Mesh.SetVertices(z.V); z.Mesh.SetColors(z.C);
+        }
+
+        // A dark ink wash and an ivory edge stay legible on snow and black stone.
+        // Their peak opacity is under eight percent to protect the central fight.
+        // The original fan and both continuous outline strips retain their exact vertices.
+        // The transparent fringe and tapered ends never extend beyond the sector.
+        static void WriteWash(Zone z)
+        {
+            int vi = WashStart;
+            if (!Bootstrap.UseSculpture || !z.Windup)
+            {
+                Vector3 origin = P(z.Ox, z.Oy);
+                for (; vi < TotalVerts; vi++) { z.V[vi] = origin; z.C[vi] = new Color32(0, 0, 0, 0); }
+                return;
+            }
+            Vector3 centre = P(z.Ox, z.Oy);
+            for (int s = 0; s < WashCount; s++)
+            for (int i = 0; i <= WashSteps; i++)
+            {
+                float u = i / (float)WashSteps;
+                float k = s == 0 ? .09f + .73f * u : .28f + .63f * u;
+                float r = s == 0 ? .36f + .43f * u : .58f + .29f * u;
+                float taper = Mathf.Sqrt(Mathf.Max(0f, 4f * u * (1f - u)));
+                float nick = 1f - .24f * Mathf.Max(0f, 1f - Mathf.Abs(u - .42f) * 11f);
+                float width = (s == 0 ? .064f : .039f) * taper * nick;
+                Color32 ink = s == 0 ? new Color32(0x14, 0x0e, 0x29, 255) : new Color32(0xff, 0xf3, 0xd5, 255);
+                byte alpha = (byte)Mathf.RoundToInt(20f * taper);
+                // Interpolate the already projected outer fan to keep the wash inside
+                // its exact polygon and avoid additional trigonometry per zone.
+                float along = k * Arc;
+                int j = Mathf.Min(Arc - 1, Mathf.FloorToInt(along));
+                int rimStart = 1 + (Rings - 1) * (Arc + 1);
+                Vector3 rim = Vector3.LerpUnclamped(z.V[rimStart + j], z.V[rimStart + j + 1], along - j);
+                for (int lane = 0; lane < WashLanes; lane++)
+                {
+                    z.V[vi] = centre + (rim - centre) * (r + (lane - 1) * width);
+                    ink.a = lane == 1 ? alpha : (byte)0;
+                    z.C[vi++] = ink;
+                }
+            }
         }
 
         static Color32 Tint(float a) { return new Color32(0x6f, 0x9f, 0xd6, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f)); }

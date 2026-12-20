@@ -50,6 +50,48 @@ namespace Roguehalla.Client
         float _textScale = 1f;
         int _slotFilterIndex;
         bool _initialized, _catalogLoaded, _building;
+        WardrobeFittingView _fitting;
+        Button _fittingButton;
+        readonly WardrobeObserver _fittingObserver = new WardrobeObserver();
+
+        WardrobeLook FittingLook()
+        {
+            if (CurrentProfile() == null) return _fittingObserver.Read(null, null);
+            return _fittingObserver.Read(_owner.Snapshot, _observedName);
+        }
+
+        void CloseFitting(bool restoreFocus = true)
+        {
+            _fittingObserver.Read(null, null);
+            if (_fitting == null || !_fitting.Visible) return;
+            _fitting.Close();
+            _scroll.gameObject.SetActive(true);
+            _slotFilter.interactable = true;
+            UpdateSlotFilterVisibility();
+            if (_status.text == PreviewNote) _status.text = "Choose a cosmetic to buy or equip.";
+            _fittingButton.GetComponentInChildren<TMP_Text>().text = "VIEW IN 3D";
+            if (restoreFocus && EventSystem.current != null && _fittingButton.gameObject.activeInHierarchy)
+                EventSystem.current.SetSelectedGameObject(_fittingButton.gameObject);
+        }
+
+        const string PreviewNote = "Preview only · Your equipment stays the same.";
+
+        void ToggleFitting()
+        {
+            if (_fitting == null || _tab != HubCosmeticsTab.Wardrobe || !IsVisible) return;
+            if (_fitting.Visible) { CloseFitting(); return; }
+            var look = FittingLook();
+            if (look == null) return;
+            _fitting.Open(look);
+            if (_fitting.Visible)
+            {
+                _scroll.gameObject.SetActive(false);
+                _slotFilter.interactable = false;
+                _slotFilter.GetComponentInChildren<TMP_Text>().text = "EQUIPPED COLOURS";
+                if (_status.text == "Choose a cosmetic to buy or equip.") _status.text = PreviewNote;
+                _fittingButton.GetComponentInChildren<TMP_Text>().text = "BACK TO CARDS";
+            }
+        }
 
         internal readonly struct FocusKey
         {
@@ -86,6 +128,7 @@ namespace Roguehalla.Client
         public void Show(HubCosmeticsTab tab)
         {
             if (!_initialized && _panel == null) return;
+            if (tab != HubCosmeticsTab.Wardrobe) CloseFitting(false);
             bool changed = _tab != tab;
             _tab = tab;
             UpdateTabs();
@@ -108,6 +151,7 @@ namespace Roguehalla.Client
             }
             else
             {
+                CloseFitting(false);
                 ++_viewGeneration;
                 _currentRead = null;
                 _panel.gameObject.SetActive(false);
@@ -121,14 +165,22 @@ namespace Roguehalla.Client
             _textScale = Mathf.Clamp(scale, .85f, 1.5f);
             if (_panel != null) MythicUi.ApplyTextScale(_panel, _textScale);
             UpdateGridLayout();
+            FitLabels();
         }
 
         /// <summary>Docks the panel in the shared hub panel area for the current window (see <see cref="HubPanelDock"/>).</summary>
-        public void ApplyViewport(HudViewport viewport) { HubPanelDock.Apply(_panel, viewport); }
+        public void ApplyViewport(HudViewport viewport)
+        {
+            float width = _panel != null ? _panel.rect.width : 0;
+            HubPanelDock.Apply(_panel, viewport);
+            _fitting?.Reflow();
+            if (_panel != null && !Mathf.Approximately(_panel.rect.width, width)) UpdateGridLayout();
+        }
 
         public bool HandleEscape()
         {
             if (!IsVisible) return false;
+            if (_fitting != null && _fitting.Visible) { CloseFitting(); return true; }
             SetVisible(false);
             return true;
         }
@@ -159,18 +211,18 @@ namespace Roguehalla.Client
         void Build()
         {
             _panel = MythicUi.Panel(_root, "HubCosmeticsPanel", new Vector2(.37f, .17f), new Vector2(.98f, .87f), UiTheme.With(ShowcasePalette.Panel, .86f), true);
-            _heading = MythicUi.Text(_panel, "CosmeticsHeading", "ACCOUNT COSMETICS", new Vector2(.03f, .91f), new Vector2(.72f, .99f), 27, ShowcasePalette.Gold, heading: true);
+            _heading = MythicUi.Text(_panel, "CosmeticsHeading", "ACCOUNT COSMETICS", new Vector2(.03f, .91f), new Vector2(.698f, .99f), 27, ShowcasePalette.Gold, heading: true);
             MythicUi.Rule(_panel, "HeadingRule", new Vector2(.035f, .905f), new Vector2(.40f, .908f));
-            _wallet = MythicUi.Text(_panel, "Wallet", "PROFILE · refreshing", new Vector2(.035f, .84f), new Vector2(.69f, .91f), 18, ShowcasePalette.Text);
-            _close = MythicUi.Button(_panel, "CloseCosmetics", "CLOSE · ESC", new Vector2(.84f, .92f), new Vector2(.975f, .99f), () => SetVisible(false), MythicUi.ButtonStyle.Secondary);
-            _refresh = MythicUi.Button(_panel, "RefreshProfile", "REFRESH PROFILE", new Vector2(.70f, .84f), new Vector2(.975f, .91f), RefreshProfile, MythicUi.ButtonStyle.Secondary);
+            _wallet = MythicUi.Text(_panel, "Wallet", "PROFILE · refreshing", new Vector2(.035f, .84f), new Vector2(.62f, .91f), 18, ShowcasePalette.Text);
+            _close = MythicUi.Button(_panel, "CloseCosmetics", "CLOSE · ESC", new Vector2(.72f, .92f), new Vector2(.975f, .99f), () => SetVisible(false), MythicUi.ButtonStyle.Secondary);
+            _refresh = MythicUi.Button(_panel, "RefreshProfile", "REFRESH PROFILE", new Vector2(.63f, .84f), new Vector2(.975f, .91f), RefreshProfile, MythicUi.ButtonStyle.Secondary);
             _tabButtons = new Button[3];
             string[] labels = { "SHOP", "WARDROBE", "TITLES" };
             for (int i = 0; i < _tabButtons.Length; i++)
             {
                 int index = i;
-                float left = .035f + i * .225f;
-                _tabButtons[i] = MythicUi.Button(_panel, labels[i] + "Tab", labels[i], new Vector2(left, .755f), new Vector2(left + .21f, .825f), () => Show((HubCosmeticsTab)index), MythicUi.ButtonStyle.Secondary);
+                float left = .035f + i * .317f;
+                _tabButtons[i] = MythicUi.Button(_panel, labels[i] + "Tab", labels[i], new Vector2(left, .755f), new Vector2(left + .305f, .825f), () => Show((HubCosmeticsTab)index), MythicUi.ButtonStyle.Secondary);
             }
             for (int i = 0; i < _tabButtons.Length; i++)
             {
@@ -180,9 +232,18 @@ namespace Roguehalla.Client
                 navigation.selectOnDown = _refresh;
                 _tabButtons[i].navigation = navigation;
             }
-            _slotFilter = MythicUi.Button(_panel, "WardrobeSlotFilter", "SLOT · ALL  ›", new Vector2(.035f, .685f), new Vector2(.34f, .745f), CycleSlotFilter);
-            _slotFilterLabel = MythicUi.Text(_panel, "WardrobeSlotFilterHelp", "Cycle through catalog slots", new Vector2(.36f, .685f), new Vector2(.96f, .745f), 14, ShowcasePalette.MutedText);
+            _slotFilter = MythicUi.Button(_panel, "WardrobeSlotFilter", "SLOT · ALL  ›", new Vector2(.035f, .685f), new Vector2(.54f, .745f), CycleSlotFilter);
+            HubPaint.Control(_close); HubPaint.Control(_refresh); HubPaint.Control(_slotFilter);
+            for (int i = 0; i < _tabButtons.Length; i++) HubPaint.Control(_tabButtons[i]);
+            _slotFilterLabel = MythicUi.Text(_panel, "WardrobeSlotFilterHelp", "Cycle through catalog slots", new Vector2(.553f, .685f), new Vector2(.96f, .745f), 14, ShowcasePalette.MutedText);
             _scroll = MythicUi.ScrollView(_panel, "CosmeticsScroll", new Vector2(.025f, .09f), new Vector2(.975f, .675f), out _content);
+            if (HubPaint.Enabled)
+            {
+                _fitting = new WardrobeFittingView(_panel);
+                _fittingButton = MythicUi.Button(_panel, "FittingPreview", "VIEW IN 3D",
+                    new Vector2(.553f, .685f), new Vector2(.96f, .745f), ToggleFitting);
+                HubPaint.Control(_fittingButton);
+            }
             _grid = _content.GetComponent<GridLayoutGroup>();
             _scroll.scrollSensitivity = 38;
             var readingPane = _scroll.gameObject.AddComponent<KeyboardScrollPane>();
@@ -261,6 +322,7 @@ namespace Roguehalla.Client
         void OnOwnerChanged(AccountHubSnapshot snapshot)
         {
             string selected = snapshot?.SelectedName ?? "";
+            if (!IsVisible) _fittingObserver.Read(null, null);
             if (!string.Equals(selected, _observedName, StringComparison.Ordinal))
             {
                 _observedName = selected;
@@ -343,7 +405,25 @@ namespace Roguehalla.Client
                     if (_cards.Count == 0) AddNoticeCard("No items in this view", _tab == HubCosmeticsTab.Wardrobe ? "Choose another category." : "No cosmetics match this page yet.");
                     _status.text = MutationSummary(profile) ?? "Choose a cosmetic to buy or equip.";
                 }
+                if (_fittingButton != null)
+                {
+                    var look = FittingLook();
+                    _fittingButton.interactable = look != null;
+                    if (_fitting == null || !_fitting.Visible)
+                        _fittingButton.GetComponentInChildren<TMP_Text>().text = profile == null ? "PROFILE REQUIRED" :
+                            look == null ? "EQUIP TO PREVIEW" : "VIEW IN 3D";
+                    if (_fitting != null && _fitting.Visible)
+                    {
+                        if (look == null) CloseFitting(false);
+                        else
+                        {
+                            _fitting.Refresh(look);
+                            if (_status.text == "Choose a cosmetic to buy or equip.") _status.text = PreviewNote;
+                        }
+                    }
+                }
                 UpdateGridLayout();
+                FitLabels();
                 Canvas.ForceUpdateCanvases();
                 var restoredFocus = ResolveCardFocus(_cards, focusKey);
                 if (restoredFocus != null && restoredFocus.gameObject.activeInHierarchy && EventSystem.current != null)
@@ -385,10 +465,12 @@ namespace Roguehalla.Client
             if (_slotFilter == null) return;
             bool visible = _tab == HubCosmeticsTab.Wardrobe;
             _slotFilter.gameObject.SetActive(visible);
-            _slotFilterLabel.gameObject.SetActive(visible);
+            _slotFilterLabel.gameObject.SetActive(visible && _fittingButton == null);
+            if (_fittingButton != null) _fittingButton.gameObject.SetActive(visible);
             string slot = SelectedWardrobeSlot();
             string label = slot == null ? "ALL CATALOG SLOTS" : SlotLabel(slot);
-            _slotFilter.GetComponentInChildren<TMP_Text>().text = "SLOT  ·  " + label + "  ›";
+            _slotFilter.GetComponentInChildren<TMP_Text>().text = _fitting != null && _fitting.Visible
+                ? "EQUIPPED COLOURS" : "SLOT  ·  " + label + "  ›";
             _slotFilterLabel.text = _wardrobeSlots.Count == 0 ? "No wearable categories are available." :
                 (slot == null ? "Choose a category to browse." : "Showing · " + SlotLabel(slot));
         }
@@ -396,10 +478,13 @@ namespace Roguehalla.Client
         void UpdateTabs()
         {
             if (_tabButtons == null) return;
+            HubPaint.Wash(_panel, _tab == HubCosmeticsTab.Shop ? "screen:plate.shop" :
+                _tab == HubCosmeticsTab.Wardrobe ? "screen:plate.wardrobe" : "screen:plate.titles");
             for (int i = 0; i < _tabButtons.Length; i++)
             {
                 bool selected = i == (int)_tab;
                 MythicUi.Select(_tabButtons[i], selected);
+                HubPaint.Selection(_tabButtons[i], selected);
                 var text = _tabButtons[i].GetComponentInChildren<TMP_Text>();
                 if (text != null) text.color = selected ? ShowcasePalette.Text : ShowcasePalette.MutedText;
             }
@@ -425,16 +510,29 @@ namespace Roguehalla.Client
             RebuildCards();
         }
 
+        // Allow TMP to fit the owner's chosen type size inside the existing boxes.
+        // In a compact dock a wrapped button can otherwise obscure a neighbouring control.
+        void FitLabels()
+        {
+            if (!_panel) return;
+            foreach (var text in _panel.GetComponentsInChildren<TMP_Text>(true))
+            {
+                bool card = text.transform.IsChildOf(_content);
+                if (!card && text != _status) text.textWrappingMode = TextWrappingModes.NoWrap;
+                text.fontSizeMin = Mathf.Min(text.fontSizeMax, card ? 11f : 10f);
+            }
+        }
+
         void UpdateGridLayout()
         {
             if (_grid == null) return;
             float available = _panel != null && _panel.rect.width > 0 ? _panel.rect.width - 42 : Screen.width * .61f - 42;
-            if (available < 320) available = 560;
+            available = Mathf.Max(160, available);
             int columns = available >= 940 && _textScale <= 1.15f ? 2 : 1;
             float gap = 12;
             _grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             _grid.constraintCount = columns;
-            _grid.cellSize = new Vector2(Mathf.Max(260, (available - gap * (columns - 1) - 16) / columns), (columns == 2 ? 246 : 220) * _textScale);
+            _grid.cellSize = new Vector2((available - gap * (columns - 1) - 16) / columns, (columns == 2 ? 246 : 220) * _textScale);
             _grid.spacing = new Vector2(gap, gap);
             _grid.padding = new RectOffset(8, 8, 8, 12);
         }
@@ -464,6 +562,7 @@ namespace Roguehalla.Client
 
         void OnDestroy()
         {
+            _fitting?.Dispose();
             if (_owner?.Flow != null) _owner.Flow.Changed -= OnOwnerChanged;
             ++_viewGeneration;
         }

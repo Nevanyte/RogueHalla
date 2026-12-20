@@ -23,6 +23,34 @@ namespace Roguehalla.Client
             for (int i = 0; i < src.Length; i++) dst[i] = ToLinear(src[i]);
         }
 
+        // Repeated brush shades use exactly the same conversion as ToLinear, once per channel value.
+        static readonly float[] Channel = MakeChannels();
+
+        static float[] MakeChannels()
+        {
+            var values = new float[256];
+            for (int i = 0; i < values.Length; i++)
+                values[i] = Mathf.GammaToLinearSpace(i / 255f);
+            return values;
+        }
+
+        /// <summary>Upload only the live prefix of a reusable batch.</summary>
+        public static void Upload(Mesh mesh, Color32[] src, Color[] scratch, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var c = src[i];
+                scratch[i] = new Color(Channel[c.r], Channel[c.g], Channel[c.b], c.a / 255f);
+            }
+            mesh.SetColors(scratch, 0, count);
+        }
+
+        /// <summary>Artist vertex pigment already decoded from linear glTF. Preserve its transfer function.</summary>
+        public static void UploadLinear(Mesh mesh, Color[] values)
+        {
+            mesh.SetColors(values);
+        }
+
         /// <summary>Converts src into scratch and sets it as the mesh's vertex colours.</summary>
         public static void Upload(Mesh mesh, Color32[] src, Color[] scratch)
         {

@@ -45,10 +45,14 @@ namespace Roguehalla.Client
             return fallback;
         }
 
+        // MatchClient creates a fresh arena for every join, including reconnects.
+        internal static bool UseSculpture { get; private set; }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Start()
         {
             string s = Search();
+            UseSculpture = Query(s, "art", "sculpture") != "classic";
             var camGo = new GameObject("Camera");
             var cam = camGo.AddComponent<Camera>();
             camGo.AddComponent<AudioListener>();

@@ -29,6 +29,7 @@ namespace Roguehalla.Client
         int _subscriptionGeneration, _actionGeneration, _mobIndex, _cardIndex, _copiesIndex;
         bool _initialized, _confirmed, _opened, _destroyed, _listening;
         string _feedback = "";
+        TrainingPortraits _portraits;
 
         public RectTransform Root => OwnerAlive() ? _root : null;
         public RectTransform Panel => OwnerAlive() ? _panel : null;
@@ -60,7 +61,8 @@ namespace Roguehalla.Client
             _root = MythicUi.Rect(canvasRoot, "TrainingConsole", new Vector2(.015f, .18f), new Vector2(.48f, .88f));
             _toggle = Button(_root, "ConsoleToggle", "CONSOLE", new Vector2(0, 0), new Vector2(.32f, .10f));
             _panel = MythicUi.Panel(_root, "Panel", new Vector2(0, .12f), Vector2.one, ShowcasePalette.Panel, false);
-            MythicUi.Border(_panel, ShowcasePalette.PanelStroke);
+            if (GuidanceInk.Enabled) TrainingInk.Panel(_panel);
+            else MythicUi.Border(_panel, ShowcasePalette.PanelStroke);
             MythicUi.Text(_panel, "Title", "TRAINING CONSOLE", new Vector2(.025f, .89f), new Vector2(.76f, .99f), 20, ShowcasePalette.Gold, heading: true);
             _close = Button(_panel, "Close", "CLOSE", new Vector2(.78f, .90f), new Vector2(.975f, .985f));
 
@@ -95,12 +97,13 @@ namespace Roguehalla.Client
             scroll.verticalScrollbarVisibility = UnityEngine.UI.ScrollRect.ScrollbarVisibility.Permanent;
             scrollRoot.gameObject.AddComponent<KeyboardScrollPane>().Initialize(scroll);
 
-            var mobRow = Row(content, "MobChoice", 90);
+            var mobRow = Row(content, "MobChoice", GuidanceInk.Enabled ? 134 : 90);
             Selection(mobRow, "Mob type", "Mob", out _mobPrevious, out _mobLabel, out _mobNext);
             _camp = Button(Row(content, "CampRow", 48), "CampAction", "SPAWN CAMP", Vector2.zero, Vector2.one);
-            var statRow = Row(content, "StacksRow", 100);
-            MythicUi.Text(statRow, "Label", "Kill stacks · server intent", new Vector2(0, .62f), Vector2.one, 15, ShowcasePalette.MutedText);
+            var statRow = Row(content, "StacksRow", GuidanceInk.Enabled ? 128 : 100);
+            MythicUi.Text(statRow, "Label", "Kill stacks", new Vector2(0, .62f), Vector2.one, 15, ShowcasePalette.MutedText);
             var inputRoot = MythicUi.Panel(statRow, "StackInput", new Vector2(0, .04f), new Vector2(.60f, .60f), ShowcasePalette.PanelRaised);
+            TrainingInk.Field(inputRoot);
             var inputViewport = MythicUi.Rect(inputRoot, "Viewport", new Vector2(.03f, .04f), new Vector2(.97f, .96f));
             inputViewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
             var inputText = MythicUi.Text(inputViewport, "Text", "", Vector2.zero, Vector2.one, 17);
@@ -113,10 +116,11 @@ namespace Roguehalla.Client
             _stacks.SetTextWithoutNotify("1");
             _stat = Button(statRow, "StatAction", "SET STACKS", new Vector2(.63f, .04f), new Vector2(1, .60f));
 
-            var cardRow = Row(content, "CardChoice", 90);
+            var cardRow = Row(content, "CardChoice", GuidanceInk.Enabled ? 134 : 90);
             Selection(cardRow, "Interactive augment", "Card", out _cardPrevious, out _cardLabel, out _cardNext);
-            var copiesRow = Row(content, "CopiesChoice", 90);
-            Selection(copiesRow, "Copies · server intent", "Copies", out _copiesPrevious, out _copiesLabel, out _copiesNext);
+            if (GuidanceInk.Enabled) _portraits = new TrainingPortraits(mobRow, _mobLabel, cardRow, _cardLabel);
+            var copiesRow = Row(content, "CopiesChoice", GuidanceInk.Enabled ? 134 : 90);
+            Selection(copiesRow, "Copies", "Copies", out _copiesPrevious, out _copiesLabel, out _copiesNext);
             _card = Button(Row(content, "CardRow", 48), "CardAction", "SET CARD", Vector2.zero, Vector2.one);
             _cardDescription = FlowText(content, "CardDescription", "", 14);
             _cardDescription.enableAutoSizing = false;
@@ -124,8 +128,9 @@ namespace Roguehalla.Client
             _chosenChest = Button(chestRow, "ChosenChestAction", "CHEST WITH AUGMENT", Vector2.zero, new Vector2(.60f, 1));
             _randomChest = Button(chestRow, "RandomChestAction", "RANDOM CHEST", new Vector2(.62f, 0), Vector2.one);
             _clear = Button(Row(content, "ClearRow", 48), "ClearAction", "CLEAR ALL", Vector2.zero, Vector2.one);
-            FlowText(content, "AuthorityNote", "Requests use the ordinary Training input path. The server decides whether and how they apply. Mob stacks must be a complete nonnegative safe integer.", 13);
-            _status = MythicUi.Text(_panel, "Status", "Choose a server intent.", new Vector2(.025f, .015f), new Vector2(.975f, .15f), 14, ShowcasePalette.MutedText);
+            FlowText(content, "AuthorityNote", "Enter a whole number of stacks, zero or more. The server checks each training request.", 13);
+            _status = MythicUi.Text(_panel, "Status", "Choose an action to practise.", new Vector2(.025f, .015f), new Vector2(.975f, .15f), 14, ShowcasePalette.MutedText);
+            TrainingInk.Status(_status.rectTransform);
             _interactiveButtons = new[] { _close, _mobPrevious, _mobNext, _cardPrevious, _cardNext, _copiesPrevious, _copiesNext, _camp, _stat, _card, _chosenChest, _randomChest, _clear };
             _copyLabels = new string[TrainingConsoleSelectors.CardCountChoices.Count];
             for (int i = 0; i < _copyLabels.Length; i++)
@@ -308,12 +313,18 @@ namespace Roguehalla.Client
             foreach (var button in _interactiveButtons)
                 button.interactable = ActionsAvailable && _opened;
             _stacks.interactable = ActionsAvailable && _opened;
+            if (GuidanceInk.Enabled)
+            {
+                TrainingInk.Availability(_toggle);
+                foreach (var button in _interactiveButtons) TrainingInk.Availability(button);
+            }
             _mobLabel.text = TrainingConsoleSelectors.MobChoices[_mobIndex].Name;
             byte card = TrainingConsoleSelectors.InteractiveCardIndices[_cardIndex];
             _cardLabel.text = CardDisplayCatalog.Title(card);
+            if (IsOpen && ActionsAvailable) _portraits?.Show(TrainingConsoleSelectors.MobChoices[_mobIndex], card);
             _copiesLabel.text = _copyLabels[_copiesIndex];
             _cardDescription.text = CardDisplayCatalog.Get(card).Description;
-            _status.text = String.IsNullOrEmpty(_feedback) ? "Choose a server intent. The server decides." : _feedback;
+            _status.text = String.IsNullOrEmpty(_feedback) ? "Choose an action to practise." : _feedback;
         }
         void SetFeedback(string text) { _feedback = text; if (_status != null) _status.text = text; }
         void ReleaseFocus() => ReleaseFocus(_root);
@@ -344,6 +355,7 @@ namespace Roguehalla.Client
             if (_destroyed) return;
             _destroyed = true; _confirmed = _opened = false; _actionGeneration++;
             Detach(); _session = null; OpenStateChanged = null;
+            _portraits = null;
             var root = _root; _root = _panel = null; _container = null;
             try
             {
@@ -385,10 +397,13 @@ namespace Roguehalla.Client
         static UnityEngine.UI.Button Button(Transform parent, string name, string text, Vector2 min, Vector2 max)
         {
             var button = MythicUi.Button(parent, name, text, min, max, () => { }, fontSize: 14);
-            button.gameObject.AddComponent<TrainingConsolePointerRelease>(); return button;
+            button.gameObject.AddComponent<TrainingConsolePointerRelease>();
+            TrainingInk.Control(button, name == "CampAction" || name == "CardAction");
+            return button;
         }
         static void Selection(Transform row, string title, string name, out UnityEngine.UI.Button previous, out TMP_Text label, out UnityEngine.UI.Button next)
         {
+            TrainingInk.Chooser(row);
             MythicUi.Text(row, "Label", title, new Vector2(0, .65f), Vector2.one, 15, ShowcasePalette.MutedText);
             previous = Button(row, name + "Previous", "<", new Vector2(0, .02f), new Vector2(.13f, .62f));
             label = MythicUi.Text(row, "Value", "", new Vector2(.14f, .02f), new Vector2(.86f, .62f), 17, ShowcasePalette.Text, TextAlignmentOptions.Center);

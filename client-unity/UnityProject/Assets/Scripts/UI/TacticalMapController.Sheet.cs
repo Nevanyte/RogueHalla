@@ -27,6 +27,7 @@ namespace Roguehalla.Client
         {
             _sheetRect = HudUi.Box(_panel, "MapSheet", HudAnchor.TopLeft, 0, 0, 100, 100);
             HudUi.Surface(_sheetRect, UiTheme.With(theme.Surface, .97f), theme.CornerRadiusLarge, theme.BorderStrong, false, false);
+            MapFrameInk.Attach(_sheetRect, MapFrameInk.Finish.Sheet);
         }
 
         void BuildPhaseLabel(UiTheme theme)
@@ -75,6 +76,7 @@ namespace Roguehalla.Client
                 {
                     if (onSheet) HudUi.Surface(rail, theme.SurfaceRaised, theme.CornerRadius, null, true, false);
                     else HudUi.Surface(rail, theme.Surface, theme.CornerRadiusLarge, theme.Border, true, true);
+                    MapFrameInk.QuietFrame(rail);
                 }
             }
             _headerShown = false;

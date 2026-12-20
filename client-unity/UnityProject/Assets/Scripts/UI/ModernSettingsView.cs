@@ -35,7 +35,9 @@ namespace Roguehalla.Client
         const float SwitchReserve = 48f;
         float _maxHeight = 740f;
 
-        sealed class Switch { public Button Button; public Image Track; public RectTransform Knob; }
+        RectTransform _savedCaption;
+        readonly List<SettingsInk.RowFit> _inkRows = new List<SettingsInk.RowFit>();
+        sealed class Switch { public Button Button; public Image Track; public RectTransform Knob; public SettingsMark Mark; }
 
         public RectTransform Root => _root;
         /// <summary>Raised after settings close when the player presses "Replay tutorial"; the owner restarts the flow and launches Training.</summary>
@@ -54,8 +56,10 @@ namespace Roguehalla.Client
 
             _root = HudUi.Box(root, "ModernSettings", HudAnchor.TopRight, CardRight, CardTop, 320f, 400f);
             HudUi.Surface(_root, theme.Surface, theme.CornerRadiusLarge, theme.AccentDim, true, true);
+            GuidanceInk.Panel(_root);
             HudUi.Label(HudUi.At(_root, "HeadingRow", CardPadSide, CardPadTop, 180, 20), "SettingsHeading", "SETTINGS", theme.SizeBody, theme.TextPrimary, bold: true).characterSpacing = 2f;
             _closeButton = HudUi.Button(_root, "CloseSettings", "Close · Esc", HudAnchor.TopRight, 10f, 10f, 84f, 20f, CloseByUser, theme.SizeSmall, theme.CornerRadiusSmall);
+            GuidanceInk.Control(_closeButton);
 
             _footerHeight = _leave != null ? 62f : 36f;
             var scrollRect = HudUi.Inset(_root, "SettingsScroll", 0, HeaderHeight, 0, 10f + _footerHeight);
@@ -95,8 +99,18 @@ namespace Roguehalla.Client
             _quickCast = SwitchRow("Quick cast", () => _prefs.SetQuickCast(!_prefs.QuickCast), "Abilities you aim (Frost Wall) cast at the cursor the moment you press the key. Off: the key shows where it lands and a click places it.");
             _tutorialHeading = Heading("Tutorial");
             _tutorialRow = ControlRow("Training walkthrough", RowHeight);
-            HudUi.Button(_tutorialRow, "ReplayTutorial", "Replay tutorial", HudAnchor.MiddleRight, 0, 0, 120f, 22f, () => { CloseByUser(); ReplayTutorialRequested?.Invoke(); }, theme.SizeSmall, theme.CornerRadiusSmall);
+            var replay = HudUi.Button(_tutorialRow, "ReplayTutorial", "Replay tutorial", HudAnchor.MiddleRight, 0, 0, 120f, 22f, () => { CloseByUser(); ReplayTutorialRequested?.Invoke(); }, theme.SizeSmall, theme.CornerRadiusSmall);
+            GuidanceInk.Control(replay);
+            if (SettingsInk.Enabled) _inkRows.Add(new SettingsInk.RowFit(_tutorialRow, SettingsInk.RowKind.Value, replay.transform as RectTransform));
             FooterRow();
+            if (SettingsInk.Enabled)
+            {
+                SettingsInk.Focus(_closeButton, theme.CornerRadiusSmall);
+                SettingsInk.Focus(_quality, theme.CornerRadiusSmall);
+                SettingsInk.Focus(replay, theme.CornerRadiusSmall);
+                SettingsInk.Focus(_reset, theme.CornerRadiusSmall);
+                SettingsInk.Focus(_leaveButton, theme.CornerRadiusSmall);
+            }
 
             _cue = new ScrollIndicator(_scroll, scrollRect);
             _fitScale = _source.TextScale;
@@ -120,6 +134,13 @@ namespace Roguehalla.Client
             try
             {
                 _root.sizeDelta = new Vector2(width, _root.sizeDelta.y);
+                if (SettingsInk.Enabled)
+                {
+                    float inside = Mathf.Max(0, width - 2 * CardPadSide);
+                    foreach (var row in _inkRows) row.Apply(inside, _source.TextScale);
+                    // Preserve the fixed footer and its controls. Only narrow the text's available line.
+                    _savedCaption.offsetMax = new Vector2(Mathf.Clamp(inside - 130f - 150f, -130f, 0f), _savedCaption.offsetMax.y);
+                }
                 Canvas.ForceUpdateCanvases();
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
                 float height = HeaderHeight + LayoutUtility.GetPreferredHeight(_content) + _footerHeight + 10f;
@@ -196,7 +217,9 @@ namespace Roguehalla.Client
             var row = Row("Heading", 24f);
             var label = HudUi.Label(row, "SectionLabel", text.ToUpperInvariant(), theme.SizeSmall, theme.TextSecondary, TextAlignmentOptions.BottomLeft, true);
             label.characterSpacing = 2f;
+            GuidanceInk.Section(row);
             label.rectTransform.offsetMin = new Vector2(0, 3);
+            SettingsInk.Section(row, text);
             return row;
         }
 
@@ -244,9 +267,16 @@ namespace Roguehalla.Client
             var track = HudUi.Surface(rect, theme.SurfaceDisabled, 10f, theme.Border, true);
             var button = rect.gameObject.AddComponent<Button>(); button.targetGraphic = track; button.transition = Selectable.Transition.None;
             button.onClick.AddListener(action);
+            var mark = SettingsInk.Switch(rect);
+            SettingsInk.Focus(button, 10f);
+            if (SettingsInk.Enabled && note == null)
+            {
+                var labelRect = row.Find("SettingLabel") as RectTransform;
+                labelRect.offsetMax = new Vector2(-48, labelRect.offsetMax.y);
+            }
             var knob = HudUi.Box(rect, "Knob", HudAnchor.MiddleLeft, 3f, 0, 14f, 14f);
             HudUi.Surface(knob, theme.SurfaceRaised, 7f, theme.Border, false);
-            return new Switch { Button = button, Track = track, Knob = knob };
+            return new Switch { Button = button, Track = track, Knob = knob, Mark = mark };
         }
 
         static void SetSwitch(Switch toggle, bool on)
@@ -254,6 +284,7 @@ namespace Roguehalla.Client
             if (toggle == null) return;
             var theme = UiTheme.Current;
             toggle.Track.color = on ? theme.Success : theme.SurfaceDisabled;
+            if (toggle.Mark != null && toggle.Mark.Kind != (on ? 8 : 9)) toggle.Mark.State(on);
             toggle.Knob.anchoredPosition = new Vector2(on ? 19f : 3f, 0);
         }
 
@@ -262,6 +293,8 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             var row = ControlRow(label, RowHeight);
             button = HudUi.Button(row, "Value", " ", HudAnchor.MiddleRight, 0, 0, 140f, 24f, action, theme.SizeSmall, theme.CornerRadiusSmall);
+            GuidanceInk.Control(button);
+            if (SettingsInk.Enabled) _inkRows.Add(new SettingsInk.RowFit(row, SettingsInk.RowKind.Value, button.transform as RectTransform));
             return button.GetComponentInChildren<TMP_Text>();
         }
 
@@ -281,6 +314,9 @@ namespace Roguehalla.Client
                 localValue.text = Format(v, format);
             });
             value.text = Format(initial, format);
+            SettingsInk.Focus(slider, 4f);
+            if (SettingsInk.Enabled) _inkRows.Add(new SettingsInk.RowFit(row, SettingsInk.RowKind.Slider,
+                slider.transform as RectTransform, value.transform.parent as RectTransform));
         }
 
         Slider MakeSlider(Transform parent, float minimum, float maximum, float currentValue)
@@ -299,6 +335,7 @@ namespace Roguehalla.Client
             var handleRect = MythicUi.Rect(handleArea, "Handle", new Vector2(0, .1f), new Vector2(0, .9f));
             handleRect.sizeDelta = new Vector2(12, 0);
             var handle = handleRect.gameObject.AddComponent<Image>(); handle.color = theme.TextPrimary; handle.raycastTarget = true;
+            if (SettingsInk.Enabled) handleRect.gameObject.AddComponent<SettingsHandle>();
             slider.fillRect = fillRect; slider.handleRect = handleRect; slider.targetGraphic = handle;
             slider.SetValueWithoutNotify(currentValue);
             var colors = slider.colors; colors.normalColor = theme.TextPrimary; colors.highlightedColor = theme.Accent;
@@ -318,7 +355,9 @@ namespace Roguehalla.Client
                 var button = HudUi.Button(group, "Size" + Mathf.RoundToInt(scale * 100), Mathf.RoundToInt(scale * 100) + "%", HudAnchor.TopLeft, i * step, 0, step, 22f,
                     () => _prefs.SetMinimapScale(scale), 9f, theme.CornerRadiusSmall);
                 _minimapSizes.Add(button);
+                SettingsInk.Focus(button, theme.CornerRadiusSmall);
             }
+            if (SettingsInk.Enabled) _inkRows.Add(new SettingsInk.RowFit(row, SettingsInk.RowKind.Segments, group));
         }
 
         /// <summary>The footer stands on the card itself, not in the scrolling body: a constant height, inner width equal to a row's.</summary>
@@ -332,10 +371,14 @@ namespace Roguehalla.Client
             var rule = HudUi.Fill(row, "Rule", Tone(theme.Border, .25f)).rectTransform;
             rule.anchorMin = new Vector2(0, 1); rule.anchorMax = new Vector2(1, 1); rule.pivot = new Vector2(.5f, 1);
             rule.sizeDelta = new Vector2(0, 1); rule.anchoredPosition = Vector2.zero;
-            HudUi.Label(HudUi.At(row, "Saved", 0, 8, 150, 14), "Label", "Saved in this browser.", theme.SizeSmall, theme.TextSecondary);
+            _savedCaption = HudUi.Label(HudUi.At(row, "Saved", 0, 8, 150, 14), "Label", "Saved in this browser.", theme.SizeSmall, theme.TextSecondary).rectTransform;
             _reset = HudUi.Button(row, "Reset", "Reset to defaults", HudAnchor.TopRight, 0, 4, 120f, 22f, ResetDisplayOptions, theme.SizeSmall, theme.CornerRadiusSmall);
+            GuidanceInk.Control(_reset);
             if (_leave != null)
+            {
                 _leaveButton = HudUi.Button(row, "Leave", "Leave match", HudAnchor.TopLeft, 0, 34, 140f, 22f, LeaveClicked, theme.SizeSmall, theme.CornerRadiusSmall);
+                GuidanceInk.Control(_leaveButton);
+            }
         }
 
         // ---- behaviour
@@ -351,7 +394,10 @@ namespace Roguehalla.Client
         void SetLeaveLabel(string text)
         {
             var label = _leaveButton != null ? _leaveButton.GetComponentInChildren<TMP_Text>() : null;
-            if (label != null) label.text = text;
+            if (label == null) return;
+            label.text = text;
+            if (SettingsInk.Enabled && label.gameObject.activeInHierarchy)
+                label.GetComponent<MythicTextScale>()?.Refit();
         }
 
         void ToggleMapMode()

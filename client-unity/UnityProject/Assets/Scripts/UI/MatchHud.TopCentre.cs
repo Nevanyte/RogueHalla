@@ -18,12 +18,15 @@ namespace Roguehalla.Client
         {
             var theme = UiTheme.Current;
             _bannerPill = HudUi.Box(_stage, "ConnectionBanner", HudAnchor.TopCenter, 0, BannerTop, 380, 28);
-            HudUi.Surface(_bannerPill, Tone(theme.Surface, HudUi.PlateAlpha), 14f, theme.BorderStrong, false, true);
+            var bannerSurface = HudUi.Surface(_bannerPill, Tone(theme.Surface, HudUi.PlateAlpha), 14f, theme.BorderStrong, false, true);
+            UrgencyInk.Trim(_bannerPill, bannerSurface);
             _banner = HudUi.Label(_bannerPill, "Connection", "Choose a faction and join", theme.SizeBody, theme.TextPrimary, TextAlignmentOptions.Center, true);
             _banner.rectTransform.offsetMin = new Vector2(12, 0); _banner.rectTransform.offsetMax = new Vector2(-12, 0);
 
             _phasePill = HudUi.Box(_stage, "PhaseTimerPill", HudAnchor.TopCenter, 0, BannerTop, 220, 26);
-            HudUi.Surface(_phasePill, Tone(theme.Surface, HudUi.PlateAlpha), theme.CornerRadius, theme.Border, false, true);
+            var phaseSurface = HudUi.Surface(_phasePill, Tone(theme.Surface, HudUi.PlateAlpha), theme.CornerRadius, theme.Border, false, true);
+            UrgencyInk.Trim(_phasePill, phaseSurface);
+            UrgencyInk.Accent(_phasePill, 0, theme.Accent);
             _phaseStrip = HudUi.Label(_phasePill, "PhaseTimer", "", theme.SizeBody, theme.TextPrimary, TextAlignmentOptions.Center, true);
             _phasePill.gameObject.SetActive(false);
 
@@ -57,6 +60,7 @@ namespace Roguehalla.Client
             // Colour through the label, never tags: HudUi.Label is plain text (richText = false). Legacy --warn and .hud-arena.sudden (style.css:44,320).
             _phaseStrip.color = tone == Roguehalla.Net.Ui.Indicators.ArenaLineTone.Danger ? (Color)new Color32(0xff, 0x8a, 0x80, 255)
                 : tone == Roguehalla.Net.Ui.Indicators.ArenaLineTone.Warn ? (Color)new Color32(0xff, 0xcc, 0x80, 255) : (Color)UiTheme.Current.TextPrimary;
+            UrgencyInk.Accent(_phasePill, tone == Indicators.ArenaLineTone.Danger ? 3 : tone == Indicators.ArenaLineTone.Warn ? 2 : 0, _phaseStrip.color);
             // Legacy's line is as wide as its text (hud.ts updateArena): size the pill to the measured text, only when the text changed.
             bool changed = _phaseStrip.text != text;
             _phaseStrip.text = text;

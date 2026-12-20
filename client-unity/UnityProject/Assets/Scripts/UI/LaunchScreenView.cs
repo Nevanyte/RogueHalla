@@ -48,6 +48,12 @@ namespace Roguehalla.Client
 
         Image _veil, _scrim, _playIcon;
         TMP_Text _recordBig, _recordSmall, _recordCaption;
+        RectTransform _recordCard;
+        VictoryCoin _victoryCoin;
+        float _recordExtra, _recordScale = 1f;
+        bool _hasAccount;
+        readonly System.Collections.Generic.List<(RectTransform item, Vector2 origin)> _following =
+            new System.Collections.Generic.List<(RectTransform, Vector2)>();
         Image[] _houseRule, _houseCheck;
         int _house = 4;
         bool _cancelMode;
@@ -126,16 +132,19 @@ namespace Roguehalla.Client
         {
             Panel = HudUi.Box(Stage, "LaunchPanel", HudAnchor.TopLeft, PanelX, PanelY, PanelW, PanelH);
             HudUi.Surface(Panel, UiTheme.With(theme.Surface, .90f), theme.CornerRadiusLarge, theme.Border, true, true);
+            HubPaint.Wash(Panel, "screen:plate.profile");
 
             float y = 14f;
             LaunchUi.Text(Panel, "CallsignLabel", Pad, y, Inner, 14f, "CALLSIGN", 11f, theme.TextSecondary, TextAlignmentOptions.MidlineLeft, true).characterSpacing = 1.5f;
             y += 18f;
             Callsign = LaunchUi.Input(Panel, "Nickname", "", "type a name to play as", Pad, y, 232f, 36f, 16);
             Load = LaunchUi.Button(Panel, "LoadProfile", Pad + 240f, y, Inner - 240f, 36f, LaunchUi.Look.Raised, () => LoadRequested?.Invoke());
+            HubPaint.Control(Load);
             LaunchUi.Text(Load.transform, "Label", 0, 0, Inner - 240f, 36f, "LOAD", 13f, theme.TextPrimary, TextAlignmentOptions.Center, true);
             y += 46f;
 
             BuildRecord(theme, y);
+            int afterCard = Panel.childCount;
             y += 64f;
 
             Profile = Pill(Panel, "OpenProfileRecords", Pad, y, 172f, "PROFILE & RECORDS", LaunchIcon.Profile, () => ProfileRequested?.Invoke());
@@ -149,10 +158,12 @@ namespace Roguehalla.Client
             y += 5 * 52f + 4f;
 
             Play = LaunchUi.Button(Panel, "Join", Pad, y, SplitPlayWidth, 48f, LaunchUi.Look.Primary, () => { if (!_cancelMode) PlayRequested?.Invoke(); });
+            HubPaint.Control(Play, true);
             _playIcon = LaunchUi.Icon(Play.transform, "PlayIcon", LaunchIcon.Play, 16f, 14f, 20f, theme.OutlineDark);
             PlayLabel = LaunchUi.Text(Play.transform, "Label", 44f, 0f, 140f, 48f, "START RUN", 17f, theme.OutlineDark, TextAlignmentOptions.MidlineLeft, true, UiFontRole.Display);
             PlayLabel.characterSpacing = 1.5f;
             Training = LaunchUi.Button(Panel, "JoinTraining", Pad + 198f, y, Inner - 198f, 48f, LaunchUi.Look.Raised, () => { if (_cancelMode) CancelRequested?.Invoke(); else TrainingRequested?.Invoke(); });
+            HubPaint.Control(Training);
             Training.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             TrainingLabel = LaunchUi.Text(Training.transform, "Label", 0, 0, Inner - 198f, 48f, "TRAINING", 13f, theme.TextPrimary, TextAlignmentOptions.Center, true);
             y += 56f;
@@ -167,10 +178,20 @@ namespace Roguehalla.Client
             // New players: the controls and run basics (the H guide) sit beside the credits link on the last row.
             float half = (Inner - 8f) * .5f;
             HowToPlay = LaunchUi.Button(Panel, "HowToPlay", Pad, 600f, half, 28f, LaunchUi.Look.Quiet, () => HelpRequested?.Invoke());
+            HubPaint.Control(HowToPlay);
             LaunchUi.Text(HowToPlay.transform, "Label", 0f, 0f, half, 28f, "How to play · H", 11.5f, theme.Accent, TextAlignmentOptions.Center, true, UiFontRole.Body, true);
             Credits = LaunchUi.Button(Panel, "CreditsAndLicences", Pad + half + 8f, 600f, half, 28f, LaunchUi.Look.Quiet, () => OpenCredits());
+            HubPaint.Control(Credits);
             LaunchUi.Text(Credits.transform, "Label", 0f, 0f, half, 28f, "Credits and licences", 11f, theme.TextSecondary, TextAlignmentOptions.Center, false, UiFontRole.Body, true);
             SetFaction(_house);
+            if (HubPaint.Enabled)
+            {
+                for (int i = afterCard; i < Panel.childCount; i++)
+                {
+                    if (Panel.GetChild(i) is RectTransform child) _following.Add((child, child.anchoredPosition));
+                }
+                RefreshRecordFit(ShowcaseSettings.Current != null ? ShowcaseSettings.Current.TextScale : 1f);
+            }
         }
 
         public Button Credits { get; private set; }
@@ -186,8 +207,9 @@ namespace Roguehalla.Client
 
         void BuildRecord(UiTheme theme, float y)
         {
-            var card = HudUi.At(Panel, "RecordCard", Pad, y, Inner, 56f);
+            var card = _recordCard = HudUi.At(Panel, "RecordCard", Pad, y, Inner, 56f);
             HudUi.Surface(card, theme.SurfaceSunken, theme.CornerRadius, theme.Border, false, false);
+            HubPaint.Card(card);
             _recordCaption = LaunchUi.Text(card, "RecordCaption", 10f, 6f, 150f, 14f, "GLORIOUS VICTORY", 10f, theme.TextSecondary, TextAlignmentOptions.MidlineLeft, true);
             _recordCaption.characterSpacing = 1f;
             _recordBig = LaunchUi.Text(card, "RecordBalance", 10f, 18f, 130f, 34f, "", 28f, theme.Accent, TextAlignmentOptions.MidlineLeft, true, UiFontRole.Display);
@@ -197,13 +219,26 @@ namespace Roguehalla.Client
             RecordText.rectTransform.offsetMin = RecordText.rectTransform.offsetMax = Vector2.zero;
             // Even at the smallest HUD scale, keep the first instruction at readable body size.
             RecordText.GetComponent<MythicTextScale>().MinSize = 15f / HudLayout.ScaleMin;
+            if (HubPaint.Enabled)
+            {
+                RecordText.margin = new Vector4(0f, 0f, 0f, -.2f);
+                _recordCaption.color = new Color32(255, 240, 205, 255);
+                _recordSmall.color = new Color32(209, 221, 217, 255);
+                _recordSmall.alignment = TextAlignmentOptions.MidlineLeft;
+                _recordBig.alignment = TextAlignmentOptions.MidlineRight;
+                _victoryCoin = HudUi.At(card, "VictoryCoin", 8, 6, 26, 26).gameObject.AddComponent<VictoryCoin>();
+                _victoryCoin.raycastTarget = false;
+                _victoryCoin.gameObject.SetActive(false);
+            }
         }
 
         Button Pill(Transform parent, string name, float x, float y, float w, string label, LaunchIcon icon, Action click, float size = 12f)
         {
             var theme = UiTheme.Current;
             var button = LaunchUi.Button(parent, name, x, y, w, 32f, LaunchUi.Look.Raised, () => click());
-            LaunchUi.Icon(button.transform, "Icon", icon, 8f, 6f, 20f, theme.Accent);
+            HubPaint.Control(button);
+            var paintedIcon = LaunchUi.Icon(button.transform, "Icon", icon, 8f, 6f, 20f, theme.Accent);
+            HubPaint.LaunchMark(paintedIcon, icon);
             LaunchUi.Text(button.transform, "Label", 32f, 0f, w - 36f, 32f, label, size, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true);
             return button;
         }
@@ -213,16 +248,24 @@ namespace Roguehalla.Client
             var house = LaunchCopy.Houses[index];
             int captured = index;
             var card = LaunchUi.Button(Panel, "Faction" + house.Name, Pad, y, Inner, 48f, LaunchUi.Look.Raised, () => { SetFaction(captured); FactionChosen?.Invoke(captured); });
+            HubPaint.Control(card);
             Houses[index] = card;
             Color faction = theme.FactionColor(index);
             _houseRule[index] = LaunchUi.Bar(card.transform, "Rule", 7f, 9f, 4f, 30f, faction);
-            LaunchUi.Shape(card.transform, "Shape", house.Shape, 18f, 10f, 28f, faction);
-            LaunchUi.Text(card.transform, "Name", 56f, 5f, 110f, 22f, house.Name, 15f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true);
-            LaunchUi.Text(card.transform, "Region", 56f, 25f, 130f, 18f, house.Region, 11.5f, theme.TextSecondary);
+            var face = LaunchUi.Shape(card.transform, "Shape", house.Shape, 15f, 6f, 36f, faction);
+            var portrait = HubPaint.Portrait(index);
+            if (portrait != null)
+            {
+                face.sprite = portrait;
+                face.color = Color.white;
+            }
+            LaunchUi.Text(card.transform, "Name", 56f, 5f, HubPaint.Enabled ? 87f : 110f, 22f, house.Name, 15f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true);
+            LaunchUi.Text(card.transform, "Region", 56f, HubPaint.Enabled ? 27f : 25f, 130f, 18f, house.Region, 11.5f, theme.TextSecondary);
             _houseCheck[index] = LaunchUi.Icon(card.transform, "Selected", LaunchIcon.Check, 146f, 7f, 14f, theme.Accent);
             var pill = HudUi.At(card.transform, "WeaponPill", Inner - 104f, 12f, 96f, 24f);
             HudUi.Surface(pill, theme.SurfaceSunken, 12f, theme.Border, false, false);
-            LaunchUi.Weapon(pill, "WeaponIcon", house.WeaponGlyph, 8f, 4f, 16f, MythicUi.GlyphColor(house.WeaponGlyph));
+            var weaponIcon = LaunchUi.Weapon(pill, "WeaponIcon", house.WeaponGlyph, 8f, 4f, 16f, MythicUi.GlyphColor(house.WeaponGlyph));
+            HubPaint.PaintIcon(weaponIcon, HubPaint.HouseWeapon(index));
             LaunchUi.Text(pill, "Weapon", 28f, 0f, 66f, 24f, house.Weapon, 12f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft);
         }
 
@@ -240,6 +283,7 @@ namespace Roguehalla.Client
                 bool selected = i == _house;
                 var colors = Houses[i].colors; colors.normalColor = selected ? theme.SurfaceSelected : theme.SurfaceRaised; Houses[i].colors = colors;
                 HudUi.SetFrame((RectTransform)Houses[i].transform, selected ? theme.BorderStrong : theme.Border);
+                HubPaint.Selection(Houses[i], selected, true);
                 _houseCheck[i].enabled = selected;
             }
             Atrium?.SetFaction(_house);
@@ -250,13 +294,17 @@ namespace Roguehalla.Client
         {
             RecordText.text = ""; _recordCaption.gameObject.SetActive(true);
             _recordBig.text = balance; _recordSmall.text = detail;
+            _hasAccount = true;
+            RefreshRecordFit(_recordScale);
         }
 
         /// <summary>No profile: the card explains what to do instead.</summary>
         public void SetRecordEmpty(string hint)
         {
             _recordBig.text = ""; _recordSmall.text = ""; _recordCaption.gameObject.SetActive(false);
+            _hasAccount = false;
             RecordText.text = hint;
+            RefreshRecordFit(_recordScale);
             RecordText.GetComponent<MythicTextScale>().Refit();
         }
 
@@ -303,12 +351,51 @@ namespace Roguehalla.Client
 
         // ---------------------------------------------------------------- layout
 
+        // Keep the first-run card compact. When a record is present, totals use a
+        // full-width line. Every width and position comes from the original layout.
+        public void RefreshRecordFit(float scale)
+        {
+            _recordScale = scale;
+            if (!HubPaint.Enabled || !_recordCard || !_victoryCoin) return;
+            bool large = scale > 1.15f;
+            float extra = _hasAccount ? (large ? 50f : 28f) : 0;
+            _recordExtra = extra;
+            _recordCard.sizeDelta = new Vector2(Inner, 56f + extra);
+            _victoryCoin.gameObject.SetActive(_hasAccount);
+            if (_hasAccount)
+            {
+                void Place(TMP_Text text, float x, float y, float w, float h)
+                {
+                    HudUi.Place((RectTransform)text.transform.parent, HudAnchor.TopLeft, x, y, w, h);
+                    text.GetComponent<MythicTextScale>().Refit();
+                }
+                HudUi.Place(_victoryCoin.rectTransform, HudAnchor.TopLeft, 8, large ? 10 : 6, 26, 26);
+                _recordCaption.text = large ? "GLORIOUS\nVICTORY" : "GLORIOUS VICTORY";
+                Place(_recordCaption, 39f, large ? 5f : 4f, 114f, large ? 36f : 30f);
+                Place(_recordBig, large ? 142f : 155f, 4f, Inner - (large ? 160f : 173f), large ? 39f : 30f);
+                Place(_recordSmall, 12f, large ? 44f : 36f, Inner - 24f, large ? 56f : 42f);
+            }
+            foreach (var row in _following)
+                if (row.item) row.item.anchoredPosition = row.origin - new Vector2(0, extra);
+            Panel.sizeDelta = new Vector2(PanelW, PanelH + extra);
+            if (_viewport.UiHeight > 0f) ApplyViewport(_viewport);
+        }
+
         public void ApplyViewport(HudViewport viewport)
         {
             _viewport = viewport;
             float x0 = PanelX + PanelW + Gutter;
             float width = Mathf.Max(300f, viewport.UiWidth - x0 - Gutter);
-            HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (width - 600f) * .5f, 14f, 600f, HeroH);
+            float titleScale = 1f;
+            if (HubPaint.Enabled)
+            {
+                // Below the stage's minimum scale keep the final two rows of controls on screen.
+                float fit = Mathf.Clamp((viewport.UiHeight - 2 * PanelY) / (PanelH + _recordExtra), .55f, 1f);
+                Panel.localScale = new Vector3(fit, fit, 1);
+                titleScale = Mathf.Min(1f, width / 600f);
+                HeroBlock.localScale = new Vector3(titleScale, titleScale, 1);
+            }
+            HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (width - 600f * titleScale) * .5f, 14f, 600f, HeroH);
             float top = 14f + HeroH + 2f;
             Atrium.ApplyArea(x0, top, width, Mathf.Max(300f, viewport.UiHeight - top - Gutter));
         }

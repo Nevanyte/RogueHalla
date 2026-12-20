@@ -36,6 +36,7 @@ namespace Roguehalla.Client
 
             bool owned = profile != null && _owned.Contains(item.Id);
             bool equipped = profile != null && _equipped.TryGetValue(item.Slot, out var current) && current == item.Id;
+            WardrobeCardInk.Add(card, equipmentPreview != null, profile != null, owned, equipped);
             string state = item.Price.HasValue ? "Price · " + FormatGv(item.Price.Value) + " GV" : "Not for sale.";
             var op = profile == null ? null : FindLatest(item, _tab == HubCosmeticsTab.Shop ? AccountMutationKind.Purchase : AccountMutationKind.Equip);
             bool submitting = op != null && op.Submitting;
@@ -102,6 +103,7 @@ namespace Roguehalla.Client
         RectTransform NewCard(string name)
         {
             var card = MythicUi.Panel(_content, name, Vector2.zero, Vector2.one, UiTheme.With(ShowcasePalette.PanelRaised, .88f), false);
+            HubPaint.Card(card);
             card.gameObject.AddComponent<LayoutElement>().minHeight = 180;
             var outline = card.gameObject.AddComponent<Outline>();
             outline.effectColor = ShowcasePalette.PanelStroke; outline.effectDistance = new Vector2(1, -1); outline.useGraphicAlpha = true;
@@ -150,6 +152,7 @@ namespace Roguehalla.Client
         {
             var button = MythicUi.Button(parent, name, label, new Vector2(.69f, .075f), new Vector2(.96f, .255f), () => onClick?.Invoke(),
                 interactable ? MythicUi.ButtonStyle.Primary : MythicUi.ButtonStyle.Secondary);
+            HubPaint.Control(button);
             button.interactable = interactable;
             button.navigation = Navigation.defaultNavigation;
             return button;

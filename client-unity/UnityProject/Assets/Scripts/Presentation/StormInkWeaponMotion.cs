@@ -99,18 +99,35 @@ namespace Roguehalla.Client
             switch (phase)
             {
                 case Phase.Ready:
-                    float load = reduced ? 1f : Mathf.Pow(t * t * (3f - 2f * t), style.ChargeCurve);
+                    // A small counter-move leads the draw. Bows settle under tension. Axes carry weight longer.
+                    float reachTime = weapon == WeaponId.Axe ? .94f : weapon == WeaponId.Bow ? 1f : .81f;
+                    float u = Mathf.Clamp01(t / reachTime);
+                    float load = reduced ? 1f : Mathf.Pow(u * u * (3f - 2f * u), style.ChargeCurve);
                     key = Key.Mix(guard, ready, load);
-                    lean = -.45f * style.Lean * load;
+                    float counter = reduced ? 0 : Mathf.Sin(Mathf.Min(1, t * 3.2f) * Mathf.PI);
+                    key += new Key(-.036f * counter, -.069f * counter, -8f * counter);
+                    lean = style.Lean * (.13f * counter - .54f * load);
                     break;
                 case Phase.Strike:
                     key = strike;
                     lean = style.Lean;
                     break;
                 case Phase.Follow when !reduced:
-                    if (t < style.FollowThrough) key = Key.Mix(strike, follow, t / style.FollowThrough);
-                    else key = Key.Mix(follow, guard, Mathf.SmoothStep(0f, 1f, (t - style.FollowThrough) / (1f - style.FollowThrough)));
-                    lean = style.Lean * (1f - t);
+                    float split = Mathf.Clamp(style.FollowThrough * (weapon == WeaponId.Axe ? 1.21f :
+                        weapon == WeaponId.Bow ? .69f : .93f), .13f, .72f);
+                    if (t < split)
+                    {
+                        float drag = 1 - t / split;
+                        key = Key.Mix(strike, follow, 1 - drag * drag * drag);
+                    }
+                    else
+                    {
+                        float v = Mathf.Clamp01((t - split) / (1 - split));
+                        key = Key.Mix(follow, guard, Mathf.SmoothStep(0, 1, v));
+                        float settle = Mathf.Sin(v * Mathf.PI) * (1 - v);
+                        key += new Key(-.05f * settle, -.078f * settle, (weapon == WeaponId.Axe ? -18 : 9) * settle);
+                    }
+                    lean = style.Lean * (1f - t) * Mathf.Cos(1.93f * t);
                     break;
                 case Phase.Block:
                     // A delivered block braces the hand over the torso. Attack data never triggers this pose.

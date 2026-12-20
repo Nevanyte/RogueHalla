@@ -130,6 +130,7 @@ namespace Roguehalla.Client
                 _scaledText[i].fontSizeMax = _textBaseSize[i] * scale;
             }
             MythicUi.ApplyTextScale(_root, scale);
+            _launch?.RefreshRecordFit(scale);
             LayoutTerrainNote();   // the note's box is measured for its text at the new size
             _hubGuide?.RefreshScale(scale);
             _hubCosmetics?.RefreshScale(scale);
@@ -149,7 +150,7 @@ namespace Roguehalla.Client
             Unbind(); _session = session; ResetMatchEnded();
             session.StateChanged += Changed; session.SnapshotReceived += Snapshot;
             session.CollectionsChanged += Collections;
-            session.TimelineReset += ResetPlayerFlowTimeline;
+            session.TimelineReset += ResetHudTimeline;
             session.CueSent += InputCue;
             _menu.gameObject.SetActive(false); _hud.gameObject.SetActive(true); _settings.gameObject.SetActive(false);
             SetSignInVisible(false); CloseHubPanels();
@@ -185,7 +186,7 @@ namespace Roguehalla.Client
             var noticeEvents = _boundNoticeEvents;
             _boundNoticeEvents = null;
             _session.EventsReceived -= noticeEvents;
-            _session.TimelineReset -= ResetPlayerFlowTimeline;
+            _session.TimelineReset -= ResetHudTimeline;
             _session.CueSent -= InputCue;
             ClearPulses();
             ResetActionClock();
@@ -208,7 +209,6 @@ namespace Roguehalla.Client
         {
             _feedback = "";
             SetStickyNotice("");
-            _wishMotion.Reset();
             ResetActionClock();
             ResetPlayerFlowTimeline();
             ClearOwnerVitals();
@@ -303,7 +303,7 @@ namespace Roguehalla.Client
                 _lastResult = _session.LastResult; var r = _lastResult;
                 ShowResultFacts(r);
                 ClosePlayerFlows();
-                _results.gameObject.SetActive(true); _rewards.gameObject.SetActive(false);
+                _results.gameObject.SetActive(true); _rewards.gameObject.SetActive(false); HideChestInk();
             }
             if ((_session.State == SessionState.Failed || _session.State == SessionState.Rejected || _session.State == SessionState.Ended) && _session.LastResult == null && !PlayerFlowVisible && !_menu.gameObject.activeSelf)
             {
@@ -465,17 +465,26 @@ namespace Roguehalla.Client
             var chests = _session.Collections.RewardChests;
             bool show = chests.Count > 0 && !_results.gameObject.activeSelf && WorldHudVisible;
             _rewards.gameObject.SetActive(show);
-            if (!show) { _shownChest = default; ReleaseChestFocus(); return; }
+            if (_inkChest) RetainOpenDeals(chests);
+            if (!show) { _shownChest = default; HideChestInk(); ReleaseChestFocus(); return; }
             _chestIndex %= chests.Count;
             var chest = chests[_chestIndex]; if (!_shownChest.Equals(chest.Handle)) ReleaseChestFocus(); _shownChest = chest.Handle;
             RefreshChestClock(chest); RefreshChestHint(chests.Count > 1);
             // A presentation cache only; all option eligibility comes directly from the server.
+            var receipt = _inkChest ? Receipt(chest, _session.Welcome?.PlayerId) :
+                chest.Picked ? ChestReceipt.Chosen : chest.CanChoose ? ChestReceipt.Open : ChestReceipt.Unavailable;
+            if (_inkChest) ObserveChestInk(chest, receipt, _session.Welcome?.PlayerId, Active);
             ulong signature = chest.Handle.Value;
             unchecked
             {
                 signature = signature * 397 ^ (ulong)chests.Count;
                 signature = signature * 397 ^ (ulong)_chestIndex;
                 signature = signature * 397 ^ (chest.Picked ? 1UL : 0UL);
+                if (_inkChest && chest.Picked)
+                {
+                    signature = signature * 397 ^ (ulong)receipt;
+                    signature = signature * 397 ^ (ulong)(_chosenRow + 1);
+                }
                 signature = signature * 397 ^ (chest.CanChoose ? 1UL : 0UL);
                 signature = signature * 397 ^ (Active ? 1UL : 0UL);
                 foreach (var option in chest.Options)
@@ -491,7 +500,7 @@ namespace Roguehalla.Client
             _rewardSignature = signature;
             bool trophy = false;
             foreach (var option in chest.Options) trophy |= option.KillKey.HasValue;
-            Set(_rewardTitle, (trophy ? "Trophy " : "Chest ") + (_chestIndex + 1) + " / " + chests.Count + (chest.Picked ? " · chosen" : chest.CanChoose ? "" : " · unavailable"));
+            Set(_rewardTitle, (trophy ? "Trophy " : "Chest ") + (_chestIndex + 1) + " / " + chests.Count + ReceiptLabel(receipt));
             for (int i = 0; i < _options.Length; i++)
             {
                 _options[i].gameObject.SetActive(i < chest.Options.Count);

@@ -36,7 +36,10 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             _root = HudUi.Box(parent, "SentencedHunt", HudAnchor.TopLeft, Left, _top, Width, 60f);
             HudUi.Surface(_root, UiTheme.With(theme.Surface, HudUi.PlateAlpha), 7f, theme.FactionColor(1), true, false);
-            _title = HudUi.Label(HudUi.At(_root, "Title", 8f, 5f, Width - 16f, 15f), "Title", "Hunt", 11f, theme.FactionColor(1), bold: true);
+            QuestInk.Frame(_root, .85f);
+            QuestInk.Mark(_root, "HuntSeal", QuestInk.FactionSeal(1), 8, 3, 17);
+            float titleInset = QuestInk.Enabled && QuestInk.FactionSeal(1) != null ? 30f : 8f;
+            _title = HudUi.Label(HudUi.At(_root, "Title", titleInset, 5f, Width - titleInset - 8f, 15f), "Title", "Hunt", 11f, theme.FactionColor(1), bold: true);
             _status = HudUi.Label(HudUi.At(_root, "Status", 8f, StatusTop, Width - 16f, 40f), "Status", "", theme.SizeSmall, theme.TextSecondary, TextAlignmentOptions.TopLeft, false, UiFontRole.Body, true);
             _status.rectTransform.offsetMin = _status.rectTransform.offsetMax = Vector2.zero;   // fill the text box exactly (no extra line-grow below it)
             for (int i = 0; i < (int)MaxRows; i++) Row(i).gameObject.SetActive(false); // all rows exist from the start: no UI is built inside the frame loop
@@ -50,7 +53,10 @@ namespace Roguehalla.Client
                 int n = _rows.Count; var theme = UiTheme.Current;
                 // A non-empty label so the button owns a label child (HudUi.Button adds none for ""): WebGL builds trap, not throw, on a null deref.
                 var button = HudUi.Button(_root, "Rival" + n, " ", HudAnchor.TopLeft, 7f, 100f + n * (RowH + 3f), Width - 14f, RowH, () => Choose(n), 10f, 4f);
-                var label = button.GetComponentInChildren<TMP_Text>(); label.alignment = TextAlignmentOptions.MidlineLeft; label.rectTransform.offsetMin = new Vector2(30f, label.rectTransform.offsetMin.y);
+                QuestInk.Control(button);
+                var label = button.GetComponentInChildren<TMP_Text>();
+                if (QuestInk.Enabled) { var fit = label.GetComponent<MythicTextScale>(); if (fit != null) { fit.BaseSize = 12f; fit.Refit(); } }
+                label.alignment = TextAlignmentOptions.MidlineLeft; label.rectTransform.offsetMin = new Vector2(30f, label.rectTransform.offsetMin.y);
                 var icon = LaunchUi.FactionShape(button.transform, "FactionIcon", 0, 8f, 5f, 14f, theme.TextPrimary);
                 _rows.Add(button); _rowText.Add(label); _rowIcon.Add(icon);
             }
@@ -92,7 +98,11 @@ namespace Roguehalla.Client
             }
             if (_pending != 0 && (me.HuntTarget == _pending || Time.unscaledTime - _pendingAt > 2.5f)) _pending = 0;
             var sig = new System.Text.StringBuilder().Append(me.HuntTarget.HasValue ? me.HuntTarget.Value : 0).Append('|').Append(me.HuntStacks).Append('|').Append(_pending);
-            foreach (var r in _rivals) sig.Append('|').Append(r.Id).Append(',').Append(r.HpPct);
+            foreach (var r in _rivals)
+            {
+                sig.Append('|').Append(r.Id).Append(',').Append(r.HpPct);
+                if (QuestInk.Enabled) sig.Append(',').Append(r.Faction.HasValue ? (int)r.Faction.Value : -1);
+            }
             string signature = sig.ToString();
             if (signature == _signature) return;
             _signature = signature;
@@ -114,7 +124,10 @@ namespace Roguehalla.Client
                 var r = _rivals[i];
                 _rowText[i].text = Rival(r) + " · " + r.HpPct + "%";
                 int f = r.Faction.HasValue ? (int)r.Faction.Value : 0;
-                _rowIcon[i].sprite = MapGlyphs.Sprite(LaunchCopy.Houses[Mathf.Clamp(f, 0, 4)].Shape); _rowIcon[i].color = UiTheme.Current.FactionColor(f);
+                if (QuestInk.Enabled) _rowIcon[i].enabled = r.Faction.HasValue;
+                var seal = r.Faction.HasValue ? QuestInk.FactionSeal(f) : null;
+                _rowIcon[i].sprite = seal != null ? seal : MapGlyphs.Sprite(LaunchCopy.Houses[Mathf.Clamp(f, 0, 4)].Shape);
+                _rowIcon[i].color = seal != null ? Color.white : (Color)UiTheme.Current.FactionColor(f);
                 button.interactable = _pending == 0;
             }
             // The card follows its content: the status text's height, then the rows right under it.

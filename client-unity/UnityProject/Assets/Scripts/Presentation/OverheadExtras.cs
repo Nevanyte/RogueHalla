@@ -24,7 +24,6 @@ namespace Roguehalla.Client
         readonly TextMeshPro _cue;
         readonly SpriteRenderer[] _pips = new SpriteRenderer[4], _statEdge = new SpriteRenderer[2], _statBack = new SpriteRenderer[2], _statIcon = new SpriteRenderer[2];
         readonly SpriteRenderer _pipTop, _brand, _immune, _roamWash, _roamEmber;
-        static readonly string[] StatGlyphs = { "", "ad", "cast", "star", "antiheal", "haste", "armor", "dashring", "up", "droplet" };
         string _cueText; float _textFade = 1f; Color _cueBase;
         static Sprite _disc, _band;
 
@@ -36,7 +35,7 @@ namespace Roguehalla.Client
             _ring = Make(root, "Barrier bubble ring", Band(), -1);
             _elite1 = Make(root, "Elite ring outer", GroundMarkArt.Ring(theme.Accent, false, .02f), -1);
             _elite2 = Make(root, "Elite ring inner", GroundMarkArt.Ring(theme.Accent, false, .02f), -1);
-            _star = Make(root, "Elite star", IndicatorArt.Get("star"), -1);
+            _star = Make(root, "Elite star", MatchInkArt.Elite, -1);
             _starBack = Make(root, "Elite star plate", Disc(), -1);     // a dark disc under the gold star: with the figure outlines off the star alone vanished on sand and snow
             _cueBack = Make(root, "Signature cue plate", ShowcaseSprites.Get("bar"), -1);
             for (int i = 0; i < 4; i++) _pips[i] = Make(root, "Mark pip " + (i + 1), ShowcaseSprites.Get("bar"), -1);
@@ -44,7 +43,7 @@ namespace Roguehalla.Client
             for (int i = 0; i < 2; i++)
             {
                 _statEdge[i] = Make(root, "Stat mark edge " + (i + 1), ShowcaseSprites.Get("bar"), -1); _statBack[i] = Make(root, "Stat mark backer " + (i + 1), ShowcaseSprites.Get("bar"), -1);
-                _statIcon[i] = Make(root, "Stat mark " + (i + 1), IndicatorArt.Get("star"), -1);
+                _statIcon[i] = Make(root, "Stat mark " + (i + 1), MatchInkArt.Elite, -1);
             }
             var violet = theme.FactionColor((int)FactionId.Sentenced);
             _brand = Make(root, "Mark brand ring", GroundMarkArt.Ring(violet, true), -1);
@@ -225,9 +224,16 @@ namespace Roguehalla.Client
             if (slot < 0 || slot > 1 || e.Variant < 1 || e.Variant > 9) return;
             _statEdge[slot].enabled = _statBack[slot].enabled = _statIcon[slot].enabled = true;
             var col = Rgb(Indicators.StatColour((StatKey)e.Variant)); float size = OverheadStack.ToUnits(e.W); var pos = new Vector3(OverheadStack.ToUnits(e.X), y, 0);
+            _statEdge[slot].sprite = _statBack[slot].sprite = ActorOverheadInk.Back(f.Sculpted);
             _statEdge[slot].color = col; _statEdge[slot].transform.localPosition = pos; _statEdge[slot].transform.localScale = new Vector3(size + .05f, size + .05f, 1); _statEdge[slot].sortingOrder = f.Order + 10;
             _statBack[slot].color = (Color)theme.Surface; _statBack[slot].transform.localPosition = pos; _statBack[slot].transform.localScale = new Vector3(size, size, 1); _statBack[slot].sortingOrder = f.Order + 11;
-            _statIcon[slot].sprite = IndicatorArt.Get(StatGlyphs[e.Variant]); _statIcon[slot].color = col; _statIcon[slot].transform.localPosition = pos; _statIcon[slot].transform.localScale = Vector3.one * .36f; _statIcon[slot].sortingOrder = f.Order + 12;
+            var ink = f.Sculpted ? ActorOverheadInk.Stat((StatKey)e.Variant) : null;
+            _statIcon[slot].sprite = ink != null ? ink : MatchInkArt.Stat((StatKey)e.Variant);
+            // Keep the semantic rim even when the native painted centre is unavailable.
+            _statIcon[slot].color = ink != null ? Color.white : f.Sculpted ? Color.Lerp(col, Color.white, .30f) : col;
+            _statIcon[slot].transform.localPosition = pos;
+            _statIcon[slot].transform.localScale = Vector3.one * (f.Sculpted ? size * .88f : .36f);
+            _statIcon[slot].sortingOrder = f.Order + 12;
         }
 
         static Color Rgb(uint rgb) { return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f); }
@@ -248,17 +254,17 @@ namespace Roguehalla.Client
         }
 
         /// <summary>Moves every enabled mark of the cluster (pips, stat marks, elite star and plate) up by dy world units.</summary>
-        public void Shift(float dy)
+        public void Shift(Vector3 delta)
         {
-            foreach (var r in _pips) Up(r, dy);
-            Up(_pipTop, dy);
-            for (int i = 0; i < 2; i++) { Up(_statEdge[i], dy); Up(_statBack[i], dy); Up(_statIcon[i], dy); }
-            Up(_star, dy); Up(_starBack, dy);
+            foreach (var r in _pips) Up(r, delta);
+            Up(_pipTop, delta);
+            for (int i = 0; i < 2; i++) { Up(_statEdge[i], delta); Up(_statBack[i], delta); Up(_statIcon[i], delta); }
+            Up(_star, delta); Up(_starBack, delta);
         }
 
-        static void Up(SpriteRenderer r, float dy)
+        static void Up(SpriteRenderer r, Vector3 delta)
         {
-            if (r.enabled) r.transform.position += new Vector3(0f, dy, 0f);
+            if (r.enabled) r.transform.position += delta;
         }
 
         static void Place(SpriteRenderer r, Vector3 at, float w, float h, int order)

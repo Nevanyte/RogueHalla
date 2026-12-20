@@ -32,15 +32,15 @@ namespace Roguehalla.Client
         /// <summary>One trail puff behind a drawn projectile (call each frame per projectile).</summary>
         public void Trail(Vector3 world, Vector3 backward, Color c, float size)
         {
-            if (!On) return;
-            var ep = new ParticleSystem.EmitParams { position = world, velocity = backward * .6f, startSize = size, startLifetime = .28f, startColor = c };
+            if (!On || AtmosphereQuality.ReducedMotion) return;
+            var ep = new ParticleSystem.EmitParams { position = world, velocity = backward * .6f, startSize = size, startLifetime = .14f, startColor = c };
             _trail.Emit(ep, 1);
         }
 
         /// <summary>A burst of sparks (impact or hit). <paramref name="speed"/> in world units per second.</summary>
         public void Burst(Vector3 world, Color c, int count, float speed, float size, ref uint rng)
         {
-            if (!On) return;
+            if (!On || AtmosphereQuality.ReducedMotion) return;
             count = Mathf.Max(1, Mathf.RoundToInt(count * Mathf.Min(1.5f, AtmosphereQuality.ParticleDensity)));
             for (int i = 0; i < count; i++)
             {
@@ -55,10 +55,10 @@ namespace Roguehalla.Client
         }
 
         /// <summary>
-        /// Compare this snapshot's projectile rows with the previous snapshot's (once per new server tick): a shot that was seen and now is gone struck
-        /// something (a wall or a body) near where it was last seen; sparks and a flash go there. Only when that spot is well inside the camera.
+        /// Compare consecutive rows once per tick. An interior track can leave its final wake and a fading
+        /// pinpoint of travel light. Only delivered combat events can supply a contact drawing.
         /// </summary>
-        public void Observe(uint tick, IReadOnlyList<NetProjectileView> shots, Vector3 camCenter, float halfW, float halfH, ref uint rng, System.Action<uint, ProjectileKind, float, float, float> observedLaunch = null)
+        public void Observe(uint tick, IReadOnlyList<NetProjectileView> shots, Vector3 camCenter, float halfW, float halfH, ref uint rng, System.Action<uint, ProjectileKind, float, float, float> observedLaunch = null, bool paintedFlight = false)
         {
             if (tick == _tick) return;
             bool continuous = _tick != uint.MaxValue;
@@ -77,7 +77,9 @@ namespace Roguehalla.Client
                 if (best >= 0) { _cur[best].Matched = true; continue; }
                 Vector3 w = ArenaView.WorldPoint(_prev[i].X, _prev[i].Y);
                 if (Mathf.Abs(w.x - camCenter.x) > halfW - 1.5f || Mathf.Abs(w.y - camCenter.y) > halfH - 1.5f) continue;
-                Impact(w, _prev[i].Kind, ref rng);
+                // The native missile owns its wake at delivered height. A
+                // missing row is not a confirmed impact or a ground position.
+                if (!paintedFlight) Extinguish(w, _prev[i].Kind, _prev[i].Facing);
             }
             for (int i = 0; i < _curN; i++)
             {
@@ -89,16 +91,28 @@ namespace Roguehalla.Client
             _prevN = _curN;
         }
 
-        void Impact(Vector3 world, ProjectileKind kind, ref uint rng)
+        void Extinguish(Vector3 at, ProjectileKind kind, float facing)
         {
-            Color c = kind == ProjectileKind.Arrow ? new Color(2.2f, 1.5f, .6f) : new Color(1.9f, .7f, 2.6f);
-            Burst(world + new Vector3(0, .25f, 0), c, 9, 2.4f, .13f, ref rng);
-            if (AtmosphereQuality.AnalyticLights && AtmosphereQuality.FxLights) LocalLightField.FlashWorld(world, .6f, 2.6f, kind == ProjectileKind.Arrow ? new Color(1f, .75f, .4f) : new Color(.8f, .45f, 1f), 1.5f, .22f);
+            if (AtmosphereQuality.ReducedMotion) return;
+            Color tint = kind == ProjectileKind.Arrow ? new Color(1f, .65f, .28f) : new Color(.7f, .37f, 1f);
+            var back = new Vector3(-Mathf.Cos(facing), Mathf.Sin(facing) * ArenaView.GroundSquash);
+            Trail(at, back, tint, .091f);
+            if (AtmosphereQuality.AnalyticLights && AtmosphereQuality.FxLights)
+                LocalLightField.FlashWorld(at, .56f, .61f, tint, .18f, .09f);
         }
 
         /// <summary>A confirmed hit or block on a presented actor: sparks and a flash that lights the ground and nearby surfaces.</summary>
-        public void Hit(Vector3 actorWorld, bool block, ref uint rng, FactionId? attacker = null, float angle = 0f, bool passive = false)
+        public void Hit(Vector3 actorWorld, bool block, ref uint rng, FactionId? attacker = null, float angle = 0f, bool passive = false, bool sculpted = false)
         {
+            // Keep the grounded light, but let the fitted figure and ink own
+            // the contact mark. Classic and missing-figure paths retain sparks.
+            if (sculpted)
+            {
+                if (!passive && !AtmosphereQuality.ReducedMotion &&
+                    AtmosphereQuality.AnalyticLights && AtmosphereQuality.FxLights)
+                    LocalLightField.FlashWorld(actorWorld, .8f, 2.4f, block ? new Color(.5f, .8f, 1f) : new Color(1f, .8f, .45f), 1.3f, .2f);
+                return;
+            }
             if (On && !block && !passive && !AtmosphereQuality.ReducedMotion)
             {
                 Color pigment = attacker.HasValue ? (Color)ShowcasePalette.Faction((int)attacker.Value) : new Color(1f, .83f, .48f);
@@ -109,8 +123,9 @@ namespace Roguehalla.Client
                 };
                 _contact.Emit(contact, 1);
             }
-            Color c = block ? new Color(1.1f, 1.8f, 2.8f) : new Color(2.6f, 1.6f, .7f);
-            Burst(actorWorld + new Vector3(0, .65f, 0), c, block ? 8 : 6, 2.1f, .12f, ref rng);
+            if (AtmosphereQuality.ReducedMotion || passive) return;
+            Color c = block ? new Color(.45f, 1.54f, 2.8f) : new Color(2.6f, 1.17f, .34f);
+            Burst(actorWorld + new Vector3(0, .65f, 0), c, block ? 4 : 3, 2.4f, .095f, ref rng);
             if (AtmosphereQuality.AnalyticLights && AtmosphereQuality.FxLights) LocalLightField.FlashWorld(actorWorld, .8f, 2.4f, block ? new Color(.5f, .8f, 1f) : new Color(1f, .8f, .45f), 1.3f, .2f);
         }
 

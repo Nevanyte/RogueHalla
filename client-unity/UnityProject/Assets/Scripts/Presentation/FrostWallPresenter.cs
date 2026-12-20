@@ -105,7 +105,8 @@ namespace Roguehalla.Client
             public Color32 ColorOf(int q) { return _c[q * 4]; }
         }
 
-        sealed class Block { public QuadMesh Mesh; public MeshRenderer Renderer; public SpriteRenderer Shelf; public MapTile Tile; public float TopAlpha, Lift; }
+        internal FieldObjects Sculptures { get; set; }
+        sealed class Block { public QuadMesh Mesh; public MeshRenderer Renderer; public SpriteRenderer Shelf; public MapTile Tile; public int Mask; public float TopAlpha, Lift; }
         struct ShelfSlice { public bool Horizontal; public int Segment, Count; }
         sealed class Wall
         {
@@ -162,7 +163,7 @@ namespace Roguehalla.Client
                 }
             for (int i = _walls.Count - 1; i >= 0; i--)
                 if (!_walls[i].Seen) { ReleaseWall(_walls[i]); _walls.RemoveAt(i); }
-            ApplyWalls();
+            ApplyWalls(true);
         }
 
         static bool SameTiles(Wall wall, MapTile[] tiles)
@@ -245,7 +246,7 @@ namespace Roguehalla.Client
 
         void BuildWall(Wall w, MapTile[] tiles)
         {
-            var slices = ResolveShelfSlices(tiles);
+            var slices = Sculptures == null ? ResolveShelfSlices(tiles) : null;
             for (int ti = 0; ti < tiles.Length; ti++)
             {
                 var t = tiles[ti];
@@ -259,6 +260,13 @@ namespace Roguehalla.Client
                 {
                     if (o.X == t.X && o.Y + 1 == t.Y) nN = true; else if (o.X == t.X && o.Y == t.Y + 1) nS = true;
                     else if (o.Y == t.Y && o.X + 1 == t.X) nW = true; else if (o.Y == t.Y && o.X == t.X + 1) nE = true;
+                }
+                b.Mask = (nN ? 1 : 0) | (nE ? 2 : 0) | (nS ? 4 : 0) | (nW ? 8 : 0);
+                if (Sculptures != null)
+                {
+                    b.Mesh.Active(false);
+                    w.Blocks.Add(b);
+                    continue;
                 }
                 ShapeBlock(b.Mesh, nN, nS, nW, nE, b.Lift, pattern);
                 var slice = slices[ti];
@@ -372,7 +380,7 @@ namespace Roguehalla.Client
             m.UploadShape();
         }
 
-        void ApplyWalls()
+        void ApplyWalls(bool compose = false)
         {
             for (int i = 0; i < _ordered.Count; i++)
             {
@@ -386,6 +394,12 @@ namespace Roguehalla.Client
                 foreach (var b in w.Blocks)
                 {
                     b.TopAlpha = top;
+                    if (Sculptures != null)
+                    {
+                        // One draw per delivered frame. Tick may also update the preview.
+                        if (compose) Sculptures.Ice(b.Tile, b.Mask, crack, fade);
+                        continue;
+                    }
                     if (b.Shelf != null) b.Shelf.color = new Color(ShelfExposure.r, ShelfExposure.g, ShelfExposure.b, Mathf.Clamp01(FaceAlpha * fade));
                     b.Mesh.Color(0, fc); b.Mesh.Color(1, tc);
                     for (int q = 2; q <= 6; q++) b.Mesh.Color(q, ec);

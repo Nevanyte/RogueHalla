@@ -174,7 +174,7 @@ namespace Roguehalla.Client
             var background = _panel.gameObject.AddComponent<UnityEngine.UI.Image>();
             background.color = MythicUi.Backdrop(ShowcasePalette.PanelRaised);
             background.raycastTarget = false;
-            MythicUi.Border(_panel, ShowcasePalette.GoldDim, 1);
+            if (!NoticeInk.Small(background)) MythicUi.Border(_panel, ShowcasePalette.GoldDim, 1);
             _label = MythicUi.Text(_panel, "HintText", _text, Vector2.zero, Vector2.one, 12,
                 ShowcasePalette.Text, TextAlignmentOptions.MidlineLeft);
             _label.enableAutoSizing = false;
@@ -214,6 +214,14 @@ namespace Roguehalla.Client
                 if (selectedHint != null && selectedHint != this && selectedHint._selected && selectedHint.isActiveAndEnabled)
                     selectedHint.Show();
             }
+        }
+
+        /// <summary>After an explicit fold action leave the exposed rows readable.
+        /// Focus stays on the button. A new pointer entry or focus event can show the hint again.</summary>
+        internal void DismissToggleHint()
+        {
+            if (_stickyHint == this) _stickyHint = null;
+            CloseAndClearInputState();
         }
 
         void CloseAndClearInputState()

@@ -109,6 +109,7 @@ namespace Roguehalla.Client
         {
             if (!_active.TryGetValue(id, out var a)) return;
             var fx = a.IndFacts; fx.Bounty = bounty; fx.HasSecondary = hasSecondary; fx.Secondary = secondary; fx.Locked = locked; if (effectsOverride >= 0) fx.Effects = (ushort)effectsOverride;
+            fx.Sculpted = Models != null;
             fx.Hovered = hovered; fx.Hunted = hunted; fx.WishState = wishState; fx.WishAbility = wishAbility;
             a.IndFacts = fx; a.Ind.Update(in a.IndFacts);
             SyncPlates(a, AtmosphereShadows.GroundIsDark(a.Root.transform.position.x, -a.Root.transform.position.y / ArenaView.GroundSquash));   // CONTRAST: plates were just updated

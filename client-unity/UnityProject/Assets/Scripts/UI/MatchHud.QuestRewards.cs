@@ -110,11 +110,14 @@ namespace Roguehalla.Client
             var fill = (RectTransform)_questActionLauncher.transform;
             fill.anchorMin = Vector2.zero; fill.anchorMax = Vector2.one; fill.pivot = new Vector2(.5f, .5f);
             fill.offsetMin = fill.offsetMax = Vector2.zero;
+            if (LootInkArt.Available) LootInkArt.Edge(fill);
             _questActionCaption = HudUi.Label(fill, "Label", "", 14f, UiTheme.Current.TextPrimary, TextAlignmentOptions.Center);
             _offerCard = new QuestOfferCard(_hud, _acceptLatch, () => AcceptOffer(), CloseOffer);
 
             _questChoiceOverlay = MythicUi.Panel(_root, "QuestRewardChoiceOverlay", Vector2.zero, Vector2.one, new Color(0, 0, 0, .68f));
             var card = MythicUi.Panel(_questChoiceOverlay, "QuestRewardChoice", new Vector2(.24f, .20f), new Vector2(.76f, .80f));
+            PaperHallArt.Plate(card.GetComponent<UnityEngine.UI.Image>(), "paper:plate.offer");
+            if (LootInkArt.Available) LootInkArt.Edge(card);
             _questChoiceTitle = MythicUi.Text(card, "Reward", "", new Vector2(.06f, .63f), new Vector2(.94f, .96f), 20,
                 ShowcasePalette.Gold, TextAlignmentOptions.Center, heading: true);
             _questChoiceSpells = MythicUi.Text(card, "Equipped", "", new Vector2(.06f, .48f), new Vector2(.94f, .63f), 14,
@@ -124,17 +127,34 @@ namespace Roguehalla.Client
                 float y = .35f - i * .11f;
                 _questChoiceButtons[i] = MythicUi.Button(card, "RewardChoice" + i, "", new Vector2(.12f, y),
                     new Vector2(.88f, y + .095f), () => { }, fontSize: 16);
+                if (LootInkArt.Available) LootInkArt.Edge((RectTransform)_questChoiceButtons[i].transform);
             }
             _questChoiceStatus = MythicUi.Text(card, "RewardStatus", "", new Vector2(.05f, .01f), new Vector2(.69f, .11f), 12);
-            MythicUi.Button(card, "ChooseLater", "LATER", new Vector2(.72f, .012f), new Vector2(.96f, .10f),
+            var later = MythicUi.Button(card, "ChooseLater", "LATER", new Vector2(.72f, .012f), new Vector2(.96f, .10f),
                 CloseQuestRewardModal, MythicUi.ButtonStyle.Quiet, 12);
+            if (LootInkArt.Available)
+            {
+                LootInkArt.Edge((RectTransform)later.transform);
+                LootInkArt.FitQuest(card);
+            }
 
             _nearbyQuestOverlay = MythicUi.Panel(_root, "NearbyQuestActionsOverlay", Vector2.zero, Vector2.one, new Color(0, 0, 0, .68f));
             var nearby = MythicUi.Panel(_nearbyQuestOverlay, "NearbyQuestActions", new Vector2(.25f, .21f), new Vector2(.75f, .79f));
+            if (LootInkArt.Available) LootInkArt.Edge(nearby);
             MythicUi.Text(nearby, "Title", "NEARBY QUEST ACTIONS", new Vector2(.04f, .83f), new Vector2(.73f, .98f),
                 18, ShowcasePalette.Gold, heading: true);
-            MythicUi.Button(nearby, "Close", "CLOSE", new Vector2(.75f, .84f), new Vector2(.96f, .96f),
+            var close = MythicUi.Button(nearby, "Close", "CLOSE", new Vector2(.75f, .84f), new Vector2(.96f, .96f),
                 CloseQuestRewardModal, MythicUi.ButtonStyle.Quiet, 12);
+            if (LootInkArt.Available)
+            {
+                LootInkArt.Edge((RectTransform)later.transform);
+                LootInkArt.FitQuest(card);
+            }
+            if (LootInkArt.Available)
+            {
+                LootInkArt.Edge((RectTransform)close.transform);
+                LootInkArt.FitQuest(nearby);
+            }
             QuestJournalView.CreateScroll(nearby, new Vector2(.04f, .04f), new Vector2(.96f, .82f), out _nearbyQuestList, "Actions");
 
             _questRewardHud.gameObject.SetActive(false);
@@ -414,7 +434,13 @@ namespace Roguehalla.Client
                     }
                     // The journal owns abandonment. The HUD surfaces the remaining offered interactions.
                     if (action.Action == QuestPresentation.Abandon) continue;
+                    bool addEdge = nearby == _nearbyQuestButtons.Count && LootInkArt.Available;
                     var nearbyButton = QuestJournalView.ActionButton(_nearbyQuestButtons, _nearbyQuestList, nearby++);
+                    if (addEdge)
+                    {
+                        LootInkArt.Edge((RectTransform)nearbyButton.transform);
+                        LootInkArt.FitQuest(nearbyButton.transform);
+                    }
                     var quest = QuestPresentation.FindRow(view, action.Quest);
                     string text = QuestPresentation.ActionText(view, action);
                     if (nearby == 1) firstText = string.IsNullOrEmpty(action.Label) ? null : text;
@@ -484,11 +510,16 @@ namespace Roguehalla.Client
                     double total = _questSpans[i].Total(readyAt, serverTime);
                     var face = AbilityFaces.Spell(true, key.Value.Charges, readyAt, serverTime, total);
                     tile.Show(face, QuestSpellTileName(key.Value.Reward), _questSlotHints[i]);
+                    var ink = UiTheme.With(UiTheme.Current.TextPrimary, face.Phase == AbilityPhase.Ready ? 1f : .43f);
+                    var controlArt = CombatControlInk.QuestSpell(key.Value.Reward);
+                    if (controlArt != null) { ink.r = ink.g = ink.b = 1f; }
+                    PaperHallArt.Paint(_spellMarks[i], controlArt != null ? controlArt : PaperHallArt.QuestReward(key.Value.Reward), ink);
                     tile.Cooldown(readyAt, total);
                 }
                 else
                 {
                     _questSpans[i] = default(Roguehalla.Net.Ui.CooldownSpan);
+                    PaperHallArt.Paint(_spellMarks[i], null, UiTheme.Current.TextPrimary);
                     tile.Show(AbilityFace.Empty, "", _questSlotHints[i]);
                     tile.Cooldown(0, 0);
                 }
@@ -565,6 +596,7 @@ namespace Roguehalla.Client
             _questTilesFresh = true;
             for (int i = 0; i < _questTiles.Length; i++)
             {
+                PaperHallArt.Paint(_spellMarks[i], null, UiTheme.Current.TextPrimary);
                 _questSlotKeys[i] = null; _questSlotHints[i] = null; _questSpans[i] = default(Roguehalla.Net.Ui.CooldownSpan);
                 if (_questTiles[i] != null) { _questTiles[i].Show(AbilityFace.Empty, "", QuestSpellHint(i, false)); _questTiles[i].Cooldown(0, 0); }
             }

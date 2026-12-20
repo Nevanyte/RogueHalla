@@ -4,14 +4,10 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>The marker shapes of the minimap and Tab map; <c>MapGlyphs</c> draws them into one atlas.</summary>
+    /// <summary>Marker shapes shared by the map views.</summary>
     public enum MapGlyph { Disc, Ring, Diamond, Triangle, Plus, Asterisk, Square, SquareRing, Cross, Trefoil, Line, DiamondRing }
 
-    /// <summary>
-    /// One mip-mapped atlas of white, analytically anti-aliased marker shapes (signed-distance evaluated per texel at 64 px per
-    /// glyph), shared by the minimap and the Tab map marks and the legend icons. Tinted by vertex or Image colour, so it carries no
-    /// colour of its own and stays crisp at any legacy scale and devicePixelRatio.
-    /// </summary>
+    /// <summary>The minimap and Tab use one painted batch with a signed-distance fallback.</summary>
     public static class MapGlyphs
     {
         public const int Cell = 64, Grid = 4, AtlasSize = Cell * Grid;
@@ -19,18 +15,31 @@ namespace Roguehalla.Client
         static Texture2D _atlas;
         static readonly Sprite[] Sprites = new Sprite[Enum.GetValues(typeof(MapGlyph)).Length];
 
-        public static Texture2D Texture { get { Ensure(); return _atlas; } }
+        public static Texture2D Texture
+        {
+            get
+            {
+                var painted = HubMapInk.Texture;
+                if (painted != null) return painted;
+                Ensure();
+                return _atlas;
+            }
+        }
 
         /// <summary>The atlas rectangle of a glyph in UV space (x, y, width, height).</summary>
-        public static Rect Uv(MapGlyph glyph)
+        public static Rect Uv(MapGlyph glyph) => CellUv((int)glyph);
+
+        internal static Rect CellUv(int i)
         {
-            int i = (int)glyph, cx = i % Grid, cy = i / Grid;
+            int cx = i % Grid, cy = i / Grid;
             float s = 1f / Grid;
             return new Rect(cx * s, cy * s, s, s);
         }
 
         public static Sprite Sprite(MapGlyph glyph)
         {
+            var painted = PaperHallArt.Map(glyph);
+            if (painted != null) return painted;
             Ensure();
             int i = (int)glyph;
             if (Sprites[i] != null) return Sprites[i];

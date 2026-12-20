@@ -15,6 +15,7 @@ namespace Roguehalla.Client
         sealed class Row
         {
             public RectTransform Root;
+            public UnityEngine.UI.LayoutElement Box;
             public UnityEngine.UI.Button Button;
             public TMP_Text Label;
             public QuestHandle Handle;
@@ -23,6 +24,8 @@ namespace Roguehalla.Client
         RectTransform _root, _card, _content;
         UnityEngine.UI.ScrollRect _scroll, _detailScroll;
         RectTransform _detailContent;
+        UnityEngine.UI.Image _detailMark;
+        QuestInkType _inkType;
         TMP_Text _state, _detailName, _giver, _brief, _objective, _reward, _participants, _status, _acceptHint, _acceptLabel;
         UnityEngine.UI.Button _close, _accept, _track;
         readonly List<Row> _rows = new List<Row>();
@@ -75,19 +78,23 @@ namespace Roguehalla.Client
             if (latch != null) _latch = latch;
             _root = MythicUi.Panel(canvasRoot, "QuestJournal", new Vector2(.12f, .12f), new Vector2(.88f, .915f), ShowcasePalette.Panel);
             _card = _root;
-            MythicUi.Text(_card, "JournalTitle", "QUEST JOURNAL", new Vector2(.035f, .925f), new Vector2(.66f, .995f), 27, ShowcasePalette.Gold, heading: true);
+            PaperHallArt.Plate(_card.GetComponent<UnityEngine.UI.Image>(), "paper:plate.hud");
+            QuestInk.Panel(_card, "screen:plate.quest.journal");
+            var title = MythicUi.Text(_card, "JournalTitle", "QUEST JOURNAL", new Vector2(.035f, .925f), new Vector2(.66f, .995f), 27, ShowcasePalette.Gold, heading: true);
             _close = FlowWindowClose.Create(_card, "CloseJournal", Close);
             _state = MythicUi.Text(_card, "JournalState", "Waiting for quest data…", new Vector2(.035f, .81f), new Vector2(.965f, .875f), 17, ShowcasePalette.MutedText);
             _scroll = CreateScroll(_card, new Vector2(.035f, .045f), new Vector2(.365f, .80f), out _content);
             var detail = MythicUi.Panel(_card, "QuestDetail", new Vector2(.385f, .045f), new Vector2(.965f, .80f), ShowcasePalette.PanelRaised); // a lifted slate well, not the near-black sunken token
-            MythicUi.Text(detail, "DetailHeading", "QUEST DETAILS", new Vector2(.025f, .885f), new Vector2(.975f, .99f), 19, ShowcasePalette.Text);
+            QuestInk.Frame(detail, .55f);
+            if (QuestInk.Enabled) _detailMark = PaperHallArt.Badge(MythicUi.Rect(detail, "QuestDetailMark", new Vector2(.017f, .88f), new Vector2(.122f, .99f)));
+            MythicUi.Text(detail, "DetailHeading", "QUEST DETAILS", new Vector2(QuestInk.Enabled ? .14f : .025f, .885f), new Vector2(.975f, .99f), 19, ShowcasePalette.Text);
             _detailScroll = CreateReadingScroll(detail, new Vector2(.025f, .20f), new Vector2(.975f, .87f), out _detailContent);
             _textFrame = (RectTransform)_detailScroll.transform;
             _detailName = CreateQuestField(_detailContent, "QuestName", "QUEST NAME", 21, ShowcasePalette.Text);
-            _objective = CreateQuestField(_detailContent, "QuestObjective", "OBJECTIVE", 20, ShowcasePalette.Text);
+            _objective = CreateQuestField(_detailContent, "QuestObjective", "OBJECTIVE", 20, QuestInk.Enabled ? QuestInk.Objective : (Color)ShowcasePalette.Text);
             _giver = CreateQuestField(_detailContent, "QuestGiver", "GIVER", 17, ShowcasePalette.Gold);
             _brief = CreateQuestField(_detailContent, "QuestBrief", "BRIEF", 18, ShowcasePalette.MutedText);
-            _reward = CreateQuestField(_detailContent, "QuestReward", "REWARD", 19, ShowcasePalette.Text);
+            _reward = CreateQuestField(_detailContent, "QuestReward", "REWARD", 19, QuestInk.Enabled ? QuestInk.Reward : (Color)ShowcasePalette.Text);
             _participants = CreateQuestField(_detailContent, "QuestParticipants", "PARTICIPANTS", 16, ShowcasePalette.Text);
             _status = MythicUi.Text(detail, "QuestStatus", "", new Vector2(.025f, .13f), new Vector2(.975f, .20f), 15, ShowcasePalette.MutedText);
             _track = MythicUi.Button(detail, "TrackQuest", "TRACK OBJECTIVE", new Vector2(.035f, .025f), new Vector2(.48f, .12f), ToggleTrack, MythicUi.ButtonStyle.Secondary);
@@ -99,6 +106,7 @@ namespace Roguehalla.Client
             _abandon = MythicUi.Button(detail, "AbandonQuest", _abandonDelivered, new Vector2(.52f, .025f), new Vector2(.965f, .12f), () => { }, MythicUi.ButtonStyle.Secondary);
             _abandonLabel = _abandon.GetComponentInChildren<TMP_Text>(true);
             _abandon.gameObject.SetActive(false);
+            QuestInk.Control(_close); QuestInk.Control(_track); QuestInk.Control(_accept, true); QuestInk.Control(_abandon);
             _trackLabel = _track.GetComponentInChildren<TMP_Text>(true);
             _strip = CreateStrip(detail, out _stripScroll, out _stripContent);
             _textIndicator = new ScrollIndicator(_detailScroll, _textFrame);
@@ -107,6 +115,7 @@ namespace Roguehalla.Client
             _objectiveField = _objective.transform.parent.gameObject; _giverField = _giver.transform.parent.gameObject;
             _briefField = _brief.transform.parent.gameObject; _rewardField = _reward.transform.parent.gameObject;
             _participantsField = _participants.transform.parent.gameObject;
+            if (QuestInk.Enabled) _inkType = new QuestInkType(_card, title, _state);
             _root.gameObject.SetActive(false);
             RenderSelection();
         }
@@ -285,6 +294,14 @@ namespace Roguehalla.Client
             row.Button.onClick.AddListener(() => SelectCurrent(session, epoch, view, handle));
         }
 
+        void LateUpdate()
+        {
+            if (_inkType == null || !IsVisible) return;
+            _inkType.FitHeader();
+            for (int i = 0; i < _visibleRowCount; ++i)
+                QuestInkType.FitRow(_rows[i].Box, _rows[i].Label);
+        }
+
         static string QuestRowLabel(QuestRowView q)
         {
             return (q.Name ?? string.Empty) + "\n" + QuestJournalCopy.RowState(q) + "  ·  " + (q.GiverLabel ?? string.Empty);
@@ -302,8 +319,9 @@ namespace Roguehalla.Client
                 var colors = button.colors; colors.normalColor = ShowcasePalette.PanelRaised; colors.highlightedColor = MythicUi.HoverFill;
                 colors.selectedColor = MythicUi.SelectedFill; button.colors = colors;
                 var label = MythicUi.Text(root, "QuestRowLabel", "", Vector2.zero, Vector2.one, 16, ShowcasePalette.Text);
-                label.margin = new Vector4(12, 5, 8, 5); label.alignment = TextAlignmentOptions.MidlineLeft;
-                _rows.Add(new Row { Root = root, Button = button, Label = label });
+                label.margin = new Vector4(QuestInk.Enabled ? 24 : 12, 5, 8, 5); label.alignment = TextAlignmentOptions.MidlineLeft;
+                if (_inkType != null) button.gameObject.AddComponent<LedgerInkFocus>();
+                _rows.Add(new Row { Root = root, Button = button, Label = label, Box = le });
             }
             return _rows[index];
         }
@@ -346,6 +364,7 @@ namespace Roguehalla.Client
         {
             QuestRowView q = _selected.HasValue ? Find(_selected.Value) : null;
             bool has = q != null;
+            if (_detailMark != null) PaperHallArt.Paint(_detailMark, has ? PaperHallArt.Quest(q.Def) : null, Color.white);
             SetText(_detailName, has ? q.Name : "Select a quest");
             SetText(_giver, has ? q.GiverLabel : "");
             SetText(_brief, has ? q.Brief : "");
@@ -458,7 +477,11 @@ namespace Roguehalla.Client
             if (!_rowsNeedMark && _markedSelected.HasValue == _selected.HasValue && (!_selected.HasValue || _markedSelected.Value.Equals(_selected.Value))) return;
             _rowsNeedMark = false; _markedSelected = _selected;
             for (int i = 0; i < _visibleRowCount; i++)
-                MythicUi.Select(_rows[i].Button, _selected.HasValue && _selected.Value.Equals(_rows[i].Handle));
+            {
+                bool selected = _selected.HasValue && _selected.Value.Equals(_rows[i].Handle);
+                MythicUi.Select(_rows[i].Button, selected);
+                QuestInk.Row(_rows[i].Button, selected);
+            }
         }
 
         static void SetText(TMP_Text label, string value)
@@ -492,6 +515,7 @@ namespace Roguehalla.Client
                     }
                     if (action.Action == QuestPresentation.RewardChoice || action.Action == QuestPresentation.PickupReward) continue;
                     var button = ActionButton(_actions, _stripContent, used++);
+                    QuestInk.Control(button);
                     SetText(button.GetComponentInChildren<TMP_Text>(true), action.Label);
                     button.onClick.RemoveAllListeners();
                     BindStripButton(button, session, epoch, view, action);
@@ -550,7 +574,15 @@ namespace Roguehalla.Client
             if (!_abandon.gameObject.activeSelf) _abandon.gameObject.SetActive(true);
         }
 
-        void WriteAbandonLabel() => SetText(_abandonLabel, _abandonArmed ? ArmedText : _abandonDelivered);
+        void WriteAbandonLabel()
+        {
+            SetText(_abandonLabel, _abandonArmed ? ArmedText : _abandonDelivered);
+            if (QuestInk.Enabled)
+            {
+                _abandonLabel.color = _abandonArmed ? (Color)UiTheme.Current.Danger : (Color)ShowcasePalette.Text;
+                QuestInk.Frame((RectTransform)_abandon.transform, _abandonArmed ? 1f : .48f);
+            }
+        }
 
         void PressAbandon(Session session, uint epoch, QuestView view, QuestActionView action)
         {

@@ -36,6 +36,7 @@ namespace Roguehalla.Client
             _resumeOverlay.gameObject.AddComponent<ModalDismissSurface>().Dismiss = CloseResumeChooser;
             var theme = UiTheme.Current;
             var dialog = ModalCard(_resumeOverlay, "ResumeRunDialog", 480f, 252f, "RESUME A SAVED RUN", CloseResumeChooser);
+            NoticeInk.Panel(dialog);
             _resumeCancel = dialog.Find("ResumeRunDialogClose").GetComponent<UnityEngine.UI.Button>();
             _resumeCancel.name = "ResumeCancel";
             _resumeHint = LaunchUi.Text(dialog, "ResumeHint", 16f, 48f, 448f, 54f, "Resume checks this tab's saved run. A run may have ended. Load or sign in first.", 12.5f, theme.TextSecondary, TextAlignmentOptions.TopLeft, false, UiFontRole.Body, true);

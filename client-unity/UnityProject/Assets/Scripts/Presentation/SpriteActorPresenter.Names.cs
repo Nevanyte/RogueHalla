@@ -88,10 +88,16 @@ namespace Roguehalla.Client
                 _boxArts.Add(art);
             }
             _layout.Solve(dt, UiMotion.Reduced);
+            if (Models != null)
+            {
+                ArrangeReadouts(dt);
+                ApplyLifts();
+                return;
+            }
             for (int i = 0; i < _boxArts.Count; i++)
             {
                 var art = _boxArts[i];
-                art.LayoutStamp = _stamp; art.LayoutLift = _layout.Lift(i); art.LayoutTarget = _layout.Target(i);
+                art.LayoutStamp = _stamp; art.LayoutSide = 0f; art.LayoutLift = _layout.Lift(i); art.LayoutTarget = _layout.Target(i);
                 for (int p = 0; p < _layout.PartCount(i); p++)
                 {
                     _layout.PartRect(i, p, true, out float x0, out float y0, out float x1, out float y1);
@@ -107,7 +113,9 @@ namespace Roguehalla.Client
             foreach (var pair in _active)
             {
                 var art = pair.Value;
-                if (art.Stamp == _stamp && art.LayoutStamp == _stamp && art.Ind != null) art.Ind.LiftCluster(art.LayoutLift);
+                if (art.Stamp != _stamp || art.LayoutStamp != _stamp || art.Ind == null) continue;
+                art.Ind.PlaceCluster(art.LayoutLift, art.LayoutSide);
+                if (Models != null) FollowName(art);
             }
         }
 
@@ -127,7 +135,7 @@ namespace Roguehalla.Client
                 if (art.IndFacts.Dead || !art.Ind.NameActive) continue;
                 // The place the name is drawn this frame: its base raised by the lift the layout gave it.
                 var at = art.Ind.NameBasePosition;
-                if (art.LayoutStamp == _stamp) at.y += art.LayoutLift;
+                if (art.LayoutStamp == _stamp) { at.x += art.LayoutSide; at.y += art.LayoutLift; }
                 art.Ind.SetNameGround(FloorLuminance(Surfaces.SurfaceAt(at)));
             }
         }

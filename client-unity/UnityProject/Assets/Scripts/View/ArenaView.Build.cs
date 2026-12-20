@@ -29,6 +29,7 @@ namespace Roguehalla.Client
             Regions.Load(map);
             if (_atmos != null) _atmos.OnMapBuilt(map);
             _visionFog.Configure(map, vision);
+            if (BuildRelief(map)) return;
             if (map.Regions != null && map.Regions.Length == map.W * map.H) { BuildRegionMap(map); return; }
             float w = map.W, h = map.H * GroundSquash;
             for (int y = 0; y < map.H; y += 4) for (int x = 0; x < map.W; x += 4)
@@ -51,6 +52,11 @@ namespace Roguehalla.Client
             Regions.Load(map);
             _visionFog.Configure(map, vision);
             _atmos?.OnMapBuilt(map);
+            if (_relief != null && (_relief.Refresh(map) || BuildRelief(map)))
+            {
+                RefreshCourt();
+                return;
+            }
             if (_regionWalls != null)
             {
                 _regionWalls.Dispose();

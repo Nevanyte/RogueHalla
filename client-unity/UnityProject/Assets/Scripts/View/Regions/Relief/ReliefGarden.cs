@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using Roguehalla.Net.Protocol;
+using Roguehalla.Net.Ui;
+using UnityEngine;
+
+namespace Roguehalla.Client
+{
+    /// <summary>Chooses a sparse subset of existing scenery while retaining every concealment cue.</summary>
+    public sealed partial class RegionRelief
+    {
+        static string Foliage(RegionProps.Placement pl, int zone)
+        {
+            string key = pl.Art;
+            if (pl.Shipped && (pl.Flags & MapBlob.PropFlagLegacy) == 0 &&
+                DecorationKinds.TryGet(pl.Kind, out var kind))
+            {
+                key = kind.Name;
+                if (pl.Art == "frost.rock2" || pl.Art == "frost.drift2" || pl.Art == "frost.pine2" &&
+                    kind.Name == "frost.pine") key = pl.Art;
+            }
+            if (key == "plague.bush")
+            {
+                if (zone == (int)RegionId.Sentenced) return "sent.blackthorn.bush";
+                return zone == (int)RegionId.Plague ? "plague.willow.bush" : "plague.bush";
+            }
+            if (key == "plague.root")
+            {
+                if (pl.Variant == 2) return "plague.rubble";
+                bool thin = pl.Variant == 1 || pl.Variant == 0 && RegionNoise.Hash01(
+                    Mathf.RoundToInt(pl.X * 32f), Mathf.RoundToInt(pl.Y * 32f), 283) < .5f;
+                return thin ? "plague.root.ribbon" : "plague.root.fan";
+            }
+            if (key == "plague.mushroom")
+            {
+                if (pl.Variant == 1) return "plague.mushroom.pair";
+                if (pl.Variant == 3) return "plague.mushroom.umbrella";
+            }
+            if (key == "fire.rocks" && (pl.Variant & 1) == 1) return "fire.scree.cobbles";
+            return ModelKey(key);
+        }
+
+        bool Quiet(RegionProps.Placement pl, int at)
+        {
+            if (pl.ConcealmentCell) return false;
+            if (_site[at] || _gateCells.Contains(at)) return true;
+            if (pl.Art.StartsWith("col.", StringComparison.Ordinal))
+                return HasArena && pl.Art != "col.rack" && pl.Art != "col.standard";
+            if (pl.Art.StartsWith("temple.", StringComparison.Ordinal)) return false;
+            if (_map.Bushes != null && _map.Bushes[at] != 0) return true;
+            if (_terrain != null && _terrain[at] != 0 || _map.Tiles[at] != MapBlob.Floor) return true;
+            // Select a subset of existing placements. No new scattering around camps.
+            foreach (var camp in _map.Camps)
+            {
+                float dx = pl.X - camp.X / 32f, dy = pl.Y - camp.Y / 32f;
+                float open = Mathf.Max(2.25f, camp.R / 32f);
+                if (dx * dx + dy * dy < open * open) return true;
+            }
+            return RegionNoise.Hash01(pl.Tx, pl.Ty, 379) > ((pl.Flags & MapBlob.PropFlagTall) != 0 ? .81f : .58f);
+        }
+
+        void Dress(List<Site> sites)
+        {
+            foreach (var pl in RegionProps.Scatter(_map))
+            {
+                if ((uint)pl.Tx >= (uint)_w || (uint)pl.Ty >= (uint)_h) continue;
+                int at = pl.Ty * _w + pl.Tx;
+                if (Quiet(pl, at)) continue;
+                int zone = _map.Regions == null ? 0 : _map.Regions[at];
+                string key = Foliage(pl, zone);
+                string borderKey = AmbienceBorderKey(key, pl);
+                if (!_book.TryGetValue(borderKey ?? "Prop/" + key, out var entry))
+                {
+                    Unresolved++;
+                    entry = _book["Prop/dress.unknown"];
+                }
+                bool marker = key.StartsWith("temple.", StringComparison.Ordinal) ||
+                    key.StartsWith("col.", StringComparison.Ordinal);
+                if (pl.ConcealmentCell) Bushes++;
+                float scale = pl.Scale;
+                if (!marker && !pl.ConcealmentCell)
+                    scale *= Mathf.Lerp(.8f, .98f, RegionNoise.Hash01(pl.Tx, pl.Ty, 217));
+                float angle = marker || pl.ConcealmentCell ? 0 :
+                    Mathf.Lerp(-21, 21, RegionNoise.Hash01(pl.Tx, pl.Ty, 249));
+                var size = new Vector3(pl.Flip ? -scale : scale, scale, scale);
+                var turn = Quaternion.Euler(0, angle, 0);
+                if (!pl.ConcealmentCell && !marker && HidesApproach(entry, pl.X, pl.Y, turn, size)) continue;
+                if (pl.Shipped && !marker && borderKey == null && entry.Id != "Prop/dress.unknown")
+                    entry = FittedDetail(entry, key, pl, zone, turn, size, sites);
+                var mesh = Template(entry);
+                Show(mesh, Foot(pl.X, pl.Y), turn, size, _stone);
+                float radius = Mathf.Clamp(mesh.bounds.extents.x * scale, .28f, 1.8f);
+                Stamp(_shade, pl.X + .1f, pl.Y + .08f, radius * 1.19f, radius * .88f, .81f);
+                DressCount++;
+            }
+        }
+    }
+}

@@ -19,18 +19,31 @@ namespace Roguehalla.Client
         readonly TMP_Text[] _optKind = new TMP_Text[3], _optText = new TMP_Text[3], _optState = new TMP_Text[3], _optTier = new TMP_Text[3];
         readonly RectTransform[] _optChip = new RectTransform[3];
         TMP_Text _chestTimer, _chestHint;
+        bool _inkChest;
+        readonly TMP_Text[] _optTags = new TMP_Text[3];
+        readonly RectTransform[] _optKeys = new RectTransform[3];
+        readonly TMP_Text[] _optNames = new TMP_Text[3];
         RectTransform _chestBarFill;
         UnityEngine.UI.Button _chestNext;
         UnityEngine.UI.Image _chestFocusRing;
+        readonly UnityEngine.UI.Image[] _offerPaint = new UnityEngine.UI.Image[3];
 
         void CreateChestPanel()
         {
             var theme = UiTheme.Current;
+            _inkChest = LootInkArt.Available;
             _rewards = Panel(_stage, "Rewards", .70f, .425f, .985f, .915f);
             _rewards.GetComponent<UnityEngine.UI.Image>().color = UiTheme.With(theme.Surface, HudUi.PlateAlpha);
+            if (_inkChest) { LootInkArt.Edge(_rewards); LootInkArt.Seal(_rewards); }
             _rewardTitle = Text(_rewards, "RewardTitle", "", .045f, .925f, .66f, .995f, 20);
+            if (_inkChest)
+            {
+                _rewardTitle.rectTransform.anchorMin = new Vector2(.115f, .925f);
+                _rewardTitle.rectTransform.anchorMax = new Vector2(.57f, .995f);
+            }
             SetBaseSize(_rewardTitle, 13f); _rewardTitle.color = ShowcasePalette.Gold;
             _chestTimer = Text(_rewards, "ChestTimer", "", .62f, .925f, .955f, .995f, 20);
+            if (_inkChest) _chestTimer.rectTransform.anchorMin = new Vector2(.58f, .925f);
             _chestTimer.alignment = TextAlignmentOptions.MidlineRight; _chestTimer.color = ShowcasePalette.Gold; SetBaseSize(_chestTimer, 13f);
             // The 3 px progress track under the head; the gold fill is the share of the chest's time left.
             var track = Rect(_rewards, "ChestBar", .045f, .905f, .955f, .915f);
@@ -44,24 +57,62 @@ namespace Roguehalla.Client
                 float y1 = top - i * (height + gap), y0 = y1 - height;
                 var option = Button(_rewards, "Option" + i, "", .045f, y0, .955f, y1, () => Choose(pick));
                 _options[i] = option;
+                PaperHallArt.Plate(option.targetGraphic as UnityEngine.UI.Image, "paper:plate.card");
+                if (_inkChest) LootInkArt.Edge((RectTransform)option.transform);
+                _offerPaint[i] = PaperHallArt.Badge(MythicUi.Rect(option.transform, "OptionMark",
+                    new Vector2(.041f, .673f), new Vector2(.131f, .955f)));
                 var name = option.GetComponentInChildren<TMP_Text>();
-                var nameRect = name.rectTransform; nameRect.anchorMin = new Vector2(.05f, .64f); nameRect.anchorMax = new Vector2(.78f, .97f);
+                var nameRect = name.rectTransform; nameRect.anchorMin = new Vector2(.15f, .64f); nameRect.anchorMax = new Vector2(.78f, .97f);
                 nameRect.offsetMin = nameRect.offsetMax = Vector2.zero;
                 name.alignment = TextAlignmentOptions.MidlineLeft; name.fontStyle = FontStyles.Bold; SetBaseSize(name, 12f);
                 _optChip[i] = Panel(option.transform, "TierChip", .80f, .70f, .955f, .94f);
                 _optTier[i] = Text(_optChip[i], "Tier", "", 0f, 0f, 1f, 1f, 18);
                 _optTier[i].alignment = TextAlignmentOptions.Center; _optTier[i].color = theme.Accent; SetBaseSize(_optTier[i], 9f);
-                _optKind[i] = Text(option.transform, "Kind", "", .05f, .50f, .95f, .66f, 16);
+                _optKind[i] = Text(option.transform, "Kind", "", .05f, .50f, _inkChest ? .30f : .95f, .66f, 16);
+                if (_inkChest)
+                {
+                    _optTags[i] = Text(option.transform, "Tags", "", .32f, .50f, .95f, .66f, 16);
+                    _optTags[i].color = theme.TextSecondary; SetBaseSize(_optTags[i], 8.5f);
+                }
                 _optKind[i].color = ShowcasePalette.MutedText; SetBaseSize(_optKind[i], 8.5f); _optKind[i].characterSpacing = 1f;
                 _optText[i] = Text(option.transform, "Text", "", .05f, .18f, .95f, .52f, 16);
                 _optText[i].enableWordWrapping = true; _optText[i].alignment = TextAlignmentOptions.TopLeft; SetBaseSize(_optText[i], 10f);
-                _optState[i] = Text(option.transform, "State", "", .05f, .02f, .95f, .19f, 16);
+                _optState[i] = Text(option.transform, "State", "", .05f, .02f, _inkChest ? .77f : .95f, .19f, 16);
+                if (_inkChest)
+                {
+                    _optKeys[i] = Panel(option.transform, "PickKey", .835f, .71f, .95f, .94f);
+                    _optKeys[i].GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                    LootInkArt.Edge(_optKeys[i]);
+                    var key = Text(_optKeys[i], "Key", (i + 1).ToString(CultureInfo.InvariantCulture), 0f, 0f, 1f, 1f, 16);
+                    key.alignment = TextAlignmentOptions.Center; key.color = theme.Accent; SetBaseSize(key, 11f);
+                    _optNames[i] = name;
+                    _optKind[i].rectTransform.anchorMin = new Vector2(.05f, .535f);
+                    _optKind[i].rectTransform.anchorMax = new Vector2(.30f, .70f);
+                    _optTags[i].rectTransform.anchorMin = new Vector2(.31f, .535f);
+                    _optTags[i].rectTransform.anchorMax = new Vector2(.955f, .70f);
+                    _optText[i].rectTransform.anchorMin = new Vector2(.05f, .045f);
+                    _optText[i].rectTransform.anchorMax = new Vector2(.955f, .521f);
+                    _optState[i].rectTransform.anchorMin = new Vector2(.665f, .69f);
+                    _optState[i].rectTransform.anchorMax = new Vector2(.955f, .96f);
+                    _optState[i].alignment = TextAlignmentOptions.MidlineRight;
+                }
                 _optState[i].color = theme.Warning; SetBaseSize(_optState[i], 9f);
             }
             float skipTop = top - 3 * (height + gap) + gap * .2f;
             _skip = Button(_rewards, "Skip", "Skip", .045f, skipTop - .085f, .955f, skipTop, () => Choose(-1));
+            if (_inkChest) LootInkArt.Edge((RectTransform)_skip.transform);
             var skipLabel = _skip.GetComponentInChildren<TMP_Text>(); SetBaseSize(skipLabel, 11f);
+            if (_inkChest)
+            {
+                skipLabel.rectTransform.anchorMin = new Vector2(.16f, .05f);
+                skipLabel.alignment = TextAlignmentOptions.MidlineLeft;
+            }
             var cap = Panel(_skip.transform, "KeyCap", .04f, .22f, .13f, .78f);
+            if (_inkChest)
+            {
+                cap.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+                LootInkArt.Edge(cap);
+            }
             var capText = Text(cap, "Key", "0", 0f, 0f, 1f, 1f, 18); capText.alignment = TextAlignmentOptions.Center; SetBaseSize(capText, 10f);
             _chestHint = Text(_rewards, "ChestHint", "", .045f, .005f, .70f, skipTop - .09f, 14);
             _chestHint.enableWordWrapping = true; _chestHint.color = ShowcasePalette.MutedText; SetBaseSize(_chestHint, 8.5f);
@@ -71,7 +122,17 @@ namespace Roguehalla.Client
             var ring = Rect(_rewards, "FocusRing", 0f, 0f, 1f, 1f);
             _chestFocusRing = HudUi.Surface(ring, UiTheme.With(theme.Accent, 0f), theme.CornerRadius, theme.Accent, false, false);
             _chestFocusRing.gameObject.SetActive(false);
-            foreach (var label in _rewards.GetComponentsInChildren<TMP_Text>(true)) { label.enableAutoSizing = true; label.fontSizeMin = label.fontSizeMax * .6f; }
+            if (_inkChest)
+            {
+                CreateChestInk();
+                _chestHint.rectTransform.anchorMax = new Vector2(.665f, skipTop - .09f);
+                _rewards.gameObject.AddComponent<LootInkType>().Bind(_showcaseSettings);
+            }
+            else foreach (var label in _rewards.GetComponentsInChildren<TMP_Text>(true))
+            {
+                label.enableAutoSizing = true;
+                label.fontSizeMin = label.fontSizeMax * .6f;
+            }
         }
 
         /// <summary>Roman tier of a card title ("Offense II" -> "II"), or empty.</summary>
@@ -93,6 +154,12 @@ namespace Roguehalla.Client
             bool active = !chest.Picked && _session.Latest != null && chest.ExpiresAt > 0;
             string firstPick = active ? FirstPickText.Label(chest.FirstPick, _session.ServerTimeMs) : "";
             Set(_chestTimer, active ? (firstPick.Length > 0 ? firstPick + "   " : "") + Math.Ceiling(left).ToString("0", CultureInfo.InvariantCulture) + "s" : "");
+            if (_inkChest)
+            {
+                var title = _rewardTitle.rectTransform;
+                float end = active ? .57f : .955f;
+                if (title.anchorMax.x != end) title.anchorMax = new Vector2(end, .995f);
+            }
             _chestTimer.color = left <= UrgentSeconds ? UiTheme.Current.Danger : ShowcasePalette.Gold;
             if (_chestBarFill != null)
             {
@@ -105,21 +172,64 @@ namespace Roguehalla.Client
         void FillChestCard(int i, RewardOptionView option, bool interactable)
         {
             if (_optKind[i] == null) return; // a fixture that builds only the name label
+            if (_inkChest) LootInkArt.Mark(_offerPaint[i], option);
+            else PaperHallArt.Chest(_offerPaint[i], option);
             var described = ChestOptionText.Describe(option);
             string kind = described.Kind, text = described.Text, tags = described.Tags;
-            Set(_optKind[i], string.IsNullOrEmpty(tags) ? kind : kind + "  ·  " + tags.ToUpperInvariant());
+            Set(_optKind[i], _inkChest || string.IsNullOrEmpty(tags) ? kind : kind + "  ·  " + tags.ToUpperInvariant());
+            if (_inkChest) Set(_optTags[i], tags);
             Set(_optText[i], text);
             string title = option.Card.HasValue ? CardDisplayCatalog.Title((byte)option.Card.Value) : "";
             string tier = TierOf(title);
             _optChip[i].gameObject.SetActive(tier.Length > 0);
             Set(_optTier[i], tier);
-            Set(_optState[i], option.Taken ? "Taken" : interactable ? "Press " + (i + 1) + " or click to take" : "");
-            _optState[i].color = option.Taken ? UiTheme.Current.Success : UiTheme.Current.Warning;
+            if (_inkChest)
+            {
+                // The key occupies the same space as an unavailable state. Leave the full lower half for the description.
+                // MatchHud already includes the taken flag in the native name. Keep its width and show it once.
+                float end = option.Taken && _chosenRow != i ? .95f : option.Taken || interactable ? .81f : .65f;
+                _optChip[i].anchorMin = new Vector2(end - .105f, .715f);
+                _optChip[i].anchorMax = new Vector2(end, .94f);
+                _optNames[i].rectTransform.anchorMin = new Vector2(.145f, .702f);
+                _optNames[i].rectTransform.anchorMax = new Vector2(tier.Length > 0 ? end - .115f : end, .967f);
+                Set(_optState[i], option.Taken || interactable ? "" : "Unavailable");
+                _optKeys[i].gameObject.SetActive(interactable);
+            }
+            else Set(_optState[i], option.Taken ? "Taken" : interactable ? "Press " + (i + 1) + " or click to take" : "");
+            _optState[i].color = option.Taken ? UiTheme.Current.Success : _inkChest && !interactable ? UiTheme.Current.TextSecondary : UiTheme.Current.Warning;
+        }
+
+        enum ChestReceipt : byte { Open, Unavailable, Chosen, Skipped, Closed }
+
+        static string ReceiptLabel(ChestReceipt receipt)
+        {
+            switch (receipt)
+            {
+                case ChestReceipt.Chosen: return " · chosen";
+                case ChestReceipt.Skipped: return " · skipped";
+                case ChestReceipt.Closed: return " · closed";
+                case ChestReceipt.Unavailable: return " · unavailable";
+                default: return "";
+            }
+        }
+
+        // The server includes this viewer's claim even when another taker's identity is hidden.
+        // A skip sets Picked without marking an option for the viewer. A click alone means neither.
+        static ChestReceipt Receipt(RewardChestView chest, uint? viewer)
+        {
+            if (!chest.Picked) return chest.CanChoose ? ChestReceipt.Open : ChestReceipt.Unavailable;
+            if (!viewer.HasValue || chest.Options == null || chest.Options.Count == 0) return ChestReceipt.Closed;
+            for (int i = 0; i < chest.Options.Count; ++i)
+                if (chest.Options[i].Taken && chest.Options[i].TakenBy == viewer) return ChestReceipt.Chosen;
+            return ChestReceipt.Skipped;
         }
 
         void RefreshChestHint(bool several)
         {
-            if (_chestHint != null) Set(_chestHint, _chestFocus ? "1 2 3 pick   0 skip   C or Esc back" : "Press C to use the keyboard");
+            var offers = _inkChest ? _session?.Collections?.RewardChests : null;
+            bool done = offers != null && offers.Count != 0 && offers[_chestIndex % offers.Count].Picked;
+            if (_chestHint != null) Set(_chestHint, done ? (_chestFocus ? "C or Esc back" : "") :
+                _chestFocus ? "1 2 3 pick   0 skip   C or Esc back" : "Press C to use the keyboard");
             if (_chestNext != null) _chestNext.gameObject.SetActive(several);
             if (_chestFocusRing != null && _chestFocusRing.gameObject.activeSelf != _chestFocus) _chestFocusRing.gameObject.SetActive(_chestFocus);
         }

@@ -20,7 +20,7 @@ namespace Roguehalla.Client
     /// there and uses it. Every station is also an ordinary focusable button, so the keyboard can reach and press it directly.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class HubAtriumView : MonoBehaviour
+    public sealed partial class HubAtriumView : MonoBehaviour
     {
         public const float RoomW = 896f, RoomH = 576f, Wall = 32f, AvatarRadius = 12f, Reach = 32f, MaxScale = 1.15f, MinScale = .45f; // the room never blows up past 1.15x: a bigger window gets margin, not a larger, emptier floor
         const float WalkSpeed = 210f;
@@ -36,7 +36,7 @@ namespace Roguehalla.Client
             public float X, Y, W, H, StandX, StandY;
             public int Faction = -1; public HubDestination Destination; public bool IsDestination;
             public bool Available = true, Solid; public string Reason = "", OffHint = "Unavailable";
-            public Button Button; public TMP_Text HintText; public Image IconImage; public Image SelectedMark;
+            public Button Button; public TMP_Text NameText, HintText; public Image IconImage; public Image SelectedMark;
         }
 
         static readonly HubDestination[] KioskOrder = { HubDestination.Shop, HubDestination.Wardrobe, HubDestination.Titles, HubDestination.Achievements, HubDestination.Leaderboard };
@@ -47,7 +47,7 @@ namespace Roguehalla.Client
 
         readonly List<Station> _stations = new List<Station>();
         RectTransform _area, _room, _avatar, _floorTint;
-        Image _avatarDisc, _avatarShape;
+        Image _avatarDisc, _avatarShape, _floorSurface;
         TMP_Text _prompt;
         HubAtriumMotion _motion;
         Action<HubDestination> _onStation;
@@ -70,7 +70,9 @@ namespace Roguehalla.Client
         public RectTransform Area { get { return _area; } }
         public float RoomScale { get { return _room != null ? _room.localScale.x : 1f; } }
         public Vector2 AvatarPosition { get { return Px(_motion); } }
-        public string Prompt { get { return _prompt != null ? _prompt.text : ""; } }
+        const string WrappedHint = "WASD or arrows to walk  ·  E to use a station\nRight-click to walk  ·  or click a station";
+        bool _wrapHint;
+        public string Prompt => _prompt == null ? "" : _prompt.text == WrappedHint ? DefaultHint : _prompt.text;
 
         /// <summary>Builds the hub under <paramref name="parent"/>. Call <see cref="ApplyArea"/> to size it.</summary>
         public void Initialize(Transform parent, Action<HubDestination> onStation)
@@ -92,8 +94,9 @@ namespace Roguehalla.Client
             _prompt.name = "StationMessage";
             _motion = new HubAtriumMotion(Norm(448f, true), Norm(408f, false));
             _initialized = true;
-            SetFaction(_faction);
             SetVisible(false);
+            SetFaction(_faction);
+            UpdateAvatar();
         }
 
         /// <summary>Puts the avatar at a point of the room (legacy room pixels, y down), kept on the floor and out of solid stations.</summary>
@@ -119,7 +122,18 @@ namespace Roguehalla.Client
             _room.sizeDelta = new Vector2(RoomW, RoomH);
             _room.localScale = new Vector3(k, k, 1f);
             var box = (RectTransform)_prompt.transform.parent.parent;
-            HudUi.Place(box, HudAnchor.BottomCenter, 0, 0, Mathf.Min(620f, Mathf.Max(260f, width)), 28f);
+            bool ink = Bootstrap.UseSculpture;
+            HudUi.Place(box, HudAnchor.BottomCenter, 0, 0, Mathf.Min(620f, Mathf.Max(260f, width)), ink ? 34f : 28f);
+            if (ink)
+            {
+                bool isHint = Prompt == DefaultHint;
+                _wrapHint = width < 600f;
+                if (isHint) _prompt.text = _wrapHint ? WrappedHint : DefaultHint;
+                _prompt.textWrappingMode = TextWrappingModes.Normal;
+                _prompt.rectTransform.offsetMin = new Vector2(0f, -1f);
+                _prompt.rectTransform.offsetMax = new Vector2(0f, 1f);
+                FitPrompt();
+            }
         }
 
         public void SetVisible(bool visible)
@@ -129,6 +143,7 @@ namespace Roguehalla.Client
             {
                 _returnFocus = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
                 _area.gameObject.SetActive(true);
+                DisplayHall(true);
             }
             else
             {
@@ -226,6 +241,8 @@ namespace Roguehalla.Client
                 if (events != null && events.currentSelectedGameObject == control) events.SetSelectedGameObject(null);
             }
             control.SetActive(visible);
+            _trainingOffered = visible;
+            if (!visible) DisplayHall();
             if (visible) { Settle(); UpdateAvatar(); }
         }
 
@@ -238,6 +255,7 @@ namespace Roguehalla.Client
             _avatarShape.sprite = MapGlyphs.Sprite(LaunchCopy.Houses[_faction].Shape);
             _floorTint.GetComponent<Image>().color = UiTheme.With(theme.FactionColor(_faction), .035f);
             foreach (var s in _stations) if (s.Kind == Kind.Pedestal) RefreshStation(s);
+            DisplayHall();
         }
 
         // ---------------------------------------------------------------- construction
@@ -247,14 +265,8 @@ namespace Roguehalla.Client
             var shell = HudUi.Inset(_room, "Walls", 0, 0, 0, 0);
             HudUi.Surface(shell, UiTheme.With(theme.SurfaceRaised, .88f), 16f, theme.Border, false, true);
             var floor = HudUi.At(_room, "Floor", Wall, Wall, RoomW - 2 * Wall, RoomH - 2 * Wall);
-            var floorSurface = HudUi.Surface(floor, UiTheme.With(theme.Surface, .90f), 8f, theme.Border, true, false);
-            var painting = HubArtworkAssets.GuildHall;
-            if (painting != null)
-            {
-                floorSurface.sprite = painting;
-                floorSurface.type = Image.Type.Simple;
-                floorSurface.color = Color.white;
-            }
+            _floorSurface = HudUi.Surface(floor, UiTheme.With(theme.Surface, .90f), 8f, theme.Border, true, false);
+            if (!Bootstrap.UseSculpture) ShowFlatHall();
             floor.gameObject.AddComponent<HubFloorPointer>().Owner = this;
             var tint = HudUi.Inset(floor, "FloorTint", 0, 0, 0, 0);
             var tintImage = tint.gameObject.AddComponent<Image>();
@@ -263,6 +275,19 @@ namespace Roguehalla.Client
             // Flagstone rules: faint seams so the floor reads as a floor rather than a flat panel.
             for (int i = 1; i < 8; i++) LaunchUi.Bar(floor, "SeamH" + i, 8f, i * (RoomH - 2 * Wall) / 8f, RoomW - 2 * Wall - 16f, 1f, UiTheme.With(theme.Border, .035f));
             for (int i = 1; i < 13; i++) LaunchUi.Bar(floor, "SeamV" + i, i * (RoomW - 2 * Wall) / 13f, 8f, 1f, RoomH - 2 * Wall - 16f, UiTheme.With(theme.Border, .03f));
+        }
+
+        // Load the flat painting only for classic mode or a failed 3D hall.
+        bool _flatHallAttached;
+        void ShowFlatHall()
+        {
+            if (_floorSurface == null || _flatHallAttached) return;
+            var painting = HubArtworkAssets.GuildHall;
+            if (painting == null) return;
+            _flatHallAttached = true;
+            _floorSurface.sprite = painting;
+            _floorSurface.type = Image.Type.Simple;
+            _floorSurface.color = Color.white;
         }
 
         void BuildStations(UiTheme theme)
@@ -304,7 +329,7 @@ namespace Roguehalla.Client
                 var colors = b.colors; colors.normalColor = UiTheme.With(theme.SurfaceRaised, .35f); b.colors = colors;
                 HudUi.Surface((RectTransform)b.transform, Color.white, 14f, theme.Border, true, false);
                 s.IconImage = LaunchUi.Icon(b.transform, "Icon", s.Icon, 28f, 40f, 80f, theme.Accent);
-                LaunchUi.Text(b.transform, "Name", 130f, 52f, 280f, 28f, s.Label, 18f, theme.Accent, TextAlignmentOptions.MidlineLeft, true, UiFontRole.Display);
+                s.NameText = LaunchUi.Text(b.transform, "Name", 130f, 52f, 280f, 28f, s.Label, 18f, theme.Accent, TextAlignmentOptions.MidlineLeft, true, UiFontRole.Display);
                 s.HintText = LaunchUi.Text(b.transform, "Hint", 130f, 82f, 290f, 22f, s.Hint, 13f, theme.TextSecondary);
             }
             else if (s.Kind == Kind.Pedestal)
@@ -313,6 +338,7 @@ namespace Roguehalla.Client
                 s.Button = b;
                 s.IconImage = LaunchUi.Shape(b.transform, "Shape", s.Shape, (s.W - 30f) / 2f, 6f, 30f, theme.FactionColor(s.Faction));
                 var pedestalName = LaunchUi.Text(b.transform, "Name", 0, 38f, s.W, 16f, s.Label, 12f, theme.TextPrimary, TextAlignmentOptions.Center, true);
+                s.NameText = pedestalName;
                 pedestalName.enableAutoSizing = true; pedestalName.fontSizeMin = 9f; pedestalName.fontSizeMax = 12f;
                 s.HintText = LaunchUi.Text(b.transform, "Hint", 0, 51f, s.W, 13f, s.Hint, 10f, theme.TextSecondary, TextAlignmentOptions.Center);
                 s.SelectedMark = LaunchUi.Icon(b.transform, "Selected", LaunchIcon.Check, s.W - 18f, 3f, 14f, theme.Accent);
@@ -324,7 +350,7 @@ namespace Roguehalla.Client
                 s.Button = b;
                 float iconBox = s.H - 12f;
                 s.IconImage = LaunchUi.Icon(b.transform, "Icon", s.Icon, 10f, 6f, iconBox, theme.Accent);
-                LaunchUi.Text(b.transform, "Name", iconBox + 14f, 8f, s.W - iconBox - 20f, s.H * .5f - 4f, s.Label, arena ? 17f : 13.5f, arena ? (Color)theme.Accent : theme.TextPrimary,
+                s.NameText = LaunchUi.Text(b.transform, "Name", iconBox + 14f, 8f, s.W - iconBox - 20f, s.H * .5f - 4f, s.Label, arena ? 17f : 13.5f, arena ? (Color)theme.Accent : theme.TextPrimary,
                     TextAlignmentOptions.MidlineLeft, true, arena ? UiFontRole.Display : UiFontRole.Body);
                 s.HintText = LaunchUi.Text(b.transform, "Hint", iconBox + 14f, s.H * .5f + 1f, s.W - iconBox - 20f, s.H * .5f - 8f, s.Hint, 11.5f, theme.TextSecondary);
             }
@@ -422,11 +448,30 @@ namespace Roguehalla.Client
             if (_walkTarget != null || _walkPoint.HasValue) return;
             var near = Nearest();
             if (near != null) SetPrompt("E: " + near.Verb + (near.Available || near.Kind == Kind.Pedestal ? "" : "  (unavailable)"));
-            else if (_prompt.text != DefaultHint && _promptHold <= 0f) SetPrompt(DefaultHint);
+            else if (Prompt != DefaultHint && _promptHold <= 0f) SetPrompt(DefaultHint);
             _promptHold = Mathf.Max(0f, _promptHold - Time.unscaledDeltaTime);
         }
         float _promptHold;
-        void SetPrompt(string text) { if (_prompt != null && _prompt.text != text) _prompt.text = text; _promptHold = 2.5f; }
+        // Keep two full lines in the fixed strip at every requested scale.
+        // The longest default line still has room for the 13-unit large setting.
+        void FitPrompt()
+        {
+            var fit = _prompt.GetComponent<MythicTextScale>();
+            bool twoLines = _wrapHint && _prompt.text == WrappedHint;
+            fit.BaseSize = twoLines ? 13f / 1.5f : 13f;
+            fit.MinSize = twoLines ? 12f : 6f;
+            fit.Refit();
+        }
+
+        void SetPrompt(string text)
+        {
+            if (_prompt != null && Prompt != text)
+            {
+                _prompt.text = _wrapHint && text == DefaultHint ? WrappedHint : text;
+                if (_wrapHint) FitPrompt();
+            }
+            _promptHold = 2.5f;
+        }
 
         void RefreshStation(Station s)
         {
@@ -439,6 +484,7 @@ namespace Roguehalla.Client
                 SoftenStationBackground(s.Button);
                 HudUi.SetFrame((RectTransform)s.Button.transform, selected ? theme.BorderStrong : theme.Border);
                 if (s.SelectedMark != null) s.SelectedMark.enabled = selected;
+                if (_hall && !_comparison) Letter(s);
                 return;
             }
             bool counters = s.Kind == Kind.Counters;
@@ -454,6 +500,7 @@ namespace Roguehalla.Client
                 colors.normalColor = s.Available ? theme.SurfaceRaised : theme.SurfaceDisabled; s.Button.colors = colors;
             }
             SoftenStationBackground(s.Button);
+            if (_hall && !_comparison) Letter(s);
         }
 
         void Settle()
@@ -488,6 +535,7 @@ namespace Roguehalla.Client
             if (_avatar == null) return;
             var p = Px(_motion);
             _avatar.anchoredPosition = new Vector2(p.x - 14f, -(p.y - 14f));
+            DisplayHall();
         }
 
         // Motion space: x and y both in floor-width units, x from the floor's left edge, y up from its bottom edge.

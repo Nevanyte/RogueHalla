@@ -60,6 +60,8 @@ namespace Roguehalla.Client
         Button[] _tabButtons;
         Button[] _factionButtons;
         Button[] _weaponButtons;
+        RectTransform _choiceRow;
+        int _choiceCount;
         WeaponCounterGuide _counterWheel;
         Action<int> _onFactionPick;
         GameObject _returnFocus;
@@ -99,6 +101,7 @@ namespace Roguehalla.Client
             {
                 _returnFocus = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
                 _overlay.gameObject.SetActive(true);
+                FitPaintedPage();
                 Focus(_tabButtons[(int)_currentTab]);
             }
             else
@@ -116,10 +119,15 @@ namespace Roguehalla.Client
         {
             _scale = Mathf.Clamp(scale, .85f, 1.5f);
             if (_panel != null) MythicUi.ApplyTextScale(_panel, _scale);
+            FitPaintedPage();
         }
 
         /// <summary>Docks the panel in the shared hub panel area for the current window (see <see cref="HubPanelDock"/>).</summary>
-        public void ApplyViewport(HudViewport viewport) { HubPanelDock.Apply(_panel, viewport); }
+        public void ApplyViewport(HudViewport viewport)
+        {
+            HubPanelDock.Apply(_panel, viewport);
+            FitPaintedPage();
+        }
 
         public void SetFaction(int faction)
         {
@@ -150,11 +158,14 @@ namespace Roguehalla.Client
         {
             if (!_initialized && !_overlay) return;
             _currentTab = tab;
+            HubPaint.Wash(_panel, tab == GuideTab.Champions ? "screen:plate.guide.champions" :
+                tab == GuideTab.Weapons ? "screen:plate.guide.weapons" : "screen:plate.guide.counters");
             if (open && !IsVisible) SetVisible(true);
             for (int i = 0; i < _tabButtons.Length; i++)
             {
                 bool selected = i == (int)tab;
                 MythicUi.Select(_tabButtons[i], selected);
+                HubPaint.Selection(_tabButtons[i], selected);
                 var label = _tabButtons[i].GetComponentInChildren<TMP_Text>();
                 if (label != null) label.color = selected ? ShowcasePalette.Text : ShowcasePalette.MutedText;
             }
@@ -193,6 +204,7 @@ namespace Roguehalla.Client
             MythicUi.Text(_panel, "Subheading", "Champions, weapons, and the intended weapon matchups", new Vector2(.035f, .865f), new Vector2(.8f, .92f), 15, ShowcasePalette.MutedText);
 
             var close = MythicUi.Button(_panel, "CloseGuide", "CLOSE · ESC", new Vector2(.84f, .91f), new Vector2(.97f, .99f), () => SetVisible(false), MythicUi.ButtonStyle.Secondary);
+            HubPaint.Control(close);
             close.navigation = Navigation.defaultNavigation;
 
             string[] names = { "CHAMPIONS", "WEAPONS", "COUNTERS" };
@@ -202,6 +214,7 @@ namespace Roguehalla.Client
                 int index = i;
                 float left = .035f + i * .315f;
                 var button = MythicUi.Button(_panel, names[i] + "Tab", names[i], new Vector2(left, .79f), new Vector2(left + .30f, .855f), () => ShowTab((GuideTab)index), MythicUi.ButtonStyle.Secondary);
+                HubPaint.Control(button);
                 _tabButtons[i] = button;
             }
             for (int i = 0; i < _tabButtons.Length; i++)
@@ -220,7 +233,14 @@ namespace Roguehalla.Client
         {
             if (_content == null) return;
             if (_counterWheel != null) { _counterWheel.Destroy(); _counterWheel = null; }
-            for (int i = _content.childCount - 1; i >= 0; i--) DestroyOwned(_content.GetChild(i).gameObject);
+            for (int i = _content.childCount - 1; i >= 0; i--)
+            {
+                var old = _content.GetChild(i).gameObject;
+                // In play mode Destroy finishes at frame end. Exclude the old page from immediate layout.
+                if (HubPaint.Enabled) old.SetActive(false);
+                DestroyOwned(old);
+            }
+            _choiceRow = null; _choiceCount = 0;
             _factionCards = null;
             _factionButtons = null;
             _weaponButtons = null;
@@ -239,20 +259,27 @@ namespace Roguehalla.Client
             AddIntro("Choose a faction before a run. Each has a passive signature and one active Wish.");
             var row = CreateLayoutItem(_content, "FactionChoices", 68);
             var fitter = row.GetComponent<LayoutElement>(); fitter.minHeight = 68;
-            var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 8; layout.padding = new RectOffset(4, 4, 4, 4); layout.childControlWidth = true; layout.childForceExpandWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = true;
+            if (!HubPaint.Enabled)
+            {
+                var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+                layout.spacing = 8; layout.padding = new RectOffset(4, 4, 4, 4); layout.childControlWidth = true; layout.childForceExpandWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = true;
+            }
+            _choiceRow = row; _choiceCount = FactionCount;
+            HubPaint.Choices(row, _choiceCount, _scale);
             _factionButtons = new Button[FactionCount];
             for (int i = 0; i < FactionCount; i++)
             {
                 int index = i;
                 string factionName = Roguehalla.Net.Ui.FactionPresentation.Name(i);
-                _factionButtons[i] = MythicUi.Button(row, "Faction_" + factionName, "      " + factionName, Vector2.zero, Vector2.one, () => SelectFaction(index));
-                var portrait = HubArtworkAssets.FactionPortrait(i);
-                var icon = LaunchUi.FactionShape(_factionButtons[i].transform, "FactionIcon", i, 0f, 0f, portrait == null ? 20f : 30f, UiTheme.Current.FactionColor(i));
+                _factionButtons[i] = MythicUi.Button(row, "Faction_" + factionName, HubPaint.Enabled ? factionName : "      " + factionName, Vector2.zero, Vector2.one, () => SelectFaction(index));
+                HubPaint.Control(_factionButtons[i]);
+                var portrait = HubPaint.Portrait(i, true);
+                var icon = LaunchUi.FactionShape(_factionButtons[i].transform, "FactionIcon", i, 0f, 0f, portrait == null ? 20f : HubPaint.Enabled ? 36f : 30f, UiTheme.Current.FactionColor(i));
                 icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, .5f);
                 icon.rectTransform.pivot = new Vector2(.5f, .5f); icon.rectTransform.anchoredPosition = new Vector2(21f, 0f);
                 if (portrait != null) { icon.sprite = portrait; icon.color = Color.white; icon.preserveAspect = true; }
                 icon.raycastTarget = false;
+                if (portrait != null) HubPaint.InsetLabel(_factionButtons[i]);
             }
             _factionCards = new RectTransform[FactionCount];
             for (int i = 0; i < FactionCount; i++)
@@ -272,12 +299,19 @@ namespace Roguehalla.Client
             _weaponButtons = new Button[WeaponNames.Length];
             var row = CreateLayoutItem(_content, "WeaponChoices", 58);
             var fitter = row.GetComponent<LayoutElement>(); fitter.minHeight = 58;
-            var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 6; layout.padding = new RectOffset(4, 4, 4, 4); layout.childControlWidth = true; layout.childForceExpandWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = true;
+            if (!HubPaint.Enabled)
+            {
+                var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+                layout.spacing = 6; layout.padding = new RectOffset(4, 4, 4, 4); layout.childControlWidth = true; layout.childForceExpandWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = true;
+            }
+            _choiceRow = row; _choiceCount = WeaponNames.Length;
+            HubPaint.Choices(row, _choiceCount, _scale);
             for (int i = 0; i < WeaponNames.Length; i++)
             {
                 int index = i;
                 _weaponButtons[i] = MythicUi.Button(row, "Weapon_" + WeaponIds[i], WeaponNames[i].ToUpperInvariant(), Vector2.zero, Vector2.one, () => { _selectedWeapon = WeaponIds[index]; ScrollTo("WeaponCard_" + WeaponIds[index], _weaponButtons[index]); }, MythicUi.ButtonStyle.Secondary);
+                HubPaint.Control(_weaponButtons[i]);
+                HubPaint.WeaponChoice(_weaponButtons[i], WeaponIds[i]);
             }
             for (int i = 0; i < WeaponNames.Length; i++)
                 AddCardTo(_content, "WeaponCard_" + WeaponIds[i], WeaponNames[i] + "   ·   " + WeaponRoles[i], "Build around · " + WeaponBuilds[i] + "\n\n" + WeaponPlay[i], 152, ShowcasePalette.Gold);
@@ -286,7 +320,7 @@ namespace Roguehalla.Client
         void BuildCounters()
         {
             AddIntro("Intended matchups are directional advantages, not guaranteed wins. Positioning, champion, growth, and execution still matter.");
-            _counterWheel = new WeaponCounterGuide(_content, _selectedWeapon, weapon => { _selectedWeapon = weapon; });
+            _counterWheel = new WeaponCounterGuide(_content, _selectedWeapon, weapon => { _selectedWeapon = weapon; }, paintedGuide: true);
             var note = MythicUi.Text(_content, "CounterFootnote", "Fists are not an item and never join this wheel. Select a weapon node to highlight its advantages and risks.", Vector2.zero, Vector2.one, 16, ShowcasePalette.MutedText);
             ConfigureLayoutChild(note.GetComponent<RectTransform>(), 54);
         }
@@ -314,9 +348,18 @@ namespace Roguehalla.Client
             {
                 bool selected = i == _selectedFaction;
                 MythicUi.Select(_factionButtons[i], selected);
+                HubPaint.Selection(_factionButtons[i], selected);
                 var text = _factionButtons[i].GetComponentInChildren<TMP_Text>();
                 if (text != null) text.color = selected ? ShowcasePalette.Text : ShowcasePalette.Faction(i);
             }
+        }
+
+        void FitPaintedPage()
+        {
+            if (!HubPaint.Enabled || _panel == null || _content == null || !IsVisible) return;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            HubPaint.Choices(_choiceRow, _choiceCount, _scale);
+            HubPaintGuide.Fit(_panel, _content);
         }
 
         void AddIntro(string text)
@@ -329,6 +372,7 @@ namespace Roguehalla.Client
         RectTransform AddCardTo(Transform parent, string objectName, string title, string body, float height, Color titleColor, int factionIcon = -1)
         {
             var card = MythicUi.Panel(parent, objectName, Vector2.zero, Vector2.one, UiTheme.With(ShowcasePalette.PanelRaised, .88f), true);
+            HubPaint.Card(card);
             ConfigureLayoutChild(card, height);
             var group = card.gameObject.AddComponent<VerticalLayoutGroup>();
             group.spacing = 4; group.padding = new RectOffset(12, 12, 9, 8); group.childControlWidth = true; group.childForceExpandWidth = true; group.childControlHeight = false; group.childForceExpandHeight = false;
@@ -339,7 +383,7 @@ namespace Roguehalla.Client
                 var icon = LaunchUi.FactionShape(head, "FactionIcon", factionIcon, 0f, 8f, 86f, titleColor);
                 icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, .5f);
                 icon.rectTransform.pivot = new Vector2(0f, .5f); icon.rectTransform.anchoredPosition = new Vector2(0f, 0f);
-                var portrait = HubArtworkAssets.FactionPortrait(factionIcon);
+                var portrait = HubPaint.Portrait(factionIcon, true);
                 if (portrait != null) { icon.sprite = portrait; icon.color = Color.white; icon.preserveAspect = true; }
                 icon.raycastTarget = false;
                 var named = MythicUi.Text(head, "Title", title, Vector2.zero, Vector2.one, 19, titleColor);
@@ -348,9 +392,9 @@ namespace Roguehalla.Client
             }
             if (headingParent != null)
             {
-            var heading = MythicUi.Text(card, "Title", title, Vector2.zero, Vector2.one, 19, titleColor);
-            heading.fontStyle = FontStyles.Bold;
-            ConfigureLayoutChild(heading.GetComponent<RectTransform>(), 28);
+                var heading = MythicUi.Text(card, "Title", title, Vector2.zero, Vector2.one, 19, titleColor);
+                heading.fontStyle = FontStyles.Bold;
+                ConfigureLayoutChild(heading.GetComponent<RectTransform>(), 28);
             }
             var description = MythicUi.Text(card, "Description", body, Vector2.zero, Vector2.one, 15, ShowcasePalette.Text);
             description.enableWordWrapping = true;

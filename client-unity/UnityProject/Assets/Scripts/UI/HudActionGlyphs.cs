@@ -2,10 +2,10 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>The compact HUD action icons that <c>HudActionGlyphs</c> draws in code.</summary>
+    /// <summary>The compact HUD action icons.</summary>
     public enum HudActionGlyph { Help, Settings, Leave, Pickup, Fullscreen }
 
-    /// <summary>Cached, code-drawn neutral glyphs for compact HUD actions.</summary>
+    /// <summary>Cached, neutral painted masks. Retain a generated icon when a page is unavailable.</summary>
     public static class HudActionGlyphs
     {
         // Shapes are authored on a 64 unit grid, drawn at 4x and box-filtered down to 128 px, then mip-mapped (crisp at any HUD scale).
@@ -29,6 +29,8 @@ namespace Roguehalla.Client
 
         static Sprite SpriteFor(HudActionGlyph glyph)
         {
+            var painted = PaperHallArt.Hud(glyph);
+            if (painted != null) return painted;
             int index = (int)glyph;
             if (Sprites[index] != null) return Sprites[index];
             var pixels = new Color32[Hi * Hi];

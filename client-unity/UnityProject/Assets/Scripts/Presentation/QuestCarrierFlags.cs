@@ -15,7 +15,12 @@ namespace Roguehalla.Client
     {
         const int FlagOrder = 29050;
 
-        sealed class Flag { public SpriteRenderer Fill, Rim; }
+        internal SculptureCache Meshes;
+        sealed class Flag
+        {
+            public SpriteRenderer Fill, Rim;
+            public MeshRenderer Cloth;
+        }
 
         readonly Transform _root;
         readonly List<Flag> _pool = new List<Flag>();
@@ -39,6 +44,17 @@ namespace Roguehalla.Client
                     var f = _pool[used++];
                     var at = ArenaView.WorldPoint(x, y) + new Vector3(0, QuestCarrierFlag.CentrePx / 32f, 0);
                     f.Fill.transform.position = at; f.Rim.transform.position = at;
+                    if (Meshes != null)
+                    {
+                        if (!f.Cloth)
+                        {
+                            f.Cloth = Meshes.Ornament(_root, "QuestCarrierFlag");
+                            f.Cloth.sortingOrder = FlagOrder + 1;
+                            f.Fill.forceRenderingOff = f.Rim.forceRenderingOff = true;
+                        }
+                        f.Cloth.transform.position = at;
+                        f.Cloth.enabled = true;
+                    }
                     if (!f.Fill.enabled) { f.Fill.enabled = true; f.Rim.enabled = true; }
                 }
             }
@@ -46,6 +62,7 @@ namespace Roguehalla.Client
             {
                 var f = _pool[i];
                 if (f.Fill.enabled) { f.Fill.enabled = false; f.Rim.enabled = false; }
+                if (f.Cloth) f.Cloth.enabled = false;
             }
             _shown = used;
         }

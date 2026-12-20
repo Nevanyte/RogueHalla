@@ -30,8 +30,7 @@ namespace Roguehalla.Client
 
     /// <summary>
     /// Broad, diffuse glows hugging the screen edge toward visible enemies (legacy ui/vision.css, z 1, never takes input).
-    /// The view and its maths are complete; <see cref="MatchHud"/> does not feed it yet, because the vision radius and the
-    /// ground-to-screen squash it needs are not delivered to the client (see MatchHud.UpdateEdgeThreatsStub).
+    /// <see cref="MatchHud"/> supplies off-screen threats already visible to this player and insets the projection by Margin.
     /// </summary>
     public sealed class EdgeThreatView
     {
@@ -87,6 +86,8 @@ namespace Roguehalla.Client
 
         static Sprite GlowSprite()
         {
+            var ink = UrgencyInk.EdgeGlow();
+            if (ink != null) return ink;
             if (_glow != null) return _glow;
             const int size = 64;
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };

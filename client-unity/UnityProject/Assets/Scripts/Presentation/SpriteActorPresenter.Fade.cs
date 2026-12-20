@@ -85,6 +85,8 @@ namespace Roguehalla.Client
             if (pick < 0) return false;
             int index = _candidates[pick].Handle;
             art = _ghosts[index]; _ghosts.RemoveAt(index);
+            // A broad silhouette match alone does not identify a weapon windup.
+            if (!dead && art.MotionSuccessor != id) art.Figure?.Cancel();
             if (art.MotionSuccessor != 0 && art.MotionSuccessor != id) ClearWeaponMotion(art);
             art.MotionSuccessor = 0;
             var f = art.Fade; float alpha = f.Opacity;
@@ -237,6 +239,7 @@ namespace Roguehalla.Client
             }
             f.Opacity = alpha;
             art.Ind?.ApplyOpacity(alpha);
+            art.Figure?.Fade(alpha);
             Gather.Clear();
         }
 

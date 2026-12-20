@@ -64,6 +64,11 @@ namespace Roguehalla.Client
                 if (fact.Caster.HasValue) LatencyTrace.WishPresented("presentWishEnded", fact.Caster.Value, fact.Ability, fact.EventTime);
                 return;
             }
+            // A terminal has already retired earlier starts. Reject invalid
+            // spatial data before it can reach a transform or seal.
+            if (_actors?.Models != null &&
+                ((fact.HasAnchor && (!Finite(fact.X) || !Finite(fact.Y))) ||
+                 (fact.HasDestination && (!Finite(fact.X2) || !Finite(fact.Y2))))) return;
             if (fact.Kind == FxKind.WishStarted)
             {
                 if (!fact.Caster.HasValue || !Finite(fact.Duration) || fact.Duration <= 0) return;
@@ -132,6 +137,17 @@ namespace Roguehalla.Client
             var fact = cue.Fact;
             Color color = ShowcasePalette.Faction(Factions[fact.Ability]);
             color.a = fact.Kind == FxKind.WishStarted ? .8f : 1 - progress * .65f;
+            if (_actors?.Models != null)
+            {
+                // WishFxPresenter owns the 3D wake, warning rings, chains and landing.
+                // Label its delivered point exactly once, including the far end of Blaze.
+                if (fact.Kind == FxKind.WishLanded && fact.Ability == (byte)AbilityId.Blaze && fact.HasDestination)
+                    point = ArenaView.WorldPoint(fact.X2, fact.Y2);
+                if (fact.Kind == FxKind.WishLanded) color.a = .88f * (1 - progress);
+                Part(cue, 0, MatchInkArt.Ability((AbilityId)fact.Ability), point + new Vector3(0, .08f),
+                    Vector2.one * .48f, color);
+                return;
+            }
             if (fact.Kind == FxKind.WishLanded && fact.Ability == (byte)AbilityId.Blaze)
             {
                 Vector3 destination = ArenaView.WorldPoint(fact.X2, fact.Y2), delta = destination - point;
@@ -149,32 +165,30 @@ namespace Roguehalla.Client
                 return;
             }
             float growth = reduced ? 1 : fact.Kind == FxKind.WishStarted ? 1 + .08f * Mathf.Sin(progress * Mathf.PI) : 1 + progress * .3f;
-            Part(cue, 0, Glyphs[fact.Ability], point + new Vector3(0, .08f), Vector2.one * .6f, color);
-            Part(cue, 1, "ring", point, new Vector2(.95f, .95f * ArenaView.GroundSquash) * growth, color);
+            Sprite glyph = ShowcaseSprites.Get(Glyphs[fact.Ability]);
+            Part(cue, 0, glyph, point + new Vector3(0, .08f), Vector2.one * .6f, color);
+            Part(cue, 1, MatchInkArt.Halo, point, new Vector2(.95f, .95f * ArenaView.GroundSquash) * growth, color);
             if (fact.Ability == (byte)AbilityId.Swarm)
             {
-                Part(cue, 2, "spark", point + new Vector3(-.4f, .15f), new Vector2(.15f, .2f), color);
-                Part(cue, 3, "spark", point + new Vector3(.4f, .15f), new Vector2(.15f, .2f), color);
-                Part(cue, 4, "spark", point + new Vector3(0, .45f), new Vector2(.15f, .2f), color);
+                Part(cue, 2, MatchInkArt.Spark, point + new Vector3(-.4f, .15f), new Vector2(.15f, .2f), color);
+                Part(cue, 3, MatchInkArt.Spark, point + new Vector3(.4f, .15f), new Vector2(.15f, .2f), color);
+                Part(cue, 4, MatchInkArt.Spark, point + new Vector3(0, .45f), new Vector2(.15f, .2f), color);
             }
             else if (fact.Ability == (byte)AbilityId.Trial)
             {
-                Part(cue, 2, "bar", point + new Vector3(-.35f, .1f), new Vector2(.055f, .6f), color);
-                Part(cue, 3, "bar", point + new Vector3(.35f, .1f), new Vector2(.055f, .6f), color);
-                Part(cue, 4, "bar", point + new Vector3(0, .38f), new Vector2(.75f, .055f), color);
+                Part(cue, 2, MatchInkArt.Stroke, point + new Vector3(-.35f, .1f), new Vector2(.055f, .6f), color);
+                Part(cue, 3, MatchInkArt.Stroke, point + new Vector3(.35f, .1f), new Vector2(.055f, .6f), color);
+                Part(cue, 4, MatchInkArt.Stroke, point + new Vector3(0, .38f), new Vector2(.75f, .055f), color);
             }
             else if (fact.Ability == (byte)AbilityId.LastStand)
             {
-                Part(cue, 2, "spark", point + new Vector3(-.45f, .05f), new Vector2(.18f, .18f), color);
-                Part(cue, 3, "spark", point + new Vector3(.45f, .05f), new Vector2(.18f, .18f), color);
-                Part(cue, 4, "spark", point + new Vector3(0, .5f), new Vector2(.18f, .18f), color);
+                Part(cue, 2, MatchInkArt.Spark, point + new Vector3(-.45f, .05f), new Vector2(.18f, .18f), color);
+                Part(cue, 3, MatchInkArt.Spark, point + new Vector3(.45f, .05f), new Vector2(.18f, .18f), color);
+                Part(cue, 4, MatchInkArt.Spark, point + new Vector3(0, .5f), new Vector2(.18f, .18f), color);
             }
         }
 
-        void Part(Cue cue, int index, string sprite, Vector3 point, Vector2 scale, Color color, float rotation = 0)
-            => Part(cue, index, ShowcaseSprites.Get(sprite), point, scale, color, rotation);
-
-        void Part(Cue cue, int index, Sprite sprite, Vector3 point, Vector2 scale, Color color, float rotation)
+        void Part(Cue cue, int index, Sprite sprite, Vector3 point, Vector2 scale, Color color, float rotation = 0)
         {
             var part = cue.Parts[index];
             part.enabled = true; part.sprite = sprite; part.color = color;
@@ -187,7 +201,7 @@ namespace Roguehalla.Client
             var root = new GameObject("Confirmed Wish artwork"); root.transform.SetParent(_parent, false);
             var cue = new Cue { Root = root, Parts = new SpriteRenderer[5] };
             for (int i = 0; i < cue.Parts.Length; i++) cue.Parts[i] = ShowcaseSprites.Create(root.transform,
-                "Confirmed Wish shape " + i, "ring", 30010 + i, Color.white, Vector2.one, Vector3.zero, false);
+                "Confirmed Wish shape " + i, "bar", 30010 + i, Color.white, Vector2.one, Vector3.zero, false);
             return cue;
         }
         void Recycle(int index)

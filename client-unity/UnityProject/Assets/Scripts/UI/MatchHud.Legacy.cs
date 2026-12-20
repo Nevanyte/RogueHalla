@@ -119,6 +119,7 @@ namespace Roguehalla.Client
             _barrierBarFill.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
             _hpValue = HudUi.Label(HudUi.At(_healthRow, "HpValue", 102, 0, 122, 15), "Value", "", theme.SizeSmall, theme.TextPrimary, bold: true);
             _hpValue.richText = true;
+            PaintOwnerHealth();
 
             CreateBuildHud(theme);
             CreateExtras(theme);
@@ -143,7 +144,7 @@ namespace Roguehalla.Client
                 var rule = HudUi.Box(cell, "Rule", HudAnchor.TopLeft, 0, 0, 3, BuildCellHeight);
                 rule.gameObject.AddComponent<UnityEngine.UI.Image>().color = stat;
                 rule.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
-                var icon = MythicUi.Icon(cell, "StatIcon", CellGlyph[i], 13f);
+                var icon = StatMark(cell, i, CellGlyph[i]);
                 icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0, .5f);
                 icon.rectTransform.pivot = new Vector2(0, .5f); icon.rectTransform.anchoredPosition = new Vector2(4, 0);
                 icon.color = stat;
@@ -223,6 +224,7 @@ namespace Roguehalla.Client
             _championIcon = LaunchUi.FactionShape(_championHud, "FactionIcon", 4, 8f, 7f, 14f, theme.TextPrimary);
             _championName = HudUi.Label(HudUi.At(_championHud, "Head", 26, 6, 106, 16), "Champion", "Champion", 12f, theme.TextPrimary, bold: true);
             _damageWeapon = HudUi.Label(HudUi.At(_championHud, "Weapon", 136, 8, 92, 14), "Weapon", "—", theme.SizeTiny, theme.Accent, TextAlignmentOptions.MidlineRight);
+            PaintChampionHeader();
             string[] labels = { "Attack", "Passive", "Wish" };
             for (int i = 0; i < 3; i++)
             {
@@ -274,6 +276,7 @@ namespace Roguehalla.Client
             var box = HudUi.Box(_hud, "DeathLine", HudAnchor.Center, 0, 0, 380f, 64f);
             // An opaque dark plate: red letters over bright sand or snow read as pale pink without one (marker contrast, 4.5:1 on any ground).
             HudUi.Surface(box, UiTheme.With(theme.OutlineDark, .9f), 10f, theme.Danger, false, false);
+            OutcomeInk.Death(box);
             _deathLine = HudUi.Label(box, "Label", "YOU DIED", theme.SizeDisplay, theme.Danger, TextAlignmentOptions.Center, true, UiFontRole.Display);
             _deathLine.characterSpacing = 6f;
             _deathLine.outlineWidth = .22f; _deathLine.outlineColor = theme.OutlineDark; // legible over any ground
@@ -309,14 +312,14 @@ namespace Roguehalla.Client
             if (fill != null)
             {
                 float share = max > 0 ? hp / max : 1f;
-                fill.color = share <= .18f ? theme.Danger : share <= .35f ? theme.Warning : theme.Success;
+                WriteHealthTone(fill, share, theme);
             }
             if (_hpValue != null) WriteHpLabel(hp, max, me, theme);
             if (_championName != null)
             {
                 Set(_championName, ShowcasePalette.GetFactionName((int)me.Faction));
                 _championName.color = theme.FactionColor((int)me.Faction);
-                if (_championIcon != null) { _championIcon.sprite = MapGlyphs.Sprite(LaunchCopy.Houses[Mathf.Clamp((int)me.Faction, 0, 4)].Shape); _championIcon.color = theme.FactionColor((int)me.Faction); }
+                WriteChampionEmblem((int)me.Faction, theme);
             }
             // Wish row of the champion HUD: the ability name and numbers the server delivered.
             ApplyWishRow(me);

@@ -208,6 +208,7 @@ namespace Roguehalla.Client
             var dismiss = _root.gameObject.AddComponent<ModalDismissSurface>(); dismiss.Dismiss = CloseByUser;
             _card = HudUi.Box(_root, "HelpGuideCard", HudAnchor.Center, 0, 0, CardWidth, 640f);
             HudUi.Surface(_card, theme.Surface, theme.CornerRadiusLarge, theme.AccentDim, true, true);
+            GuidanceInk.Panel(_card);
             HudUi.Label(HudUi.At(_card, "TitleRow", 20, 16, 400, 24), "HelpTitle", "CONTROLS & GUIDE", 21f, theme.TextPrimary, bold: true, role: UiFontRole.Display).characterSpacing = 2f;
             _closeButton = HudUi.Button(_card, "HelpClose", "x", HudAnchor.TopRight, 16f, 14f, 24f, 24f, CloseByUser, theme.SizeBody, theme.CornerRadiusSmall);
             _controlsTab = HudUi.Button(_card, "ControlsTab", "Controls", HudAnchor.TopLeft, 20f, 50f, 110f, 26f, () => ShowTab(HelpGuideTab.Controls), theme.SizeBody, theme.CornerRadiusSmall);
@@ -226,6 +227,8 @@ namespace Roguehalla.Client
         {
             if (_card == null) return;
             _card.sizeDelta = new Vector2(HudLayout.HelpWidth(viewport.UiWidth), Mathf.Max(240f, Mathf.Min(viewport.UiHeight - 24f, 700f)));
+            if (GuidanceInk.Enabled && _card.Find("TitleRow") is RectTransform title)
+                title.sizeDelta = new Vector2(Mathf.Max(1f, _card.sizeDelta.x - 68f), title.sizeDelta.y);
         }
 
         public void SetVisible(bool visible)
@@ -275,6 +278,7 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             HudUi.ApplyColors(button, selected ? theme.SurfaceSelected : theme.SurfaceRaised);
             HudUi.SetFrame((RectTransform)button.transform, selected ? theme.BorderStrong : theme.Border);
+            GuidanceInk.Tab(button, selected);
             var label = button.GetComponentInChildren<TMP_Text>();
             if (label != null) { label.color = selected ? theme.TextPrimary : theme.TextSecondary; label.fontStyle = selected ? FontStyles.Bold : FontStyles.Normal; }
         }
@@ -308,7 +312,7 @@ namespace Roguehalla.Client
             {
                 output.Append("<size=130%><color=" + Hex(UiTheme.Current.Accent) + "><b>").Append(Escape(section.Title)).Append("</b></color></size>\n\n");
                 foreach (var entry in section.Entries)
-                    output.Append("<b>").Append(Escape(entry.Keys)).Append("</b>   ").Append(Escape(entry.Description)).Append("\n\n");
+                    output.Append(GuidanceInk.Enabled ? "<color=" + Hex(UiTheme.Current.Success) + "><b>" : "<b>").Append(Escape(entry.Keys)).Append(GuidanceInk.Enabled ? "</b></color>   " : "</b>   ").Append(Escape(entry.Description)).Append("\n\n");
                 output.Append("\n");
             }
             return output.ToString();

@@ -35,6 +35,8 @@ namespace Roguehalla.Client
 
         public static Sprite EquipmentPreview(string cosmeticId)
         {
+            var portrait = WardrobeCatalog.Preview(cosmeticId);
+            if (portrait) return portrait;
             int cell = HubArtworkContract.EquipmentPreviewCell(cosmeticId);
             if (cell < 0) return null;
             if (!_equipmentLoaded)

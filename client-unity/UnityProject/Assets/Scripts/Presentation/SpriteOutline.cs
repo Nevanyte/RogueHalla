@@ -177,9 +177,13 @@ namespace Roguehalla.Client
             _companionChordWidth = width;
         }
 
+        // Unity measures the pivot from the whole sprite rect, while the outline
+        // samples textureRect. A tight mesh can trim a different margin on each axis.
+        static Vector2 TexturePivot(Sprite sp) => sp.pivot - sp.textureRectOffset;
+
         static Matrix4x4 Norm(Sprite sp)
         {
-            var r = sp.textureRect; var pv = sp.pivot; float ppu = sp.pixelsPerUnit;
+            var r = sp.textureRect; var pv = TexturePivot(sp); float ppu = sp.pixelsPerUnit;
             return Matrix4x4.TRS(new Vector3(pv.x / r.width, pv.y / r.height, 0f), Quaternion.identity, new Vector3(ppu / r.width, ppu / r.height, 1f));
         }
 
@@ -218,13 +222,13 @@ namespace Roguehalla.Client
             float worldX = Mathf.Max(1e-4f, sx * Mathf.Abs(lossy.x)), worldY = Mathf.Max(1e-4f, sy * Mathf.Abs(lossy.y));
             float w = _width * WidthScale, wx = w / worldX, wy = w / worldY;                    // stroke width as a fraction of the sprite size
             float padX = wx + .02f, padY = wy + .02f;
-            var pivot = sprite.pivot;                                            // pixels from the rect's lower left
+            var pivot = TexturePivot(sprite);                                            // pixels from the rect's lower left
             // The quad covers the source (and, for a union, the companion) plus the stroke margin, in the source's local units.
             float minX = -pivot.x / ppu, minY = -pivot.y / ppu, maxX = minX + sx, maxY = minY + sy;
             Matrix4x4 toComp = Matrix4x4.identity; bool union = comp != null && _compUnion;
             if (comp != null)
             {
-                var c2 = comp.sprite; var rc = c2.textureRect; float ppu2 = c2.pixelsPerUnit; var pv2 = c2.pivot;
+                var c2 = comp.sprite; var rc = c2.textureRect; float ppu2 = c2.pixelsPerUnit; var pv2 = TexturePivot(c2);
                 var w1 = _source.transform.localToWorldMatrix; var w2 = comp.transform.localToWorldMatrix;
                 toComp = Norm(c2) * w2.inverse * w1 * Norm(sprite).inverse;
                 if (union)

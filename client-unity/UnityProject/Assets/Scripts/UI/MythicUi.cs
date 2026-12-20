@@ -5,10 +5,10 @@ using UnityEngine.UI;
 
 namespace Roguehalla.Client
 {
-    /// <summary>Glyphs of the mythic runtime interface; <c>MythicUi</c> builds its asset-free controls.</summary>
+    /// <summary>Common weapon, status and inventory marks.</summary>
     public enum MythicGlyph { Sword, Shield, Axe, Bow, Wand, Potion, Wish, Health, Armor, Speed, Cards, Map }
 
-    /// <summary>Reusable, asset-free controls for the mythic runtime interface.</summary>
+    /// <summary>Reusable interface controls with painted glyphs and a procedural fallback.</summary>
     public static class MythicUi
     {
         public enum ButtonStyle { Primary, Secondary, Quiet }
@@ -216,6 +216,8 @@ namespace Roguehalla.Client
 
         public static Sprite GlyphSprite(MythicGlyph glyph)
         {
+            var painted = PaperHallArt.Mythic(glyph);
+            if (painted != null) return painted;
             int index = Mathf.Clamp((int)glyph, 0, GlyphSprites.Length - 1);
             if (GlyphSprites[index] != null) return GlyphSprites[index];
             // Drawn at 8x the design size and box-filtered down to 96 px, then mip-mapped: crisp, anti-aliased edges at any scale.

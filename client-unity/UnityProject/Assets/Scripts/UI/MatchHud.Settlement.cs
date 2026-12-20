@@ -19,6 +19,7 @@ namespace Roguehalla.Client
         /// </summary>
         void CreateResultsCard()
         {
+            if (OutcomeInk.Enabled) { CreateInkResultsCard(); return; }
             var theme = UiTheme.Current;
             _results = ModalBackdrop("Results");
             var card = ModalCard(_results, "ResultsCard", 520f, 376f, "RUN RESULTS", null, false);
@@ -59,6 +60,15 @@ namespace Roguehalla.Client
         void ShowResultFacts(Roguehalla.Net.Protocol.WireResult r)
         {
             var theme = UiTheme.Current;
+            _outcomeEmpty = false;
+            SetOutcomeCrest();
+            foreach (var glyph in _outcomeGlyphs) if (glyph != null) glyph.enabled = true;
+            if (_outcomeMark != null)
+            {
+                OutcomeInk.ResultWash(_outcomeMark, r.Outcome);
+                OutcomeInk.SetMark(_outcomeMark, r.Outcome < Outcomes.Length ? r.Outcome : -1);
+            }
+            _resultNote.color = theme.Warning;
             _resultOutcome.text = r.Outcome < Outcomes.Length ? Outcomes[r.Outcome] : "Outcome " + r.Outcome;
             _resultOutcome.color = r.Outcome == 0 ? (Color)theme.Accent : r.Outcome == 2 ? (Color)theme.Warning : (Color)theme.TextPrimary;
             string[] values = { r.Place + " of " + r.Players, r.Kills.ToString(), r.GvTotal + "  (" + r.GvWin + " from the win)", (r.DurationSec / 60) + ":" + (r.DurationSec % 60).ToString("00"), r.KilledBy };
@@ -68,13 +78,25 @@ namespace Roguehalla.Client
                 _resultLabel[i].gameObject.SetActive(show); _resultValue[i].gameObject.SetActive(show); _resultValue[i].text = values[i] ?? "";
             }
             _resultNote.text = r.WinBonusWithheld ? "Win bonus withheld by server" : "";
+            PlaceOutcome();
         }
 
         void ShowResultMessage(string message)
         {
+            if (_outcomeMark != null)
+            {
+                OutcomeInk.ResultWash(_outcomeMark, byte.MaxValue);
+                OutcomeInk.SetMark(_outcomeMark, -1);
+            }
+            _outcomeEmpty = true;
+            if (_outcomeMount != null) _outcomeMount.gameObject.SetActive(false);
+            if (_outcomeElement != null) _outcomeElement.enabled = false;
+            if (_outcomeSeal != null) _outcomeSeal.enabled = false;
+            foreach (var glyph in _outcomeGlyphs) if (glyph != null) glyph.enabled = false;
             _resultOutcome.text = "No result"; _resultOutcome.color = UiTheme.Current.Warning;
             for (int i = 0; i < 5; i++) { _resultLabel[i].gameObject.SetActive(false); _resultValue[i].gameObject.SetActive(false); }
             _resultNote.text = message; _resultNote.color = UiTheme.Current.TextPrimary;
+            PlaceOutcome();
         }
 
         void CreateSettlementRow(RectTransform card)
@@ -94,6 +116,7 @@ namespace Roguehalla.Client
             Set(_settlementText, text);
             _settlementRetry.gameObject.SetActive(text.Length != 0);
             _settlementRetry.interactable = _client != null && _client.CanCheckSettlement;
+            PlaceOutcome();
         }
     }
 }

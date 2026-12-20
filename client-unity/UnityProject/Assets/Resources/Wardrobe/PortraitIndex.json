@@ -1,0 +1,634 @@
+{
+  "schemaVersion": 1,
+  "width": 1024,
+  "height": 1024,
+  "entries": [
+    {
+      "id": "gilded-axe",
+      "hero": "Eldra",
+      "weapon": "Axe",
+      "rect": [
+        4,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-bow",
+      "hero": "Eldra",
+      "weapon": "Bow",
+      "rect": [
+        132,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-fire",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        260,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-frost",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        388,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-holy",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        516,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-plague",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        644,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-sentenced",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        772,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-shield",
+      "hero": "Eldra",
+      "weapon": "Shield",
+      "rect": [
+        900,
+        900,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-sword",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        4,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "gilded-wand",
+      "hero": "Eldra",
+      "weapon": "Wand",
+      "rect": [
+        132,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "outline-black",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        260,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "outline-bounty",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        388,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "outline-cyan",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        516,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "outline-magenta",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        644,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "outline-neon",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        772,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "outline-red",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        900,
+        772,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "outline-white",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        4,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-amber",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        132,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-azure",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        260,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-bone",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        388,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-coral",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        516,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-crimson",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        644,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-ghost",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        772,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-laurel",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        900,
+        644,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-lime",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        4,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-magenta",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        132,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-obsidian",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        260,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-slate",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        388,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-teal",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        516,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "skin-violet",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        644,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-bloodied",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        772,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-bounty-hunter",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        900,
+        516,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-champion",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        4,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-cycle-breaker",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        132,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-demon-blood",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        260,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-gladiator",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        388,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-glorious",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        516,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-ice-wall",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        644,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-pyre-lord",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        772,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-rampage",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        900,
+        388,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-rat-king",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        4,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-reaper",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        132,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-rookie",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        260,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-slayer",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        388,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-the-judge",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        516,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-unbroken",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        644,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-veteran",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        772,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-victor",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        900,
+        260,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-wanderer",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        4,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "title-warlord",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        132,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "trail-comet",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        260,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "trail-ember",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        388,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "trail-frost",
+      "hero": "Moss",
+      "weapon": "Sword",
+      "rect": [
+        516,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "trail-mist",
+      "hero": "Torven",
+      "weapon": "Sword",
+      "rect": [
+        644,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "trail-sparks",
+      "hero": "Solvi",
+      "weapon": "Sword",
+      "rect": [
+        772,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "trail-toxic",
+      "hero": "Eldra",
+      "weapon": "Sword",
+      "rect": [
+        900,
+        132,
+        120,
+        120
+      ]
+    },
+    {
+      "id": "trail-void",
+      "hero": "Varr",
+      "weapon": "Sword",
+      "rect": [
+        4,
+        4,
+        120,
+        120
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 958b6660c1aa1413fb00bbac6cc8dc65, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: 
+  Music: {fileID: 8300000, guid: 89a1f2d159d2e4d489b01e3a6ec45240, type: 3}
+  Ambience: {fileID: 8300000, guid: df19448e0a7d54d5db14450e5875da68, type: 3}
+  Hits:
+  - {fileID: 8300000, guid: 4ec948b5c87fa4fd2a92499b1a2a9db3, type: 3}
+  Swings:
+  - {fileID: 8300000, guid: 844e8c87370fe44299fe0079249de0af, type: 3}
+  Ui:
+  - {fileID: 8300000, guid: a3f2413815874464d88e0bd667e624ae, type: 3}
+  - {fileID: 8300000, guid: 26a56dc34f1bf44778d4980a0ebbac71, type: 3}
+  - {fileID: 8300000, guid: efc37d7ef0a094c778b1ab4527e20688, type: 3}
+  AudioLibrary: {fileID: 11400000, guid: 41a57436a70b54e87be9cd4114cb9651, type: 2}
+  MusicGroup: {fileID: -8165971667934025158, guid: 46f3fca7acbe04afbb466acdf106a969, type: 2}
+  AmbienceGroup: {fileID: 3652752564721403437, guid: 46f3fca7acbe04afbb466acdf106a969, type: 2}
+  SfxGroup: {fileID: -651275708075239885, guid: 46f3fca7acbe04afbb466acdf106a969, type: 2}

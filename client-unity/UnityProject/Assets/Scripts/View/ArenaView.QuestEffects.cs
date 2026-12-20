@@ -4,13 +4,14 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>Draws the delivered quest barriers and temporary world cues with pooled sprites.</summary>
+    /// <summary>Draws the delivered quest barriers and temporary world cues with pooled fences and a bounded brush batch.</summary>
     public sealed partial class ArenaView
     {
         Sprite _questCageFence;
 
         void PresentQuestCage(AreaView cage)
         {
+            if (_fieldwork != null) { _fieldwork.Cage(in cage); return; }
             if (cage.Tiles == null || cage.Tiles.Length == 0) return;
             if (_questCageFence == null)
             {
@@ -37,75 +38,37 @@ namespace Roguehalla.Client
         void PresentQuestCue(AreaView cue)
         {
             if ((byte)cue.Kind < FieldsState.KindQuestTurret) return;
-            var at = WorldPoint(cue.X, cue.Y);
-            int order = 2000 + Mathf.RoundToInt(cue.Y * .5f);
-            var gold = ShowcasePalette.Gold;
-            var light = ShowcasePalette.Text;
-            var ward = ShowcasePalette.Faction(2);
-            switch (cue.Kind)
+            InkMove move = cue.Kind switch
             {
-                case AreaKind.QuestTurret:
-                    Prop("shadow", at, new Vector2(.9f, .38f), Color.white, order);
-                    Prop("stone", at + new Vector3(0, .12f), new Vector2(.56f, .38f), ShowcasePalette.MutedText, order + 1);
-                    var barrel = Prop("bar", at + new Vector3(.11f, .38f), new Vector2(.67f, .14f), gold, order + 2);
-                    barrel.transform.rotation = Quaternion.Euler(0, 0, 30);
-                    Prop("rune", at + new Vector3(-.07f, .26f), new Vector2(.25f, .25f), light, order + 3);
-                    break;
-                case AreaKind.QuestWard:
-                    Prop("ring", at, new Vector2(1.1f, .76f), ward, order);
-                    Prop("bar", at + new Vector3(0, .32f), new Vector2(.12f, .68f), ward, order + 1);
-                    Prop("spark", at + new Vector3(0, .62f), new Vector2(.37f, .42f), light, order + 2);
-                    break;
-                case AreaKind.QuestFalcon:
-                    var heading = WorldPoint(cue.X2, cue.Y2) - at;
-                    float angle = heading.sqrMagnitude > .001f ? Mathf.Atan2(heading.y, heading.x) * Mathf.Rad2Deg : 0;
-                    var left = Prop("bar", at + new Vector3(-.15f, .5f), new Vector2(.47f, .12f), gold, order);
-                    var right = Prop("bar", at + new Vector3(.15f, .5f), new Vector2(.47f, .12f), gold, order);
-                    left.transform.rotation = Quaternion.Euler(0, 0, angle + 29);
-                    right.transform.rotation = Quaternion.Euler(0, 0, angle - 29);
-                    Prop("spark", at + new Vector3(0, .59f), new Vector2(.24f, .3f), light, order + 1);
-                    break;
-                case AreaKind.QuestHook:
-                    Prop("ring", at + new Vector3(0, .3f), new Vector2(.46f, .47f), gold, order);
-                    Prop("bar", at + new Vector3(-.24f, .34f), new Vector2(.27f, .1f), light, order + 1);
-                    break;
-                case AreaKind.QuestBolas:
-                    Prop("bar", at + new Vector3(0, .3f), new Vector2(.55f, .07f), light, order);
-                    Prop("stone", at + new Vector3(-.25f, .3f), new Vector2(.24f, .24f), gold, order + 1);
-                    Prop("stone", at + new Vector3(.25f, .3f), new Vector2(.24f, .24f), gold, order + 1);
-                    break;
-                case AreaKind.QuestTornado:
-                    bool imminent = _sourceTimeMs < cue.EndsAt;
-                    Prop("ring", at, new Vector2(1.55f, 1.05f), imminent ? gold : light, order);
-                    Prop("ring", at + new Vector3(0, .35f), new Vector2(.93f, .55f), light, order + 1);
-                    Prop("ring", at + new Vector3(0, .68f), new Vector2(.58f, .32f), light, order + 2);
-                    break;
-                case AreaKind.QuestSeed:
-                    // This cue is privately delivered to the planter, including in fog.
-                    Prop("ring", at, new Vector2(.78f, .52f), ward, VisionFog.SortingOrder + 1);
-                    Prop("rune", at + new Vector3(0, .24f), new Vector2(.4f, .4f), ward, VisionFog.SortingOrder + 2);
-                    break;
-                case AreaKind.QuestCrown:
-                    Prop("ring", at, new Vector2(1.1f, .7f), gold, order);
-                    Prop("rune", at + new Vector3(0, 1.05f), new Vector2(.42f, .42f), gold, order + 1);
-                    break;
-                case AreaKind.QuestSmuggler:
-                    Prop("ring", at, new Vector2(.94f, .60f), ShowcasePalette.Faction(1), order);
-                    Prop("bar", at + new Vector3(0, .85f), new Vector2(.35f, .24f), gold, order + 1);
-                    break;
-                case AreaKind.QuestFort:
-                    Prop("ring", at, new Vector2(1.04f, .68f), ShowcasePalette.Faction(3), order);
-                    Prop("stone", at + new Vector3(0, .95f), new Vector2(.47f, .19f), light, order + 1);
-                    break;
-                case AreaKind.QuestMeditation:
-                    Prop("ring", at, new Vector2(.83f, .52f), ward, order);
-                    Prop("spark", at + new Vector3(0, .92f), new Vector2(.25f, .33f), light, order + 1);
-                    break;
-                case AreaKind.QuestBounty:
-                    Prop("ring", at + new Vector3(0, .95f), new Vector2(.37f, .37f), ShowcasePalette.Faction(0), order);
-                    Prop("spark", at + new Vector3(0, .95f), new Vector2(.14f, .18f), light, order + 1);
-                    break;
-            }
+                AreaKind.QuestTurret => InkMove.Turret,
+                AreaKind.QuestWard => InkMove.LanternWard,
+                AreaKind.QuestFalcon => InkMove.ScoutFalcon,
+                AreaKind.QuestHook => InkMove.Hook,
+                AreaKind.QuestBolas => InkMove.Bolas,
+                AreaKind.QuestTornado => InkMove.Tornado,
+                AreaKind.QuestSeed => InkMove.ForgetMeNotSeed,
+                AreaKind.QuestCrown => InkMove.CrownPower,
+                AreaKind.QuestSmuggler => InkMove.Smuggler,
+                AreaKind.QuestFort => InkMove.Fort,
+                AreaKind.QuestMeditation => InkMove.StillMind,
+                AreaKind.QuestBounty => InkMove.Bounty,
+                _ => InkMove.None
+            };
+            if (move == InkMove.None) return;
+            if (_fieldwork != null && _fieldwork.Cue(in cue)) return;
+            var where = WorldPoint(cue.X, cue.Y);
+            float turn = move == InkMove.ScoutFalcon ? Mathf.Atan2(cue.Y - cue.Y2, cue.X2 - cue.X) : 0;
+            float size = move switch
+            {
+                InkMove.Hook or InkMove.Turret => .65f,
+                InkMove.ScoutFalcon or InkMove.Bolas => .58f,
+                InkMove.Tornado => .86f,
+                InkMove.LanternWard or InkMove.ForgetMeNotSeed => .81f,
+                _ => .54f
+            };
+            bool seed = move == InkMove.ForgetMeNotSeed;
+            bool active = move != InkMove.Tornado || _sourceTimeMs < cue.EndsAt;
+            (seed ? _seeds : _objects).Marker(move, where, turn, Time.unscaledTime, size, (uint)cue.Kind, active);
         }
     }
 }

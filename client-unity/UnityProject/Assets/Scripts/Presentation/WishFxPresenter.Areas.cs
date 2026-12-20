@@ -19,7 +19,22 @@ namespace Roguehalla.Client
             _areaTracker.BeginFrame();
             for (int i = 0; i < _areas.Count; i++)
             {
-                var row = _areas[i]; var f = new WishAreaFacts(row);
+                var row = _areas[i];
+                if (row.Kind == AreaKind.Wall)
+                {
+                    if (row.Tiles != null && !FrostWallPresenter.IsQuestCage(row) && now >= row.StartedAt &&
+                        now < row.EndsAt && now - row.StartedAt < 600)
+                    {
+                        foreach (var tile in row.Tiles)
+                        {
+                            var point = W(tile.X * 32 + 16, tile.Y * 32 + 16);
+                            _ink.WallTile(point, 0, (float)((now - row.StartedAt) / 600), (uint)(tile.X + 89 * tile.Y));
+                        }
+                    }
+                    continue;
+                }
+                if (row.Kind != AreaKind.Zone && row.Kind != AreaKind.Cloud && row.Kind != AreaKind.Trail) continue;
+                var f = new WishAreaFacts(row);
                 _areaTracker.Observe(f, now);
                 switch (f.Kind)
                 {
@@ -61,7 +76,7 @@ namespace Roguehalla.Client
             SafeRing(WishFxArt.Dashed, c, r * born, A(Mix(g, Color.white, .2f), .85f * fade), RingOrder);
             Ring(WishFxArt.Hairline, c, r * born, A(g, .55f * fade), RingOrder + 1);
             Drawn(f, c, c, Ell(r));
-            TimeSweep(c, r, el, g, RingOrder + 2, fade, reduced);
+            _edge.FieldRim(c, r * born, el, fade, true);
             int flies = reduced ? 5 : System.Math.Max(5, WishFxModel.Budget(16, Quality.Particles, false, 16));
             for (int i = 0; i < flies; i++)
             {
@@ -71,12 +86,10 @@ namespace Roguehalla.Client
                 float ang = h2 * 6.283f + (reduced ? 0f : (float)(t * (.7f + h3 * 1.6f)) * (i % 2 == 0 ? 1f : -1f));
                 float bob = reduced ? 0f : Mathf.Sin(t * 5f + h1 * 9f) * .06f;
                 Vector3 p = c + new Vector3(Mathf.Cos(ang) * orbit, Mathf.Sin(ang) * orbit * G + .35f + bob, 0);
-                Fly(p, ang + 1.57f, .15f + .05f * h3, Mix(g, Color.white, .25f), OrderAt(c, i), fade, t, i);
+                _edge.Wing(p, ang + 1.57f, .15f + .05f * h3, fade, t, i);
             }
             if (!reduced) for (int q = EmitCount(ref _acc[0], dt, 6f * Mathf.Min(1.5f, Quality.Particles)); q > 0; q--) _particles.Rise(c + Rand2(r * .85f), new Vector3(0, .3f), .1f, 1.3f, A(Mix(g, Color.white, .15f), .7f));
         }
-
-        int OrderAt(Vector3 c, int i) { return OrderOf(c) + 2 + (i % 3); }
 
         // ---- scene light (render pass, switch fx.fxlights): every Wish emits real light into the analytic local-light field, in its own colour ----
         static bool LightsOn { get { return AtmosphereQuality.AnalyticLights && AtmosphereQuality.FxLights; } }
@@ -100,32 +113,13 @@ namespace Roguehalla.Client
                     return;
                 }
                 pos = W(c.X, c.Y);
-                if (fire) LocalLightField.FlashWorld(pos, 1.0f, 5.2f, col, 2.6f, .5f);
-                WishLight(pos, .9f, 3.4f, col, 1.1f * (1f - p)); return;
+                // Ice and sun already carry their own light. Keep detail on snow and pale stone.
+                float falloff = ab == AbilityId.Freeze ? .27f : ab == AbilityId.LastStand ? .38f : .67f;
+                if (fire) LocalLightField.FlashWorld(pos, 1f, 3.78f, col, 2.6f * falloff, .34f);
+                WishLight(pos, .9f, 2.86f, col, 1.05f * falloff * (1f - p)); return;
             }
             if (!Pos(c.Target, out pos) && !Pos(c.Caster, out pos)) return;      // shatter, radiant and break end effects sit on an actor the client is drawing
             if (fire) LocalLightField.FlashWorld(pos, .9f, 3.6f, col, 2.1f, .4f);
-        }
-
-        void Fly(Vector3 p, float rotRad, float size, Color col, int order, float fade, float t, int i)
-        {
-            float flap = 1f + .35f * Mathf.Sin(t * 38f + i * 2.1f) * (Reduced ? 0f : 1f);
-            _pen.Draw(WishFxArt.Fly, p, new Vector2(size * flap, size), rotRad * Mathf.Rad2Deg, A(col, .95f * fade), order);
-        }
-
-        void TimeSweep(Vector3 c, float rWorld, float elapsed, Color col, int order, float fade, bool reduced)
-        {
-            // A bright bead rides the ring once round over the delivered lifetime; its tail shows how much has gone.
-            float head = elapsed * 6.2832f - 1.5708f;
-            int tail = reduced ? 0 : 6;
-            for (int k = tail; k >= 0; k--)
-            {
-                float a = head - k * .09f;
-                Vector3 p = c + new Vector3(Mathf.Cos(a) * rWorld, Mathf.Sin(a) * rWorld * G, 0);
-                float s = k == 0 ? .34f : .2f - k * .02f;
-                _pen.Draw(WishFxArt.Soft, p, Vector2.one * s * 1.6f, 0, A(Mix(col, Color.white, .5f), (k == 0 ? .9f : .5f - k * .06f) * fade), order);
-                if (k == 0) _pen.Draw(WishFxArt.Cross, p, Vector2.one * s, 0, A(Color.white, .9f * fade), order + 1);
-            }
         }
 
         void DrawZone(in WishAreaFacts f, double now, float t, bool reduced, float dt)
@@ -140,7 +134,7 @@ namespace Roguehalla.Client
             SafeRing(WishFxArt.Dashed, c, r, A(Mix(v, Color.white, .3f), .95f * fade), RingOrder, .7f);
             Ring(WishFxArt.Hairline, c, r, A(v, .5f * fade), RingOrder + 1);
             Drawn(f, c, c, Ell(r));
-            if (born >= 1f) TimeSweep(c, r, el, v, RingOrder + 2, fade, reduced);
+            if (born >= 1f) _edge.FieldRim(c, r, el, fade, false);
             // Caster sigil: the judgment rests on whoever cast it, if that caster is observed.
             if (Pos(f.Owner, out var cp))
                 Ring("sigil1", cp, .62f, A(Mix(v, Color.white, .35f), (.35f + .15f * WishFxModel.Pulse(t, 1.8f, reduced)) * fade), GroundOrder + 2);
@@ -261,7 +255,7 @@ namespace Roguehalla.Client
                 {
                     float h = WishFxModel.Hash01((uint)(k * 53 + 7)); float ang = h * 6.2832f;
                     float dist = rr * (.3f + 1.4f * WishFxModel.EaseOut(p)) * (.6f + .4f * WishFxModel.Hash01((uint)k + 99));
-                    Fly(cc + new Vector3(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist * G + .35f, 0), ang, .16f, Mix(gcol, Color.white, .25f), OrderOf(cc) + 3, 1f - p, t, k);
+                    _edge.Wing(cc + new Vector3(Mathf.Cos(ang) * dist, Mathf.Sin(ang) * dist * G + .35f, 0), ang, .16f, 1f - p, t, k);
                 }
             }
         }

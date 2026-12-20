@@ -110,6 +110,7 @@ namespace Roguehalla.Client
             Sprite[] frames; float fps; WishFrames(art.Appearance, 0, out frames, out fps);
             if (frames == null) return;
             float now = Time.unscaledTime;
+            art.Gesture = InkMove.None;
             art.WishClip = 0; art.WishAt = now; art.WishUntil = now + Mathf.Min(LocalCueWindow, ClipDuration(frames, fps, .4f));
         }
 
@@ -120,6 +121,8 @@ namespace Roguehalla.Client
             float now = Time.unscaledTime;
             if (kind == FxKind.Cancel || kind == FxKind.Teleport)
             {
+                if (kind == FxKind.Teleport) art.Figure?.Reset();
+                else art.Figure?.Interrupt(Now());
                 ClearWeaponMotion(art);
                 return;
             }
@@ -186,9 +189,12 @@ namespace Roguehalla.Client
             }
         }
 
+        internal System.Action<uint, WeaponId, float> OnRangedRelease;
+
         internal void ObservedProjectile(uint owner, ProjectileKind kind, float x, float y, float aim)
         {
-            if (!_active.TryGetValue(owner, out var art) || !art.VisibleForCombatCue || !HasWeaponTrack(art) ||
+            if (!_active.TryGetValue(owner, out var art) || !art.VisibleForCombatCue ||
+                (art.Figure == null && !HasWeaponTrack(art)) ||
                 (kind != ProjectileKind.Arrow && kind != ProjectileKind.Ball)) return;
             // The projected collection has no launch id. A newly seen shot may be an old shot arriving from fog.
             // Require it to be near the delivered owner, and require the delivered weapon to agree.
@@ -201,6 +207,7 @@ namespace Roguehalla.Client
                 art.Kind == ActorKind.Player && art.Faction == FactionId.Fire && art.WeaponId == WeaponId.Bow)
                 art.FireBowShotCount++;
             ConfirmedCue(owner, FxKind.Swing, weapon, aim);
+            if (art.WeaponId == weapon) OnRangedRelease?.Invoke(owner, weapon, aim);
         }
 
         /// <summary>
@@ -208,12 +215,16 @@ namespace Roguehalla.Client
         /// for Blaze Step, Block for Last Stand (each falling back to another clip when the character lacks it).
         /// Presentation only; the cue was confirmed by the server's Wish fx record.
         /// </summary>
-        public bool WishCue(uint id, AbilityId ability)
+        public bool WishCue(uint id, AbilityId ability) => WishClip(id, ability, true);
+
+        internal bool WishClip(uint id, AbilityId ability, bool standalone)
         {
             if (!_active.TryGetValue(id, out var art) || art.Dead) return false;
             byte clip = ability == AbilityId.Blaze ? (byte)1 : ability == AbilityId.LastStand ? (byte)2 : (byte)0;
             Sprite[] frames; float fps; WishFrames(art.Appearance, clip, out frames, out fps);
             float now = Time.unscaledTime;
+            art.Gesture = MoveBook.Wish((byte)ability, WallGesture);
+            if (standalone && art.VisibleForCombatCue) art.Figure?.Gesture(art.Gesture.ToString(), Now());
             art.WishClip = clip; art.WishAt = now; art.WishUntil = now + ClipDuration(frames, fps, .4f);
             return true;
         }
@@ -232,7 +243,14 @@ namespace Roguehalla.Client
         {
             if (_active.TryGetValue(id, out var art)) { art.WishTint = tint; art.WishTintAmount = Mathf.Clamp01(amount); }
         }
-        public void ClearWishTints() { foreach (var pair in _active) pair.Value.WishTintAmount = 0f; }
+        public void ClearWishTints()
+        {
+            foreach (var pair in _active)
+            {
+                pair.Value.WishTintAmount = 0;
+                pair.Value.Figure?.Thaw();
+            }
+        }
         static float ClipDuration(Sprite[] clip,float fps,float fallback)
         { return clip!=null && clip.Length>0 ? clip.Length/8f/Mathf.Max(1,fps) : fallback; }
         static bool WishClipFrames(ShowcaseCatalog.Appearance a, byte clip, out Sprite[] frames, out float fps)

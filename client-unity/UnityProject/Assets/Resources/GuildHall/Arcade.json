@@ -1,0 +1,334 @@
+{
+  "schemaVersion": 1,
+  "groups": [
+    {
+      "asset": "Measure",
+      "material": "Casing",
+      "vertexOffset": 0,
+      "vertexCount": 140,
+      "indexOffset": 2240,
+      "indexCount": 360
+    },
+    {
+      "asset": "Measure",
+      "material": "Enamel",
+      "vertexOffset": 2960,
+      "vertexCount": 119,
+      "indexOffset": 4864,
+      "indexCount": 183
+    },
+    {
+      "asset": "Measure",
+      "material": "Fillet",
+      "vertexOffset": 5232,
+      "vertexCount": 360,
+      "indexOffset": 10992,
+      "indexCount": 768
+    },
+    {
+      "asset": "Raiment",
+      "material": "Casing",
+      "vertexOffset": 12528,
+      "vertexCount": 140,
+      "indexOffset": 14768,
+      "indexCount": 360
+    },
+    {
+      "asset": "Raiment",
+      "material": "Enamel",
+      "vertexOffset": 15488,
+      "vertexCount": 119,
+      "indexOffset": 17392,
+      "indexCount": 183
+    },
+    {
+      "asset": "Raiment",
+      "material": "Fillet",
+      "vertexOffset": 17760,
+      "vertexCount": 360,
+      "indexOffset": 23520,
+      "indexCount": 768
+    },
+    {
+      "asset": "Honours",
+      "material": "Casing",
+      "vertexOffset": 25056,
+      "vertexCount": 140,
+      "indexOffset": 27296,
+      "indexCount": 360
+    },
+    {
+      "asset": "Honours",
+      "material": "Enamel",
+      "vertexOffset": 28016,
+      "vertexCount": 119,
+      "indexOffset": 29920,
+      "indexCount": 183
+    },
+    {
+      "asset": "Honours",
+      "material": "Fillet",
+      "vertexOffset": 30288,
+      "vertexCount": 360,
+      "indexOffset": 36048,
+      "indexCount": 768
+    },
+    {
+      "asset": "Victories",
+      "material": "Casing",
+      "vertexOffset": 37584,
+      "vertexCount": 140,
+      "indexOffset": 39824,
+      "indexCount": 360
+    },
+    {
+      "asset": "Victories",
+      "material": "Enamel",
+      "vertexOffset": 40544,
+      "vertexCount": 119,
+      "indexOffset": 42448,
+      "indexCount": 183
+    },
+    {
+      "asset": "Victories",
+      "material": "Fillet",
+      "vertexOffset": 42816,
+      "vertexCount": 360,
+      "indexOffset": 48576,
+      "indexCount": 768
+    },
+    {
+      "asset": "Chronicle",
+      "material": "Casing",
+      "vertexOffset": 50112,
+      "vertexCount": 140,
+      "indexOffset": 52352,
+      "indexCount": 360
+    },
+    {
+      "asset": "Chronicle",
+      "material": "Enamel",
+      "vertexOffset": 53072,
+      "vertexCount": 119,
+      "indexOffset": 54976,
+      "indexCount": 183
+    },
+    {
+      "asset": "Chronicle",
+      "material": "Fillet",
+      "vertexOffset": 55344,
+      "vertexCount": 360,
+      "indexOffset": 61104,
+      "indexCount": 768
+    },
+    {
+      "asset": "Training",
+      "material": "Casing",
+      "vertexOffset": 62640,
+      "vertexCount": 140,
+      "indexOffset": 64880,
+      "indexCount": 360
+    },
+    {
+      "asset": "Training",
+      "material": "Enamel",
+      "vertexOffset": 65600,
+      "vertexCount": 119,
+      "indexOffset": 67504,
+      "indexCount": 183
+    },
+    {
+      "asset": "Training",
+      "material": "Fillet",
+      "vertexOffset": 67872,
+      "vertexCount": 360,
+      "indexOffset": 73632,
+      "indexCount": 768
+    },
+    {
+      "asset": "Training",
+      "material": "Ridge",
+      "vertexOffset": 75168,
+      "vertexCount": 174,
+      "indexOffset": 77952,
+      "indexCount": 318
+    },
+    {
+      "asset": "House0",
+      "material": "Nameplate",
+      "vertexOffset": 78588,
+      "vertexCount": 132,
+      "indexOffset": 80700,
+      "indexCount": 252
+    },
+    {
+      "asset": "House0",
+      "material": "Encaustic",
+      "vertexOffset": 81204,
+      "vertexCount": 296,
+      "indexOffset": 85940,
+      "indexCount": 816
+    },
+    {
+      "asset": "House1",
+      "material": "Nameplate",
+      "vertexOffset": 87572,
+      "vertexCount": 132,
+      "indexOffset": 89684,
+      "indexCount": 252
+    },
+    {
+      "asset": "House1",
+      "material": "Encaustic",
+      "vertexOffset": 90188,
+      "vertexCount": 296,
+      "indexOffset": 94924,
+      "indexCount": 816
+    },
+    {
+      "asset": "House2",
+      "material": "Nameplate",
+      "vertexOffset": 96556,
+      "vertexCount": 132,
+      "indexOffset": 98668,
+      "indexCount": 252
+    },
+    {
+      "asset": "House2",
+      "material": "Encaustic",
+      "vertexOffset": 99172,
+      "vertexCount": 296,
+      "indexOffset": 103908,
+      "indexCount": 816
+    },
+    {
+      "asset": "House3",
+      "material": "Nameplate",
+      "vertexOffset": 105540,
+      "vertexCount": 132,
+      "indexOffset": 107652,
+      "indexCount": 252
+    },
+    {
+      "asset": "House3",
+      "material": "Encaustic",
+      "vertexOffset": 108156,
+      "vertexCount": 296,
+      "indexOffset": 112892,
+      "indexCount": 816
+    },
+    {
+      "asset": "House4",
+      "material": "Nameplate",
+      "vertexOffset": 114524,
+      "vertexCount": 132,
+      "indexOffset": 116636,
+      "indexCount": 252
+    },
+    {
+      "asset": "House4",
+      "material": "Encaustic",
+      "vertexOffset": 117140,
+      "vertexCount": 296,
+      "indexOffset": 121876,
+      "indexCount": 816
+    },
+    {
+      "asset": "Border",
+      "material": "Masonry",
+      "vertexOffset": 123508,
+      "vertexCount": 1056,
+      "indexOffset": 140404,
+      "indexCount": 2376
+    },
+    {
+      "asset": "Border",
+      "material": "Eaves",
+      "vertexOffset": 145156,
+      "vertexCount": 3778,
+      "indexOffset": 205604,
+      "indexCount": 8688
+    },
+    {
+      "asset": "Border",
+      "material": "Brackets",
+      "vertexOffset": 222980,
+      "vertexCount": 2150,
+      "indexOffset": 257380,
+      "indexCount": 4938
+    },
+    {
+      "asset": "Border",
+      "material": "Plaster",
+      "vertexOffset": 267256,
+      "vertexCount": 1156,
+      "indexOffset": 285752,
+      "indexCount": 2406
+    },
+    {
+      "asset": "Gate",
+      "material": "Stair",
+      "vertexOffset": 290564,
+      "vertexCount": 300,
+      "indexOffset": 295364,
+      "indexCount": 594
+    },
+    {
+      "asset": "Gate",
+      "material": "Facade",
+      "vertexOffset": 296552,
+      "vertexCount": 585,
+      "indexOffset": 305912,
+      "indexCount": 1335
+    },
+    {
+      "asset": "Gate",
+      "material": "Silk",
+      "vertexOffset": 308584,
+      "vertexCount": 338,
+      "indexOffset": 313992,
+      "indexCount": 654
+    },
+    {
+      "asset": "Gate",
+      "material": "Lantern",
+      "vertexOffset": 315300,
+      "vertexCount": 877,
+      "indexOffset": 329332,
+      "indexCount": 1722
+    },
+    {
+      "asset": "Gate",
+      "material": "Arch",
+      "vertexOffset": 332776,
+      "vertexCount": 605,
+      "indexOffset": 342456,
+      "indexCount": 1263
+    },
+    {
+      "asset": "Gate",
+      "material": "Tablet",
+      "vertexOffset": 344984,
+      "vertexCount": 304,
+      "indexOffset": 349848,
+      "indexCount": 600
+    },
+    {
+      "asset": "Floor",
+      "material": "Threshold",
+      "vertexOffset": 351048,
+      "vertexCount": 212,
+      "indexOffset": 354440,
+      "indexCount": 414
+    },
+    {
+      "asset": "Floor",
+      "material": "Seal",
+      "vertexOffset": 355268,
+      "vertexCount": 304,
+      "indexOffset": 360132,
+      "indexCount": 792
+    }
+  ],
+  "sha256": "18067d559aa8453fd59cabc7de916814764d05aba77eec6eba22d4f67c44f970"
+}

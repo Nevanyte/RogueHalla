@@ -35,15 +35,16 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             _root = HudUi.Box(parent, "QuestTracker", HudAnchor.TopLeft, HudRegions.Margin, 0f, HudRegions.TrackerWidth, 0f);
             HudUi.Surface(_root, UiTheme.With(theme.Surface, HudUi.PlateAlpha), theme.CornerRadius, UiTheme.With(theme.Border, .6f), false);
+            QuestInk.Frame(_root, .85f);
             var header = HudUi.At(_root, "Header", 0f, 0f, HudRegions.TrackerWidth, HudRegions.TrackerHeader);
-            HudUi.Label(HudUi.At(header, "Title", 8f, 2f, 120f, 15f), "Label", "QUESTS", 12f, theme.Accent, TextAlignmentOptions.MidlineLeft, true);
+            HudUi.Label(HudUi.At(header, "Title", 8f, 2f, 120f, 15f), "Label", "QUESTS", 12f, QuestInk.Enabled ? QuestInk.Reward : (Color)theme.Accent, TextAlignmentOptions.MidlineLeft, true);
             _more = HudUi.Label(HudUi.At(header, "More", 158f, 2f, 138f, 15f), "Label", "", 12f, theme.TextSecondary, TextAlignmentOptions.MidlineRight);
             for (int i = 0; i < _rowUi.Length; i++)
             {
                 var row = new RowUi { Box = HudUi.At(_root, "Row" + i, 0f, HudRegions.TrackerHeader + i * HudRegions.TrackerRow, HudRegions.TrackerWidth, HudRegions.TrackerRow) };
                 row.Name = HudUi.Label(HudUi.At(row.Box, "Name", 8f, 3f, 222f, 17f), "Label", "", 15f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true);
                 row.Clock = HudUi.Label(HudUi.At(row.Box, "Clock", 234f, 3f, 62f, 17f), "Label", "", 14f, theme.TextSecondary, TextAlignmentOptions.MidlineRight);
-                row.Objective = HudUi.Label(HudUi.At(row.Box, "Objective", 8f, 20f, 204f, 15f), "Label", "", 13f, theme.TextSecondary, TextAlignmentOptions.MidlineLeft);
+                row.Objective = HudUi.Label(HudUi.At(row.Box, "Objective", 8f, 20f, 204f, 15f), "Label", "", 13f, QuestInk.Enabled ? QuestInk.Objective : (Color)theme.TextSecondary, TextAlignmentOptions.MidlineLeft);
                 row.Progress = HudUi.Label(HudUi.At(row.Box, "Progress", 216f, 20f, 80f, 15f), "Label", "", 12f, theme.TextSecondary, TextAlignmentOptions.MidlineRight);
                 row.Name.GetComponent<MythicTextScale>().MinSize = 11f;
                 row.Objective.GetComponent<MythicTextScale>().MinSize = 11f;
@@ -138,7 +139,7 @@ namespace Roguehalla.Client
                 : r.SecondsLeft <= QuestTracker.UrgentSeconds ? theme.Warning : theme.TextSecondary;
             SetText(row.Objective, QuestTracker.Short(q.Objective, QuestTracker.ObjectiveChars));
             SetText(row.Progress, QuestTracker.Progress(q));
-            row.Progress.color = q.OwnerReady ? theme.Success : theme.TextSecondary;
+            row.Progress.color = q.OwnerReady ? (Color)theme.Success : QuestInk.Enabled ? QuestInk.Progress : (Color)theme.TextSecondary;
             row.Progress.fontStyle = q.OwnerReady ? FontStyles.Bold : FontStyles.Normal;
         }
     }

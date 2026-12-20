@@ -41,6 +41,7 @@ namespace Roguehalla.Client
 
         readonly SpriteActorPresenter _actors;
         readonly Pen _pen;
+        readonly InkCanvas _ink, _edge;
         readonly Particles _particles;
         readonly Cue[] _cues = new Cue[CueCapacity];
         int _cueCount;
@@ -66,12 +67,16 @@ namespace Roguehalla.Client
             _actors = actors;
             var root = new GameObject("Wish effects").transform; root.SetParent(parent, false);
             _pen = new Pen(root, SpriteCap);
+            _ink = new InkCanvas(root, false, RingOrder + 12);
+            _edge = new InkCanvas(root, false, RingOrder + 5);
             _particles = new Particles(root);
         }
 
         // ---------------------------------------------------------------- introspection (tests, diagnostics)
         public int ActiveCueCount { get { return _cueCount; } }
         public int GhostCount { get { return _ghostCount; } }
+        public int StrokeVertices => _ink.Used + _edge.Used;
+        public void Dispose() { _actors.ClearWishTints(); _ink.Dispose(); _edge.Dispose(); }
         public int SpritesDrawn { get { return _pen.Used; } }
         public int SpritePoolSize { get { return _pen.PoolSize; } }
         public IReadOnlyList<WishDrawnArea> DrawnAreas { get { return _drawn; } }
@@ -91,9 +96,27 @@ namespace Roguehalla.Client
             if (f == null || f.Ability > 4 || double.IsNaN(f.EventTime) || double.IsInfinity(f.EventTime) || f.EventTime < 0) return;
             if (f.Kind != FxKind.WishStarted && f.Kind != FxKind.WishLanded && f.Kind != FxKind.WishEnded) return;
             if (f.Kind != FxKind.WishStarted && f.Caster.HasValue)
+            {
+                // A terminal may legitimately have no visible landing point.
+                // Retire its matching body warning without creating a landing.
+                bool noLanding = f.Kind == FxKind.WishLanded &&
+                    (!f.HasAnchor || !Finite(f.AnchorX, f.AnchorY) ||
+                     (f.HasDestination && !Finite(f.DestinationX, f.DestinationY)) ||
+                     ((f.Ability == (byte)AbilityId.Blaze) != f.HasDestination));
                 for (int i = _cueCount - 1; i >= 0; i--)
-                    if (_cues[i].Type == CueType.Windup && _cues[i].Caster == f.Caster.Value && _cues[i].Ability == f.Ability && _cues[i].Start <= f.EventTime) RemoveCue(i);
-            if (f.Kind == FxKind.WishEnded) return;
+                    if (_cues[i].Type == CueType.Windup && _cues[i].Caster == f.Caster.Value &&
+                        _cues[i].Ability == f.Ability && _cues[i].Start <= f.EventTime)
+                    {
+                        if (noLanding) _actors.RetireWarning(_cues[i].Caster, _cues[i].Ability, _cues[i].Start);
+                        RemoveCue(i);
+                    }
+            }
+            if (f.Kind == FxKind.WishEnded)
+            {
+                _actors.CastPerformance(f, FrostWish == FrostWishKind.Wall, _sourceMs);
+                return;
+            }
+            if ((f.HasAnchor && !Finite(f.AnchorX, f.AnchorY)) || (f.HasDestination && !Finite(f.DestinationX, f.DestinationY))) return;
             var cue = new Cue
             {
                 Ability = f.Ability, Caster = f.Caster ?? 0, Target = f.Target ?? 0, HasAnchor = f.HasAnchor, HasDest = f.HasDestination,
@@ -102,9 +125,10 @@ namespace Roguehalla.Client
             };
             if (f.Kind == FxKind.WishStarted)
             {
-                if (!f.Caster.HasValue || !(f.Duration > 0)) return;
+                if (!f.Caster.HasValue || !(f.Duration > 0) || double.IsInfinity(f.Duration)) return;
                 cue.Type = CueType.Windup; cue.Dur = f.Duration;
-                _actors.WishCue(cue.Caster, (AbilityId)f.Ability);
+                if (!_actors.OwnsWishPerformance(cue.Caster, f.Ability, FrostWish == FrostWishKind.Wall))
+                    _actors.WishClip(cue.Caster, (AbilityId)f.Ability, false);
             }
             else
             {
@@ -112,11 +136,16 @@ namespace Roguehalla.Client
                 if (f.Ability == (byte)AbilityId.Blaze && !f.HasDestination) return;
                 if (f.Ability != (byte)AbilityId.Blaze && f.HasDestination) return;
                 cue.Type = CueType.Landing; cue.Dur = LandingMs((AbilityId)f.Ability);
-                if (f.Ability == (byte)AbilityId.Freeze) { _freezeAt = f.EventTime; _freezeX = f.AnchorX; _freezeY = f.AnchorY; }
-                if (f.Caster.HasValue && (f.Ability == (byte)AbilityId.Blaze || f.Ability == (byte)AbilityId.LastStand)) _actors.WishCue(cue.Caster, (AbilityId)f.Ability);
+                if (f.HasAnchor && f.Ability == (byte)AbilityId.Freeze && FrostWish != FrostWishKind.Wall) { _freezeAt = f.EventTime; _freezeX = f.AnchorX; _freezeY = f.AnchorY; }
+                if (f.Caster.HasValue && (f.Ability == (byte)AbilityId.Blaze || f.Ability == (byte)AbilityId.LastStand) &&
+                    !_actors.OwnsWishPerformance(cue.Caster, f.Ability, FrostWish == FrostWishKind.Wall))
+                    _actors.WishClip(cue.Caster, (AbilityId)f.Ability, false);
             }
+            _actors.CastPerformance(f, FrostWish == FrostWishKind.Wall, _sourceMs);
             AddCue(cue);
         }
+
+        static bool Finite(float x, float y) => !float.IsNaN(x + y) && !float.IsInfinity(x + y);
 
         static double LandingMs(AbilityId a)
         {
@@ -125,9 +154,16 @@ namespace Roguehalla.Client
 
         void AddCue(in Cue cue)
         {
-            if (_cueCount == CueCapacity) RemoveCue(0);
+            if (_cueCount == CueCapacity) ExpireCue(0);
             _cues[_cueCount++] = cue;
         }
+        void ExpireCue(int i)
+        {
+            var prior = _cues[i];
+            if (prior.Type == CueType.Windup) _actors.RetireWarning(prior.Caster, prior.Ability, prior.Start);
+            RemoveCue(i);
+        }
+
         void RemoveCue(int i) { for (int j = i + 1; j < _cueCount; j++) _cues[j - 1] = _cues[j]; _cueCount--; }
 
         /// <summary>Start of an actor-presenting pass; clears the per-frame status notes.</summary>
@@ -146,26 +182,29 @@ namespace Roguehalla.Client
         public void Retain(HashSet<uint> membership)
         {
             for (int i = _cueCount - 1; i >= 0; i--)
-                if (_cues[i].Type == CueType.Windup && !membership.Contains(_cues[i].Caster)) RemoveCue(i);
+                if (_cues[i].Type == CueType.Windup && !membership.Contains(_cues[i].Caster)) ExpireCue(i);
         }
 
         public void Reset()
         {
+            _actors.ClearPerformances();
             _cueCount = 0; _ghostCount = 0; _noteCount = 0; _areaTracker.Clear(); _statusTracker.Clear(); _drawn.Clear(); _lastPos.Clear();
             _areas = System.Array.Empty<AreaView>(); _freezeAt = double.NegativeInfinity; _sourceMs = 0;
             for (int i = 0; i < _acc.Length; i++) _acc[i] = 0;
-            _pen.Begin(); _pen.End(); _particles.Clear(); _actors.ClearWishTints();
+            _ink.Clear(); _edge.Clear(); _pen.Begin(); _pen.End(); _particles.Clear(); _actors.ClearWishTints();
         }
 
         // ---------------------------------------------------------------- frame
         public void Tick(double serverTimeMs, float dt)
         {
-            if (double.IsNaN(serverTimeMs) || serverTimeMs < 0) return;
+            if (double.IsNaN(serverTimeMs) || double.IsInfinity(serverTimeMs) || serverTimeMs < 0) return;
             float wall = Time.unscaledTime;
-            if (serverTimeMs != _sourceMs) { if (serverTimeMs < _sourceMs) { _cueCount = 0; _ghostCount = 0; } _sourceMs = serverTimeMs; _sourceWall = wall; }
+            if (serverTimeMs != _sourceMs) { if (serverTimeMs < _sourceMs) { _actors.ClearPerformances(); _cueCount = 0; _ghostCount = 0; _freezeAt = double.NegativeInfinity; } _sourceMs = serverTimeMs; _sourceWall = wall; }
             // Snapshots arrive every 50 ms; between them time advances on the local clock so motion is smooth.
             _smoothMs = _sourceMs + System.Math.Min(100d, (wall - _sourceWall) * 1000d);
             double now = _smoothMs; float t = wall; bool reduced = Reduced;
+            _ink.Begin(reduced, Quality.Particles <= .5f || _cueCount > 5);
+            _edge.Begin(reduced, Quality.Particles <= .5f || _areas.Count > 7);
             _pen.Begin(); _drawn.Clear(); _actors.ClearWishTints();
             _particles.Configure(reduced);
             if (dt > .25f) dt = .25f;
@@ -174,6 +213,9 @@ namespace Roguehalla.Client
             DrawStatuses(now, t, reduced, dt);
             DrawCues(now, t, reduced);
             DrawGhosts(now, t, reduced);
+            _edge.End();
+            _ink.End();
+            _actors.PlaceGesture(_ink);
             _pen.End();
         }
 
@@ -185,7 +227,7 @@ namespace Roguehalla.Client
         static Color Deep(Color c, float alpha) { Color d = Color.Lerp(c, new Color(.02f, .03f, .06f), .62f); d.a = alpha; return d; }
         static int OrderOf(Vector3 p) { return 2000 + Mathf.RoundToInt(-p.y / (S * G) * .5f); }
         static Vector2 Ell(float radiusWorld) { return new Vector2(radiusWorld * 2f, radiusWorld * 2f * G); }
-        bool Pos(uint id, out Vector3 p) { p = default(Vector3); return id != 0 && _actors.TryPosition(id, out p); }
+        bool Pos(uint id, out Vector3 p) { p = default(Vector3); return id != 0 && _actors.VisibleBody(id) && _actors.TryPosition(id, out p); }
 
         void Line(string key, Vector3 a, Vector3 b, float thick, Color c, int order)
         {

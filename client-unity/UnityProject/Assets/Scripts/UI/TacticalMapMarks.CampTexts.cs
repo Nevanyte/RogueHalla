@@ -69,23 +69,26 @@ namespace Roguehalla.Client
             if (!any) { ClearCampTexts(); return; }
             if (_ctMeasure == null)
             {
-                _ctMeasure = HudUi.Label(transform, "CampTextMeasure", "", 9f, UiTheme.Current.TextPrimary, TextAlignmentOptions.Center, false, UiFontRole.Display);
+                _ctMeasure = HudUi.Label(transform, "CampTextMeasure", "", 9f, UiTheme.Current.TextPrimary, TextAlignmentOptions.Center, false, Bootstrap.UseSculpture ? UiFontRole.Body : UiFontRole.Display);
                 _ctMeasure.raycastTarget = false;
                 var scale = _ctMeasure.GetComponent<MythicTextScale>(); scale.FitBox = false; scale.Refit();
             }
-            var layer = rectTransform.rect; float r = _ctMeasure.fontSize, k = transform.localScale.x;
+            var layer = rectTransform.rect;
+            float r = _ctMeasure.fontSize, k = transform.localScale.x;
+            if (CloseKey) r = Mathf.Min(8.3f, r);
             if (!force && CampSigSame(r, layer, k)) return;
 
             var digits = Measure(_ctMeasure, "888");
             bool measured = digits.x > 0f && digits.y > 0f;
             float leftGap = CampTextPlacement.RightGap + digits.x + 2f, belowGap = 16f + digits.y * .5f + 2f;
             _ctBlocks.Clear(); _ctObstacles.Clear();
+            bool keyed = CloseKey;
             const float elite = 11.2f;
             for (int i = 0; i < _camps.Count; i++)
             {
                 var c = _camps[i];
                 var p = At(new Vector2((float)c.WorldX, (float)c.WorldY));
-                float plate = c.IconKey != null ? 20.4f : 11.2f;
+                float plate = c.IconKey != null ? 20.4f : elite;
                 _ctObstacles.Add(new MapRect(p.x - plate * .5f, p.y - plate * .5f, plate, plate));
                 if (c.Elite) _ctObstacles.Add(new MapRect(p.x - elite * .5f, p.y + 13.5f - elite * .5f, elite, elite));
                 _ctObstacles.Add(new MapRect(p.x - 13.2f - 6.8f, p.y + 2f - 6.8f, 13.6f, 13.6f));
@@ -98,7 +101,9 @@ namespace Roguehalla.Client
                     float w = 0f, h = 0f;
                     if (c.AmountText != null) { var s = Measure(_ctMeasure, c.AmountText); w = Mathf.Max(w, s.x); h = Mathf.Max(h, s.y); if (s.x <= 0f || s.y <= 0f) measured = false; }
                     if (c.EliteText != null) { var s = Measure(_ctMeasure, c.EliteText); w = Mathf.Max(w, s.x); h = Mathf.Max(h, s.y); if (s.x <= 0f || s.y <= 0f) measured = false; }
-                    block.W = w; block.LineH = h;
+                    float ratio = keyed ? r / Mathf.Max(1f, _ctMeasure.fontSize) : 1f;
+                    block.W = w * ratio + (keyed ? .8f : 0f);
+                    block.LineH = keyed ? Mathf.Min(h, r) : h;
                 }
                 _ctBlocks.Add(block);
             }
@@ -111,7 +116,8 @@ namespace Roguehalla.Client
             if (!measured)
                 for (int i = 0; i < _ctBlocks.Count; i++) { var b = _ctBlocks[i]; b.W = 0f; _ctBlocks[i] = b; }
             if (_ctPlaces.Length < _ctBlocks.Count) { _ctPlaces = new int[_ctBlocks.Count * 2]; _ctRects = new MapRect[_ctBlocks.Count * 2]; }
-            CampTextPlacement.Place(_ctBlocks, _ctObstacles, new MapRect(layer.xMin, layer.yMin, layer.width, layer.height), leftGap, belowGap, _ctPlaces, _ctRects);
+            if (keyed && measured) PlaceNearBadge(layer);
+            else CampTextPlacement.Place(_ctBlocks, _ctObstacles, new MapRect(layer.xMin, layer.yMin, layer.width, layer.height), leftGap, belowGap, _ctPlaces, _ctRects);
             _ctCount = _ctBlocks.Count;
             _ctPasses++;
 
@@ -123,6 +129,46 @@ namespace Roguehalla.Client
             }
             _ctSigW = layer.width; _ctSigH = layer.height; _ctSigK = k; _ctSigR = r;
             _ctSigValid = measured;
+        }
+
+        // Only amounts which differ by camp remain here. On a small key
+        // map, the standard ward and chest margins can put one amount much
+        // closer to a neighbour than to its owner. Keep each within one icon.
+        // Reserve stable locations so ticking countdowns never shuffle text.
+        void PlaceNearBadge(Rect layer)
+        {
+            ReserveIcons(layer);
+            for (int i = 0; i < _ctBlocks.Count; i++)
+            {
+                _ctPlaces[i] = CampTextPlacement.None;
+                _ctRects[i] = default;
+            }
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < _ctBlocks.Count; i++)
+                {
+                    var b = _ctBlocks[i];
+                    if (b.Lines < 1 || b.Elite != (pass == 0)) continue;
+                    // Match the line height and width cap of the fitted badge.
+                    var size = new Vector2(Mathf.Min(b.W, 36f), Mathf.Min(b.LineH, 14f) + (b.Lines - 1) * CampTextPlacement.LinePitch);
+                    _zoneSpots.Clear();
+                    AddNearSpots(new Vector2(b.X, b.Y), size, layer, StampWidth(i) * .5f + .9f, 8, 15);
+                    int pick = PickCaption();
+                    if (pick < 0)
+                    {
+                        _ctPlaces[i] = CampTextPlacement.Right;
+                        _ctRects[i] = CampTextPlacement.RectOf(CampTextPlacement.Right, b, 0f, 0f);
+                    }
+                    else
+                    {
+                        _ctPlaces[i] = pick % 4 == 0 ? CampTextPlacement.Below : pick % 4 == 1 ? CampTextPlacement.Above :
+                                       pick % 4 == 2 ? CampTextPlacement.Right : CampTextPlacement.Left;
+                        _ctRects[i] = _zoneSpots[pick];
+                    }
+                    _reserved.Add(_ctRects[i]);
+                    _fixedCaptions.Add(_ctRects[i]);
+                }
+            }
         }
 
         /// <summary>Draws one camp's lines inside its placed block: the amount below, the tag above (a row without a block draws nothing).</summary>

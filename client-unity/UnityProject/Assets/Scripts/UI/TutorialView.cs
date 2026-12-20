@@ -20,6 +20,7 @@ namespace Roguehalla.Client
         RectTransform _stage, _welcome, _card, _edge;
         TMP_Text _welcomeBody, _startLabel, _cardText;
         Transform _ring;
+        TutorialBrushRing _brush;
         Image _edgeImage;
         TMP_Text _cardButtonLabel;
         bool _cardDone;
@@ -30,27 +31,42 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             _welcome = HudUi.Box(chrome, "TutorialWelcome", HudAnchor.Center, 0, 0, WelcomeWidth, 170f);
             HudUi.Surface(_welcome, theme.Surface, theme.CornerRadiusLarge, theme.AccentDim, true, true);
+            TrainingInk.Panel(_welcome);
             HudUi.Label(HudUi.At(_welcome, "Title", 16f, 10f, WelcomeWidth - 32f, 24f), "Label", "NEW HERE?", 16f, theme.Accent, TextAlignmentOptions.MidlineLeft, true).characterSpacing = 2f;
             _welcomeBody = HudUi.Label(HudUi.At(_welcome, "Body", 16f, 40f, WelcomeWidth - 32f, 74f), "Label", "", theme.SizeBody, theme.TextPrimary, TextAlignmentOptions.TopLeft, false, UiFontRole.Body, true);
+            if (GuidanceInk.Enabled)
+            {
+                // The stock HUD fitter reserves an extra 12% after line wrapping.
+                // Let the typesetter use the full inset for this multi-line introduction.
+                HudUi.Unfit(_welcomeBody);
+            }
             _startLabel = HudUi.Button(_welcome, "Start", "Start", HudAnchor.BottomLeft, 16f, 14f, 120f, 28f, () => start(), theme.SizeBody).GetComponentInChildren<TMP_Text>();
-            HudUi.Button(_welcome, "Skip", "Skip", HudAnchor.BottomRight, 16f, 14f, 80f, 28f, () => skipWelcome(), theme.SizeBody);
+            TrainingInk.Control(_startLabel.GetComponentInParent<Button>(), true);
+            var skip = HudUi.Button(_welcome, "Skip", "Skip", HudAnchor.BottomRight, 16f, 14f, 80f, 28f, () => skipWelcome(), theme.SizeBody);
+            TrainingInk.Control(skip);
             _welcome.gameObject.SetActive(false);
 
             // Legacy training-bar spot (bottom-left); above the quest launcher so the two do not overlap. Only its Skip button takes pointer input.
             _card = HudUi.Box(stage, "TutorialCard", HudAnchor.BottomLeft, 12f, 44f, CardWidth, 72f);
             HudUi.Surface(_card, UiTheme.With(theme.Surface, HudUi.PlateAlpha), theme.CornerRadius, theme.AccentDim, false, true);
+            TrainingInk.Panel(_card);
             _cardText = HudUi.Label(HudUi.At(_card, "Copy", 10f, 6f, CardWidth - 104f, 60f), "Label", "", theme.SizeBody, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, false, UiFontRole.Body, true);
             _cardButtonLabel = HudUi.Button(_card, "Skip", "Skip tutorial", HudAnchor.MiddleRight, 8f, 0, 84f, 24f, () => { if (_cardDone) closeDone(); else skipStep(); }, theme.SizeSmall, theme.CornerRadiusSmall).GetComponentInChildren<TMP_Text>();
+            TrainingInk.Control(_cardButtonLabel.GetComponentInParent<Button>());
             _card.gameObject.SetActive(false);
 
             var ring = new GameObject("TutorialRing");
-            var sr = ring.AddComponent<SpriteRenderer>();
-            sr.sprite = GroundMarkArt.Ring(new Color32(255, 209, 77, 255)); sr.sortingOrder = 5000;
+            _brush = TutorialBrushRing.TryAttach(ring.transform);
+            if (_brush == null)
+            {
+                var sr = ring.AddComponent<SpriteRenderer>();
+                sr.sprite = GroundMarkArt.Ring(new Color32(255, 209, 77, 255)); sr.sortingOrder = 5000;
+            }
             ring.SetActive(false); _ring = ring.transform;
 
             _edge = HudUi.Box(stage, "TutorialEdge", HudAnchor.Center, 0, 0, 28f, 28f);
             _edgeImage = _edge.gameObject.AddComponent<Image>();
-            _edgeImage.sprite = Triangle(); _edgeImage.color = Gold; _edgeImage.raycastTarget = false;
+            _edgeImage.sprite = GuidanceInk.Arrow() ?? Triangle(); _edgeImage.color = Gold; _edgeImage.raycastTarget = false;
             _edge.gameObject.SetActive(false);
         }
 
@@ -64,6 +80,28 @@ namespace Roguehalla.Client
                 if (!WelcomeShown) _welcome.SetAsLastSibling();
             }
             _welcome.gameObject.SetActive(visible);
+            if (visible) FitWelcome();
+        }
+
+        float _introSize;
+        string _intro;
+        void LateUpdate()
+        {
+            if (WelcomeShown) FitWelcome();
+        }
+
+        void FitWelcome()
+        {
+            if (!GuidanceInk.Enabled || !_welcomeBody.isActiveAndEnabled) return;
+            if (_introSize == _welcomeBody.fontSize && _intro == _welcomeBody.text) return;
+            _introSize = _welcomeBody.fontSize;
+            _intro = _welcomeBody.text;
+            float lines = _welcomeBody.GetPreferredValues(_intro, WelcomeWidth - 32f, 0f).y;
+            // Grow upwards so the existing Start and Skip targets stay exactly in place.
+            float extra = Mathf.Max(0f, Mathf.Ceil(lines) - 74f);
+            var body = (RectTransform)_welcomeBody.transform.parent;
+            body.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 74f + extra);
+            HudUi.Place(_welcome, HudAnchor.Center, 0, extra * .5f, WelcomeWidth, 170f + extra);
         }
 
         public void SetCard(bool visible, string label, bool done = false)
@@ -89,7 +127,8 @@ namespace Roguehalla.Client
             _ring.gameObject.SetActive(m.OnScreen); _edge.gameObject.SetActive(!m.OnScreen);
             if (m.OnScreen)
             {
-                float pulse = reduced ? 1f : 1f + Mathf.Sin(Time.unscaledTime * 3f) * .06f;
+                _brush?.Turn(Time.unscaledTime, reduced);
+                float pulse = reduced || _brush != null ? 1f : 1f + Mathf.Sin(Time.unscaledTime * 3f) * .06f;
                 float d = (target.Radius > 0f ? target.Radius : 28f) * ArenaView.Scale * 2f * pulse;
                 _ring.position = world; _ring.localScale = new Vector3(d, d * ArenaView.GroundSquash, 1f);
                 return;
@@ -102,7 +141,11 @@ namespace Roguehalla.Client
             _edgeImage.color = new Color(Gold.r, Gold.g, Gold.b, a);
         }
 
-        void OnDestroy() { if (_ring != null) Destroy(_ring.gameObject); }
+        void OnDestroy()
+        {
+            _brush?.Release();
+            if (_ring != null) SculptureCache.Free(_ring.gameObject);
+        }
 
         static Sprite Triangle()
         {

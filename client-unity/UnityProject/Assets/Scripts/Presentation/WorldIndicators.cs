@@ -82,7 +82,7 @@ namespace Roguehalla.Client
                     {
                         // Quest item marker: a crate for a fetch item, a diamond for a token, in the quest accent over its dark outline (QuestView.makeItem).
                         var m = NextMarker();
-                        m.sprite = IndicatorArt.Get(p.QuestFetch ? "crate" : "diamond"); m.color = (Color)theme.Accent; m.enabled = true;
+                        m.sprite = MatchInkArt.WorldMark(p.QuestFetch ? "crate" : "diamond"); m.color = (Color)theme.Accent; m.enabled = true;
                         m.transform.position = at + new Vector3(0, .78f, 0); m.transform.localScale = new Vector3(.5f, .5f, 1); m.sortingOrder = 2000 + Mathf.RoundToInt(p.Y * .5f) + 6;
                         // A dark plate under the glyph: the quest accent alone (gold, white) vanished on sand and snow once the outlines were off.
                         var plate = _markerPlates[_markersUsed - 1]; var pc = (Color)theme.OutlineDark; pc.a = .92f;
@@ -122,7 +122,7 @@ namespace Roguehalla.Client
                 else
                 {
                     d = new Decal { Sprite = ShowcaseSprites.Create(_root, "Death X", "bar", DecalOrder, Color.white, Vector2.one, Vector3.zero, false) };
-                    d.Sprite.sprite = IndicatorArt.Get("xmark"); _decals.Add(d);
+                    d.Sprite.sprite = MatchInkArt.WorldMark("xmark"); _decals.Add(d);
                 }
             }
             d.X = x; d.Y = y; d.Start = now; d.Live = true;

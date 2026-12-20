@@ -1,4 +1,4 @@
-// Region ground: ONE quad covering the whole map, drawn by Roguehalla/RegionGround in a single pass (one draw call). The
+// Classic region ground (see RegionGround.Relief for the sculpted path): ONE quad covering the whole map, drawn by Roguehalla/RegionGround in a single pass (one draw call). The
 // per-tile region and terrain planes from the public map are baked once into a few small blurred weight textures; the shader
 // blends the six regions with ragged borders and paints terrain surfaces. No GameObject per tile, nothing allocates per frame.
 using UnityEngine;
@@ -7,7 +7,7 @@ using Roguehalla.Net.Protocol;
 namespace Roguehalla.Client
 {
     /// <summary>Builds and owns the ground mesh and material of the arena's regions and terrain from the map planes.</summary>
-    public sealed class RegionGround : System.IDisposable
+    public sealed partial class RegionGround : System.IDisposable
     {
         public const int RegionTexelsPerTile = 2, TerrainTexelsPerTile = 4;
         public const int GroundSortingOrder = -100;

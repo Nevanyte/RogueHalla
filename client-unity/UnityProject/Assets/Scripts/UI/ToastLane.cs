@@ -18,6 +18,7 @@ namespace Roguehalla.Client
             public TMP_Text Text;
             public MythicTextScale Scale;
             public Image Strip;
+            public CombatLetterInk Ink;
             public string Shown;
             public NoticeTone Tone = (NoticeTone)255;
             public float Width, TextScale = -1f;
@@ -45,7 +46,8 @@ namespace Roguehalla.Client
             {
                 var pill = new Pill();
                 pill.Rect = HudUi.Box(_root, "Toast" + i, _event ? HudAnchor.TopCenter : HudAnchor.BottomCenter, 0, 0, HudRegions.LaneMaxWidth, HudRegions.PillHeight);
-                HudUi.Surface(pill.Rect, UiTheme.With(theme.Surface, HudUi.PlateAlpha), theme.CornerRadius, theme.BorderStrong, false, true);
+                var surface = HudUi.Surface(pill.Rect, UiTheme.With(theme.Surface, HudUi.PlateAlpha), theme.CornerRadius, theme.BorderStrong, false, true);
+                UrgencyInk.Trim(pill.Rect, surface);
                 pill.Group = pill.Rect.gameObject.AddComponent<CanvasGroup>();
                 pill.Group.blocksRaycasts = false; pill.Group.interactable = false;
                 var strip = HudUi.Fill(pill.Rect, "Tone", theme.Accent);
@@ -53,6 +55,7 @@ namespace Roguehalla.Client
                 sr.anchorMin = new Vector2(0f, 0f); sr.anchorMax = new Vector2(0f, 1f); sr.pivot = new Vector2(0f, .5f);
                 sr.offsetMin = new Vector2(5f, 4f); sr.offsetMax = new Vector2(5f + StripWidth, -4f);
                 pill.Strip = strip;
+                pill.Ink = CombatLetterInk.Notice(strip);
                 pill.Text = HudUi.Label(pill.Rect, "Text", "", theme.SizeBody, theme.TextPrimary, TextAlignmentOptions.Center, false);
                 pill.Text.rectTransform.offsetMin = new Vector2(Inset, pill.Text.rectTransform.offsetMin.y);
                 pill.Text.rectTransform.offsetMax = new Vector2(-Inset, pill.Text.rectTransform.offsetMax.y);
@@ -108,8 +111,10 @@ namespace Roguehalla.Client
             {
                 pill.Tone = line.Tone;
                 var theme = UiTheme.Current;
+                UrgencyInk.Mark(pill.Strip, (int)line.Tone);
                 pill.Strip.color = line.Tone == NoticeTone.Good ? (Color)theme.Success : line.Tone == NoticeTone.Warn ? (Color)theme.Warning
                     : line.Tone == NoticeTone.Bad ? (Color)theme.Danger : (Color)theme.Accent;
+                if (pill.Ink != null) pill.Ink.NoticeTone((int)line.Tone, pill.Strip.color);
             }
         }
 

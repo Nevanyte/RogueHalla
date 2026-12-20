@@ -33,6 +33,8 @@ namespace Roguehalla.Client
         bool _open, _reachOk = true, _laidOut, _dirty;
         QuestHandle? _shown;
         float _lost, _wanted, _scale = float.NaN;
+        readonly Image _seal;
+        float Inset(int i) => _seal.enabled && (i == Giver || i == Name) ? 46f : 0f;
         string _giverText, _nameText, _objectiveText, _rewardSource, _rewardText, _endsText, _moreText;
         int _endsSeconds = -2, _moreReach = -1;
         string _caption;
@@ -45,12 +47,15 @@ namespace Roguehalla.Client
             _onAccept = onAccept; _onClose = onClose;
             var theme = UiTheme.Current;
             _root = HudUi.Box(parent, "QuestOffer", HudAnchor.TopLeft, HudRegions.Margin, 0f, HudRegions.OfferWidth, HudRegions.OfferMinHeight);
-            HudUi.Surface(_root, UiTheme.With(theme.Surface, HudUi.PlateAlpha), theme.CornerRadiusLarge, theme.BorderStrong, true);
+            var surface = HudUi.Surface(_root, UiTheme.With(theme.Surface, HudUi.PlateAlpha), theme.CornerRadiusLarge, theme.BorderStrong, true);
+            PaperHallArt.Plate(surface, "paper:plate.offer");
+            QuestInk.Frame(_root, .9f);
             _body = HudUi.At(_root, "Description", Pad, Pad, InnerWidth, 40f);
             var viewport = HudUi.At(_body, "Viewport", 0f, 0f, InnerWidth, 40f);
             HudUi.Fill(viewport, "ScrollTarget", Color.clear, true);
             viewport.gameObject.AddComponent<RectMask2D>();
             _content = HudUi.At(viewport, "Content", 0f, 0f, InnerWidth, 40f);
+            _seal = PaperHallArt.Badge(HudUi.At(_content, "QuestMark", 0, 0, 38, 38));
             _scroller = _body.gameObject.AddComponent<ScrollRect>();
             _scroller.viewport = viewport;
             _scroller.content = _content;
@@ -63,8 +68,8 @@ namespace Roguehalla.Client
             _sizes[Reward] = 15f; _sizes[Ends] = 13f; _sizes[More] = 13f;
             Build(Giver, "Giver", theme.Accent, true, true);
             Build(Name, "Name", theme.TextPrimary, true, true);
-            Build(Objective, "Objective", theme.TextPrimary, false, true);
-            Build(Reward, "Reward", theme.Accent, false, true);
+            Build(Objective, "Objective", QuestInk.Enabled ? QuestInk.Objective : (Color)theme.TextPrimary, false, true);
+            Build(Reward, "Reward", QuestInk.Enabled ? QuestInk.Reward : (Color)theme.Accent, false, true);
             Build(Ends, "Ends", theme.TextSecondary, false, true);
             Build(More, "More", theme.TextSecondary, false, true);
             _footer = HudUi.At(_root, "Footer", Pad, 0f, InnerWidth, FooterHeight);
@@ -73,6 +78,7 @@ namespace Roguehalla.Client
             _acceptLabel = _accept.GetComponentInChildren<TMP_Text>(true);
             _caption = AcceptCaption; _captionInteractable = true;
             _close = HudUi.Button(_footer, "Close", "Esc · close", HudAnchor.TopLeft, 194f, 0f, InnerWidth - 194f, FooterHeight, () => { if (_onClose != null) _onClose(); }, 13f);
+            QuestInk.Control(_accept, true); QuestInk.AcceptSeal(_accept); QuestInk.Control(_close);
             _fade = new HudFade(_root, true);
             _fade.Snap(false);
         }
@@ -107,7 +113,9 @@ namespace Roguehalla.Client
         public void Refresh(QuestRowView offer, int inReach, double serverMs)
         {
             if (offer == null) return;
-            bool changed = false;
+            var icon = PaperHallArt.Quest(offer.Def);
+            bool changed = _seal.enabled != (icon != null);
+            PaperHallArt.Paint(_seal, icon, Color.white);
             changed |= Write(Giver, ref _giverText, offer.GiverLabel);
             changed |= Write(Name, ref _nameText, offer.Name);
             changed |= Write(Objective, ref _objectiveText, offer.Objective);
@@ -119,6 +127,9 @@ namespace Roguehalla.Client
             int seconds = offer.ExpiresAt > 0 ? SecondsLeft(offer.ExpiresAt, serverMs) : -1;
             if (seconds != _endsSeconds)
             {
+                if (QuestInk.Enabled)
+                    _labels[Ends].color = seconds >= 0 && seconds <= QuestTracker.CriticalSeconds ? (Color)UiTheme.Current.Danger :
+                        seconds >= 0 && seconds <= QuestTracker.UrgentSeconds ? (Color)UiTheme.Current.Warning : QuestInk.Quiet;
                 _endsSeconds = seconds;
                 string text = seconds < 0 ? "" : "Ends in " + QuestTracker.Clock(seconds);
                 bool showHide = (seconds < 0) != string.IsNullOrEmpty(_endsText);
@@ -230,7 +241,9 @@ namespace Roguehalla.Client
                 if (!Shows(i)) { _heights[i] = 0f; continue; }
                 var label = _labels[i];
                 label.GetComponent<MythicTextScale>().Apply(_scale);
-                _heights[i] = Mathf.Ceil(label.GetPreferredValues(label.text, TextWidth, 0f).y);
+                _heights[i] = Mathf.Ceil(label.GetPreferredValues(label.text, TextWidth - Inset(i), 0f).y);
+                if (i == Name && _seal.enabled)
+                    _heights[i] = Mathf.Max(_heights[i], 38f - Gap - _heights[Giver]);
                 total += _heights[i] + Gap;
             }
             _wanted = total;
@@ -248,7 +261,7 @@ namespace Roguehalla.Client
                 bool on = Shows(i);
                 _boxes[i].gameObject.SetActive(on);
                 if (!on) continue;
-                HudUi.Place(_boxes[i], HudAnchor.TopLeft, 0f, y, TextWidth, _heights[i]);
+                HudUi.Place(_boxes[i], HudAnchor.TopLeft, Inset(i), y, TextWidth - Inset(i), _heights[i]);
                 y += _heights[i] + Gap;
             }
             y = Mathf.Max(0f, y - Gap);

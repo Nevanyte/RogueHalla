@@ -47,7 +47,12 @@ namespace Roguehalla.Client
         }
 
         /// <summary>The sprite for a badge icon key: the stat glyph, or the crate glyph for the elite augment chest (no stat glyph exists).</summary>
-        public static Sprite Art(string iconKey) { return iconKey == "chest" ? IndicatorArt.Get("crate") : MythicUi.GlyphSprite(StatGlyph(iconKey)); }
+        public static Sprite Art(string iconKey)
+        {
+            if (iconKey == "chest") return IndicatorArt.Get("crate");
+            var mark = InkHudArt.CampStat(CampAmountKey.KindOf(iconKey));
+            return mark != null ? mark : MythicUi.GlyphSprite(StatGlyph(iconKey));
+        }
 
         static Sprite _plaque, _beacon;
 

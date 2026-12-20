@@ -37,6 +37,7 @@ namespace Roguehalla.Client
         Action _onClose;
         uint _boundEpoch;
         int _selectedMerchant = -1;
+        LedgerInkType _inkType;
         int _renderGeneration;
         bool _initialized;
         bool _pending;
@@ -57,15 +58,19 @@ namespace Roguehalla.Client
             _onClose = onClose;
             _root = MythicUi.Panel(canvasRoot, "TraderDialog", new Vector2(.12f, .12f), new Vector2(.88f, .915f), ShowcasePalette.Panel);
             MythicUi.Border(_root, ShowcasePalette.PanelStroke);
-            MythicUi.Text(_root, "Title", "TRADERS", new Vector2(.025f, .915f), new Vector2(.72f, .995f), 26, ShowcasePalette.Gold, heading: true);
+            LedgerInk.Panel(_root);
+            LedgerInk.HeaderSeal(_root);
+            MythicUi.Text(_root, "Title", "TRADERS", LedgerInk.Ready ? new Vector2(.075f, .915f) : new Vector2(.025f, .915f), new Vector2(.72f, .995f), 26, ShowcasePalette.Gold, heading: true);
             FlowWindowClose.Create(_root, "Close", Close);
 
             _status = MythicUi.Text(_root, "Status", "Looking for traders…", new Vector2(.025f, .735f), new Vector2(.975f, .80f), 16, ShowcasePalette.MutedText);
             var merchantPanel = MythicUi.Panel(_root, "MerchantPanel", new Vector2(.025f, .17f), new Vector2(.29f, .72f), ShowcasePalette.PanelRaised, false);
+            LedgerInk.Panel(merchantPanel);
             MythicUi.Text(merchantPanel, "MerchantHeading", "TRADERS IN SIGHT", new Vector2(.035f, .84f), new Vector2(.965f, .99f), 14, ShowcasePalette.Gold);
             _merchantList = MythicUi.Rect(merchantPanel, "MerchantList", new Vector2(.02f, .02f), new Vector2(.98f, .82f));
 
             var detailPanel = MythicUi.Panel(_root, "OfferPanel", new Vector2(.31f, .17f), new Vector2(.975f, .72f), ShowcasePalette.PanelRaised, false);
+            LedgerInk.Panel(detailPanel);
             _detailHeading = MythicUi.Text(detailPanel, "DetailHeading", "Traders", new Vector2(.025f, .83f), new Vector2(.975f, .99f), 19, ShowcasePalette.Text);
             _detailSummary = MythicUi.Text(detailPanel, "DetailSummary", "Pick a trader to see the offers.", new Vector2(.025f, .70f), new Vector2(.975f, .83f), 13, ShowcasePalette.MutedText);
             _empty = MythicUi.Text(detailPanel, "Empty", "", new Vector2(.03f, .08f), new Vector2(.97f, .66f), 16, ShowcasePalette.MutedText, TextAlignmentOptions.Center);
@@ -84,6 +89,7 @@ namespace Roguehalla.Client
             scrollRoot.gameObject.AddComponent<KeyboardScrollPane>().Initialize(_choiceScroll);
 
             MythicUi.Text(_root, "AuthorityNote", "", new Vector2(.025f, .035f), new Vector2(.975f, .13f), 13, ShowcasePalette.MutedText);
+            if (LedgerInk.Ready) _inkType = new LedgerInkType(_root);
             _initialized = true;
             _root.gameObject.SetActive(false);
             SetState("Looking for traders…");
@@ -280,6 +286,8 @@ namespace Roguehalla.Client
                     if (IsCurrentView(capturedSession, capturedEpoch, viewRef.View, capturedGeneration)) SelectMerchant(capturedIndex);
                 }, MythicUi.ButtonStyle.Secondary, 13);
                 Instant(button);
+                if (LedgerInk.Edge((RectTransform)button.transform) != null)
+                    button.gameObject.AddComponent<LedgerInkFocus>();
                 var rect = (RectTransform)button.transform;
                 rect.pivot = new Vector2(.5f, 1f); rect.anchorMin = new Vector2(0, 1); rect.anchorMax = new Vector2(1, 1);
                 rect.sizeDelta = new Vector2(0, MerchantRowHeight);
@@ -344,6 +352,11 @@ namespace Roguehalla.Client
                     lineRect.pivot = new Vector2(.5f, 1f); lineRect.anchorMin = new Vector2(0, 1); lineRect.anchorMax = new Vector2(1, 1);
                     lineRect.sizeDelta = new Vector2(0, AppliedStatRowHeight);
                     line.enableAutoSizing = false;
+                    if (LedgerInk.Ready && LedgerInk.Stat(delta.Stat) != null)
+                    {
+                        LedgerInk.Mark(lineRect, LedgerInk.Stat(delta.Stat), 5, 32);
+                        line.margin = new Vector4(44, 0, 0, 0);
+                    }
                     _choiceRows.Add(line.gameObject);
                     statRowsHeight += AppliedStatRowHeight;
                 }
@@ -367,6 +380,12 @@ namespace Roguehalla.Client
                         var button = CreateChoiceButton(pick, label, () => TryTradeBound(capturedSession, capturedEpoch, viewRef.View,
                             capturedGeneration, capturedMerchant, TradeKind.Stats, capturedPick));
                         button.interactable = !view.TradeUsed;
+                        if (LedgerInk.Ready && LedgerInk.Stat(offer.Cost) != null && LedgerInk.Stat(offer.Gain) != null)
+                        {
+                            LedgerInk.Offer((RectTransform)button.transform, offer.Cost, offer.Gain);
+                            var caption = button.GetComponentInChildren<TMP_Text>();
+                            caption.margin = new Vector4(82, 3, 4, 3);
+                        }
                         _choiceButtons.Add(button);
                     }
                     SetContentHeight(statRowsHeight + offers.Count * (ChoiceRowHeight + 8));
@@ -420,6 +439,8 @@ namespace Roguehalla.Client
             var button = MythicUi.Button(_choiceContent, "Choice_" + pick, label,
                 new Vector2(0, 1), new Vector2(1, 1), action, MythicUi.ButtonStyle.Secondary, 14);
             Instant(button);
+            if (LedgerInk.Edge((RectTransform)button.transform) != null)
+                button.gameObject.AddComponent<LedgerInkFocus>();
             var rect = (RectTransform)button.transform;
             rect.pivot = new Vector2(.5f, 1f); rect.anchorMin = new Vector2(0, 1); rect.anchorMax = new Vector2(1, 1);
             rect.sizeDelta = new Vector2(0, ChoiceRowHeight);
@@ -567,7 +588,9 @@ namespace Roguehalla.Client
             string value = text == null ? "" : text.text;
             if (text == null) return minimum;
             if (!text.gameObject.activeInHierarchy) return minimum; // never woken: measures a tenth
-            float available = Mathf.Max(1f, width - 24f);
+            // Preferred width follows the native text inset used for stat stamps.
+            float inset = LedgerInk.Ready && text.margin.x > 0 ? text.margin.x : 0;
+            float available = Mathf.Max(1f, width - 24f - inset);
             float preferred = text.GetPreferredValues(value, available, Mathf.Infinity).y;
             float height = Mathf.Max(minimum, Mathf.Ceil(preferred + 16f));
             _fitCache[row.GetInstanceID()] = new FitCache { Text = value, Width = width, Font = fontSize };
@@ -586,6 +609,7 @@ namespace Roguehalla.Client
         {
             if (_initialized)
             {
+                if (IsVisible) _inkType?.Fit();
                 ReflowIfLayoutChanged();
                 UpdateDeadlineSummaryIfNeeded();
             }

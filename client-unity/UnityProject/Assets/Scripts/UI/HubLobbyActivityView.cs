@@ -14,7 +14,12 @@ namespace Roguehalla.Client
     /// </summary>
     public sealed class HubLobbyActivityView : MonoBehaviour
     {
-        RectTransform _panel;
+        RectTransform _panel, _wash, _edge;
+        LobbyBrush _arrival;
+        float _opened;
+        string _paintedText;
+        Vector2 _paintedSize;
+        float _paintedFont;
         TMP_Text _body;
         MythicTextScale _scale;
         MatchClient _client;
@@ -36,6 +41,7 @@ namespace Roguehalla.Client
             _tabId = Guid.NewGuid().ToString("N");
             _transport = gameObject.GetComponent<LobbyActivityTransport>() ?? gameObject.AddComponent<LobbyActivityTransport>();
             _panel = MythicUi.Panel(root, "HubLobbyActivityPanel", new Vector2(.76f, .06f), new Vector2(.99f, .46f), ShowcasePalette.Panel, false);
+            HubPaint.Wash(_panel, "screen:plate.profile");
             _body = MythicUi.Text(_panel, "LobbyActivityBody", "", new Vector2(.02f, .02f), new Vector2(.98f, .98f), 15, ShowcasePalette.Text, TextAlignmentOptions.TopLeft);
             // The unavailable state is nine lines. MythicUi.Text attached a MythicTextScale (and MatchHud.ApplyTextScale rewrites size and minimum through it on every
             // settings change, which undid plain auto-size): put it in fit-to-box mode so the size is the largest from 15 x scale down to 11 at which the text fits the card.
@@ -43,6 +49,22 @@ namespace Roguehalla.Client
             if (_scale != null) { _scale.BaseSize = 15f; _scale.FitBox = true; _scale.MinSize = 11f; }
             _body.enableAutoSizing = true; _body.fontSizeMin = 11f; _body.fontSizeMax = 15f;   // until the first Apply
             _body.richText = true;   // status colours only: every name has its angle brackets stripped (LobbyActivity.CleanName)
+            if (HubPaint.Enabled)
+            {
+                _wash = _panel.Find("__HubPaint") as RectTransform;
+                _edge = _panel.Find("__HubEdge") as RectTransform;
+                if (_wash != null)
+                {
+                    _arrival = LobbyBrush.Mount(_wash);
+                    // Keep the reserved layout box. Only the backdrop follows the amount of public text.
+                    var image = _panel.GetComponent<UnityEngine.UI.Image>();
+                    if (image != null) image.enabled = false;
+                    var gloss = _panel.Find("Gloss");
+                    if (gloss != null) gloss.gameObject.SetActive(false);
+                    var frame = _panel.Find("Frame");
+                    if (frame != null) frame.gameObject.SetActive(false);
+                }
+            }
             _panel.gameObject.SetActive(false);
         }
 
@@ -58,6 +80,18 @@ namespace Roguehalla.Client
             _panel.anchorMin = new Vector2(1f - (InsetRight + width) / w, 1f - (InsetTop + height) / h);
             _panel.anchorMax = new Vector2(1f - InsetRight / w, 1f - InsetTop / h);
             _panel.offsetMin = _panel.offsetMax = Vector2.zero;
+            if (_wash != null)
+            {
+                // In narrow stages the arena approaches from the left and Training from below.
+                // Keep the same reservation, and put the paint and its content in the free corner.
+                float narrow = Mathf.InverseLerp(1184f, 800f, w);
+                float inset = .51f * narrow;
+                _wash.anchorMin = new Vector2(inset, 0f);
+                if (_edge != null) _edge.anchorMin = _wash.anchorMin;
+                _body.rectTransform.anchorMin = new Vector2(inset + .02f, .02f + .37f * narrow);
+                if (_scale != null) _scale.BaseSize = Mathf.Lerp(15f, 23.25f, narrow);
+                _paintedText = null;
+            }
             if (_scale != null && _panel.gameObject.activeInHierarchy) _scale.Refit();   // the box changed with the window
         }
 
@@ -75,7 +109,12 @@ namespace Roguehalla.Client
             {
                 _shown = shown;
                 _panel.gameObject.SetActive(inHub && shown);
-                if (inHub && shown) Render();
+                if (inHub && shown)
+                {
+                    _opened = Time.unscaledTime;
+                    UpdateArrival(0f, UiMotion.Reduced);
+                    Render();
+                }
             }
         }
 
@@ -148,6 +187,29 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             var style = new Style(Hex(theme.TextSecondary), Hex(theme.Success), Hex(theme.Accent));
             _body.text = Compose(_model, _model.Available && age <= LobbyActivity.StaleMs ? (long)Math.Max(0, age) : long.MaxValue, _model.Available, style);
+        }
+
+        void OnDestroy() { if (_arrival) _arrival.Dispose(); }
+
+        void UpdateArrival(float elapsed, bool quiet)
+        {
+            if (_arrival != null && IsVisible) _arrival.Draw(elapsed, quiet);
+        }
+
+        void LateUpdate()
+        {
+            if (_wash == null || !IsVisible) return;
+            UpdateArrival(Time.unscaledTime - _opened, UiMotion.Reduced);
+            Vector2 size = _panel.rect.size;
+            if (size.y <= 1f || size.x <= 1f) return;
+            if (_paintedText == _body.text && _paintedSize == size && _paintedFont == _body.fontSize) return;
+            _paintedText = _body.text;
+            _paintedSize = size;
+            _paintedFont = _body.fontSize;
+            var height = _body.GetPreferredValues(_body.text, _body.rectTransform.rect.width, 0f).y;
+            var bottom = new Vector2(0f, Mathf.Max(0f, size.y - Mathf.Max(58f, Mathf.Ceil(height) + 22f)));
+            _wash.offsetMin = bottom;
+            if (_edge != null) _edge.offsetMin = bottom;
         }
 
         static string Hex(Color32 c) { return "#" + ColorUtility.ToHtmlStringRGB(c); }

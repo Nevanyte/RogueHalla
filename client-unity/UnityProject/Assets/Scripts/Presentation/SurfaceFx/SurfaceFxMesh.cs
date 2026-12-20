@@ -21,6 +21,9 @@ namespace Roguehalla.Client
         readonly MeshRenderer _renderer;
         readonly V[] _quad = new V[4];
         readonly ushort[] _indices;
+        // A non-zero entry delegates this exact slot to one relief stroke.
+        // Both paths share one lifetime, capacity, recycling order and cull.
+        readonly ushort[] _strokes;
         readonly float[] _cx, _cy, _rad;
         MarkPool _pool;
         readonly int _allocated;
@@ -34,6 +37,7 @@ namespace Roguehalla.Client
             _allocated = capacity; _pool = new MarkPool(capacity);
             _cx = new float[capacity]; _cy = new float[capacity]; _rad = new float[capacity];
             _indices = new ushort[capacity * 6];
+            _strokes = new ushort[capacity];
             var go = new GameObject(name); go.transform.SetParent(parent, false);
             var mf = go.AddComponent<MeshFilter>(); _renderer = go.AddComponent<MeshRenderer>();
             _renderer.sharedMaterial = material; _renderer.sortingOrder = sortingOrder;
@@ -57,10 +61,32 @@ namespace Roguehalla.Client
         {
             cap = Mathf.Clamp(cap, 0, _allocated);
             if (cap == _pool.Capacity) return;
+            System.Array.Clear(_strokes, 0, _strokes.Length);
             _pool = new MarkPool(cap); LastDrawn = 0; _renderer.enabled = false;
         }
 
-        public void Clear() { _pool = new MarkPool(_pool.Capacity); LastDrawn = 0; _renderer.enabled = false; }
+        public void Clear()
+        {
+            _pool = new MarkPool(_pool.Capacity);
+            System.Array.Clear(_strokes, 0, _strokes.Length);
+            LastDrawn = 0;
+            _renderer.enabled = false;
+        }
+
+        internal int AddStroke(int mark, Vector2 centre, float radius, float birth, float life)
+        {
+            int slot = _pool.Add(birth, life);
+            if (slot < 0) return slot;
+            _strokes[slot] = (ushort)(mark + 1);
+            _cx[slot] = centre.x;
+            _cy[slot] = centre.y;
+            _rad[slot] = radius;
+            Added++;
+            return slot;
+        }
+
+        internal bool Owns(int slot, int mark) =>
+            slot >= 0 && slot < _pool.Capacity && _strokes[slot] == mark + 1;
         public int Live(float now) { return _pool.LiveCount(now); }
 
         /// <summary>
@@ -71,6 +97,7 @@ namespace Roguehalla.Client
         {
             if (_pool.Capacity == 0) return -1;
             int slot = _pool.Add(birth, life);
+            _strokes[slot] = 0;
             // sun direction in the quad's atlas uv space: solve u*x + v*y = sun, then scale to the atlas rectangle (mirrored rects flip sign)
             float det = u.x * v.y - u.y * v.x; Vector2 sun = new Vector2(0, 1);
             if (Mathf.Abs(det) > 1e-6f) sun = new Vector2((sunWorld.x * v.y - sunWorld.y * v.x) / det * (uvRect.z - uvRect.x), (u.x * sunWorld.y - u.y * sunWorld.x) / det * (uvRect.w - uvRect.y));
@@ -89,17 +116,18 @@ namespace Roguehalla.Client
         /// <summary>Rebuilds the index buffer from live marks overlapping <paramref name="view"/> (x, y = min, z, w = max in world units; ignored when degenerate).</summary>
         public void Flush(float now, Vector4 view, bool cull)
         {
-            int n = 0, used = _pool.Used;
+            int n = 0, strokes = 0, used = _pool.Used;
             for (int i = 0; i < used; i++)
             {
                 if (!_pool.IsLive(i, now)) continue;
                 if (cull && (_cx[i] + _rad[i] < view.x || _cx[i] - _rad[i] > view.z || _cy[i] + _rad[i] < view.y || _cy[i] - _rad[i] > view.w)) continue;
+                if (_strokes[i] != 0) { strokes++; continue; }
                 int b = i * 4, k = n * 6;
                 _indices[k] = (ushort)b; _indices[k + 1] = (ushort)(b + 2); _indices[k + 2] = (ushort)(b + 1);
                 _indices[k + 3] = (ushort)(b + 1); _indices[k + 4] = (ushort)(b + 2); _indices[k + 5] = (ushort)(b + 3);
                 n++;
             }
-            LastDrawn = n;
+            LastDrawn = n + strokes;
             _renderer.enabled = n > 0;
             if (n == 0) return;
             const MeshUpdateFlags f = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
@@ -108,6 +136,17 @@ namespace Roguehalla.Client
             _mesh.bounds = Big;
         }
 
-        public void Destroy() { if (_mesh != null) Object.Destroy(_mesh); if (_renderer != null) Object.Destroy(_renderer.gameObject); }
+        internal static void Release(Object asset)
+        {
+            if (!asset) return;
+            if (Application.isPlaying) Object.Destroy(asset);
+            else Object.DestroyImmediate(asset);
+        }
+
+        public void Destroy()
+        {
+            Release(_mesh);
+            if (_renderer) Release(_renderer.gameObject);
+        }
     }
 }

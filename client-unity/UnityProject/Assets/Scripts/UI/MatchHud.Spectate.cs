@@ -22,14 +22,18 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             _spectateBar = HudUi.Box(_stage, "SpectateBar", HudAnchor.BottomCenter, 0, SpectateBarBottom, SpectateBarWidth, SpectateBarHeight);
             HudUi.Surface(_spectateBar, UiTheme.With(theme.Surface, HudUi.PlateAlpha), theme.CornerRadiusLarge, theme.BorderStrong, true, true);
-            _spectateName = LaunchUi.Text(_spectateBar, "Watching", 16f, 8f, 216f, 40f, "", 14f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true, UiFontRole.Body, true);
+            if (OutcomeInk.Enabled) OutcomeInk.Panel(_spectateBar);
+            bool hasEye = OutcomeInk.Symbol(_spectateBar, 4, 10f, 14f, 28f) != null;
+            _spectateName = LaunchUi.Text(_spectateBar, "Watching", hasEye ? 42f : 16f, 8f, hasEye ? 190f : 216f, 40f, "", 14f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true, UiFontRole.Body, true);
             _spectateName.richText = false;   // player names are typed by players
+            if (OutcomeInk.Enabled) _spectateName.textWrappingMode = TextWrappingModes.NoWrap;
             var next = LaunchUi.Button(_spectateBar, "NextPlayer", 240f, 8f, 112f, 40f, LaunchUi.Look.Primary, SpectateNext);
             LaunchUi.Text(next.transform, "Label", 0, 0, 112f, 40f, "NEXT PLAYER", 12.5f, theme.OutlineDark, TextAlignmentOptions.Center, true);
             var results = LaunchUi.Button(_spectateBar, "ShowResults", 360f, 8f, 104f, 40f, LaunchUi.Look.Raised, StopSpectating);
             LaunchUi.Text(results.transform, "Label", 0, 0, 104f, 40f, "RESULTS", 12.5f, theme.TextPrimary, TextAlignmentOptions.Center, true);
             var lobby = LaunchUi.Button(_spectateBar, "ReturnToLobby", 472f, 8f, 112f, 40f, LaunchUi.Look.Raised, () => _client.Leave());
             LaunchUi.Text(lobby.transform, "Label", 0, 0, 112f, 40f, "LEAVE MATCH", 12.5f, theme.TextPrimary, TextAlignmentOptions.Center, true);
+            OutcomeInk.Control(next, true); OutcomeInk.Control(results, false); OutcomeInk.Control(lobby, false);
             _spectateBar.gameObject.SetActive(false);
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Roguehalla.Net;
 using UnityEngine.UI;
 
 namespace Roguehalla.Client
@@ -28,6 +29,7 @@ namespace Roguehalla.Client
         readonly RectTransform _wheel;
         readonly RectTransform _artRoot;
         readonly RawImage _art;
+        readonly CounterGuideInk _ink;
         readonly Texture2D _texture;
         readonly Button[] _nodes;
         readonly TMPro.TMP_Text _legend;
@@ -70,7 +72,7 @@ namespace Roguehalla.Client
             return "ACTIVE  " + Labels[id] + "     + ADVANTAGE  " + Names(beats) + "     ! WATCH FOR  " + Names(losesTo);
         }
 
-        public WeaponCounterGuide(Transform parent, string activeWeapon, Action<string> onSelect = null)
+        public WeaponCounterGuide(Transform parent, string activeWeapon, Action<string> onSelect = null, bool paintedGuide = false)
         {
             _onSelect = onSelect;
             _wheel = MythicUi.Rect(parent, "WeaponCounterWheel", new Vector2(0, 1), new Vector2(1, 1));
@@ -78,13 +80,23 @@ namespace Roguehalla.Client
             _wheel.sizeDelta = new Vector2(0, 410);
             _wheel.gameObject.AddComponent<LayoutElement>().preferredHeight = 410;
             _artRoot = MythicUi.Rect(_wheel, "SquareWheelArt", Vector2.zero, Vector2.one);
-            var fit = _artRoot.gameObject.AddComponent<AspectRatioFitter>();
-            fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            fit.aspectRatio = 1f;
-            _art = _artRoot.gameObject.AddComponent<RawImage>();
-            _art.raycastTarget = false;
-            _texture = new Texture2D(512, 512, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "Weapon counter wheel" };
-            _art.texture = _texture;
+            if (paintedGuide && Bootstrap.UseSculpture)
+            {
+                _artRoot.anchorMin = _artRoot.anchorMax = new Vector2(.5f, .5f);
+                _artRoot.sizeDelta = new Vector2(410f, 410f);
+                _ink = _artRoot.gameObject.AddComponent<CounterGuideInk>();
+                _ink.raycastTarget = false;
+            }
+            else
+            {
+                var fit = _artRoot.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = 1f;
+                _art = _artRoot.gameObject.AddComponent<RawImage>();
+                _art.raycastTarget = false;
+                _texture = new Texture2D(512, 512, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "Weapon counter wheel" };
+                _art.texture = _texture;
+            }
             _nodes = new Button[RingData.Length];
             for (int i = 0; i < RingData.Length; i++)
             {
@@ -98,7 +110,8 @@ namespace Roguehalla.Client
                 // A generated weapon icon over the label and a state mark in the corner replace the old "[ ]" text prefix.
                 // Anchored by fraction (icon in the top half, label in the bottom half) so it holds at any node size.
                 var iconRect = MythicUi.Rect(button.transform, "WeaponIcon", new Vector2(.25f, .46f), new Vector2(.75f, .98f));
-                var iconImage = iconRect.gameObject.AddComponent<Image>(); iconImage.sprite = ShowcaseSprites.Get("weapon" + WeaponSpriteIndex(id)); iconImage.preserveAspect = true; iconImage.raycastTarget = false;
+                var iconImage = iconRect.gameObject.AddComponent<Image>();
+                iconImage.sprite = MatchInkArt.WeaponColour((WeaponId)WeaponSpriteIndex(id)); iconImage.preserveAspect = true; iconImage.raycastTarget = false;
                 var label0 = button.GetComponentInChildren<TMPro.TMP_Text>(); label0.rectTransform.anchorMin = new Vector2(0, 0); label0.rectTransform.anchorMax = new Vector2(1, .5f); label0.rectTransform.offsetMin = new Vector2(1, 1); label0.rectTransform.offsetMax = new Vector2(-1, 0);
                 label0.alignment = TMPro.TextAlignmentOptions.Center; label0.enableWordWrapping = false; label0.enableAutoSizing = true; label0.fontSizeMin = 8; label0.fontSizeMax = 13;
                 var markRect = MythicUi.Rect(button.transform, "StateMark", new Vector2(1, 1), new Vector2(1, 1));
@@ -152,24 +165,28 @@ namespace Roguehalla.Client
 
         void Redraw()
         {
-            var pixels = new Color32[512 * 512];
-            Color32 baseLine = ShowcasePalette.PanelStroke;
-            foreach (var edge in EdgeData)
+            if (_ink != null) _ink.Show(RingData, EdgeData, _nodes, _active);
+            else
             {
-                int from = Array.IndexOf(RingData, edge.Winner), to = Array.IndexOf(RingData, edge.Loser);
-                Vector2 a = At(from), b = At(to);
-                bool pickedEdge = IsWheelWeapon(_active) && (edge.Winner == _active || edge.Loser == _active);
-                Color32 color = pickedEdge ? (edge.Winner == _active ? ShowcasePalette.Success : ShowcasePalette.Warning) : baseLine;
-                DrawArrow(pixels, a, b, color, edge.Diagonal);
+                var pixels = new Color32[512 * 512];
+                Color32 baseLine = ShowcasePalette.PanelStroke;
+                foreach (var edge in EdgeData)
+                {
+                    int from = Array.IndexOf(RingData, edge.Winner), to = Array.IndexOf(RingData, edge.Loser);
+                    Vector2 a = At(from), b = At(to);
+                    bool pickedEdge = IsWheelWeapon(_active) && (edge.Winner == _active || edge.Loser == _active);
+                    Color32 color = pickedEdge ? (edge.Winner == _active ? ShowcasePalette.Success : ShowcasePalette.Warning) : baseLine;
+                    DrawArrow(pixels, a, b, color, edge.Diagonal);
+                }
+                for (int i = 0; i < RingData.Length; i++)
+                {
+                    Vector2 p = At(i);
+                    bool selected = _active == RingData[i];
+                    DrawRing(pixels, (int)p.x, (int)p.y, selected ? 34 : 30, selected ? ShowcasePalette.Gold : ShowcasePalette.MutedText, selected ? 4 : 2);
+                }
+                _texture.SetPixels32(pixels);
+                _texture.Apply(false, false);
             }
-            for (int i = 0; i < RingData.Length; i++)
-            {
-                Vector2 p = At(i);
-                bool selected = _active == RingData[i];
-                DrawRing(pixels, (int)p.x, (int)p.y, selected ? 34 : 30, selected ? ShowcasePalette.Gold : ShowcasePalette.MutedText, selected ? 4 : 2);
-            }
-            _texture.SetPixels32(pixels);
-            _texture.Apply(false, false);
             for (int i = 0; i < _nodes.Length; i++)
             {
                 string id = RingData[i];

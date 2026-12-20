@@ -15,6 +15,7 @@ namespace Roguehalla.Client
         readonly RawImage _image;
         WorldIndicatorRules.Pulse _pulse;
         Texture2D _texture;
+        bool _ink;
         public float Strength { get; private set; }
 
         public HurtVignette(Transform owner = null)
@@ -41,7 +42,11 @@ namespace Roguehalla.Client
             Strength = _pulse.Value(now * 1000f) * (reduced ? .5f : 1f);
             bool on = Strength > .004f;
             _image.enabled = on;
-            if (on) _image.color = new Color(1, 1, 1, Strength);
+            if (on)
+            {
+                var color = _ink ? (Color)UiTheme.Current.Danger : Color.white;
+                color.a = Strength; _image.color = color;
+            }
         }
 
         public void Clear() { _pulse = default; Strength = 0f; _image.enabled = false; }
@@ -54,6 +59,8 @@ namespace Roguehalla.Client
 
         Texture Build()
         {
+            var ink = UrgencyInk.Hurt();
+            if (ink != null) { _ink = true; return ink; }
             const int n = 128;
             _texture = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Hurt vignette", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var danger = UiTheme.Current.Danger; var px = new Color32[n * n];

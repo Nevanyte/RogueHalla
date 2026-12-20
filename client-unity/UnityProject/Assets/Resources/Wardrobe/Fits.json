@@ -1,0 +1,3150 @@
+{
+ "schemaVersion": 1,
+ "figures": [
+  {
+   "name": "Eldra",
+   "role": 0,
+   "faction": "fire",
+   "runtimeSha256": "8d73439ef1d81a932d65fe1e9262602085a34f80aea1ec54531bccba4111319e",
+   "maskSha256": "f0022c854fddd5d48ed65c1bf1f2d6a26b4b79ecec8abf85ba40f8917b5bd169",
+   "mask": "Masks/Eldra.u8",
+   "sections": [
+    {
+     "section": 0,
+     "key": "Body",
+     "socket": -1,
+     "vertices": 27498,
+     "offset": 0
+    },
+    {
+     "section": 1,
+     "key": "Flame",
+     "socket": -1,
+     "vertices": 1014,
+     "offset": 27498
+    },
+    {
+     "section": 2,
+     "key": "Sword",
+     "socket": 13,
+     "vertices": 2898,
+     "offset": 28512
+    },
+    {
+     "section": 3,
+     "key": "Bow",
+     "socket": 21,
+     "vertices": 2646,
+     "offset": 31410
+    },
+    {
+     "section": 4,
+     "key": "Wand",
+     "socket": 13,
+     "vertices": 3926,
+     "offset": 34056
+    },
+    {
+     "section": 5,
+     "key": "Shield",
+     "socket": 21,
+     "vertices": 4171,
+     "offset": 37982
+    },
+    {
+     "section": 6,
+     "key": "Axe",
+     "socket": 13,
+     "vertices": 4700,
+     "offset": 42153
+    },
+    {
+     "section": 7,
+     "key": "Fists",
+     "socket": 13,
+     "vertices": 1170,
+     "offset": 46853
+    },
+    {
+     "section": 8,
+     "key": "Fists",
+     "socket": 21,
+     "vertices": 1170,
+     "offset": 48023
+    },
+    {
+     "section": 9,
+     "key": "String",
+     "socket": -2,
+     "vertices": 30,
+     "offset": 49193
+    },
+    {
+     "section": 10,
+     "key": "Arrow",
+     "socket": -2,
+     "vertices": 104,
+     "offset": 49223
+    }
+   ]
+  },
+  {
+   "name": "Varr",
+   "role": 1,
+   "faction": "sentenced",
+   "runtimeSha256": "0f5ec757e4117a9ef6d2aa848650cbb726552db9bd2693defeffac0f95aeea8c",
+   "maskSha256": "26b302d2b2182643f725729b1c4d3e531303feb287cd918944882c03b03b3a04",
+   "mask": "Masks/Varr.u8",
+   "sections": [
+    {
+     "section": 0,
+     "key": "Body",
+     "socket": -1,
+     "vertices": 16530,
+     "offset": 0
+    },
+    {
+     "section": 1,
+     "key": "Sword",
+     "socket": 13,
+     "vertices": 2898,
+     "offset": 16530
+    },
+    {
+     "section": 2,
+     "key": "Bow",
+     "socket": 21,
+     "vertices": 2640,
+     "offset": 19428
+    },
+    {
+     "section": 3,
+     "key": "Wand",
+     "socket": 13,
+     "vertices": 3926,
+     "offset": 22068
+    },
+    {
+     "section": 4,
+     "key": "Shield",
+     "socket": 21,
+     "vertices": 4180,
+     "offset": 25994
+    },
+    {
+     "section": 5,
+     "key": "Axe",
+     "socket": 13,
+     "vertices": 4700,
+     "offset": 30174
+    },
+    {
+     "section": 6,
+     "key": "Fists",
+     "socket": 13,
+     "vertices": 1167,
+     "offset": 34874
+    },
+    {
+     "section": 7,
+     "key": "Fists",
+     "socket": 21,
+     "vertices": 1167,
+     "offset": 36041
+    },
+    {
+     "section": 8,
+     "key": "String",
+     "socket": -2,
+     "vertices": 30,
+     "offset": 37208
+    },
+    {
+     "section": 9,
+     "key": "Arrow",
+     "socket": -2,
+     "vertices": 98,
+     "offset": 37238
+    }
+   ]
+  },
+  {
+   "name": "Moss",
+   "role": 2,
+   "faction": "plague",
+   "runtimeSha256": "4b76a858f77ce54ab7d729ffb32823def526570951f5714d2902945fd0a63d1d",
+   "maskSha256": "739dce73fba56248a29d14a419732a7faf6347eed635c2dda30e9bb3db8be561",
+   "mask": "Masks/Moss.u8",
+   "sections": [
+    {
+     "section": 0,
+     "key": "Body",
+     "socket": -1,
+     "vertices": 18653,
+     "offset": 0
+    },
+    {
+     "section": 1,
+     "key": "Sword",
+     "socket": 13,
+     "vertices": 2910,
+     "offset": 18653
+    },
+    {
+     "section": 2,
+     "key": "Bow",
+     "socket": 21,
+     "vertices": 2646,
+     "offset": 21563
+    },
+    {
+     "section": 3,
+     "key": "Wand",
+     "socket": 13,
+     "vertices": 3938,
+     "offset": 24209
+    },
+    {
+     "section": 4,
+     "key": "Shield",
+     "socket": 21,
+     "vertices": 4186,
+     "offset": 28147
+    },
+    {
+     "section": 5,
+     "key": "Axe",
+     "socket": 13,
+     "vertices": 4712,
+     "offset": 32333
+    },
+    {
+     "section": 6,
+     "key": "Fists",
+     "socket": 13,
+     "vertices": 1170,
+     "offset": 37045
+    },
+    {
+     "section": 7,
+     "key": "Fists",
+     "socket": 21,
+     "vertices": 1170,
+     "offset": 38215
+    },
+    {
+     "section": 8,
+     "key": "String",
+     "socket": -2,
+     "vertices": 30,
+     "offset": 39385
+    },
+    {
+     "section": 9,
+     "key": "Arrow",
+     "socket": -2,
+     "vertices": 104,
+     "offset": 39415
+    }
+   ]
+  },
+  {
+   "name": "Torven",
+   "role": 3,
+   "faction": "frost",
+   "runtimeSha256": "07eee5cde04915fe83f559116480f0da5922d0a99458a3d1170de7690e9b0d2b",
+   "maskSha256": "8858bf23d4bba38d236527088f620e09ad793c08bac982859419a58f742cf766",
+   "mask": "Masks/Torven.u8",
+   "sections": [
+    {
+     "section": 0,
+     "key": "Body",
+     "socket": -1,
+     "vertices": 31479,
+     "offset": 0
+    },
+    {
+     "section": 1,
+     "key": "Sword",
+     "socket": 12,
+     "vertices": 2904,
+     "offset": 31479
+    },
+    {
+     "section": 2,
+     "key": "Bow",
+     "socket": 19,
+     "vertices": 2634,
+     "offset": 34383
+    },
+    {
+     "section": 3,
+     "key": "Wand",
+     "socket": 12,
+     "vertices": 3932,
+     "offset": 37017
+    },
+    {
+     "section": 4,
+     "key": "Shield",
+     "socket": 19,
+     "vertices": 4189,
+     "offset": 40949
+    },
+    {
+     "section": 5,
+     "key": "Axe",
+     "socket": 12,
+     "vertices": 4706,
+     "offset": 45138
+    },
+    {
+     "section": 6,
+     "key": "Fists",
+     "socket": 12,
+     "vertices": 1164,
+     "offset": 49844
+    },
+    {
+     "section": 7,
+     "key": "Fists",
+     "socket": 19,
+     "vertices": 1164,
+     "offset": 51008
+    },
+    {
+     "section": 8,
+     "key": "String",
+     "socket": -2,
+     "vertices": 30,
+     "offset": 52172
+    },
+    {
+     "section": 9,
+     "key": "Arrow",
+     "socket": -2,
+     "vertices": 92,
+     "offset": 52202
+    }
+   ]
+  },
+  {
+   "name": "Solvi",
+   "role": 4,
+   "faction": "holy",
+   "runtimeSha256": "9210ffaf945ca52fc7a41763f1bc50c427f0015caaad480a321bc62cdea89a80",
+   "maskSha256": "4dcb84b2395c5249d881a026c820b0412527119edaa3bda92070dc4bdd609059",
+   "mask": "Masks/Solvi.u8",
+   "sections": [
+    {
+     "section": 0,
+     "key": "Body",
+     "socket": -1,
+     "vertices": 26257,
+     "offset": 0
+    },
+    {
+     "section": 1,
+     "key": "Sword",
+     "socket": 14,
+     "vertices": 2934,
+     "offset": 26257
+    },
+    {
+     "section": 2,
+     "key": "Bow",
+     "socket": 23,
+     "vertices": 2658,
+     "offset": 29191
+    },
+    {
+     "section": 3,
+     "key": "Wand",
+     "socket": 14,
+     "vertices": 3962,
+     "offset": 31849
+    },
+    {
+     "section": 4,
+     "key": "Shield",
+     "socket": 23,
+     "vertices": 4234,
+     "offset": 35811
+    },
+    {
+     "section": 5,
+     "key": "Axe",
+     "socket": 14,
+     "vertices": 4736,
+     "offset": 40045
+    },
+    {
+     "section": 6,
+     "key": "Fists",
+     "socket": 14,
+     "vertices": 1176,
+     "offset": 44781
+    },
+    {
+     "section": 7,
+     "key": "Fists",
+     "socket": 23,
+     "vertices": 1176,
+     "offset": 45957
+    },
+    {
+     "section": 8,
+     "key": "String",
+     "socket": -2,
+     "vertices": 30,
+     "offset": 47133
+    },
+    {
+     "section": 9,
+     "key": "Arrow",
+     "socket": -2,
+     "vertices": 116,
+     "offset": 47163
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "skin-crimson",
+   "slot": "skin",
+   "code": 1,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.7835377915261935,
+    "y": 0.04091519690685319,
+    "z": 0.03560131487502034
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-amber",
+   "slot": "skin",
+   "code": 2,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.45078578283822346,
+    "z": 0.0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-lime",
+   "slot": "skin",
+   "code": 3,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.20155625379439707,
+    "y": 0.45078578283822346,
+    "z": 0.05448027644244237
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-teal",
+   "slot": "skin",
+   "code": 4,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.0,
+    "y": 0.41254261348390375,
+    "z": 0.5332764040105052
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-azure",
+   "slot": "skin",
+   "code": 5,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.012983032342173012,
+    "y": 0.24620132670783548,
+    "z": 0.7835377915261935
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-violet",
+   "slot": "skin",
+   "code": 6,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.2704977910130658,
+    "y": 0.017641954488384078,
+    "z": 0.4019777798321958
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-magenta",
+   "slot": "skin",
+   "code": 7,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.6866853124353135,
+    "y": 0.010960094006488246,
+    "z": 0.11697066775851084
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-slate",
+   "slot": "skin",
+   "code": 8,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.11697066775851084,
+    "y": 0.20507873639031693,
+    "z": 0.2581828529215958
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-bone",
+   "slot": "skin",
+   "code": 9,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.83879901174074,
+    "y": 0.8631572134541023,
+    "z": 0.8796223968878317
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-obsidian",
+   "slot": "skin",
+   "code": 10,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.019382360956935723,
+    "y": 0.03189603307301153,
+    "z": 0.03954623527673284
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-coral",
+   "slot": "skin",
+   "code": 11,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.25415209433082675,
+    "z": 0.1301364766903643
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-laurel",
+   "slot": "skin",
+   "code": 12,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.5271151257058131,
+    "y": 0.5906188409193369,
+    "z": 0.033104766570885055
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "skin-ghost",
+   "slot": "skin",
+   "code": 13,
+   "kind": "garmentWash",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0.63,
+   "secondaryBlend": 0.32,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.6239603916750761,
+    "y": 0.6866853124353135,
+    "z": 0.7156935005064807
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "garmentWash",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "outline-white",
+   "slot": "outline",
+   "code": 1,
+   "kind": "screenSpaceOutline",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 3,
+   "widthScale": 0.5,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 1.0,
+    "z": 1.0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "screenSpaceOutline",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "outline-black",
+   "slot": "outline",
+   "code": 2,
+   "kind": "screenSpaceOutline",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 4,
+   "widthScale": 0.5,
+   "colorLinear": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "screenSpaceOutline",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "outline-neon",
+   "slot": "outline",
+   "code": 3,
+   "kind": "screenSpaceOutline",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 3,
+   "widthScale": 0.5,
+   "colorLinear": {
+    "x": 0.18116424424986022,
+    "y": 1.0,
+    "z": 0.0009105809506465125
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "screenSpaceOutline",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "outline-red",
+   "slot": "outline",
+   "code": 4,
+   "kind": "screenSpaceOutline",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 3,
+   "widthScale": 0.5,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.008568125618069307,
+    "z": 0.05780543019106723
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "screenSpaceOutline",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "outline-cyan",
+   "slot": "outline",
+   "code": 5,
+   "kind": "screenSpaceOutline",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 3,
+   "widthScale": 0.5,
+   "colorLinear": {
+    "x": 0.009134058702220787,
+    "y": 1.0,
+    "z": 1.0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "screenSpaceOutline",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "outline-magenta",
+   "slot": "outline",
+   "code": 6,
+   "kind": "screenSpaceOutline",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 3,
+   "widthScale": 0.5,
+   "colorLinear": {
+    "x": 0.9130986517934192,
+    "y": 0.0,
+    "z": 0.0953074666309647
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "screenSpaceOutline",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "outline-bounty",
+   "slot": "outline",
+   "code": 7,
+   "kind": "screenSpaceOutline",
+   "target": "",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 5,
+   "widthScale": 0.5,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.1589608350608804,
+    "z": 0.0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "screenSpaceOutline",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "trail-ember",
+   "slot": "trail",
+   "code": 1,
+   "kind": "trail",
+   "target": "",
+   "style": "dots",
+   "text": "",
+   "asset": "Trails/trail-ember.glb",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.162029375639111,
+    "z": 0.05612849004960009
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "trail",
+   "sourceAsset": "Trails/trail-ember.glb",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "trail-mist",
+   "slot": "trail",
+   "code": 2,
+   "kind": "trail",
+   "target": "",
+   "style": "streak",
+   "text": "",
+   "asset": "Trails/trail-mist.glb",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.83879901174074,
+    "y": 0.8631572134541023,
+    "z": 0.8796223968878317
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "trail",
+   "sourceAsset": "Trails/trail-mist.glb",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "trail-sparks",
+   "slot": "trail",
+   "code": 3,
+   "kind": "trail",
+   "target": "",
+   "style": "sparks",
+   "text": "",
+   "asset": "Trails/trail-sparks.glb",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.8549926081242338,
+    "z": 0.09758734714186246
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "trail",
+   "sourceAsset": "Trails/trail-sparks.glb",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "trail-toxic",
+   "slot": "trail",
+   "code": 4,
+   "kind": "trail",
+   "target": "",
+   "style": "dots",
+   "text": "",
+   "asset": "Trails/trail-toxic.glb",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.33245153634617935,
+    "y": 0.6038273388553378,
+    "z": 0.1301364766903643
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "trail",
+   "sourceAsset": "Trails/trail-toxic.glb",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "trail-frost",
+   "slot": "trail",
+   "code": 5,
+   "kind": "trail",
+   "target": "",
+   "style": "streak",
+   "text": "",
+   "asset": "Trails/trail-frost.glb",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.21586050011389926,
+    "y": 0.7304607400903537,
+    "z": 0.8227857543962835
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "trail",
+   "sourceAsset": "Trails/trail-frost.glb",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "trail-void",
+   "slot": "trail",
+   "code": 6,
+   "kind": "trail",
+   "target": "",
+   "style": "sparks",
+   "text": "",
+   "asset": "Trails/trail-void.glb",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.4072402119017367,
+    "y": 0.06301001765316767,
+    "z": 0.5028864580325687
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "trail",
+   "sourceAsset": "Trails/trail-void.glb",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "trail-comet",
+   "slot": "trail",
+   "code": 7,
+   "kind": "trail",
+   "target": "",
+   "style": "streak",
+   "text": "",
+   "asset": "Trails/trail-comet.glb",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 1.0,
+    "z": 1.0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "trail",
+   "sourceAsset": "Trails/trail-comet.glb",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-rookie",
+   "slot": "title",
+   "code": 1,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Rookie",
+   "asset": "Plates/title-rookie.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.43415363617474895,
+    "y": 0.5149176653765214,
+    "z": 0.5583403896342679
+   },
+   "textColorLinear": {
+    "x": 0.43415363617474895,
+    "y": 0.5149176653765214,
+    "z": 0.5583403896342679
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-rookie.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-wanderer",
+   "slot": "title",
+   "code": 2,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Wanderer",
+   "asset": "Plates/title-wanderer.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.2788942634768104,
+    "y": 0.5906188409193369,
+    "z": 0.9473065367331999
+   },
+   "textColorLinear": {
+    "x": 0.2788942634768104,
+    "y": 0.5906188409193369,
+    "z": 0.9473065367331999
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-wanderer.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-gladiator",
+   "slot": "title",
+   "code": 3,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Gladiator",
+   "asset": "Plates/title-gladiator.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.6038273388553378,
+    "z": 0.21586050011389926
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.6038273388553378,
+    "z": 0.21586050011389926
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-gladiator.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-unbroken",
+   "slot": "title",
+   "code": 4,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Unbroken",
+   "asset": "Plates/title-unbroken.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.3762621229909065,
+    "y": 0.6724431569576875,
+    "z": 0.386429433787049
+   },
+   "textColorLinear": {
+    "x": 0.3762621229909065,
+    "y": 0.6724431569576875,
+    "z": 0.386429433787049
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-unbroken.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-bloodied",
+   "slot": "title",
+   "code": 10,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Bloodied",
+   "asset": "Plates/title-bloodied.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.8631572134541023,
+    "y": 0.32314320911295075,
+    "z": 0.32314320911295075
+   },
+   "textColorLinear": {
+    "x": 0.8631572134541023,
+    "y": 0.32314320911295075,
+    "z": 0.32314320911295075
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-bloodied.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-slayer",
+   "slot": "title",
+   "code": 11,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Slayer",
+   "asset": "Plates/title-slayer.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.8631572134541023,
+    "y": 0.08650046203654976,
+    "z": 0.08021982031446832
+   },
+   "textColorLinear": {
+    "x": 0.8631572134541023,
+    "y": 0.08650046203654976,
+    "z": 0.08021982031446832
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-slayer.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-reaper",
+   "slot": "title",
+   "code": 12,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Reaper",
+   "asset": "Plates/title-reaper.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.47353149614800955,
+    "y": 0.011612245179743885,
+    "z": 0.011612245179743885
+   },
+   "textColorLinear": {
+    "x": 0.6104955708078648,
+    "y": 0.12477181756095049,
+    "z": 0.12477181756095049
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-reaper.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-bounty-hunter",
+   "slot": "title",
+   "code": 13,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Bounty Hunter",
+   "asset": "Plates/title-bounty-hunter.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.47353149614800955,
+    "z": 0.07421356838014963
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.47353149614800955,
+    "z": 0.07421356838014963
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-bounty-hunter.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-victor",
+   "slot": "title",
+   "code": 14,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Victor",
+   "asset": "Plates/title-victor.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.18116424424986022
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.18116424424986022
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-victor.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-champion",
+   "slot": "title",
+   "code": 15,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Champion",
+   "asset": "Plates/title-champion.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.665387298282272,
+    "z": 0.07818742180518633
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.665387298282272,
+    "z": 0.07818742180518633
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-champion.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-warlord",
+   "slot": "title",
+   "code": 16,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Warlord",
+   "asset": "Plates/title-warlord.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.27467731206038465,
+    "z": 0.0
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.27467731206038465,
+    "z": 0.0
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-warlord.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-rampage",
+   "slot": "title",
+   "code": 17,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Rampage",
+   "asset": "Plates/title-rampage.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.162029375639111,
+    "z": 0.05612849004960009
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.162029375639111,
+    "z": 0.05612849004960009
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-rampage.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-veteran",
+   "slot": "title",
+   "code": 18,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Veteran",
+   "asset": "Plates/title-veteran.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.43415363617474895,
+    "y": 0.5149176653765214,
+    "z": 0.5583403896342679
+   },
+   "textColorLinear": {
+    "x": 0.43415363617474895,
+    "y": 0.5149176653765214,
+    "z": 0.5583403896342679
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-veteran.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-glorious",
+   "slot": "title",
+   "code": 19,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Glorious",
+   "asset": "Plates/title-glorious.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.7454042095403874,
+    "z": 0.2232279573168085
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.7454042095403874,
+    "z": 0.2232279573168085
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-glorious.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-cycle-breaker",
+   "slot": "title",
+   "code": 20,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Cycle Breaker",
+   "asset": "Plates/title-cycle-breaker.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.6172065624196511,
+    "y": 0.29177064981753587,
+    "z": 0.6866853124353135
+   },
+   "textColorLinear": {
+    "x": 0.6172065624196511,
+    "y": 0.29177064981753587,
+    "z": 0.6866853124353135
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-cycle-breaker.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-pyre-lord",
+   "slot": "title",
+   "code": 21,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Pyre Lord",
+   "asset": "Plates/title-pyre-lord.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.162029375639111,
+    "z": 0.05612849004960009
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.162029375639111,
+    "z": 0.05612849004960009
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-pyre-lord.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-the-judge",
+   "slot": "title",
+   "code": 22,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "The Judge",
+   "asset": "Plates/title-the-judge.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.3005437944157765,
+    "y": 0.17788841598362912,
+    "z": 0.6104955708078648
+   },
+   "textColorLinear": {
+    "x": 0.3005437944157765,
+    "y": 0.17788841598362912,
+    "z": 0.6104955708078648
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-the-judge.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-rat-king",
+   "slot": "title",
+   "code": 23,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Rat King",
+   "asset": "Plates/title-rat-king.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.33245153634617935,
+    "y": 0.6038273388553378,
+    "z": 0.1301364766903643
+   },
+   "textColorLinear": {
+    "x": 0.33245153634617935,
+    "y": 0.6038273388553378,
+    "z": 0.1301364766903643
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-rat-king.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-ice-wall",
+   "slot": "title",
+   "code": 24,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Ice Wall",
+   "asset": "Plates/title-ice-wall.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0.07818742180518633,
+    "y": 0.5457244613701866,
+    "z": 0.9301108583754237
+   },
+   "textColorLinear": {
+    "x": 0.07818742180518633,
+    "y": 0.5457244613701866,
+    "z": 0.9301108583754237
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-ice-wall.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "title-demon-blood",
+   "slot": "title",
+   "code": 25,
+   "kind": "nameplate",
+   "target": "",
+   "style": "",
+   "text": "Holy",
+   "asset": "Plates/title-demon-blood.png",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.18116424424986022
+   },
+   "textColorLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.18116424424986022
+   },
+   "shadowLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "midLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "lightLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "glintLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "sourceKind": "nameplate",
+   "sourceAsset": "Plates/title-demon-blood.png",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-fire",
+   "slot": "gold-fire",
+   "code": 1,
+   "kind": "factionGilding",
+   "target": "fire",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.79,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "factionGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-sentenced",
+   "slot": "gold-sentenced",
+   "code": 2,
+   "kind": "factionGilding",
+   "target": "sentenced",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.79,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "factionGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-plague",
+   "slot": "gold-plague",
+   "code": 3,
+   "kind": "factionGilding",
+   "target": "plague",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.79,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "factionGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-frost",
+   "slot": "gold-frost",
+   "code": 4,
+   "kind": "factionGilding",
+   "target": "frost",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.79,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "factionGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-holy",
+   "slot": "gold-holy",
+   "code": 5,
+   "kind": "factionGilding",
+   "target": "holy",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.79,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "factionGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-sword",
+   "slot": "gold-sword",
+   "code": 6,
+   "kind": "weaponGilding",
+   "target": "sword",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.92,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "weaponGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-axe",
+   "slot": "gold-axe",
+   "code": 7,
+   "kind": "weaponGilding",
+   "target": "axe",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.92,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "weaponGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-bow",
+   "slot": "gold-bow",
+   "code": 8,
+   "kind": "weaponGilding",
+   "target": "bow",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.92,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "weaponGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-wand",
+   "slot": "gold-wand",
+   "code": 9,
+   "kind": "weaponGilding",
+   "target": "wand",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.92,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "weaponGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  },
+  {
+   "id": "gilded-shield",
+   "slot": "gold-shield",
+   "code": 10,
+   "kind": "weaponGilding",
+   "target": "shield",
+   "style": "",
+   "text": "",
+   "asset": "",
+   "primaryBlend": 0,
+   "secondaryBlend": 0,
+   "blend": 0.92,
+   "widthPxLegacy": 0,
+   "widthScale": 0,
+   "colorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "textColorLinear": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "shadowLinear": {
+    "x": 0.08865558628577294,
+    "y": 0.03954623527673284,
+    "z": 0.024157632448504756
+   },
+   "midLinear": {
+    "x": 0.5775804404296506,
+    "y": 0.2831487404299921,
+    "z": 0.04518620438567554
+   },
+   "lightLinear": {
+    "x": 0.9215818562772946,
+    "y": 0.6583748172794485,
+    "z": 0.184474994500441
+   },
+   "glintLinear": {
+    "x": 1.0,
+    "y": 0.8796223968878317,
+    "z": 0.4910208498478356
+   },
+   "sourceKind": "weaponGilding",
+   "sourceAsset": "",
+   "previewPolicy": "owner-preview-only"
+  }
+ ]
+}

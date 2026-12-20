@@ -214,6 +214,7 @@ namespace Roguehalla.Client
         {
             if (_client == null || _launch == null) return;
             var state = _client.AccountFlow?.Snapshot;
+            _launch.Atrium?.Wear(_client.IsDiagnostic ? null : state, _client.Profile);
             if (!ReferenceEquals(state, _accountShown))
             {
                 _accountShown = state;

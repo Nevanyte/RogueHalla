@@ -1,4 +1,4 @@
-// Pure 2D presentation of delivered public facts. No collision, rules, physics or visibility inference.
+// Presentation of delivered public facts. No collision, rules, physics or visibility inference.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -74,13 +74,13 @@ namespace Roguehalla.Client
         /// <summary>Foot box half-extents (sim units) of an archetype, 0 for a circle hull, an unknown id or no table.</summary>
         float FootHx(byte id) { var r = WireArchetype.Find(_archetypes, id); return r != null && r.Hull == 1 ? r.Fx : 0f; }
         float FootHy(byte id) { var r = WireArchetype.Find(_archetypes, id); return r != null && r.Hull == 1 ? r.Fy : 0f; }
-        CombatSparks _sparks; uint _sparkRng = 2463534242u; float _nextTrail; Vector3 _camCenter; Vector2 _camHalf = new Vector2(12, 9);     // render pass: trails, impact sparks, hit lights
+        CombatSparks _sparks; uint _sparkRng = 2463534242u; Vector3 _camCenter; Vector2 _camHalf = new Vector2(12, 9);     // render pass: trails, impact sparks, hit lights
         ConfirmedWishPresenter _wishes;
         WishFxPresenter _wishFx;
         FrostWallPresenter _frostWall; FrostWishKind _frostWish; Color32 _frostTint;
         bool _collectWishNotes;
         double _sourceTimeMs;
-        ShowcaseCatalog _catalog;
+        ShowcaseCatalog _catalog => LegacyVisualCatalog.Load(); // Classic fallback only.
         Transform _mapRoot, _propsRoot, _fxRoot;
         readonly List<SpriteRenderer> _props = new List<SpriteRenderer>();
         readonly List<StormInkArtistSource> _propArtistSources = new List<StormInkArtistSource>();
@@ -143,11 +143,20 @@ namespace Roguehalla.Client
         System.Action<uint, ProjectileKind, float, float, float> _observedProjectile, _queueProjectile;
         struct PendingFx { public ushort WindupMs; public FxKind Kind; public uint Subject; public float Amount; public double DueMs; public float QueuedAt; public float X, Y, A, CreatedAt; public byte Weapon; public uint By; public bool Passive, Crit; public byte SigKind; }
 
+        public void EnableSculpture()
+        {
+            _actors.EnableSculpture();
+            _actors.SculptureRegions = Regions;
+            _useRelief = true;
+        }
+
         void Awake()
         {
             ShowcaseSprites.Initialize();
-            _catalog = Resources.Load<ShowcaseCatalog>("Showcase/Catalog");
-            _actors = new SpriteActorPresenter(transform, _catalog);
+            _actors = new SpriteActorPresenter(transform, null);
+            _actors.DeferVisualCatalog();
+            if (Application.isPlaying && Bootstrap.UseSculpture) EnableSculpture();
+            _actors.OnRangedRelease = RangedRelease;
             _observedProjectile = _actors.ObservedProjectile;
             _queueProjectile = _actors.QueueProjectile;
             _actors.Surfaces = Surfaces;   // name colours follow the ground under a name (P-UNITY-NAME-LEGIBLE-1)
@@ -160,7 +169,7 @@ namespace Roguehalla.Client
             _hitZones = new HitZonePresenter(Child("Melee hit zones"), id => _actors.Contains(id), UrlSearch());
             _hitZones.Position = (uint id, out float x, out float y) => { if (_actors.TryPosition(id, out var w)) { x = w.x / Scale; y = -w.y / (Scale * GroundSquash); return true; } x = y = 0; return false; };
             _weaponRange = new WeaponRangePresenter(Child("Weapon range guide"));
-            _worldMarks = new WorldMarks(Child("World markers"), _catalog); _campLabels = new CampRespawnLabels(Child("Camp respawn labels"));
+            _worldMarks = new WorldMarks(Child("World markers"), null, true); _campLabels = new CampRespawnLabels(Child("Camp respawn labels"));
             _campLabels.NameRectSource = _actors.FighterNameRects;
             _campLabels.HeaderRectSource = _actors.FighterHeaderRects;
             _worldIndicators = new WorldIndicators(Child("World indicators")); _vignette = new HurtVignette(transform); _worldMarks.LocalCluster = _worldIndicators.LocalCluster = _actors.TryLocalClusterRect;
@@ -171,6 +180,7 @@ namespace Roguehalla.Client
             _wishFx = new WishFxPresenter(Child("Wish effects"), _actors);
             _frostWall = new FrostWallPresenter(Child("Frost walls")); _frostTint = ShowcasePalette.Faction(WishFxModel.FactionIndex(AbilityId.Freeze));
             _sparks = new CombatSparks(Child("Combat sparks"));
+            SetupBrush();
             var global = Child("Ambient light");
             _ambient = global.gameObject.AddComponent<Light2D>(); _ambient.lightType = Light2D.LightType.Global;
             _ambient.color = new Color(.81f, .83f, .9f); _ambient.intensity = .86f;
@@ -179,10 +189,6 @@ namespace Roguehalla.Client
             if (profile != null) _volume.sharedProfile = profile;
             AtmosphereQuality.Initialize();
             _atmos = gameObject.AddComponent<RegionAtmosphere>();
-            for (int i = 0; i < 32; i++) _motes.Add(ShowcaseSprites.Create(transform, "Ambient dust", "glow", 1500,
-                new Color(1.6f,1.2f,.6f,.35f), new Vector2(.07f,.07f), Vector3.zero, false));
-            for(int i=0;i<3;i++) _fog.Add(ShowcaseSprites.Create(transform,"Layered ambient haze","glow",29990,
-                new Color(.22f,.32f,.48f,.075f),new Vector2(20,5),Vector3.zero,false));
             _atmos.Bind(this, _ambient, _volume, ApplyHaze);
             _inspector = CreateInspector();
             _surfaceFx = SurfaceFx.Create(this); _actors.Fx = _surfaceFx; // SURFACE-FX HOOK 2/3
@@ -222,6 +228,7 @@ namespace Roguehalla.Client
                 ObserveShots(_shotsForPresentedActors, _queueProjectile);
                 _shotsForPresentedActors = null;
             }
+            _actors.SculptureViewport(_hasFollow, _camCenter, _camHalf);
             _actors.Begin(); ActorField.Begin();      // render pass: presented actors for the surface shaders
             if (_visionSession != null && _visionSession.Map != null) _actors.SetCamps(_visionSession.Map.Camps, _visionSession.Collections.Camps);   // camp packs (P-UNITY-HUD-VISUAL-FIX-4)
             uint mine = me != null ? me.Id : 0; _localId = mine;
@@ -232,6 +239,7 @@ namespace Roguehalla.Client
             uint shownLock = LockDisplay.Shown(lockTarget ?? 0u, Time.realtimeSinceStartupAsDouble * 1000.0);
             lockTarget = shownLock == 0 ? (uint?)null : shownLock; _lockForNpc = lockTarget;
             _wishFx.BeginFrame(); _wishFx.SetOwner(mine);
+            bool boardMarkers = _useRelief && GatherCarrierFlags();
             if (_inspector != null)
             {
                 uint inspected = _hoverId != 0 ? _hoverId : shownLock;
@@ -245,10 +253,13 @@ namespace Roguehalla.Client
                 // NPC observer handles may renew on every observation. Never infer continuity
                 // from appearance or position; draw their latest typed public facts instead.
                 if (_hasMembership && a.Kind != ActorKind.Player) continue;
+                if (a.Kind == ActorKind.Player) HandState(a.Id, a.TeleportImmune, boardMarkers);
                 _actors.Present(a.Id, a.X, a.Y, a.Facing, a.HpPct, a.Faction, a.Status, a.Weapon, a.Kind, a.MobType, a.Effects, a.SourceSig, false, a.BarrierPct, a.BarrierRingStep, ArchetypeKey(a.Archetype), FootHx(a.Archetype), FootHy(a.Archetype));
                 RemoteIndicators(a, lockTarget.HasValue && lockTarget.Value == a.Id);
                 _overlay?.NoteActor(a.Id, a.Archetype, (byte)a.Kind); _hitZones?.NoteActor(a.Id, a.Archetype);
+                _actors.FigureOrigin(a.Id, _archetypes, a.Archetype);
                 _wishFx.NoteActor(a.Id, a.Kind, a.Effects, a.Status != ActorStatus.Dead && a.Status != ActorStatus.Mia);
+                NoteReliefActor(a.X, a.Y, a.Status, a.Effects, false);
                 if (_regionProps != null) _regionProps.NoteActor(WorldPoint(a.X, a.Y));
                 if (_landmarks != null) _landmarks.NoteOtherActor(WorldPoint(a.X, a.Y));
                 ActorField.Note(WorldPoint(a.X, a.Y));
@@ -260,6 +271,7 @@ namespace Roguehalla.Client
                 OwnerVitalBars.Percent(me, out float healthPercent, out float barrierPercent);
                 float mx = initialized ? motion.DrawnX : me.X, my = initialized ? motion.DrawnY : me.Y;
                 double tickMs = (_visionSession?.Latest?.Tick ?? 0u) * (double)Wire.TickMs;
+                HandState(me.Id, me.TeleportImmune, boardMarkers);
                 _actors.Present(me.Id, mx, my, aimAngle, healthPercent,
                     me.Faction, me.Status, me.Weapon, ActorKind.Player, null, me.Effects, me.SelfSig, true, barrierPercent, me.BarrierRingStep, ArchetypeKey(me.Archetype), FootHx(me.Archetype), FootHy(me.Archetype),
                     me.OwnerCombat?.DrawStartedAt ?? 0, tickMs);
@@ -273,19 +285,22 @@ namespace Roguehalla.Client
                 }
                 _localX = mx; _localY = my;
                 _overlay?.NoteActor(me.Id, me.Archetype, (byte)ActorKind.Player); _hitZones?.NoteActor(me.Id, me.Archetype);
+                _actors.FigureOrigin(me.Id, _archetypes, me.Archetype);
                 _wishFx.NoteActor(me.Id, ActorKind.Player, me.Effects, me.Status == ActorStatus.Alive);
                 Regions.UpdateLocal(mx, my, Time.unscaledTime);
+                NoteReliefActor(mx, my, me.Status, me.Effects, true);
                 if (_regionProps != null) _regionProps.NoteActor(WorldPoint(mx, my));
                 if (_landmarks != null) _landmarks.NoteActor(WorldPoint(mx, my));
                 ActorField.Note(WorldPoint(mx, my));
             }
-            _actors.End(); PerfMarks.End(PerfMarks.Sec.Actors, pmActors);
+            _actors.End(); GreetVisitors(); PerfMarks.End(PerfMarks.Sec.Actors, pmActors);
             if (_flushPendingInPresent) FlushPendingFx();      // cues that waited for their subject (RetainObservedActors with presentFollows)
             var pm = PerfMarks.Begin();
             if (_surfaceFx != null) _surfaceFx.Tick(Time.unscaledDeltaTime); // SURFACE-FX HOOK 3/3
             PerfMarks.End(PerfMarks.Sec.SurfaceFx, pm); pm = PerfMarks.Begin();
             _actors.StepFades(); TickVision();
             PerfMarks.End(PerfMarks.Sec.Vision, pm); pm = PerfMarks.Begin();
+            _relief?.Tick(Time.unscaledDeltaTime);
             if (_regionProps != null) _regionProps.Tick(Time.unscaledDeltaTime);
             if (_landmarks != null) _landmarks.Tick(Time.unscaledDeltaTime);
             PerfMarks.End(PerfMarks.Sec.Props, pm); pm = PerfMarks.Begin();
@@ -338,10 +353,11 @@ namespace Roguehalla.Client
         {
             _archetypes = session != null ? session.Archetypes : System.Array.Empty<WireArchetype>();
             _frostWish = session != null && session.Welcome != null ? session.Welcome.Hud.FrostWish : FrostWishKind.Freeze; _wishFx.FrostWish = _frostWish;
+            _actors.WallGesture = _frostWish == FrostWishKind.Wall;
             _hitZones?.SetTable(_archetypes); LegacyFacts.SyncWeapons(session != null ? session.Weapons : null);
             if (_atmos != null) _atmos.SetMatchActive(session != null && session.Phase == MatchPhase.Active);
             _sourceTimeMs = session != null ? session.ServerTimeMs : 0;
-            BindVisionSession(session);
+            BindWorldSession(session);
             _renderReady = session != null && session.Clock.Ready;
             _renderMs = _renderReady ? session.Clock.DrawMs : 0;
             _latestMembership.Clear();
@@ -428,6 +444,7 @@ namespace Roguehalla.Client
             if (message == null) return;
             foreach (var ev in message.List)
             {
+                StrokeFromEvent(ev);
                 if (ev.Kind != EventKind.Death) continue;
                 _actors.NoteDeath(ev.Id);
                 // The death X lies where a delivered player was last drawn (legacy FxView.decal); creatures leave none.
@@ -462,7 +479,9 @@ namespace Roguehalla.Client
                 _actors.Present(a.Id,a.X,a.Y,a.Facing,a.HpPct,a.Faction,a.Status,a.Weapon,a.Kind,a.MobType,a.Effects,a.SourceSig,false,a.BarrierPct,a.BarrierRingStep,ArchetypeKey(a.Archetype), FootHx(a.Archetype), FootHy(a.Archetype));
                 RemoteIndicators(a, _lockForNpc.HasValue && _lockForNpc.Value == a.Id);
                 _overlay?.NoteActor(a.Id, a.Archetype, (byte)a.Kind); _hitZones?.NoteActor(a.Id, a.Archetype);
+                _actors.FigureOrigin(a.Id, _archetypes, a.Archetype);
                 if (_collectWishNotes) _wishFx.NoteActor(a.Id, a.Kind, a.Effects, a.Status != ActorStatus.Dead && a.Status != ActorStatus.Mia);
+                NoteReliefActor(a.X, a.Y, a.Status, a.Effects, false);
                 if (_regionProps != null) _regionProps.NoteActor(WorldPoint(a.X, a.Y));
                 if (_landmarks != null) _landmarks.NoteOtherActor(WorldPoint(a.X, a.Y));
                 ActorField.Note(WorldPoint(a.X, a.Y));
@@ -472,15 +491,22 @@ namespace Roguehalla.Client
         CollectionsView _shotsForPresentedActors;
 
         void ObserveShots(CollectionsView collections, System.Action<uint, ProjectileKind, float, float, float> onLaunch) =>
-            _sparks.Observe(collections.Tick, collections.Projectiles, _camCenter, _camHalf.x, _camHalf.y, ref _sparkRng, onLaunch);
+            _sparks.Observe(collections.Tick, collections.Projectiles, _camCenter, _camHalf.x, _camHalf.y, ref _sparkRng, onLaunch, _fieldwork != null);
 
         public void PresentCollections(CollectionsView collections)
         {
-            _coliseumGates?.SetLocked(collections != null && collections.Arena.HasValue && collections.Arena.Value.GatesLocked);
+            bool locked = collections != null && collections.Arena.HasValue && collections.Arena.Value.GatesLocked;
+            _relief?.SetLocked(locked);
+            _coliseumGates?.SetLocked(locked);
             _shotsForPresentedActors = null;
             var pmCollections = PerfMarks.Begin();
             _used = 0; _inventory = collections != null ? collections.Inventory : null;
+            bool calm = ShowcaseSettings.Current != null && ShowcaseSettings.Current.ReducedMotion;
+            BeginFieldwork(calm);
             _frostWall.PresentWalls(collections != null ? collections.Fields : null, _sourceTimeMs);
+            _flight.Begin(calm, Quality.Particles <= .5f);
+            _objects.Begin(calm, Quality.Particles <= .5f);
+            _seeds.Begin(calm, Quality.Particles <= .5f);
             if (collections == null) _wishFx.PresentAreas(null);
             if (collections != null)
             {
@@ -497,6 +523,11 @@ namespace Roguehalla.Client
                 {
                     var position = WorldPoint(p.X, p.Y); int order = 2000 + Mathf.RoundToInt(p.Y * .5f);
                     _overlay?.NoteProp((byte)p.Kind, p.Weapon.HasValue ? (int)p.Weapon.Value : -1, p.X, p.Y, p.Open, p.Focused);
+                    if (_fieldwork != null)
+                    {
+                        _fieldwork.Item(in p, collections.Quests);
+                        continue;
+                    }
                     if (p.Kind == PropAppearance.RebirthEgg)
                     {
                         // The hatching shell is explicitly disclosed by the server even under fog.
@@ -577,6 +608,11 @@ namespace Roguehalla.Client
                 }
                 foreach (var chest in collections.RewardChests)
                 {
+                    if (_fieldwork != null)
+                    {
+                        _fieldwork.Reward(chest);
+                        continue;
+                    }
                     var p = WorldPoint(chest.X, chest.Y); int order = 2000 + Mathf.RoundToInt(chest.Y * .5f);
                     Prop("glow", p, new Vector2(2, 1), new Color(1, .67f, .2f, chest.Picked ? .08f : .35f), order - 2);
                     var art=Prop("chest", p + new Vector3(0, .25f), new Vector2(.9f, .8f), chest.Picked ? new Color(.48f, .48f, .48f) : Color.white, order);
@@ -584,26 +620,50 @@ namespace Roguehalla.Client
                     if(_catalog!=null && _catalog.Chest!=null) {art.sprite=_catalog.Chest;art.transform.position=p;art.transform.localScale=Vector3.one*1.6f;}
                     if (chest.CanChoose) Prop("rune", p + new Vector3(0, 1), new Vector2(.3f, .4f), new Color(1, .85f, .46f), order + 2);
                 }
-                bool trailTick = Time.unscaledTime >= _nextTrail; if (trailTick) _nextTrail = Time.unscaledTime + .025f;
                 foreach (var shot in collections.Projectiles)
                 {
                     // ADR0024: the ground track is (X, Y); the shot is DRAWN raised by its delivered height (the shooter's chest at launch,
                     // 0 under legacy hitboxes), with a soft shadow left on the ground track so depth reads.
                     var ground = WorldPoint(shot.X, shot.Y); var p = ProjectileDrawPoint(shot.X, shot.Y, shot.Height);
                     bool arrow = shot.Kind == ProjectileKind.Arrow;
-                    if (shot.Height > 0f)
-                        Prop("shadow", ground, arrow ? new Vector2(.5f, .17f) : new Vector2(.55f, .22f), new Color(0, 0, 0, .55f), 2000 + Mathf.RoundToInt(shot.Y * .5f) - 8);
-                    var r = Prop(arrow ? "spark" : "glow", p, arrow ? new Vector2(.6f, .14f) : new Vector2(.7f, .7f),
-                        arrow ? new Color(1.6f, 1.25f, .6f) : new Color(1.5f, .55f, 2), 29000);
-                    r.transform.rotation = Quaternion.Euler(0, 0, ProjectileScreenAngleDeg(shot.Facing));
+                    int color = shot.Owner.HasValue ? PigmentOf(shot.Owner.Value) : -1;
+                    if (_fieldwork != null) _fieldwork.Missile(in shot, color, ground, p);
+                    else
+                    {
+                        if (shot.Height > 0f)
+                            Prop("shadow", ground, arrow ? new Vector2(.5f, .17f) : new Vector2(.55f, .22f), new Color(0, 0, 0, .55f), 2000 + Mathf.RoundToInt(shot.Y * .5f) - 8);
+                        var r = Prop(arrow ? "spark" : "glow", p, arrow ? new Vector2(.29f, .089f) : new Vector2(.38f, .38f),
+                            arrow ? new Color(1.6f, 1.25f, .6f) : new Color(1.5f, .55f, 2), 29000);
+                        r.transform.rotation = Quaternion.Euler(0, 0, ProjectileScreenAngleDeg(shot.Facing));
+                    }
                     _overlay?.NoteShot(shot.X, shot.Y, shot.Height);
-                    ProjectileFx(p, shot.Facing, arrow, trailTick);      // render pass: trail puffs and a small travelling light
+                    float phase = Mathf.Repeat(Time.unscaledTime * 2.8f, 1);
+                    if (_fieldwork != null)
+                    {
+                        // Owner is the only stable discriminator on the public
+                        // projectile row. No synthetic projectile identity.
+                        phase = arrow ? Mathf.Repeat(phase + ((shot.Owner ?? 0) % 17) / 17f, 1f) :
+                            Mathf.Repeat(Time.unscaledTime * .9f + ((shot.Owner ?? 0) % 17) / 17f, 1f);
+                        _flight.Wake(arrow, p, -shot.Facing, phase, color, shot.Owner ?? 0);
+                        PaintedProjectileLight(p, arrow, color);
+                    }
+                    else
+                    {
+                        _flight.Paint(arrow ? InkMove.Arrow : InkMove.Orb, p, -shot.Facing, phase, .87f, color, shot.Owner ?? 0);
+                        ProjectileFx(p, arrow);
+                    }
                 }
                 // The frame has already retired old NPC handles and will draw their replacements in Present.
                 // Each visible owner consumes its launch after its delivered equipment is known and before its pose is drawn.
                 if (_flushPendingInPresent) _shotsForPresentedActors = collections;
                 else ObserveShots(collections, _observedProjectile);
             }
+            _flight.End();
+            // Only the opaque missile crosses a silhouette. Keep tail pigment behind the figures.
+            if (_fieldwork != null && _flight.Used != 0) _flight.Sort(1531);
+            _objects.End();
+            _actors.PlaceGesture(_objects);
+            _seeds.End();
             for (int i = _used; i < _props.Count; i++)
             {
                 _props[i].gameObject.SetActive(false);
@@ -619,16 +679,10 @@ namespace Roguehalla.Client
             var cm = vs != null ? vs.Map : null;
             _campAttack.Update(Time.realtimeSinceStartupAsDouble * 1000.0, vs != null ? vs.PlayerId : 0, vs != null && vs.Me != null && vs.Me.Status == ActorStatus.Alive, _campMobs, cm != null ? cm.Patience : null, cm != null ? cm.W : 0, cm != null ? cm.H : 0);
             _patience.Update(vs != null ? vs.Map : null, vs != null ? vs.Collections.Camps : null, vs != null ? vs.Phase : (MatchPhase?)null, vs != null && vs.Training, _campAttack);
-            var quests = vs?.Collections.Quests;
-            bool board = QuestPresentation.HasBoardRows(quests);
-            if (board)
-            {
-                _carrierRows.Clear();
-                foreach (var row in quests.Rows)
-                    if (row.State == QuestRowState.Open && row.CarrierActor.HasValue)
-                        _carrierRows.Add(new CarrierFlagRow { Actor = row.CarrierActor.Value });
-            }
-            else QuestCarrierFlag.Rows(quests, vs != null ? vs.ServerTimeMs : 0, _carrierRows);
+            _fieldwork?.AmbienceCamps(collections?.Camps, vs != null ? vs.Phase : (MatchPhase?)null, vs != null && vs.Training, _campAttack);
+            _fieldwork?.End();
+            bool board = GatherCarrierFlags();
+            if (_useRelief) _carrierFlags.Meshes = _actors.Models;
             _carrierFlags.Update(_carrierRows, _carrierActorPoint, _markVisible, requireVisibleGiver: !board);
             PerfMarks.End(PerfMarks.Sec.Collections, pmCollections);
         }
@@ -641,11 +695,15 @@ namespace Roguehalla.Client
         }
         /// <summary>UI-facing: the fighter a click would lock right now (pointer pick), 0 for none. Set by the match client each frame.</summary>
         public void SetHover(uint actorId) { _hoverId = actorId; }
-        void ProjectileFx(Vector3 p, float facing, bool arrow, bool trailTick)
+        static void PaintedProjectileLight(Vector3 p, bool arrow, int pigment)
         {
-            float a = ProjectileScreenAngleDeg(facing) * Mathf.Deg2Rad;
-            var back = new Vector3(-Mathf.Cos(a), -Mathf.Sin(a), 0);
-            if (trailTick) _sparks.Trail(p + back * .12f, back, arrow ? new Color(2f, 1.4f, .6f) : new Color(1.6f, .6f, 2.2f), arrow ? .11f : .2f);
+            if (!AtmosphereQuality.AnalyticLights || !AtmosphereQuality.FxLights) return;
+            Color tint = Color.Lerp((Color)ShowcasePalette.Faction(pigment), Color.white, .16f);
+            LocalLightField.StageWorld(p, .6f, arrow ? 1.8f : 2.3f, tint, arrow ? .38f : .72f);
+        }
+
+        void ProjectileFx(Vector3 p, bool arrow)
+        {
             if (AtmosphereQuality.AnalyticLights && AtmosphereQuality.FxLights) LocalLightField.StageWorld(p, .6f, arrow ? 2.0f : 2.6f, arrow ? new Color(1f, .75f, .4f) : new Color(.7f, .4f, 1f), arrow ? .55f : 1.1f);
         }
         bool MarkVisible(float x, float y) { var f = _visionFog != null ? _visionFog.Field : null; return f == null || !f.HasSample || !f.IsFogged((int)(x / 32f), (int)(y / 32f)); }
@@ -656,6 +714,7 @@ namespace Roguehalla.Client
         void LateUpdate() { if (_overlay != null) _overlay.Draw(_archetypes); _vignette?.Tick(Time.unscaledTime, ShowcaseSettings.Current != null && ShowcaseSettings.Current.ReducedMotion); }
         void PresentQuestReward(QuestDropView reward)
         {
+            if (_fieldwork != null) { _fieldwork.Dropped(in reward); return; }
             var at = WorldPoint((float)reward.X, (float)reward.Y);
             int order = 2000 + Mathf.RoundToInt((float)(reward.Y * .5));
             Prop("shadow", at, new Vector2(.82f, .31f), Color.white, order - 1);
@@ -713,6 +772,10 @@ namespace Roguehalla.Client
         {
             if (presentationReleased) return;
             presentationReleased = true;
+            _actors?.DisposeSculpture();
+            _fieldwork?.Dispose();
+            _fieldwork = null;
+            DisposeBrush(); DisposeAtmosphericInk();
             if (ShowcaseSettings.Current != null) ShowcaseSettings.Current.Changed -= ApplyQuality;
             if (_visionSession != null) _visionSession.EventsReceived -= OnVisionEvents;
             if (_frostWall != null) _frostWall.Dispose();
@@ -723,6 +786,7 @@ namespace Roguehalla.Client
             }
             if (_vignette != null) _vignette.Dispose();
             if (_visionFog != null) _visionFog.Dispose();
+            _relief?.Dispose();
             if (_regionGround != null) _regionGround.Dispose();
             if (_regionWalls != null) _regionWalls.Dispose();
             if (_regionProps != null) _regionProps.Dispose();

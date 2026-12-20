@@ -15,17 +15,34 @@ namespace Roguehalla.Client
     {
         sealed class Mark { public SpriteRenderer Glyph, GlyphPlate, LabelPlate, Figure, Shadow, Cast, Goods; public Transform FigureRoot; public TextMeshPro Label; public string Text; }
         readonly Transform _root;
-        readonly Sprite _apothecary, _barterMerchant, _tradeBarrel;
+        internal FieldObjects Sculptures { get; set; }
+        bool _loadTraders;
+        Sprite _apothecary, _barterMerchant, _tradeBarrel;
         readonly List<Mark> _marks = new List<Mark>();
         int _used;
         public int Used { get { return _used; } }
         const int Order = 29000;
 
         /// <summary>The look catalog the merchants' figures are drawn from (null: the neutral silhouette, as before).</summary>
-        public WorldMarks(Transform root, ShowcaseCatalog catalog = null)
+        public WorldMarks(Transform root, ShowcaseCatalog catalog = null, bool classicTraders = false)
         {
             _root = root;
-            if (catalog == null) return;
+            _loadTraders = catalog != null || classicTraders;
+        }
+
+        // Classic traders are used only on the sprite route. The mesh route never needs their image pages.
+        void EnsureClassic(Mark m)
+        {
+            if (m.FigureRoot != null) return;
+            // Same parts and scale as an observed actor (SpriteActorPresenter.Create): contact and cast shadow, the authored body lit by the field, drawn under one 1.2x root.
+            var fr = new GameObject("Trader"); fr.transform.SetParent(_root, false); fr.transform.localScale = new Vector3(FigureScale, FigureScale, 1f); m.FigureRoot = fr.transform;
+            m.Shadow = ShowcaseSprites.Create(m.FigureRoot, "Trader contact shadow", "actorshadow", 1990, Color.white, new Vector2(1.2f, .45f), new Vector3(.13f, -.04f), false); m.Shadow.enabled = false;
+            m.Cast = ShowcaseSprites.Create(m.FigureRoot, "Trader cast shadow", "actorshadow", 1989, Color.white, new Vector2(1.2f, .45f), new Vector3(.13f, -.04f), false); m.Cast.enabled = false;
+            m.Goods = ShowcaseSprites.Create(m.FigureRoot, "Trader goods", "bar", 2000, Color.white, Vector2.one, Vector3.zero); m.Goods.enabled = false;
+            m.Figure = ShowcaseSprites.Create(m.FigureRoot, "Trader figure", "bar", 2000, Color.white, Vector2.one, Vector3.zero); m.Figure.enabled = false;
+            m.Figure.sharedMaterial = ShowcaseSprites.ActorLit;
+            if (!_loadTraders) return;
+            _loadTraders = false;
             _apothecary = Resources.Load<Sprite>("StormInk/Actors/Apothecary");
             _barterMerchant = Resources.Load<Sprite>("StormInk/Actors/BarterMerchant");
             _tradeBarrel = Resources.Load<Sprite>("StormInk/Props/TradeBarrel");
@@ -76,7 +93,7 @@ namespace Roguehalla.Client
                         if (canSee != null && !canSee(x, y)) continue;
                         bool accepted = q.OwnerAccepted;
                         var m = Next(); HideFigure(m);
-                        Place(m, ArenaView.WorldPoint(x, y) + new Vector3(0, 2.55f, 0), IndicatorArt.Get(Indicators.QuestMark(accepted) == '!' ? "bang" : "query"), (Color)theme.Accent, accepted ? .6f : 1f, .5f);
+                        Place(m, ArenaView.WorldPoint(x, y) + new Vector3(0, 2.55f, 0), MatchInkArt.WorldMark(Indicators.QuestMark(accepted) == '!' ? "bang" : "query"), (Color)theme.Accent, accepted ? .6f : 1f, .5f);
                         bool turnIn = accepted && q.OwnerReady && !HasRemoteTurnIn(quests, q);
                         string label = !accepted && !q.Carrier.HasValue && QuestPresentation.IsBoardRow(q) && !string.IsNullOrEmpty(q.Name)
                             ? q.Name : q.GiverLabel;
@@ -114,8 +131,8 @@ namespace Roguehalla.Client
                         var m = Next();
                         Color tone = (Color)(t.Kind == TradeKind.Stats ? theme.Info : theme.Accent);
                         // The trader stands there: the marker needs a body to point at (lab finding). Figure first: its top decides where the marker and the name sit.
-                        float top = Figure(m, t.Kind, ArenaView.WorldPoint(x, y), x / 32f, y / 32f, 2000 + Mathf.RoundToInt(y * .5f), tone);
-                        Place(m, ArenaView.WorldPoint(x, y) + new Vector3(0, top + .62f, 0), IndicatorArt.Get("diamond"), tone, 1f, .46f);
+                        float top = Figure(m, _run ? c.Trade : null, t.Kind, ArenaView.WorldPoint(x, y), x / 32f, y / 32f, 2000 + Mathf.RoundToInt(y * .5f), tone);
+                        Place(m, ArenaView.WorldPoint(x, y) + new Vector3(0, top + .62f, 0), MatchInkArt.WorldMark("diamond"), tone, 1f, .46f);
                         SetLabel(m, t.Name, theme.TextPrimary, new Vector3(0, -.2f, 0), 2.3f, 3 + (int)t.Kind, 0f, 0f);
                     }
                 }
@@ -123,7 +140,7 @@ namespace Roguehalla.Client
             for (int i = _used; i < _marks.Count; i++) { HideFigure(_marks[i]); _marks[i].Glyph.enabled = false; _marks[i].GlyphPlate.enabled = false; _marks[i].LabelPlate.enabled = false; _marks[i].Label.gameObject.SetActive(false); }
         }
 
-        static bool HasRemoteTurnIn(QuestView view, QuestRowView row)
+        internal static bool HasRemoteTurnIn(QuestView view, QuestRowView row)
         {
             if (!QuestPresentation.IsBoardRow(row)) return false;
             var points = view.Objectives;
@@ -150,7 +167,7 @@ namespace Roguehalla.Client
             if (canSee != null && !canSee(x, y)) return;
             var mark = Next(); HideFigure(mark);
             var theme = UiTheme.Current;
-            Place(mark, ArenaView.WorldPoint(x, y) + new Vector3(0, .9f, 0), IndicatorArt.Get(glyph), theme.Accent, 1f, .42f);
+            Place(mark, ArenaView.WorldPoint(x, y) + new Vector3(0, .9f, 0), MatchInkArt.WorldMark(glyph), theme.Accent, 1f, .42f);
             SetLabel(mark, label, theme.TextPrimary, new Vector3(0, -.12f, 0), 2f, 2, x, y);
         }
 
@@ -164,13 +181,6 @@ namespace Roguehalla.Client
                 m.LabelPlate = ShowcaseSprites.Create(_root, "World marker label plate", "bar", Order - 1, Color.white, Vector2.one, Vector3.zero, false);
                 m.GlyphPlate.enabled = m.LabelPlate.enabled = false;
                 m.Glyph = ShowcaseSprites.Create(_root, "World marker", "bar", Order, Color.white, Vector2.one, Vector3.zero, false);
-                // Same parts and scale as an observed actor (SpriteActorPresenter.Create): contact and cast shadow, the authored body lit by the field, drawn under one 1.2x root.
-                var fr = new GameObject("Trader"); fr.transform.SetParent(_root, false); fr.transform.localScale = new Vector3(FigureScale, FigureScale, 1f); m.FigureRoot = fr.transform;
-                m.Shadow = ShowcaseSprites.Create(m.FigureRoot, "Trader contact shadow", "actorshadow", 1990, Color.white, new Vector2(1.2f, .45f), new Vector3(.13f, -.04f), false); m.Shadow.enabled = false;
-                m.Cast = ShowcaseSprites.Create(m.FigureRoot, "Trader cast shadow", "actorshadow", 1989, Color.white, new Vector2(1.2f, .45f), new Vector3(.13f, -.04f), false); m.Cast.enabled = false;
-                m.Goods = ShowcaseSprites.Create(m.FigureRoot, "Trader goods", "bar", 2000, Color.white, Vector2.one, Vector3.zero); m.Goods.enabled = false;
-                m.Figure = ShowcaseSprites.Create(m.FigureRoot, "Trader figure", "bar", 2000, Color.white, Vector2.one, Vector3.zero); m.Figure.enabled = false;
-                m.Figure.sharedMaterial = ShowcaseSprites.ActorLit;
                 var go = new GameObject("World marker label"); go.transform.SetParent(_root, false);
                 m.Label = go.AddComponent<TextMeshPro>();
                 var font = Resources.Load<TMP_FontAsset>("Showcase/NunitoBold");
@@ -185,14 +195,20 @@ namespace Roguehalla.Client
 
         static void HideFigure(Mark m)
         {
-            m.Figure.enabled = m.Shadow.enabled = m.Cast.enabled = m.Goods.enabled = false;
+            if (m.FigureRoot != null) m.Figure.enabled = m.Shadow.enabled = m.Cast.enabled = m.Goods.enabled = false;
         }
 
         /// <summary>
         /// Draws the merchant and their stock at the delivered position and returns the figure's height for the label.
         /// </summary>
-        float Figure(Mark m, TradeKind kind, Vector3 feet, float tileX, float tileY, int order, Color tone)
+        float Figure(Mark m, TradeView trade, TradeKind kind, Vector3 feet, float tileX, float tileY, int order, Color tone)
         {
+            if (Sculptures != null)
+            {
+                HideFigure(m);
+                return Sculptures.Trader(kind, feet, order, trade);
+            }
+            EnsureClassic(m);
             m.FigureRoot.position = feet;
             var sprite = kind == TradeKind.Stats ? _apothecary : _barterMerchant;
             m.Figure.enabled = true; m.Figure.sortingOrder = order;

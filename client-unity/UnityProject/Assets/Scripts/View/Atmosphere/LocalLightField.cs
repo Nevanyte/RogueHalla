@@ -112,6 +112,7 @@ namespace Roguehalla.Client
             StatFrames++; StatOffered += _count;
             if (_hasView && CullToView) CullAndSort();
             StatUploaded += _count;
+            SculptedLightGrid.Update(P, C, _count, _hasView, _viewX, _viewY, _viewHalfW, _viewHalfH);
             Shader.SetGlobalVectorArray(_idP, P); Shader.SetGlobalVectorArray(_idC, C);
             Shader.SetGlobalVector(_idI, new Vector4(_count, relief ? 1f : 0f, shadows ? 1f : 0f, cookies ? 1f : 0f));
             Shader.SetGlobalVector(_idG, new Vector4(gloss ? 1f : 0f, actors ? 1f : 0f, 0, 0));

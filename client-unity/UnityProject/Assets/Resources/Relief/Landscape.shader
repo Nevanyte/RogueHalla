@@ -1,0 +1,357 @@
+Shader "RogueHalla/Relief/Landscape"
+{
+    Properties
+    {
+        [HideInInspector] _PracticeCourt("Practice wash", Float) = 0
+        [HideInInspector][NoScaleOffset] _RhLiquidFlow("Room currents", 2D) = "black" {}
+        [HideInInspector] _RhLiquidInvSize("Room and crater", Vector) = (0,0,0,0)
+        [NoScaleOffset] _Paint("Regional washes", 2DArray) = "" {}
+        _RegA("Four regions", 2D) = "black" {}
+        _RegB("Sanctuary and arena", 2D) = "black" {}
+        _Openings("Breaches", 2D) = "black" {}
+        _Contact("Stone and root shadow", 2D) = "black" {}
+        _Cell("Room surface", 2D) = "black" {}
+        _Reeds("Sedge and water", 2D) = "black" {}
+        _TerrainA("Lava ice bog ember", 2D) = "black" {}
+        _TerrainB("Light and crevasse", 2D) = "black" {}
+        _TileGain("Cell pigment", 2D) = "white" {}
+        _SoftGain("Soft pigment", 2D) = "white" {}
+    }
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Name "Regional paper"
+            Tags { "LightMode"="SRPDefaultUnlit" }
+            Cull Off ZWrite Off ZTest LEqual Blend One Zero
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma require 2darray
+            #pragma vertex Vertex
+            #pragma fragment Wash
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            TEXTURE2D_ARRAY(_Paint); SAMPLER(sampler_Paint);
+            TEXTURE2D(_RegA); SAMPLER(sampler_RegA);
+            TEXTURE2D(_RegB); TEXTURE2D(_Contact); TEXTURE2D(_Openings);
+            TEXTURE2D(_Cell); SAMPLER(sampler_Cell);
+            TEXTURE2D(_TerrainA); TEXTURE2D(_TerrainB); TEXTURE2D(_Reeds);
+            TEXTURE2D(_TileGain); TEXTURE2D(_SoftGain);
+            TEXTURE2D(_RhShadowMask); SAMPLER(sampler_RhShadowMask);
+            float4 _RhInkClock, _RhSwitch;
+
+            CBUFFER_START(UnityPerMaterial)
+                float _PracticeCourt;
+                float4 _World, _Arena;
+                float4 _RhLiquidInvSize;
+            CBUFFER_END
+            #include "LiquidPigment.hlsl"
+            #include "WaterWash.hlsl"
+            #define RH_SCULPT_SWITCH_DECLARED
+            #define RH_GROUND_HAS_REGION_WEIGHTS
+            #include "SculptedLight.hlsl"
+            struct Varying { float4 pos:SV_POSITION; float2 tile:TEXCOORD0; };
+            Varying Vertex(float4 p:POSITION, float2 t:TEXCOORD0)
+            {
+                Varying o;
+                o.pos = TransformObjectToHClip(p.xyz);
+                o.tile = t;
+                return o;
+            }
+
+            float4 Ink(float layer, float2 p, float level)
+            {
+                return SAMPLE_TEXTURE2D_ARRAY_LOD(_Paint, sampler_Paint, p, layer, max(0.,level));
+            }
+
+            float2 Turn(float2 p, float2 cs)
+            {
+                return float2(dot(p,float2(cs.x,-cs.y)),dot(p,cs.yx));
+            }
+
+            float4 Layer(float slot,float2 uv,float level,float2 weave)
+            {
+                float4 left=Ink(slot,uv,level);
+                float4 right=Ink(slot,Turn(uv,float2(.758,-.652))*.713+float2(.17,.35),level-.48);
+                float blend=smoothstep(-.75,.8,weave.x*.61+weave.y*.49);
+                return lerp(left,right,blend);
+            }
+
+            float3 Temper(float3 colour, float3 pool, float strength)
+            {
+                // Leave edge pigment visible but contain paper-white highlights behind the actors.
+                float bright = max(colour.r, max(colour.g,colour.b));
+                return lerp(pool,colour,strength / (1.+.26*bright));
+            }
+
+            // A field of earth and indigo, brushed at two angles on the same
+            // paper as the regional grounds. Contact stays at the public wall feet.
+            float3 PracticePaper(float2 q, float2 uv, float level, float4 grain, float4 ribbon)
+            {
+                float2 turn=Turn(q,float2(.93358,-.35837));
+                float2 sweep=Turn(q,float2(.8241,.5665));
+                float4 fibre=Ink(12.,turn*float2(.126,.176),level+.24);
+                float tooth=.14*(grain.r-.77)+.74*(fibre.r-.77);
+                float2 pull=float2(ribbon.a-.44,tooth);
+                float4 cloudy=Ink(5.,turn*float2(.046,.079)+.078*pull,level-.51);
+                float4 drag=Ink(3.,sweep*float2(.072,.21)+.057*pull.yx,level+.18);
+                float4 edgeInk=Ink(4.,turn*float2(.112,.058)+.03*pull,level-.18);
+                float2 margin=min(q,1./_World.xy-q);
+                float rim=1.-smoothstep(.82,5.7,min(margin.x,margin.y)+pull.x*1.42);
+                float2 local=abs(frac((q-float2(.5,.5))/float2(12.,10.))-.5)*float2(12.,10.);
+                float2 delta=max(0.,local-float2(.47,1.44));
+                float2 wave=turn.yx+float2(-.49,1.16)*sin(turn.xy*.42+cloudy.a*.67);
+                float wind=abs(wave.x-1.4*sin(turn.x*.27+cloudy.a*.43)-1.2);
+                float gleam=1.-smoothstep(.08,1.39,wind+.64*pull.x+.26*tooth);
+                float ink=saturate(.49*cloudy.a+.47*drag.a+.21*tooth+.16*edgeInk.a);
+                float contact=SAMPLE_TEXTURE2D_LOD(_Contact,sampler_RegA,uv+.36*pull*_World.xy,0).r;
+                float edge=1.-smoothstep(.05,1.62,length(delta)+pull.x*.48+tooth*.38+(.48-ink)*.81);
+                float fade=smoothstep(.4,.67,ink+.14*sin(.32*q.y-.51*q.x));
+                float swath=.5+.5*sin(.38*q.y-.21*q.x+.84*cos(.31*q.x)+.41*ink);
+                float3 clay=lerp(float3(.294,.234,.194),float3(.391,.329,.24),.55*ink+.45*swath);
+                float3 shadow=lerp(float3(.104,.126,.166),float3(.14,.202,.215),fade);
+                float wet=saturate(.69*rim+.58*edge+.27*contact+.192*fade+.084*(swath-.5));
+                float3 coat=lerp(clay,shadow,wet);
+                coat+=float3(.091,.067,.047)*gleam*(.26+.69*fade);
+                float split=smoothstep(.48,.63,drag.a+.15*tooth);
+                float skipInk=1.-smoothstep(.018,.138,abs(wind-.58+.13*pull.x));
+                coat+=float3(.068,.057,.041)*split*skipInk;
+                // Ragged curling ends gather by stone. Keep the centre quiet.
+                float gap=abs(length(delta)-.93+.36*pull.y+.16*sin(3.5*q.y+2.3*q.x));
+                float dry=(1.-smoothstep(.008,.159,gap))*smoothstep(.387,.586,ink+tooth*.29);
+                float fan=smoothstep(.32,.66,edge+pull.x*.34+.22*tooth);
+                float sand=saturate(.32+drag.a*.23-.25*tooth+.31*edgeInk.r);
+                float cloud=smoothstep(.418,.61,sand+.144*sin(sweep.x*.76+ink*1.85)-.057*fade);
+                coat=lerp(coat,float3(.067,.156,.184),fan*(.115+.135*cloud));
+                coat+=float3(.052,.038,.021)*(cloud-.42)*(1.-.6*wet);
+                coat*=1.+clamp(.24*tooth+.089*(drag.a-.51)-.194*dry,-.21,.08);
+                return coat;
+            }
+
+            float4 Wash(Varying v):SV_Target
+            {
+                float2 t=v.tile, at=t*_World.xy;
+                float2 pixel=fwidth(t);
+                float level=log2(max(.06, max(pixel.x,pixel.y)*51.2));
+                float4 cell=floor(255.*SAMPLE_TEXTURE2D_LOD(_Cell,sampler_Cell,at,0.)+.5);
+                float4 grain=Ink(12.,t*.152,level+.53);
+                float2 longAxis=Turn(t,float2(.835,.55));
+                float4 ribbon=Ink(3.,longAxis*.055,level-.65);
+                float2 outside=max(-t,t-1./_World.xy);
+                [branch] if(max(outside.x,outside.y)>0.)
+                {
+                    float margin=max(outside.x,outside.y);
+                    float4 bleed=Ink(5.,Turn(t,float2(.688,-.725))*.071,level);
+                    float soft=margin+.54*(ribbon.a-.43)+.18*sin(.86*t.x+.51*t.y);
+                    float3 edgeInk=lerp(float3(.042,.056,.091),float3(.125,.115,.137),.68*bleed.g+.23*grain.r);
+                    float3 outWash=lerp(edgeInk,float3(.022,.025,.05),smoothstep(.2,6.6,soft));
+                    float tide=smoothstep(.545,.665,.43*grain.r+.34*bleed.a+.23*ribbon.a);
+                    outWash+=float3(.039,.039,.061)*tide*exp(-.25*margin);
+                    return float4(max(.001,outWash*(.85+.28*ribbon.a)*_World.z),1.);
+                }
+                float2 broken=float2(ribbon.a-.42,grain.a-.87);
+                float bristle=(grain.r-.77)*.42;
+                float2 shift=broken*.9 + float2(bristle,-bristle)*.38;
+                float2 edge=at+shift*_World.xy;
+                float4 a=SAMPLE_TEXTURE2D_LOD(_RegA,sampler_RegA,edge,0);
+                float4 b=SAMPLE_TEXTURE2D_LOD(_RegB,sampler_RegA,edge,0);
+                // Ink can interleave at a regional border. It cannot displace a hazard.
+                float4 surface=SAMPLE_TEXTURE2D_LOD(_TerrainA,sampler_RegA,at,0);
+                float2 sanct=SAMPLE_TEXTURE2D_LOD(_TerrainB,sampler_RegA,at,0).rg;
+                float3 reeds=SAMPLE_TEXTURE2D_LOD(_Reeds,sampler_RegA,edge,0).rgb;
+                float2 air=float2(sin(t.x*.27-t.y*.13+1.3*sin(t.y*.24)),
+                    cos(t.y*.38+t.x*.25+1.6*sin(t.x*.22)));
+                float2 base=t+shift*.22+air*.5;
+                float2 weave=air+float2(.66*sin(t.x*.54+t.y*.17),.73*cos(longAxis.y*.43))+.23*shift;
+                float3 dry=0.;
+                float3 wakeSlope=0.;
+                float wetSurface=0.;
+                float total=max(.001,dot(a,float4(1.,1.,1.,1.))+b.r+b.g);
+                float3 stone=Ink(10.,t*float2(.2222,.16),level+1.05).rgb;
+
+                [branch] if(a.r>.001)
+                {
+                    float4 p=Layer(0.,Turn(base,float2(.9511,.309))*float2(.1,.0909),level,weave);
+                    float3 iron=Temper(p.rgb,float3(.082,.073,.117),.52);
+                    iron+=float3(.065,.028,.011)*smoothstep(.48,.79,ribbon.a);
+                    dry+=a.r*iron;
+                }
+                [branch] if(a.g>.001)
+                {
+                    float4 p=Ink(2.,t*.25,level+1.32);
+                    float3 heath=Layer(3.,Turn(base,float2(.9563,-.2924))*.111,level+.14,weave).rgb;
+                    float paving=smoothstep(.41,.62,ribbon.a+.105*bristle+.076*weave.x);
+                    if(abs(cell.a-2.)<.5) paving=lerp(.74,1.,paving);
+                    float3 dusk=Temper(lerp(heath,p.rgb,paving),float3(.109,.091,.158),.59);
+                    dry+=a.g*dusk;
+                }
+                [branch] if(a.b>.001)
+                {
+                    float2 p=Turn(base,float2(.96,.28))*.11765;
+                    float3 leaf=Layer(4.,p,level+.2,weave).rgb;
+                    float3 marsh=Temper(leaf,float3(.048,.116,.136),.47);
+                    marsh=lerp(marsh,float3(.16,.114,.072),saturate(.29-.32*reeds.g+.08*bristle));
+                    float3 pond=Ink(5.,p,level+.2).rgb;
+                    float flow=smoothstep(.2,.72,reeds.r+.067*bristle);
+                    [branch] if(flow>.001)
+                    {
+                        float4 current=LiquidCurrent(t);
+                        float wetMask=smoothstep(.012,.091,current.z);
+                        [branch] if(wetMask>.001)
+                        {
+                            float3 wake=WakeSample(t);
+                            wetSurface=saturate(a.b*flow*wetMask);
+                            wakeSlope=wake*wetSurface;
+                            float3 wave=WaterWash(t,p,level+.2,pond,0.,current,wake,bristle);
+                            pond=lerp(pond,wave,wetMask);
+                        }
+                    }
+                    dry+=a.b*lerp(marsh,Temper(pond,float3(.032,.161,.194),.64),flow);
+                }
+                [branch] if(a.a>.001)
+                {
+                    float2 uv=Turn(base,float2(.9877,-.1564))*float2(.08333,.1);
+                    float3 snow=Layer(6.,uv,level,weave).rgb;
+                    float3 cold=Temper(snow,float3(.457,.592,.688),.49);
+                    dry+=a.a*cold;
+                }
+                [branch] if(b.r>.001)
+                {
+                    float3 sand=Layer(8.,base*.08333,level-.23,weave).rgb;
+                    float3 dune=Temper(sand,float3(.681,.42,.211),.68);
+                    float3 pearl=Ink(6.,base*.066,level-.41).rgb;
+                    float3 marble=lerp(float3(.715,.636,.463),float3(.878,.819,.672),.46*pearl.r+.48*pearl.g);
+                    marble=lerp(marble,stone,.14);
+                    float2 p=t*.5;
+                    float2 cut=min(frac(p),1.-frac(p));
+                    float joint=smoothstep(.001,.011,min(cut.x,cut.y)+.021*bristle);
+                    float rays=saturate(.5+.5*weave.x+.35*(ribbon.a-.4));
+                    marble=lerp(marble,marble*float3(.817,.931,1.09),rays*.72);
+                    marble*=.94+.06*joint;
+                    dry+=b.r*lerp(dune,marble,b.a);
+                }
+                [branch] if(b.g>.001)
+                {
+                    float2 p=t-_Arena.xy;
+                    float3 dust=Layer(11.,base*.1,level,weave).rgb;
+                    float wear=length(p)*4.55+.095*bristle+.12*ribbon.a;
+                    float furrow=pow(saturate(.5+.5*cos(wear*6.283185)),4.)*.032;
+                    float3 pit=Temper(dust,float3(.711,.508,.312),.52)*(1.-furrow);
+                    float lime=smoothstep(_Arena.z-2.7,_Arena.z-.65,max(abs(p.x),abs(p.y))+.29*bristle);
+                    dry+=b.g*lerp(pit,Temper(stone,float3(.59,.47,.314),.64),lime);
+                }
+                [branch] if(_PracticeCourt>.5) dry=PracticePaper(t,at,level,grain,ribbon);
+                else if(total < .01 || _World.w<.5)
+                    dry=Temper(stone*float3(.58,.6,.68),float3(.183,.164,.179),.61);
+                else dry/=total;
+
+                float4 gain=SAMPLE_TEXTURE2D_LOD(_TileGain,sampler_Cell,at,0.);
+                float3 soft=SAMPLE_TEXTURE2D_LOD(_SoftGain,sampler_RegA,edge,0.).rgb;
+                float3 tint=lerp(1.,gain.rgb*(255./128.),gain.a*lerp(.26,.78,b.g));
+                dry*=min(255./128.,tint*soft*(255./128.));
+                dry*=1.+clamp(bristle*.22+(ribbon.a-.43)*.113,-.11,.09);
+
+                float feather=saturate(.52+2.1*bristle+.24*(ribbon.a-.38));
+                float2 ripple=shift*.27;
+                float3 col=dry;
+                float tooth=clamp(.064*bristle+.071*(ribbon.a-.4)+.045*(feather-.5)+.024*air.y,-.066,.066);
+                float coast=max(max(max(surface.r,surface.g),max(surface.b,surface.a)),max(sanct.r,sanct.g));
+                [branch] if(coast>.016 || cell.r>.5)
+                {
+                    // Paint across a border with one continuous stroke. The supplied cell
+                    // retains a small contrast step for decisions near an edge.
+                    float2 margin=at+_World.xy*float2(tooth, .57*tooth+.065*bristle);
+                    surface=SAMPLE_TEXTURE2D_LOD(_TerrainA,sampler_RegA,margin,0);
+                    sanct=SAMPLE_TEXTURE2D_LOD(_TerrainB,sampler_RegA,margin,0).rg;
+                    float4 trueA=1.-step(.5,abs(cell.r-float4(1.,6.,5.,4.)));
+                    float2 trueB=1.-step(.5,abs(cell.r-float2(7.,3.)));
+                    float4 wA=saturate(smoothstep(.12,.68,surface+tooth)*.91+.09*trueA);
+                    float2 wB=saturate(smoothstep(.12,.68,sanct+tooth)*.91+.09*trueB);
+                    // Keep solitary tiles unmistakable even after a double blur.
+                    float2 distanceToSide=abs(frac(t)-.5);
+                    float core=1.-smoothstep(.125,.422,max(distanceToSide.x,distanceToSide.y));
+                    wA=lerp(wA,trueA,.86*core);
+                    wB=lerp(wB,trueB,.86*core);
+                    if(wA.r>.001)
+                    {
+                        float3 river=LavaPigment(t,level+.8,0.,0.);
+                        float copper=1.-smoothstep(.28,.52,surface.r+tooth);
+                        river+=float3(.195,.023,.006)*copper;
+                        col=lerp(col,river,wA.r);
+                    }
+                    if(wA.a>.001)
+                    {
+                        float3 ash=Ink(0.,Turn(t,float2(.9511,.309))*.091,level).rgb;
+                        float rust=saturate(.35+.21*surface.a+.27*bristle+.37*(ribbon.a-.42));
+                        float3 cinder=lerp(ash*float3(1.13,.65,.51),float3(.278,.054,.023),rust);
+                        float ember=pow(feather,6.)*smoothstep(.35,.53,ribbon.a);
+                        col=lerp(col,cinder+float3(.37,.079,.01)*ember,wA.a);
+                    }
+                    if(wA.b>.001)
+                    {
+                        float4 wet=Ink(5.,Turn(t+ripple,float2(.96,.28))*.11765,level+.24);
+                        float4 current=LiquidCurrent(t);
+                        float3 wake=WakeSample(t);
+                        wetSurface=lerp(wetSurface,1.,wA.b);
+                        wakeSlope=lerp(wakeSlope,wake,wA.b);
+                        wet.rgb=WaterWash(t,Turn(t+ripple,float2(.96,.28))*.11765,
+                            level+.24,wet.rgb,1.,current,wake,bristle);
+                        float3 pool=Temper(wet.rgb,float3(.064,.152,.133),.70);
+                        float bloom=smoothstep(.33,.57,surface.b+.044*bristle);
+                        float3 bog=lerp(float3(.227,.294,.053)*(.9+.24*feather),pool*float3(.72,1.,.71),bloom);
+                        col=lerp(col,bog,wA.b);
+                    }
+                    if(wA.g>.001)
+                    {
+                        float4 ice=Ink(7.,(t+ripple)*.1282,level+.35);
+                        float3 blue=Temper(ice.rgb,float3(.046,.29,.537),.78);
+                        blue+=float3(.193,.201,.24)*(1.-smoothstep(.34,.64,surface.g+.11*bristle));
+                        col=lerp(col,blue,wA.g);
+                    }
+                    if(wB.r>.001)
+                    {
+                        float3 blue=Ink(9.,Turn(t+ripple,float2(.9816,-.1908))*.1429,level+.47).rgb;
+                        float3 light=lerp(float3(.954,.715,.25)*(.95+.13*feather),Temper(blue,float3(.073,.457,.43),.76),
+                            smoothstep(.26,.62,sanct.r+.17*bristle));
+                        col=lerp(col,light,wB.r);
+                    }
+                    if(wB.g>.001)
+                    {
+                        float3 pit=lerp(float3(.093,.336,.516),float3(.008,.034,.099),
+                            smoothstep(.29,.65,sanct.g+.086*bristle));
+                        col=lerp(col,pit,wB.g);
+                    }
+                }
+                // A second, narrower sky reflection follows the pressure gradient.
+                // Use the same normal later for lamp light. No extra wake texture fetch.
+                [branch] if(wetSurface>.001 && _RhWakeRect.w>0.)
+                {
+                    float face=dot(wakeSlope.xy,float2(-.71,-.704));
+                    float shoulder=smoothstep(.054,.36,face+.34*wakeSlope.z);
+                    float raised=length(wakeSlope.xy);
+                    float foam=smoothstep(.19,.60,raised+.28*wakeSlope.z);
+                    float3 sky=lerp(float3(.32,.79,.92),float3(.63,.74,.31),surface.b);
+                    col*=1.-.43*smoothstep(.055,.34,-face);
+                    col+=sky*(.22*shoulder+.19*foam)*(.84+.3*feather);
+                }
+                // Keep the cool sky in shadow. Nearby lanterns can still pool under a roof.
+                float2 ridges=float2(.118*bristle,.08*(ribbon.a-.43));
+                float2 capillary=float2(.071*air.x,.053*air.y);
+                float3 sn=normalize(float3(ridges+wetSurface*capillary+.73*wakeSlope.xy,1.));
+                col*=SculptedSun(a,b.rg,sn);
+                float shadow=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,at,0).r*saturate(_RhSwitch.y);
+                col*=lerp(1.,float3(.669,.741,.864),shadow);
+                float contact=SAMPLE_TEXTURE2D_LOD(_Contact,sampler_RegA,at+.016*bristle*_World.xy,0).r;
+                contact*=1.-.88*SAMPLE_TEXTURE2D_LOD(_Openings,sampler_Cell,at,0.).r;
+                col*=lerp(1.,float3(.55,.57,.69),contact);
+                float3 ld,ls;
+                float gloss=saturate(.13*surface.g+.37*wetSurface+.058*sanct.r);
+                SculptedLights(float3(t,0.),sn,gloss,1.,ld,ls);
+                col=SculptedApply(col,.84*ld,.74*ls);
+                return float4(max(.001,col*_World.z),1.);
+            }
+            ENDHLSL
+        }
+    }
+}

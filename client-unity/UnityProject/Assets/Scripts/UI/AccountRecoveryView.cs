@@ -29,6 +29,7 @@ namespace Roguehalla.Client
             _root = MythicUi.Panel(parent, "AccountRecoveryOverlay", Vector2.zero, Vector2.one, UiTheme.Current.Scrim);
             _root.gameObject.AddComponent<ModalDismissSurface>().Dismiss = () => SetVisible(false);
             var card = MythicUi.Panel(_root, "RecoveryCard", new Vector2(.18f, .20f), new Vector2(.82f, .83f));
+            HubPaint.Wash(card, "screen:plate.account.recovery");
             MythicUi.Text(card, "Heading", "RECOVER YOUR CALLSIGN", new Vector2(.05f, .83f), new Vector2(.95f, .98f), 25, ShowcasePalette.Gold);
             MythicUi.Text(card, "Explanation", "Keep your ownership key to sign in on another device. Reveal it only when you are ready to save it privately.", new Vector2(.05f, .61f), new Vector2(.95f, .83f), 16);
             var frame = MythicUi.Panel(card, "RecoveryKey", new Vector2(.05f, .42f), new Vector2(.95f, .60f), ShowcasePalette.Background);
@@ -43,6 +44,7 @@ namespace Roguehalla.Client
             _select = MythicUi.Button(card, "SelectKey", "SELECT KEY", new Vector2(.52f, .27f), new Vector2(.95f, .40f), SelectKey);
             _status = MythicUi.Text(card, "RecoveryStatus", "", new Vector2(.05f, .13f), new Vector2(.95f, .26f), 14, ShowcasePalette.MutedText);
             MythicUi.Button(card, "CloseRecovery", "CLOSE · ESC", new Vector2(.30f, .01f), new Vector2(.70f, .12f), () => SetVisible(false), MythicUi.ButtonStyle.Quiet);
+            HubPaint.Control(_reveal); HubPaint.Control(_select);
             if (_flow != null) _flow.Changed += OwnerChanged;
             HideKey(); _root.gameObject.SetActive(false);
         }

@@ -7,7 +7,7 @@ namespace Roguehalla.Client
     /// <summary>Builds map-space current coordinates from the public wet cells once per ground material.</summary>
     internal sealed partial class StormBoundCurrent
     {
-        const byte Lava = 1, Shallow = 2;
+        const byte Lava = 1, Shallow = 2, Bog = 3;
         const int Unvisited = -1;
         readonly int _width, _height;
         readonly byte[] _wet;
@@ -64,10 +64,15 @@ namespace Roguehalla.Client
 
         // R downstream arclength, G signed lateral distance, B shore depth, all in tiles; A flow activity.
         internal static Color[] Bake(MapBlob map, PlagueGround plague, byte[] effectiveTerrain)
+            => Trace(map, plague, effectiveTerrain, false)._field;
+
+        // Both renderers follow the same river spines. The relief also carries slower
+        // water in the bog. A separate identity prevents a current jumping banks.
+        static StormBoundCurrent Trace(MapBlob map, PlagueGround plague, byte[] effectiveTerrain, bool relief)
         {
             var current = new StormBoundCurrent(map.W, map.H);
             int volcano = Unvisited;
-            foreach (var anchor in map.Anchors)
+            foreach (var anchor in map.Anchors ?? System.Array.Empty<MapAnchor>())
                 if (anchor.Kind == MapBlob.AnchorKindVolcano && anchor.Zone == (byte)RegionId.Fire)
                 {
                     volcano = anchor.Centre.Y * map.W + anchor.Centre.X;
@@ -79,6 +84,8 @@ namespace Roguehalla.Client
                 byte terrain = effectiveTerrain == null ? (byte)TerrainKind.None : effectiveTerrain[i];
                 byte collision = map.Tiles[i];
                 if (terrain == (byte)TerrainKind.Lava && collision != MapBlob.Wall) current._wet[i] = Lava;
+                else if (relief && terrain == (byte)TerrainKind.Bog && collision != MapBlob.Wall)
+                    current._wet[i] = Bog;
                 else if (terrain == (byte)TerrainKind.None && collision == MapBlob.Floor &&
                     map.Regions != null && map.Regions[i] == (byte)RegionId.Plague &&
                     plague.TryGet(i % map.W, i / map.W, RegionId.Plague, out var surface) &&
@@ -91,8 +98,8 @@ namespace Roguehalla.Client
                 if (current._wet[i] == 0 || current._component[i] != Unvisited) continue;
                 current.BuildComponent(i, current._wet[i] == Lava ? volcano : Unvisited);
             }
-            current.AddDryGuards();
-            return current._field;
+            if (!relief) current.AddDryGuards();
+            return current;
         }
 
         // Cardinal adjacency cannot cut a dry corner or transfer into a different fluid.

@@ -141,7 +141,7 @@ namespace Roguehalla.Client
             _drawer = gameObject.AddComponent<BuildDrawer>(); _drawer.Initialize(_root, RefreshHeaderActionsVisibility);
             _huntPanel = gameObject.AddComponent<SentencedHuntPanel>(); _huntPanel.Initialize(_hud);
             _uiPrefs = new UiDisplayPreferences();
-            if (Application.isPlaying) ApplyFolds(UiDisplayPreferences.GainsFoldedStored, UiDisplayPreferences.ChampionFoldedStored);
+            if (Application.isPlaying) RestoreReadoutFolds();
             _map = gameObject.AddComponent<TacticalMapController>(); _map.Initialize(_client, _root, _uiPrefs, _stage);
             _modernSettings = gameObject.AddComponent<ModernSettingsView>();
             _modernSettings.Initialize(_chromeStage, _showcaseSettings, _map, _uiPrefs, () => _modernSettings.SetVisible(false), () => _client.Leave());
@@ -477,7 +477,11 @@ namespace Roguehalla.Client
                     _weaponIcons[i].enabled = weapon.HasValue;
                     bool inHand = weapon.HasValue && inv.ActiveSlot == i;
                     if (_weaponActiveBars[i] != null) _weaponActiveBars[i].enabled = inHand;
-                    if (_slots[i] != null) HudUi.ApplyColors(_slots[i], inHand ? UiTheme.Current.SurfaceSelected : UiTheme.Current.SurfaceRaised);
+                    if (_slots[i] != null)
+                    {
+                        HudUi.ApplyColors(_slots[i], inHand ? UiTheme.Current.SurfaceSelected : UiTheme.Current.SurfaceRaised);
+                        CombatControlInk.Slot(_slots[i], inHand);
+                    }
                     if (_slotNames[i] != null)
                     {
                         Set(_slotNames[i], weapon.HasValue ? WeaponName(weapon.Value) : "Empty");
@@ -487,14 +491,19 @@ namespace Roguehalla.Client
                     if (weapon.HasValue)
                     {
                         MythicGlyph glyph = weapon == WeaponId.Bow ? MythicGlyph.Bow : weapon == WeaponId.Wand ? MythicGlyph.Wand : weapon == WeaponId.Shield ? MythicGlyph.Shield : weapon == WeaponId.Axe ? MythicGlyph.Axe : MythicGlyph.Sword;
-                        _weaponIcons[i].sprite = MythicUi.GlyphSprite(glyph);
-                        _weaponIcons[i].color = MythicUi.GlyphColor(glyph);
+                        var weaponArt = PaperHallArt.Weapon(weapon.Value);
+                        CombatControlInk.Icon(_weaponIcons[i], CombatControlInk.Weapon(weapon.Value),
+                            weaponArt != null ? weaponArt : MythicUi.GlyphSprite(glyph), MythicUi.GlyphColor(glyph));
                     }
                 }
             }
             else for (int i = 0; i < _weaponIcons.Length; i++)
             {
-                if (_slots[i] != null) HudUi.ApplyColors(_slots[i], UiTheme.Current.SurfaceRaised);
+                if (_slots[i] != null)
+                {
+                    HudUi.ApplyColors(_slots[i], UiTheme.Current.SurfaceRaised);
+                    CombatControlInk.Slot(_slots[i], false);
+                }
                 if (_slotNames[i] != null)
                 {
                     Set(_slotNames[i], "Empty");

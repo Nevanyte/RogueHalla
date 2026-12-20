@@ -33,7 +33,11 @@ namespace Roguehalla.Client
             Follow(cam, _smoothX, _smoothY);
         }
         /// <summary>Raw follow (map peek); the next smoothed follow starts from its target.</summary>
-        public void FollowExact(Camera cam, float serverX, float serverY) { _smoothValid = false; Follow(cam, serverX, serverY); }
+        public void FollowExact(Camera cam, float serverX, float serverY)
+        {
+            _smoothValid = false; _airMapPeek = true;
+            try { Follow(cam, serverX, serverY); } finally { _airMapPeek = false; }
+        }
         public void Follow(Camera cam, float serverX, float serverY)
         {
             var p = WorldPoint(serverX, serverY); cam.transform.position = new Vector3(p.x, p.y + 1.5f, -30);
@@ -46,19 +50,7 @@ namespace Roguehalla.Client
             PerfMarks.End(PerfMarks.Sec.Atmosphere, pmAtmos);
             bool ambient = Quality.AmbientParticles && Quality.Particles > 0f;
             bool motion = ShowcaseSettings.Current == null || !ShowcaseSettings.Current.ReducedMotion;
-            int moteLimit = ambient ? Mathf.Min(_motes.Count, Mathf.CeilToInt(_motes.Count * Mathf.Min(1f, Quality.Particles))) : 0;
-            for(int i=0;i<_motes.Count;i++)
-            {
-                var m = _motes[i]; m.enabled = i < moteLimit && !(_atmos != null && _atmos.OwnsMotes);
-                float t = motion ? Time.unscaledTime * .03f : 0;
-                m.transform.position = p + new Vector3(Mathf.Repeat(i*7.31f+t,32)-16, Mathf.Repeat(i*3.71f+t*.7f,18)-9,0);
-            }
-            for(int i=0;i<_fog.Count;i++)
-            {
-                _fog[i].enabled=ambient;
-                float t=motion ? Time.unscaledTime*.04f : 0;
-                _fog[i].transform.position=p+new Vector3(Mathf.Sin(t+i*2)*6,(i-1)*5,0);
-            }
+            FollowAtmosphericInk(cam, p, ambient, motion);
         }
         void UpdateLampVisibility(Vector3 p)
         {

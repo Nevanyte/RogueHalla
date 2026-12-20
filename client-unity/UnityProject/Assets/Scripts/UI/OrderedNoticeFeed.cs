@@ -44,7 +44,9 @@ namespace Roguehalla.Client
         {
             _onClose = onClose;
             _root = MythicUi.Panel(parent, "NoticeHistory", new Vector2(.12f, .12f), new Vector2(.88f, .915f));
-            MythicUi.Text(_root, "Title", "SERVER NOTICES", new Vector2(.025f, .915f), new Vector2(.78f, .995f), 25, ShowcasePalette.Gold);
+            bool ink = NoticeInk.Panel(_root);
+            // Leave a full line above the scroller even at 150% on shorter widescreen canvases.
+            MythicUi.Text(_root, "Title", "SERVER NOTICES", new Vector2(.025f, ink ? .886f : .915f), new Vector2(.78f, .995f), 25, ShowcasePalette.Gold);
             FlowWindowClose.Create(_root, "Close", () => { SetVisible(false); _onClose?.Invoke(); });
             _body = MythicUi.ScrollText(_root, "History", "No server notices received.", new Vector2(.025f, .04f), new Vector2(.975f, .80f), 17);
             _historyScroll = _body.GetComponentInParent<UnityEngine.UI.ScrollRect>();

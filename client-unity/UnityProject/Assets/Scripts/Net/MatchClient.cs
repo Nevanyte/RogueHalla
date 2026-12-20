@@ -177,6 +177,8 @@ namespace Roguehalla.Client
         {
             var old = Session;
             var oldArena = Arena;
+            _wardrobe.Read(null, null);
+            if (oldArena != null) oldArena.Wear(null);
             long retirementGeneration = _joinGeneration;
             var oldCheckpoint = TakeSeatBinding(keepCheckpoint);
             Hud?.UnbindTrainingSession();
@@ -648,6 +650,17 @@ namespace Roguehalla.Client
                 Arena.FollowSmoothed(Cam, Session.Motion.DrawnX, Session.Motion.DrawnY, Time.unscaledDeltaTime, false);
         }
 
+        readonly WardrobeObserver _wardrobe = new WardrobeObserver();
+
+        WardrobeLook SeatLook()
+        {
+            var seat = _seatBinding;
+            if (IsDiagnostic || AccountFlow == null || !CurrentSeatBinding(seat) ||
+                !ReferenceEquals(seat.Session, Session) || !ReferenceEquals(seat.Owner.Owner, AccountOwner) ||
+                !ReferenceEquals(seat.Owner.Flow, AccountFlow)) return _wardrobe.Read(null, null);
+            return _wardrobe.Read(AccountFlow.Snapshot, seat.Owner.Name);
+        }
+
         void Present()
         {
             if (Arena == null) return;
@@ -656,6 +669,7 @@ namespace Roguehalla.Client
             Arena.SetHover(HoverActor());
             Arena.PresentCollections(Session.Collections);
             Arena.WeaponRangeSuppressed = Hud != null && Hud.TacticalMap != null && (Hud.TacticalMap.IsOpen || Hud.TacticalMap.IsPeeking);   // legacy hides the range guide over the map and a peek
+            Arena.Wear(Session.Me != null ? SeatLook() : null);
             Arena.Present(_actors, Session.Me, Session.Motion, _aimAngle);
             if (_traceLatency)
             {

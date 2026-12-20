@@ -46,11 +46,14 @@ namespace Roguehalla.Client
                 int slot = _ckOn ? key.SlotOf(k) : -1;
                 var cell = _ckCells[k];
                 if (slot < 0) { if (cell.gameObject.activeSelf) cell.gameObject.SetActive(false); continue; }
-                var r = CampKeyLayout.Cell(slot, width);
+                var r = RewardCell(slot, width);
                 HudUi.Place(cell, HudAnchor.TopLeft, r.X, r.Y, r.W, r.H);
                 if (!cell.gameObject.activeSelf) cell.gameObject.SetActive(true);
                 var c = key.Cell(k);
-                _ckIcons[k].color = new Color32((byte)(c.IconRgb >> 16), (byte)(c.IconRgb >> 8), (byte)c.IconRgb, 255);
+                var ink = Bootstrap.UseSculpture ? InkHudArt.Stat(k) : null;
+                _ckIcons[k].sprite = ink != null ? ink : CampRespawnLabels.Art(c.IconKey);
+                _ckIcons[k].color = ink != null ? Color.white :
+                    new Color32((byte)(c.IconRgb >> 16), (byte)(c.IconRgb >> 8), (byte)c.IconRgb, 255);
                 if (!string.Equals(_ckTexts[k].text, c.Text, System.StringComparison.Ordinal)) _ckTexts[k].text = c.Text;
                 if (_ckScales[k] != null) _ckScales[k].Refit();
             }
@@ -92,8 +95,8 @@ namespace Roguehalla.Client
         void ApplyCampKey()
         {
             if (_keyRoot == null || _largeMarks == null) return;
-            bool on = _keyRoot.gameObject.activeSelf;
-            float width = _keyRoot.sizeDelta.x;
+            bool on = _briefRewards || _keyRoot.gameObject.activeSelf;
+            float width = (_briefRewards ? _rewardStrip : _keyRoot).sizeDelta.x;
             int version = _largeMarks.CampKey.Version;
             if (version == _ckVersion && on == _ckOn && width == _ckWidth && Mathf.Approximately(_ckTextScale, TextScale()) && !CampSizeDrifted()) return;
             _ckVersion = version; _ckOn = on; _ckWidth = width;
