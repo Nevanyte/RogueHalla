@@ -36,6 +36,26 @@ impl MapMaker for NaturalMaker {
 }
 
 impl MapPool {
+    #[cfg(test)]
+    pub(super) fn take_selected(
+        &self,
+    ) -> (
+        super::MapAssets,
+        super::Served,
+        Vec<rh_sim::mapdata::ZoneAnchor>,
+    ) {
+        let (map, served) = self.take_served();
+        (map, served, Vec::new())
+    }
+
+    #[cfg(test)]
+    pub(super) fn take_for_board(
+        &self,
+        secrets: rh_sim::Secrets,
+    ) -> Result<(super::MapAssets, super::Served), String> {
+        let (map, served) = self.take_served();
+        Ok((self.prepare_board(map, secrets)?, served))
+    }
     /// Certify the cold-start map up front. A fixed public seed uses only this
     /// allocation, without a worker. Random games also warm the usual worker pool.
     pub fn start_natural(review: Option<u32>) -> Result<Self, String> {

@@ -810,3 +810,5 @@ fn fail(s: &Shared, worker: &mut Option<Worker>, why: Failure) {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod natural_tests;
