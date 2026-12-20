@@ -114,16 +114,42 @@ namespace Roguehalla.Client
             }
         }
 
-        public void Dropped(in QuestDropView drop)
+        readonly Dictionary<(double X, double Y), int> _dropPoints = new Dictionary<(double, double), int>();
+        readonly List<(Vector3 At, int Order, string Mark)> _dropForms = new List<(Vector3, int, string)>();
+
+        /// <summary>Share one model at an exact pickup point. Each spell keeps its own server action.</summary>
+        public void Dropped(IReadOnlyList<QuestDropView> drops)
         {
-            float x = (float)drop.X, y = (float)drop.Y;
-            var at = ArenaView.WorldPoint(x, y);
-            if (Outside(at) || _visible != null && !_visible(x, y)) return;
-            int order = Order(y);
-            Shade(at, .79f, order);
-            Focus(at, order, .77f);
-            string mark = drop.Reward < Rewards.Length ? Rewards[drop.Reward] : "QuestParcel";
-            Place(mark, at + Vector3.up * .12f, Aim(180), 1, order, 1.13f, .31f);
+            _dropPoints.Clear();
+            _dropForms.Clear();
+            for (int i = 0; i < drops.Count; i++)
+            {
+                var drop = drops[i];
+                float x = (float)drop.X, y = (float)drop.Y;
+                var at = ArenaView.WorldPoint(x, y);
+                if (Outside(at) || _visible != null && !_visible(x, y)) continue;
+
+                // Two distinct server points can coincide after conversion to camera floats.
+                var point = (drop.X, drop.Y);
+                string mark = drop.Reward < Rewards.Length ? Rewards[drop.Reward] : "QuestParcel";
+                if (_dropPoints.TryGetValue(point, out int index))
+                {
+                    var first = _dropForms[index];
+                    if (first.Mark != mark) _dropForms[index] = (first.At, first.Order, "QuestParcel");
+                    continue;
+                }
+                _dropPoints.Add(point, _dropForms.Count);
+                _dropForms.Add((at, Order(y), mark));
+            }
+
+            // Keep the original draw order of distinct, visible points.
+            for (int i = 0; i < _dropForms.Count; i++)
+            {
+                var form = _dropForms[i];
+                Shade(form.At, .79f, form.Order);
+                Focus(form.At, form.Order, .77f);
+                Place(form.Mark, form.At + Vector3.up * .12f, Aim(180), 1, form.Order, 1.13f, .31f);
+            }
         }
 
         public void Reward(RewardChestView item)
