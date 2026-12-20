@@ -31,7 +31,9 @@ pub struct Settings {
     /// `--legacy-coliseum` (P-COLISEUM-GRAND-1; needs `--map-pool`): pooled maps are generated around the legacy
     /// coliseum (`rh_sim::mapgen::coliseum::fixed_layout`) instead of the grand one, the pool's default.
     pub legacy_coliseum: bool,
+    /// Grand signature pool with mixed borders and sheltered packs.
     pub natural_geography: bool,
+    /// Optional fixed public layout. Board admission and secrets are independent.
     pub natural_seed: Option<u32>,
 }
 
@@ -185,7 +187,27 @@ impl Settings {
                 "unknown --runtime option; use --runtime core|source-arena|training".into(),
             );
         }
-        let Some(mode) = value(args, "--runtime")? else {
+        let natural_geography = switch_flag(args, "--natural-geography")?;
+        let natural_seed = value(args, "--natural-seed")?
+            .map(|v| {
+                v.parse::<u32>()
+                    .map_err(|_| "--natural-seed must be an unsigned 32-bit layout number")
+            })
+            .transpose()?;
+        if args.iter().any(|a| {
+            a.starts_with("--natural")
+                && !matches!(a.as_str(), "--natural-geography" | "--natural-seed")
+        }) {
+            return Err("unknown natural geography option".into());
+        }
+        if natural_seed.is_some() && !natural_geography {
+            return Err("--natural-seed needs --natural-geography".into());
+        }
+        let runtime = value(args, "--runtime")?;
+        if natural_geography && runtime != Some("source-arena") {
+            return Err("--natural-geography needs --runtime source-arena".into());
+        }
+        let Some(mode) = runtime else {
             return Ok(None);
         };
         if args.iter().any(|a| a.starts_with("--first-play")) {
@@ -256,9 +278,17 @@ impl Settings {
             map_pool: switch_flag(args, "--map-pool")?,
             signature_landmarks: switch_flag(args, "--signature-landmarks")?,
             legacy_coliseum: switch_flag(args, "--legacy-coliseum")?,
-            natural_geography: false,
-            natural_seed: None,
+            natural_geography,
+            natural_seed,
         };
+        if natural_geography
+            && (!settings.map_pool || !settings.signature_landmarks || settings.legacy_coliseum)
+        {
+            return Err(
+                "--natural-geography needs --map-pool --signature-landmarks and the grand coliseum"
+                    .into(),
+            );
+        }
         if settings.signature_landmarks && !settings.map_pool {
             return Err("--signature-landmarks needs --map-pool".into());
         }

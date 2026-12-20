@@ -709,8 +709,65 @@ fn edges(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut Ve
     }
 }
 
+/// Pick from adjacent biomes only in the last pass, after every reserved site,
+/// cluster and edge is known. Density, tall-corridor masks, and positions never change.
+fn blend_filler(g: &Grid, rules: &Rules, i: usize, kind: u8, spacing: f64, h: u64) -> u8 {
+    if rules.is_tall(kind)
+        || class_of(g.map, i) != TileClass::Floor
+        || g.map.terrain.get(i) != Some(&0)
+        || g.is_core(i)
+        || g.ringed[i]
+    {
+        return kind;
+    }
+    let Some(mix) = rh_sim::mapgen::geography::weights(&g.map.region_grid, i % g.w, i / g.w) else {
+        return kind;
+    };
+    let mut pick = (h % 255) as u8;
+    let Some(target) = mix.iter().position(|&share| {
+        if pick < share {
+            true
+        } else {
+            pick -= share;
+            false
+        }
+    }) else {
+        return kind;
+    };
+    if target + 1 == usize::from(g.zone_of(i)) {
+        return kind;
+    }
+    let Some(z) = rules
+        .zones
+        .iter()
+        .find(|z| usize::from(z.zone.code()) == target + 1)
+    else {
+        return kind;
+    };
+    let Some(filler) = z
+        .fillers
+        .iter()
+        .find(|f| f.min_spacing <= spacing && f.on.contains(&class_of(g.map, i)))
+    else {
+        return kind;
+    };
+    let new_kind = filler.kinds[((h >> 16) % filler.kinds.len() as u64) as usize];
+    if rules.is_tall(new_kind) {
+        kind
+    } else {
+        new_kind
+    }
+}
+
 /// Stage 6 for one zone: sparse clutter on what is left.
-fn fillers(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut Vec<DressProp>) {
+fn fillers(
+    g: &mut Grid,
+    z: &ZoneRules,
+    rules: &Rules,
+    map_hash: u64,
+    out: &mut Vec<DressProp>,
+    natural: bool,
+) {
     for rule in &z.fillers {
         let seed = hash::stage_seed(map_hash, &rule.name);
         let thr = hash::threshold(rule.density);
@@ -722,6 +779,18 @@ fn fillers(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut 
             }
             let h = hash::at(seed, i as u64, 0, 7);
             if h % 10_000 < thr && filler_room(g, i, rule.min_spacing) {
+                let kind = if natural {
+                    blend_filler(
+                        g,
+                        rules,
+                        i,
+                        kind,
+                        rule.min_spacing,
+                        hash::at(seed, i as u64, 0, 8),
+                    )
+                } else {
+                    kind
+                };
                 let pos = jitter(i % g.w, i / g.w, h >> 16);
                 push(out, g, rules, kind, pos, h);
                 g.filler[i] = true;
@@ -732,6 +801,15 @@ fn fillers(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut 
 
 /// The dressing of `map`: legacy props first, then rings, clusters, edges and filler, cut to [`MAX_PROPS`].
 pub fn dress(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
+    dress_mode(map, map_hash, rules, false)
+}
+
+/// Blend sparse ground scatter at region contacts without changing count, occlusion or placement.
+pub fn dress_natural(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
+    dress_mode(map, map_hash, rules, true)
+}
+
+fn dress_mode(map: &GameMapData, map_hash: u64, rules: &Rules, natural: bool) -> Dressing {
     let mut g = new_grid(map, rules);
     let mut ground = vec![0u8; g.w * g.h];
     let mut props = legacy(map);
@@ -761,7 +839,7 @@ pub fn dress(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
         edges(&mut g, z, rules, map_hash, &mut props);
     }
     for z in &rules.zones {
-        fillers(&mut g, z, rules, map_hash, &mut props);
+        fillers(&mut g, z, rules, map_hash, &mut props, natural);
     }
     props.truncate(MAX_PROPS);
     Dressing {

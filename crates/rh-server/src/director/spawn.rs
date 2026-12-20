@@ -180,13 +180,10 @@ impl Director {
             _ => self.map.clone(),
         };
         let map = if let Some(secrets) = board_secrets {
-            let style = self
-                .cfg
-                .map_pool
-                .as_ref()
-                .map(|pool| pool.quest_map_style())
-                .unwrap_or_default();
-            crate::map_pool::for_quest_board(map, secrets, style)?
+            match &self.cfg.map_pool {
+                Some(pool) => pool.prepare_board(map, secrets)?,
+                None => crate::map_pool::for_quest_board(map, secrets, Default::default())?,
+            }
         } else {
             map
         };

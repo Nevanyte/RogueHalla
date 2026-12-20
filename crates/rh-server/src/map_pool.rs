@@ -54,6 +54,11 @@ pub trait MapMaker: Send + Sync + 'static {
         StyledMaker::default()
     }
 
+    /// Preserve opt-in geometry if room admission needs another candidate.
+    fn natural_geography(&self) -> bool {
+        false
+    }
+
     /// [`Self::make`] with the map's decoration (P-DRESS-BAKE-1), computed where the map is made (the worker thread, or
     /// the caller in inline mode). The default computes none here: [`admit_made`] then dresses the arena itself
     /// ([`MapAssets::new`]).
@@ -115,10 +120,19 @@ impl StyledMaker {
     }
 
     /// The certified generator map for `seed` (anchors still on it) and its export hash, `map_hash::map_hash`.
-    fn generate(&self, seed: u32) -> Result<Option<rh_sim::mapdata::MapExport>, String> {
+    fn generate(
+        &self,
+        seed: u32,
+        natural: bool,
+    ) -> Result<Option<rh_sim::mapdata::MapExport>, String> {
         use rh_sim::mapgen::{map_hash, pipeline};
         let fixed = self.layout();
         let generator = pipeline::Pipeline::new(&fixed);
+        let generator = if natural {
+            generator.with_natural_geography()
+        } else {
+            generator
+        };
         let options = self.options();
         let Some(map) = generator
             .certified_styled(i64::from(seed), options)
@@ -146,7 +160,7 @@ fn into_arena(export: rh_sim::mapdata::MapExport) -> Result<Arena, String> {
 
 impl MapMaker for StyledMaker {
     fn make(&self, seed: u32) -> Result<Option<Arena>, String> {
-        self.generate(seed)?.map(into_arena).transpose()
+        self.generate(seed, false)?.map(into_arena).transpose()
     }
 
     fn quest_map_style(&self) -> StyledMaker {
@@ -156,16 +170,21 @@ impl MapMaker for StyledMaker {
     /// Dresses the generator's map with the shipped rules and its own hash BEFORE it becomes an arena: the arena drops
     /// the landmark anchors, and a landmark map dressed without them would get the fallback rings.
     fn make_dressed(&self, seed: u32) -> Result<Option<MadeMap>, String> {
-        let Some(export) = self.generate(seed)? else {
+        let Some(export) = self.generate(seed, false)? else {
             return Ok(None);
         };
-        Ok(Some(dress_export(export)?))
+        Ok(Some(dress_export(export, false)?))
     }
 }
 
-fn dress_export(export: rh_sim::mapdata::MapExport) -> Result<MadeMap, String> {
+fn dress_export(export: rh_sim::mapdata::MapExport, natural: bool) -> Result<MadeMap, String> {
     let rules = crate::runtime::shipped_dress_rules().map_err(str::to_owned)?;
-    let dressing = rh_mapdress::dress(&export.map, u64::from(export.legacy_map_hash_u32), rules);
+    let dress = if natural {
+        rh_mapdress::dress_natural
+    } else {
+        rh_mapdress::dress
+    };
+    let dressing = dress(&export.map, u64::from(export.legacy_map_hash_u32), rules);
     let anchors = export.map.anchors.clone();
     Ok(MadeMap {
         arena: into_arena(export)?,
@@ -179,7 +198,16 @@ fn dress_export(export: rh_sim::mapdata::MapExport) -> Result<MadeMap, String> {
 pub(crate) fn for_quest_board(
     base: MapAssets,
     secrets: rh_sim::Secrets,
+    style: StyledMaker,
+) -> Result<MapAssets, String> {
+    prepare_board(base, secrets, style, false)
+}
+
+fn prepare_board(
+    base: MapAssets,
+    secrets: rh_sim::Secrets,
     mut style: StyledMaker,
+    natural: bool,
 ) -> Result<MapAssets, String> {
     use rh_sim::mapgen::{coliseum, pipeline};
     use rh_sim::quests::board::map_admission;
@@ -207,8 +235,13 @@ pub(crate) fn for_quest_board(
     let options = style.options();
     let fixed = style.layout();
     let generator = pipeline::Pipeline::new(&fixed);
+    let generator = if natural {
+        generator.with_natural_geography()
+    } else {
+        generator
+    };
     let export = map_admission::generate(&generator, seed, 0..24, options, secrets)?;
-    admit_made(dress_export(export)?)
+    admit_made(dress_export(export, natural)?)
 }
 
 /// The arrival check: a map is served only if it fits the wire position range, has a spawn for every seat and encodes as
@@ -408,6 +441,7 @@ impl Shared {
 pub struct MapPool {
     shared: Arc<Shared>,
     supervisor: Option<thread::JoinHandle<()>>,
+    review_seed: Option<u32>,
 }
 
 impl MapPool {
@@ -456,11 +490,25 @@ impl MapPool {
                 .spawn(move || supervise(&s))
                 .expect("spawn the map pool supervisor")
         });
-        Self { shared, supervisor }
+        Self {
+            shared,
+            supervisor,
+            review_seed: None,
+        }
     }
 
-    pub(crate) fn quest_map_style(&self) -> StyledMaker {
-        self.shared.maker.quest_map_style()
+    pub(crate) fn prepare_board(
+        &self,
+        base: MapAssets,
+        secrets: rh_sim::Secrets,
+    ) -> Result<MapAssets, String> {
+        let maker = &self.shared.maker;
+        prepare_board(
+            base,
+            secrets,
+            maker.quest_map_style(),
+            maker.natural_geography(),
+        )
     }
 
     /// Maps ready to serve.
@@ -486,6 +534,18 @@ impl MapPool {
 
     /// `take` plus the identity of what was served (what the director logs).
     pub fn take_served(&self) -> (MapAssets, Served) {
+        if let Some(seed) = self.review_seed {
+            self.shared.lock().stats.served += 1;
+            let map = &self.shared.configured;
+            return (
+                map.clone(),
+                Served {
+                    seed: Some(seed),
+                    hash: map_hash(map),
+                    configured: false,
+                },
+            );
+        }
         let queued = {
             let mut st = self.shared.lock();
             let map = st.queue.pop_front();
