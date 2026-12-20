@@ -127,6 +127,7 @@ impl AttemptReport {
 /// Immutable derived contexts and parsed recipes are reused by every attempt. The fixed layout is caller-owned.
 pub struct Pipeline<'f> {
     sheltered_camps: bool,
+    natural_geography: bool,
     fixed: &'f FixedLayout,
     prefix: attempt::AttemptContext<'f>,
     landmarks: stage::StageContext<'f>,
@@ -151,8 +152,10 @@ pub struct Pipeline<'f> {
     guarantees: fn(Zone) -> &'static [style_zones::Guarantee],
 }
 impl<'f> Pipeline<'f> {
-    pub fn with_natural_geography(self) -> Self {
-        self.with_sheltered_camps()
+    /// Add weathered contacts and sheltered packs only on decor-free signature maps.
+    pub fn with_natural_geography(mut self) -> Self {
+        self.natural_geography = true;
+        self
     }
 
     /// Opt into local cover for ordinary packs on styled signature maps.
@@ -185,6 +188,7 @@ impl<'f> Pipeline<'f> {
         let sites = signature::DEFAULT_DEFINITION;
         Ok(Self {
             sheltered_camps: false,
+            natural_geography: false,
             fixed,
             prefix: attempt::AttemptContext::from_definitions(
                 fixed,
@@ -587,6 +591,19 @@ impl<'f> Pipeline<'f> {
             crates_by_zone: &crates_by_zone,
             buildings: &landmark.buildings,
         };
+        let natural = self.natural_geography && placed.is_some() && !options.decor;
+        if natural {
+            // After all reserved sites are known, before the standard infill ownership,
+            // reachability, area repair, loot, and final hard gates.
+            super::geography::add_outcrops(
+                &mut state,
+                &input,
+                &nets,
+                &picked.protection.pool5,
+                (seed as u32, number as u32),
+                self.tail.wall_piece_min,
+            );
+        }
         let post = match repair::post_repair(
             &rd,
             &repair::SharedDefinitions {
@@ -674,7 +691,7 @@ impl<'f> Pipeline<'f> {
             Err(r) => return Ok(AttemptReport::refused(r)),
         };
         observe(Phase::SpawnGate, &frame.rng, &kept);
-        if self.sheltered_camps && placed.is_some() {
+        if natural || (self.sheltered_camps && placed.is_some()) {
             shelter::Clearing {
                 state: &state,
                 pool: &kept,
