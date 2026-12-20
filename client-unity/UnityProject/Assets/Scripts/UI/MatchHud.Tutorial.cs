@@ -130,6 +130,15 @@ namespace Roguehalla.Client
             // local coordinates, keeping the screen-space position independent of that shift.
             HudUi.Place(pill, HudAnchor.TopCenter, shift - lane.anchoredPosition.x,
                 top + lane.anchoredPosition.y, width, 48f);
+            // The reward panel refreshes later this frame. Use the delivered list so
+            // the reminder yields on arrival and returns on the first clear frame.
+            // ToastLane reapplies the model's opacity before each fit.
+            if (group != null && _rewards != null && _session != null && _session.Collections.RewardChests.Count > 0)
+            {
+                var a = _rewards.InverseTransformPoint(pill.TransformPoint(pill.rect.min));
+                var b = _rewards.InverseTransformPoint(pill.TransformPoint(pill.rect.max));
+                if (_rewards.rect.Overlaps(UnityEngine.Rect.MinMaxRect(a.x, a.y, b.x, b.y))) group.alpha = 0f;
+            }
             if (_compactHintWidth != width)
             {
                 _compactHintWidth = width;

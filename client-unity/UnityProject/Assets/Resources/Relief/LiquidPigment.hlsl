@@ -15,16 +15,20 @@ float4 LiquidCurrent(float2 tile)
 }
 
 // Two intervals of the same wash overlap. Each restarts at zero weight with
-// a zero derivative. Short intervals limit double edges at the crossfade.
+// a zero derivative. A long carry lets a crack stay visible across a bend.
 float4 DriftingWash(float layer, float2 tile, float2 uv, float2 velocity, float level)
 {
-    float seconds = _RhInkClock.x * step(.5, _RhInkClock.y);
-    float2 phase = frac(seconds * .314 + dot(tile, float2(.017, -.024)) + float2(0., .5));
+    float motion = step(.5, _RhInkClock.y);
+    float seconds = _RhInkClock.x * motion;
+    // Extend both the travel time and distance by the same factor.
+    float interval = lerp(1., 1.58, motion);
+    float2 phase = frac(seconds * (.314 / interval) + dot(tile, float2(.017, -.024)) + float2(0., .5));
     float weight = smoothstep(0., 1., abs(2. * phase.x - 1.));
+    float2 travel = (phase - .5) * interval;
     float4 first = SAMPLE_TEXTURE2D_ARRAY_LOD(_Paint, sampler_Paint,
-        uv - velocity * (phase.x - .5), layer, max(0., level));
+        uv - velocity * travel.x, layer, max(0., level));
     float4 second = SAMPLE_TEXTURE2D_ARRAY_LOD(_Paint, sampler_Paint,
-        uv - velocity * (phase.y - .5), layer, max(0., level));
+        uv - velocity * travel.y, layer, max(0., level));
     return lerp(first, second, weight);
 }
 
@@ -40,26 +44,34 @@ float3 LavaPigment(float2 tile, float level, float pool, float descent, float2 d
     // to the physical course only once the raised sheet is clear of the floor.
     float2 flowAt = lerp(run, tile, smoothstep(.42, 1.60, descent));
     float4 current = LiquidCurrent(flowAt);
-    float seconds = _RhInkClock.x * step(.5, _RhInkClock.y);
+    float motion = step(.5, _RhInkClock.y);
+    float seconds = _RhInkClock.x * motion;
     float2 radial = run - _RhLiquidInvSize.zw;
     float2 axis = radial * rsqrt(1. + dot(radial, radial));
     float2 eddy = float2(-axis.y, axis.x);
     float2 fallback = axis * .66 + eddy * (.16 * pool);
     float2 floorFlow = lerp(fallback, current.xy, smoothstep(.07, .74, current.w));
-    float fall = smoothstep(.10, .66, length(downhill)) * smoothstep(.08, 1.03, descent);
+    // The translucent toe lies over the floor. Let the same plates pass
+    // through it, then turn into the fall over the next tile of relief.
+    float grade = smoothstep(.58, 1.60, descent);
+    float fall = smoothstep(.10, .66, length(downhill)) * grade;
     float2 down = downhill * rsqrt(max(.0001, dot(downhill, downhill)));
     // Remove an uphill component before turning toward the steep face.
-    float sloped = smoothstep(.02, .12, length(downhill)) * smoothstep(.02, .20, descent);
+    float sloped = smoothstep(.02, .12, length(downhill)) * grade;
     floorFlow -= down * min(0., dot(floorFlow, down)) * sloped;
     float2 speed = lerp(floorFlow, down * .96, fall);
     // One continuous coordinate field crosses the floor/rock join. Height
     // stretches the brush on steep faces without normal-dependent UV seams.
     float2 bend = float2(sin(.34 * run.x + .47 * run.y),
                          cos(.38 * run.x - .29 * run.y));
-    // A slower, finer tide folds the edges of the moving plates.
-    float roll = sin(run.y * 1.91 - seconds * .73 + .88 * bend.x);
-    float drift = cos(run.x * 2.26 + 1.27 * roll - seconds * .56);
-    float2 uv = run * .132 + bend * .024 + float2(roll, drift) * .0095;
+    // Tiny colour crests run away from the vent along all three arms,
+    // including rotated and mirrored channels. Leave the calm plate intact.
+    float outward = motion * step(0., _RhLiquidInvSize.z);
+    float reach = dot(axis, radial);
+    float roll = sin(lerp(run.y, reach, outward) * 1.91 - seconds * .78 + .88 * bend.x);
+    float drift = cos(lerp(run.x, reach, outward) * 2.26 + 1.27 * roll - seconds * .92);
+    float2 uv = run * .132 + bend * lerp(.024, .017, motion)
+                + float2(roll, drift) * lerp(.0095, .005, motion);
 
     // Advect the actual fissure pigment. The broad stationary bed supplies
     // weight, while the two overlapping phases move cracks without a reset.
@@ -70,7 +82,7 @@ float3 LavaPigment(float2 tile, float level, float pool, float descent, float2 d
     #if !defined(UNITY_COLORSPACE_GAMMA)
         wash = pow(max(.0001, wash), .45455);
     #endif
-    float head = .69 * roll + .31 * drift;
+    float head = (.69 * roll + .31 * drift) * lerp(1., .76, motion);
     float fissure = wash.x + .050 * head + .12 * (bed.a - .45) + .028 * pool;
     float smoulder = smoothstep(.26, .72, fissure);
     float seam = smoothstep(.53, .89, fissure);

@@ -81,7 +81,10 @@ float LampPattern(float code, float2 ray, float falloff)
     float grate=smoothstep(.07,.54,abs(crossBar));
     float leaf=sin(4.12*ray.x)*cos(5.3*ray.y);
     float glass=abs(dot(unit,float2(.961,.276)));
-    float cover=code<1.5 ? .69+.42*grate :
+    // A broad flame blurs the cage at a distance. Preserve the angular
+    // average of the original slats (1.0266) as their contrast falls away.
+    float cage=lerp(1.0266,.69+.42*grate,rcp(1.+3.*d2));
+    float cover=code<1.5 ? cage :
         code<2.5 ? .92+.18*leaf : .79+.23*smoothstep(.15,.44,glass);
     // The direction at the emitter is undefined. Soften the tiny central core.
     return lerp(1.,cover,falloff*smoothstep(.0064,.1225,d2));
@@ -150,7 +153,21 @@ void SculptedLights(float3 p, float3 n, float gloss, float shadowAmount,
         {
             float3 halfV=l+float3(0.,.6257795,.78);
             halfV*=rsqrt(max(.00001,dot(halfV,halfV)));
-            spec+=energy*pow(saturate(dot(n,halfV)),23.)*gloss*smoothstep(0.,.22,facing);
+            // Wet pigment reflects a narrower image of the lamp. Dry mineral
+            // and cloth spread a weaker, broader lobe. The existing normal,
+            // source visibility and colour still own the reflection.
+            float wetLobe=smoothstep(.09,.42,gloss);
+            float alpha2=lerp(.20,.08,wetLobe);
+            float nh=saturate(dot(n,halfV));
+            float den=max(.0001,1.-(1.-alpha2)*nh*nh);
+            float lobe=alpha2/den;
+            lobe*=lobe*lerp(.58,1.,wetLobe);
+            float3 viewDir=float3(0.,.6257795,.78);
+            float grazing=1.-saturate(dot(viewDir,halfV));
+            float g2=grazing*grazing;
+            float fresnel=1.+.75*g2*g2*grazing;
+            float visible=smoothstep(0.,.18,dot(n,viewDir));
+            spec+=energy*lobe*gloss*fresnel*visible*smoothstep(0.,.22,facing);
         }
     }
 }

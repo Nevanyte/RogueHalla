@@ -296,6 +296,7 @@ namespace Roguehalla.Client
                 _stride.feet.Follow(Pitch * _velocity, dt, cut);
             CarryFigure(now, held, dead, reduced, cut, hidden, opacity);
             BodyTransitionFrame(now, dt, cut, dead, reduced, hidden, opacity);
+            AxeReturnFrame(now, dt, cut, dead, reduced, hidden, opacity);
             if (reduced) _stride?.feet.Reset();
             if (_hero != null)
             {

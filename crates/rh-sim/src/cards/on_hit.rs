@@ -245,10 +245,15 @@ fn run_on_hit(
         crate::constants::PLAIN_ON_HIT_POWER,
         crate::content::on_hit_power,
     ) * applications;
+    // Only Shred and player card rows use the source. Looking up an NPC name can allocate.
+    let axe_shred = hx.k.config.weapon_specials && weapon == Some(crate::content::WeaponId::Axe);
+    if player.is_none() && !axe_shred {
+        return;
+    }
     let Some(name) = hx.w.actor_label(by) else {
         return;
     };
-    if hx.k.config.weapon_specials && weapon == Some(crate::content::WeaponId::Axe) {
+    if axe_shred {
         crate::systems::status::operations::apply_with(
             hx.k,
             hx.w,

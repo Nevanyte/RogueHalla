@@ -136,6 +136,11 @@ namespace Roguehalla.Client
         public static bool ParticlesEnabled { get { return ParticleDensity > .001f; } }
         public static bool ReducedMotion { get; private set; }
 
+        // The Low tier has no wave texture. An explicit ripple opt-out also
+        // pins the small directional edges of the existing wet track.
+        internal static bool SurfaceSkim => !ReducedMotion && _ovRipples != false &&
+            EffectiveQuality() == ShowcaseQuality.Low;
+
         /// <summary>Replace every field at once, then re-apply query overrides and notify. The future Quality API calls this.</summary>
         public static void Apply(float particleDensity, bool dynamicLights, int maxLights, bool post, bool bloom, bool grading, bool vignette, bool haze = true, bool audio = true,
             bool sun = true, bool shadows = true, bool ice = true, bool shimmer = true, bool rays = true)

@@ -171,11 +171,22 @@ namespace Roguehalla.Client
             }
         }
 
-        void Sedge(Vector2 axis, Vector2 cross, float wash, float size)
+        void Sedge(Vector2 axis, Vector2 cross, float wash, float size, Vector2 travel)
         {
             // Each bent blade is rooted in the pressed sole. Its tip rises and
             // recoils around the root; no grass is planted outside this contact.
             if (AtmosphereQuality.ReducedMotion) return;
+            // Compress along the displayed motion, then recover to a small
+            // natural lean. The root and sole remain in their original frame.
+            float speed2 = travel.sqrMagnitude;
+            float drive = speed2 >= .04f && !float.IsInfinity(speed2)
+                ? Mathf.InverseLerp(.20f, 3.2f, Mathf.Sqrt(speed2)) : 0f;
+            Vector2 heading = drive > 0 ? travel.normalized : Vector2.zero;
+            float hand = axis.x * cross.y - axis.y * cross.x >= 0 ? 1f : -1f;
+            Vector2 lateral = new Vector2(-heading.y, heading.x) * hand;
+            // Keep blade width continuous on a backstep.
+            Vector2 widthAxis = Vector2.Dot(lateral, cross) < 0 ? -lateral : lateral;
+            Vector2 bladeCross = Vector2.Lerp(cross, widthAxis * size, drive);
             for (int i = 0; i < 7; i++)
             {
                 float t = Mathf.Repeat(wash + i * .382f, 1);
@@ -183,13 +194,28 @@ namespace Roguehalla.Client
                 float seed = Mathf.Repeat(8.44f * wash + .707f * i * i, 1);
                 var root = axis * (.20f - i * .085f + .070f * seed)
                     + cross * (sign * (.069f + .141f * t));
-                var lean = axis * (.162f + .185f * seed)
+                var originalLean = axis * (.162f + .185f * seed)
                     + cross * (sign * (.086f + .119f * t));
-                var edge = cross * sign;
-                var bend = -lean * (.60f + .22f * t)
-                    + edge * (size * .012f * seed);
+                var edge = bladeCross * sign;
+                var lean = originalLean;
+                var bend = -originalLean * (.60f + .22f * t)
+                    + cross * (sign * size * .012f * seed);
                 float rise = size * (.097f + .111f * seed);
                 float seconds = .62f + .72f * t;
+                if (drive > 0)
+                {
+                    // The pressed blade follows travel. Its lifted tip returns
+                    // near the root with a small wind lean, not a second imprint.
+                    Vector2 press = heading * (size * (.12f + .18f * seed))
+                        + lateral * (sign * size * (.045f + .070f * t));
+                    Vector2 rest = axis * (.035f + .045f * seed)
+                        + cross * (sign * (.025f + .035f * t));
+                    lean = Vector2.Lerp(originalLean, rest + press, drive);
+                    bend = Vector2.Lerp(bend, -press + lateral * (sign * size * .012f * (seed - .5f)), drive);
+                    float release = Mathf.Clamp01(.5f + Vector2.Dot(root, heading) / Mathf.Max(.01f, size * 1.2f));
+                    seconds = Mathf.Lerp(seconds, .56f + .52f * t + .20f * release, drive);
+                    rise *= 1f + .12f * drive;
+                }
                 color = seed > .78f ? new Color32(87, 127, 36, 213)
                     : new Color32(21, 69, 27, 199);
                 int first = Point(root, .003f, .72f, .36f);
@@ -245,11 +271,12 @@ namespace Roguehalla.Client
             direction = (direction + new Vector2(-direction.y, direction.x) * (hand * (.04f + .11f * wash))).normalized;
             var axis = direction * size;
             var cross = new Vector2(-axis.y, axis.x) * hand;
-            var ink = grass ? new Color32(3, 9, 5, 188) : mud ? new Color32(16, 10, 10, 235)
+            // Keep the bed darker than its rebounding blades or slumping rim.
+            var ink = grass ? new Color32(1, 5, 3, 218) : mud ? new Color32(6, 3, 4, 239)
                 : new Color32(45, 23, 11, 231);
             Begin(p, ink, at, duration, fade, 1, 1);
             Sole(axis, cross, ink);
-            if (grass) Sedge(axis, cross, wash, size);
+            if (grass) Sedge(axis, cross, wash, size, travel);
             else
             {
                 var gleam = mud ? new Color32(121, 135, 79, 193) : new Color32(255, 215, 120, 195);

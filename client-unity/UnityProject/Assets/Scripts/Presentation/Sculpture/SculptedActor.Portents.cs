@@ -41,27 +41,8 @@ namespace Roguehalla.Client
                 _joints[i].childCount == 0;
         }
 
-        static readonly string[] WingNames =
-        {
-            "Wing hinge 1 0", "Wing hinge 1 1", "Wing hinge 1 2",
-            "Wing hinge -1 0", "Wing hinge -1 1", "Wing hinge -1 2"
-        };
-
-        void FanWings(float angle)
-        {
-            if (_joints.Length != 13 || !_face) return;
-            for (int i = 7; i <= 12; i++)
-                if (!AccentLeaf(i, WingNames[i - 7], 5)) return;
-            for (int i = 7; i <= 12; i++)
-            {
-                var wing = _joints[i];
-                var axis = wing.parent.InverseTransformDirection(_face.up);
-                // Keep the outer and inner feather groups from becoming parallel.
-                float layer = 1 - .16f * ((i - 7) % 3);
-                wing.localRotation = Quaternion.AngleAxis((i <= 9 ? angle : -angle) * layer, axis)
-                    * wing.localRotation;
-            }
-        }
+        void FanWings(float angle) =>
+            SculptedPinions.Apply(_field, _joints, _face, angle);
 
         void ChargeAccent(float t)
         {

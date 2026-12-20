@@ -209,7 +209,7 @@ namespace Roguehalla.Client
                 }
                 if (AtmosphereQuality.SurfaceRipples) Footfall(ev, kind, travel);
                 else if (_strokeTracks != null && _strokeTracks.StillPrint(Ground(ev.X, ev.Y),
-                    new Vector2(ev.DirX, ev.DirY), ev.Size, sf, _now, ev.Foot == 1))
+                    new Vector2(ev.DirX, ev.DirY), ev.Size, sf, _now, ev.Foot == 1, travel))
                     PrintsEmitted++;
                 return;
             }

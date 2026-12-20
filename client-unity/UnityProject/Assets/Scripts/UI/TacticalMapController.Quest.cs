@@ -9,7 +9,8 @@ namespace Roguehalla.Client
     {
         // Keep the 22-unit gap below the rewards panel passive. Neither the
         // caption nor its pin extends the minimap's walk/peek hit rectangle.
-        RectTransform _questStep, _questPin, _brushKey;
+        RectTransform _questStep, _questPin, _brushKey, _stepPrompt;
+        bool _stepCompact;
         TMP_Text _stepCaption, _stepBearing;
         string _holdTime;
         uint _heldSeconds;
@@ -21,8 +22,13 @@ namespace Roguehalla.Client
         {
             if (_miniRoot == null || !_miniRoot.gameObject.activeInHierarchy) return 0;
             float top = HudLayout.MinimapGutter + _miniRoot.sizeDelta.y;
-            if (_questStep != null && _questStep.gameObject.activeSelf && bottom < top + 25f)
-                return HudLayout.MinimapGutter + _questStep.sizeDelta.x;
+            if (_questStep != null && _questStep.gameObject.activeSelf)
+            {
+                PlaceQuestStep();
+                var at = _questStep.anchoredPosition;
+                if (bottom < top + at.y + 4f)
+                    return HudLayout.MinimapGutter + _questStep.sizeDelta.x - at.x;
+            }
             return bottom < top + 4f ? HudLayout.MinimapGutter + _miniRoot.sizeDelta.x : 0;
         }
 
@@ -53,10 +59,54 @@ namespace Roguehalla.Client
         void SizeQuestStep()
         {
             if (_questStep == null) return;
-            _questStep.sizeDelta = new Vector2(Mathf.Max(236, _miniRoot.sizeDelta.x), 20);
+            PlaceQuestStep();
             // A window or minimap resize changes the available width
             // without changing the text which normally triggers a fit.
             _stepCaption.GetComponent<MythicTextScale>().Refit();
+        }
+
+        // Focus and the folded champion tab can change the prompt bounds
+        // between map paints, even while the same instruction stays visible.
+        void LateUpdate()
+        {
+            if (_questStep != null && _questStep.gameObject.activeInHierarchy) PlaceQuestStep();
+        }
+
+        void PlaceQuestStep()
+        {
+            if (_stepPrompt == null && _stage != null && _client != null)
+                _stepPrompt = _stage.Find("PlayerHUD/QuestRewards/QuestActionLauncher") as RectTransform;
+            float width = Mathf.Max(236f, _miniRoot.sizeDelta.x);
+            var at = new Vector2(0, 21);
+            bool compact = false;
+            if (_stepPrompt != null && _stepPrompt.gameObject.activeInHierarchy)
+            {
+                // Use the scaled button including its second line, not the shorter parent.
+                var high = _miniRoot.InverseTransformPoint(_stepPrompt.TransformPoint(_stepPrompt.rect.max));
+                var low = _miniRoot.InverseTransformPoint(_stepPrompt.TransformPoint(_stepPrompt.rect.min));
+                float top = _miniRoot.rect.yMax, room = _miniRoot.rect.xMax - high.x;
+                if (room < width + 3f && low.y < top + 24f && high.y > top - 2f)
+                {
+                    // Keep three units at each end. If even the compact strip
+                    // cannot fit, lift the entire direction above the prompt.
+                    compact = width == 236f && room >= 200f;
+                    if (compact) { width = 206f; at.x = 9f; }
+                    else at.y = high.y - top + 24f;
+                }
+            }
+            if (_questStep.anchoredPosition != at) _questStep.anchoredPosition = at;
+            if (_questStep.sizeDelta.x != width) _questStep.sizeDelta = new Vector2(width, 20);
+            if (_stepCompact == compact) return;
+            _stepCompact = compact;
+            // Both labels retain their original fit. The caption box stays
+            // 172 wide, with ink limited to 88% of that width (under 152).
+            // Compact ink ends before x=167 and the bearing begins at 168.
+            var text = _stepCaption.rectTransform;
+            text.offsetMin = new Vector2(compact ? 15 : 25, text.offsetMin.y);
+            text.offsetMax = new Vector2(compact ? -19 : -39, text.offsetMax.y);
+            var pin = compact ? new Vector2(3, -5) : new Vector2(5, -2);
+            _questPin.anchoredPosition = _brushKey.anchoredPosition = pin;
+            _questPin.localScale = _brushKey.localScale = compact ? new Vector3(.625f, .625f, 1) : Vector3.one;
         }
 
         void ShowQuestStep(QuestDirection step)
@@ -65,6 +115,7 @@ namespace Roguehalla.Client
             bool on = step.Row != null && me != null;
             if (on != _questStep.gameObject.activeSelf) _questStep.gameObject.SetActive(on);
             if (!on) return;
+            PlaceQuestStep();
             var text = step.Step;
             if (_stepCaption.text != text)
             {

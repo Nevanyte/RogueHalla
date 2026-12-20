@@ -241,9 +241,18 @@ Shader "RogueHalla/Relief/Landscape"
                     // and the centre of each pool stay in their original places.
                     float bank=4.*reeds.r*(1.-reeds.r);
                     float bankBrush=clamp(.62*(ribbon.a-.433)+.22*(grain.r-.77)+.04*air.x,-.10,.10);
+                    float innerBank=bank*bankBrush;
                     float poolCover=lerp(reeds.r,reeds.b,.80);
                     float softEdge=4.*reeds.b*(1.-reeds.b);
-                    float flow=smoothstep(.15,.84,poolCover+.067*bristle+bank*bankBrush+
+                    // Bleed only where the exact shallow-water mask is already
+                    // transitioning. Leave walls, other regions and hazards fixed.
+                    float openBank=saturate(1.-(cell.r+cell.g+abs(cell.b-3.)));
+                    // Carry a little colour back into narrow inlets where the
+                    // filtered bank meets the dry mask. Use the same brush grain.
+                    bankBrush=clamp(bankBrush+.04+.016*weave.y+.22*bristle,-.10,.10);
+                    float edgeBias=clamp(.37*(reeds.r-poolCover)+1.*bankBrush,-.128,.128);
+                    poolCover+=edgeBias*softEdge*openBank;
+                    float flow=smoothstep(.15,.84,poolCover+.067*bristle+innerBank+
                         softEdge*clamp(.10*weave.x+.06*weave.y,-.12,.12));
                     // Darken the porous strip and return a little jade from
                     // the damp earth. No extra surface height or wake samples.

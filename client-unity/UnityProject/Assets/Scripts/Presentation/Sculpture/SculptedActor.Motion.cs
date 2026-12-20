@@ -196,6 +196,8 @@ namespace Roguehalla.Client
                 {
                     Pose = _motion.key;
                     _field.Sample(_motion, time, _joints);
+                    if (_field.info.id == "Archon")
+                        FanWings(SculptedPinions.AngleAt(time, _release, _released, reduced));
                     if (preparing)
                     {
                         float progress = (now - _began) / _prep;

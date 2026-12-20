@@ -296,12 +296,16 @@ namespace Roguehalla.Client
         {
             if (limit == 0 || d.sqrMagnitude < .5f || style == PrintStyle.None) return false;
             if (style == PrintStyle.Grass)
-                return Press(p, d.normalized, len / 1.7f, style, surface, at, duration, fade, right);
+                return PressMoving(p, d.normalized, len / 1.7f, style, surface, at, duration, fade, right, travel);
             if (style == PrintStyle.Sand || style == PrintStyle.Mud)
                 return PressMoving(p, d.normalized, len / .9f, style, surface, at, duration, fade, right, travel);
             float bound = Mathf.Sqrt(len*len+wid*wid)*.55f;
             if (!Safe(p,bound+.06f,surface)) return false;
             // Indigo settles into snow. Warm clay and olive stay below the boot.
+            // Mesh COLOR is linear. A wet heel in shadow needs its own dark core
+            // underneath the bright water edge, including on the darker banks.
+            bool wet = style == PrintStyle.Wet;
+            if (wet) col = new Color32(2, 4, 7, col.a);
             if (style == PrintStyle.Snow) col = new Color32(17, 35, 61, col.a);
             if (style == PrintStyle.Ash && surface == SurfaceKind.Basalt) col = new Color32(78, 63, 61, 99);
             Begin(p,col,at,duration,fade,1,1);
@@ -333,7 +337,7 @@ namespace Roguehalla.Client
                 void Band(float along, float acrossSole, float size, float weight, float dye)
                 {
                     Row(d*(along*len) + side*(acrossSole*wid), side, wid*size, .012f,
-                        weight, dye * (.86f + .19f * wash), ref prev);
+                        wet ? Mathf.Min(1f, weight * 1.36f) : weight, dye * (.86f + .19f * wash), ref prev);
                 }
                 Band(-.46f, .018f, .115f, .31f, .84f);
                 Band(-.39f, .012f, .255f, .73f, .91f);
@@ -350,6 +354,25 @@ namespace Roguehalla.Client
                 Band(.14f, .353f, .019f, .12f, .83f);
                 Band(.197f, .356f, .033f, .38f, .88f);
                 Band(.28f, .302f, .017f, .16f, .94f);
+                if (wet)
+                {
+                    // Water left by a dry-ground step catches a broken, muted
+                    // edge light. It stays on this sole and fades with its ink.
+                    color = new Color32(93, 111, 116, (byte)(col.a * .36f));
+                    void DampEdge(float along, float lateral, float width, float opacity)
+                    {
+                        Row(d * (along * len) + side * (lateral * wid), side,
+                            wid * width, .015f, opacity, .91f + .06f * wash, ref prev);
+                    }
+                    prev = -1;
+                    DampEdge(.16f, .259f, .010f, .25f);
+                    DampEdge(.25f, .225f, .080f, .82f);
+                    DampEdge(.35f, .133f, .012f, .27f);
+                    prev = -1;
+                    DampEdge(-.43f, -.092f, .009f, .23f);
+                    DampEdge(-.35f, -.163f, .074f, .71f);
+                    DampEdge(-.24f, -.176f, .011f, .22f);
+                }
             }
             return Commit(bound);
         }
