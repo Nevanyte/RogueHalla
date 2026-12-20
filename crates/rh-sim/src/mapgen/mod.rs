@@ -5,6 +5,7 @@ pub mod bushes;
 pub mod certify;
 pub mod coliseum;
 pub mod det_math;
+pub mod geography;
 pub mod grid_ops;
 pub mod grid_topology;
 pub mod landmarks;

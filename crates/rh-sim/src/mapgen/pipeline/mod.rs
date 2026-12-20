@@ -151,6 +151,10 @@ pub struct Pipeline<'f> {
     guarantees: fn(Zone) -> &'static [style_zones::Guarantee],
 }
 impl<'f> Pipeline<'f> {
+    pub fn with_natural_geography(self) -> Self {
+        self.with_sheltered_camps()
+    }
+
     /// Opt into local cover for ordinary packs on styled signature maps.
     pub fn with_sheltered_camps(mut self) -> Self {
         self.sheltered_camps = true;
