@@ -1,6 +1,8 @@
 //! Small rock outcrops where two regions meet. All features grow on one side of the contact.
 //! No client terrain rules or hidden continuation of the map beyond the perimeter.
 mod erosion;
+#[cfg(test)]
+mod shape_tests;
 
 use super::{
     coliseum::{H, W},
