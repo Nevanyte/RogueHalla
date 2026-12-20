@@ -16,6 +16,7 @@ pub mod plague_pools;
 #[cfg(test)]
 mod plague_pools_tests;
 mod rules;
+mod shelter;
 mod style_contract;
 #[cfg(test)]
 mod style_contract_tests;
@@ -125,6 +126,7 @@ impl AttemptReport {
 }
 /// Immutable derived contexts and parsed recipes are reused by every attempt. The fixed layout is caller-owned.
 pub struct Pipeline<'f> {
+    sheltered_camps: bool,
     fixed: &'f FixedLayout,
     prefix: attempt::AttemptContext<'f>,
     landmarks: stage::StageContext<'f>,
@@ -150,7 +152,8 @@ pub struct Pipeline<'f> {
 }
 impl<'f> Pipeline<'f> {
     /// Opt into local cover for ordinary packs on styled signature maps.
-    pub fn with_sheltered_camps(self) -> Self {
+    pub fn with_sheltered_camps(mut self) -> Self {
+        self.sheltered_camps = true;
         self
     }
 
@@ -177,6 +180,7 @@ impl<'f> Pipeline<'f> {
         // P-MAPGEN-SIG-RESERVE-1: one signature definition for the Prefix's site reservation and the Landmarks phase.
         let sites = signature::DEFAULT_DEFINITION;
         Ok(Self {
+            sheltered_camps: false,
             fixed,
             prefix: attempt::AttemptContext::from_definitions(
                 fixed,
@@ -666,6 +670,18 @@ impl<'f> Pipeline<'f> {
             Err(r) => return Ok(AttemptReport::refused(r)),
         };
         observe(Phase::SpawnGate, &frame.rng, &kept);
+        if self.sheltered_camps && placed.is_some() {
+            shelter::Clearing {
+                state: &state,
+                pool: &kept,
+                crates: &all_crates,
+                landmark: &landmark.masks.boxes,
+                crate_buffer: self.spots.crate_spot_margin,
+                reach: self.shared.zones.camp_radius.ceil() as usize,
+                safe: self.shared.spawns.safe_separation,
+            }
+            .arrange(&mut camps);
+        }
         if state.features.len() > self.limits.features_max {
             return Ok(AttemptReport::refused(Refusal::Features));
         }
