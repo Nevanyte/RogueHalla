@@ -165,7 +165,10 @@ impl Director {
         // A training room never draws from the pool (runtime.rs refuses the combination).
         let map = match &self.cfg.map_pool {
             Some(pool) if !sim.training => {
-                let (map, served) = pool.take_served();
+                let (map, served) = match board_secrets {
+                    Some(secrets) => pool.take_for_board(secrets)?,
+                    None => pool.take_served(),
+                };
                 eprintln!(
                     "[maps] {}: match={} {served}",
                     if board_secrets.is_some() {
@@ -177,15 +180,12 @@ impl Director {
                 );
                 map
             }
-            _ => self.map.clone(),
-        };
-        let map = if let Some(secrets) = board_secrets {
-            match &self.cfg.map_pool {
-                Some(pool) => pool.prepare_board(map, secrets)?,
-                None => crate::map_pool::for_quest_board(map, secrets, Default::default())?,
-            }
-        } else {
-            map
+            _ => match board_secrets {
+                Some(secrets) => {
+                    crate::map_pool::for_quest_board(self.map.clone(), secrets, Default::default())?
+                }
+                None => self.map.clone(),
+            },
         };
         let rc = RoomConfig {
             sim,

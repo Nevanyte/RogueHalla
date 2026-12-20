@@ -206,23 +206,50 @@ pub(crate) fn for_quest_board(
 fn prepare_board(
     base: MapAssets,
     secrets: rh_sim::Secrets,
+    style: StyledMaker,
+    natural: bool,
+) -> Result<MapAssets, String> {
+    prepare_selected(base, secrets, style, natural, Vec::new())
+}
+
+fn prepare_selected(
+    base: MapAssets,
+    secrets: rh_sim::Secrets,
     mut style: StyledMaker,
     natural: bool,
+    anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
 ) -> Result<MapAssets, String> {
     use rh_sim::mapgen::{coliseum, pipeline};
     use rh_sim::quests::board::map_admission;
     // A cold pool may supply the configured fallback, whose Welcome carries no landmarks.
     let landmarks_match =
         !style.signature || base.welcome_map.anchor_count() == rh_protocol::map::MAX_MAP_ANCHORS;
-    if landmarks_match && map_admission::needs_repair(&base.arena, secrets) == Ok(false) {
+    let repair = landmarks_match.then(|| map_admission::needs_repair(&base.arena, secrets));
+    if matches!(repair, Some(Ok(false))) {
         return Ok(base);
     }
-    let data = base
+    let layers = base
         .arena
         .map
         .layers()
-        .ok_or("quest board requires map layers")?
-        .data();
+        .ok_or("quest board requires map layers")?;
+    let data = layers.data();
+    let mut first = 0;
+    if natural && landmarks_match && anchors.len() == rh_protocol::map::MAX_MAP_ANCHORS {
+        // The maker already found the first certified attempt. Attach that
+        // exact candidate's anchors to a disposable copy, never to the pool.
+        // A rejected placement cannot be fixed by repeating the same layout.
+        if matches!(repair, Some(Ok(true))) {
+            let mut source = layers
+                .to_export(&base.arena.map.tiles)
+                .map_err(|e| e.to_string())?;
+            source.map.anchors = anchors;
+            if let Ok(export) = map_admission::prepare(source, secrets) {
+                return admit_made(dress_export(export, true)?);
+            }
+        }
+        first = data.attempt.saturating_add(1);
+    }
     style.signature |= data
         .features
         .iter()
@@ -240,7 +267,7 @@ fn prepare_board(
     } else {
         generator
     };
-    let export = map_admission::generate(&generator, seed, 0..24, options, secrets)?;
+    let export = map_admission::generate(&generator, seed, first..24, options, secrets)?;
     admit_made(dress_export(export, natural)?)
 }
 
@@ -401,7 +428,7 @@ impl Drop for AliveGuard {
 }
 
 struct State {
-    queue: VecDeque<(MapAssets, u32)>,
+    queue: VecDeque<ReadyMap>,
     /// Hung workers dropped by the supervisor; each counts until its thread ends.
     abandoned: Vec<Arc<AtomicBool>>,
     stats: MapPoolStats,
@@ -442,6 +469,14 @@ pub struct MapPool {
     shared: Arc<Shared>,
     supervisor: Option<thread::JoinHandle<()>>,
     review_seed: Option<u32>,
+    // Only the natural pool pre-certifies a signed fallback for a cold queue.
+    cold_anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
+}
+
+struct ReadyMap {
+    assets: MapAssets,
+    seed: u32,
+    anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
 }
 
 impl MapPool {
@@ -494,21 +529,8 @@ impl MapPool {
             shared,
             supervisor,
             review_seed: None,
+            cold_anchors: Vec::new(),
         }
-    }
-
-    pub(crate) fn prepare_board(
-        &self,
-        base: MapAssets,
-        secrets: rh_sim::Secrets,
-    ) -> Result<MapAssets, String> {
-        let maker = &self.shared.maker;
-        prepare_board(
-            base,
-            secrets,
-            maker.quest_map_style(),
-            maker.natural_geography(),
-        )
     }
 
     /// Maps ready to serve.
@@ -534,6 +556,11 @@ impl MapPool {
 
     /// `take` plus the identity of what was served (what the director logs).
     pub fn take_served(&self) -> (MapAssets, Served) {
+        let (assets, served, _) = self.take_selected();
+        (assets, served)
+    }
+
+    fn take_selected(&self) -> (MapAssets, Served, Vec<rh_sim::mapdata::ZoneAnchor>) {
         if let Some(seed) = self.review_seed {
             self.shared.lock().stats.served += 1;
             let map = &self.shared.configured;
@@ -544,6 +571,7 @@ impl MapPool {
                     hash: map_hash(map),
                     configured: false,
                 },
+                self.cold_anchors.clone(),
             );
         }
         let queued = {
@@ -556,19 +584,30 @@ impl MapPool {
         };
         self.shared.wake.notify_all();
         match queued {
-            Some((map, seed)) => {
+            Some(ReadyMap {
+                assets: map,
+                seed,
+                anchors,
+            }) => {
                 let served = Served {
                     seed: Some(seed),
                     hash: map_hash(&map),
                     configured: false,
                 };
-                (map, served)
+                (map, served, anchors)
             }
             None if self.shared.opts.target > 0 => {
                 self.shared.lock().stats.fallbacks += 1;
-                (self.shared.configured.clone(), Served::configured())
+                (
+                    self.shared.configured.clone(),
+                    Served::configured(),
+                    self.cold_anchors.clone(),
+                )
             }
-            None => self.fallback(),
+            None => {
+                let (map, served) = self.fallback();
+                (map, served, Vec::new())
+            }
         }
     }
 
@@ -735,32 +774,43 @@ fn supervise(s: &Shared) {
 
 fn arrive(s: &Shared, worker: &mut Option<Worker>, reply: Reply) {
     match reply {
-        Reply::Map(seed, made) => match admit_made(made) {
-            Ok(map) => {
-                let mut st = s.lock();
-                st.reject_streak = 0;
-                st.crash_streak = 0;
-                if st.queue.len() < s.opts.target {
-                    st.queue.push_back((map, seed));
-                }
-            }
-            Err(e) => {
-                let streak = {
+        Reply::Map(seed, made) => {
+            let anchors = if s.maker.natural_geography() {
+                made.anchors.clone()
+            } else {
+                Vec::new()
+            };
+            match admit_made(made) {
+                Ok(map) => {
                     let mut st = s.lock();
-                    st.stats.rejected += 1;
-                    st.reject_streak += 1;
-                    st.reject_streak
-                };
-                eprintln!("[maps] a worker map failed admission: {e}");
-                if streak >= MAP_REJECT_LIMIT {
-                    fail(
-                        s,
-                        worker,
-                        Failure::Crash(format!("{streak} maps in a row failed admission")),
-                    );
+                    st.reject_streak = 0;
+                    st.crash_streak = 0;
+                    if st.queue.len() < s.opts.target {
+                        st.queue.push_back(ReadyMap {
+                            assets: map,
+                            seed,
+                            anchors,
+                        });
+                    }
+                }
+                Err(e) => {
+                    let streak = {
+                        let mut st = s.lock();
+                        st.stats.rejected += 1;
+                        st.reject_streak += 1;
+                        st.reject_streak
+                    };
+                    eprintln!("[maps] a worker map failed admission: {e}");
+                    if streak >= MAP_REJECT_LIMIT {
+                        fail(
+                            s,
+                            worker,
+                            Failure::Crash(format!("{streak} maps in a row failed admission")),
+                        );
+                    }
                 }
             }
-        },
+        }
         Reply::Discard => s.lock().stats.discards += 1,
         Reply::Error(e) => fail(s, worker, Failure::Crash(format!("generator error: {e}"))),
     }
@@ -809,6 +859,6 @@ fn fail(s: &Shared, worker: &mut Option<Worker>, why: Failure) {
 }
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod natural_tests;
+#[cfg(test)]
+mod tests;

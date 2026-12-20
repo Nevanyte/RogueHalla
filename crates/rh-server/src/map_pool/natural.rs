@@ -1,8 +1,8 @@
-//! Opt-in local Grand geography. Only the public layout seed can be fixed.
-//! The pool never sees private draws. Admission still prepares the selected board.
+//! Only the public layout seed can be fixed. Prepare any private board after
+//! removing the certified public candidate from the shared queue.
 use super::{
-    admit_made, dress_export, fresh_seed, into_arena, Arena, MadeMap, MapMaker, MapPool,
-    MapPoolOptions, StyledMaker, MAP_FALLBACK_SEEDS,
+    admit_made, dress_export, fresh_seed, into_arena, prepare_selected, Arena, MadeMap, MapAssets,
+    MapMaker, MapPool, MapPoolOptions, Served, StyledMaker, MAP_FALLBACK_SEEDS,
 };
 use std::sync::Arc;
 
@@ -36,26 +36,24 @@ impl MapMaker for NaturalMaker {
 }
 
 impl MapPool {
-    #[cfg(test)]
-    pub(super) fn take_selected(
-        &self,
-    ) -> (
-        super::MapAssets,
-        super::Served,
-        Vec<rh_sim::mapdata::ZoneAnchor>,
-    ) {
-        let (map, served) = self.take_served();
-        (map, served, Vec::new())
-    }
-
-    #[cfg(test)]
-    pub(super) fn take_for_board(
+    /// Make any changes only on the joining room's copy. Return the identity
+    /// of the selected candidate separately from the board's final public map.
+    pub(crate) fn take_for_board(
         &self,
         secrets: rh_sim::Secrets,
-    ) -> Result<(super::MapAssets, super::Served), String> {
-        let (map, served) = self.take_served();
-        Ok((self.prepare_board(map, secrets)?, served))
+    ) -> Result<(MapAssets, Served), String> {
+        let (map, served, anchors) = self.take_selected();
+        let maker = &self.shared.maker;
+        let assets = prepare_selected(
+            map,
+            secrets,
+            maker.quest_map_style(),
+            maker.natural_geography(),
+            anchors,
+        )?;
+        Ok((assets, served))
     }
+
     /// Certify the cold-start map up front. A fixed public seed uses only this
     /// allocation, without a worker. Random games also warm the usual worker pool.
     pub fn start_natural(review: Option<u32>) -> Result<Self, String> {
@@ -66,10 +64,12 @@ impl MapPool {
         for _ in 0..MAP_FALLBACK_SEEDS {
             let seed = review.unwrap_or_else(fresh_seed);
             if let Some(made) = NaturalMaker.make_dressed(seed)? {
+                let anchors = made.anchors.clone();
                 let assets = admit_made(made)?;
                 let mut pool =
                     Self::with(assets, Arc::new(NaturalMaker), Box::new(fresh_seed), opts);
                 pool.review_seed = review;
+                pool.cold_anchors = anchors;
                 return Ok(pool);
             }
             if review.is_some() {
