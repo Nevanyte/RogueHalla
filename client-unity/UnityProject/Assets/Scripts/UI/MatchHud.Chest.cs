@@ -254,5 +254,65 @@ namespace Roguehalla.Client
             if (_chestNext != null) _chestNext.gameObject.SetActive(several);
             if (_chestFocusRing != null && _chestFocusRing.gameObject.activeSelf != _chestFocus) _chestFocusRing.gameObject.SetActive(_chestFocus);
         }
+        void RefreshRewards()
+        {
+            var chests = _session.Collections.RewardChests;
+            bool show = chests.Count > 0 && !_results.gameObject.activeSelf && WorldHudVisible;
+            _rewards.gameObject.SetActive(show);
+            if (_inkChest) RetainOpenDeals(chests);
+            if (!show) { _shownChest = default; HideChestInk(); ReleaseChestFocus(); return; }
+            _chestIndex %= chests.Count;
+            var chest = chests[_chestIndex]; if (!_shownChest.Equals(chest.Handle)) ReleaseChestFocus(); _shownChest = chest.Handle;
+            _showApproach = ShowApproach(chest);
+            RefreshChestClock(chest); RefreshChestHint(chests.Count > 1);
+            // A presentation cache only; all option eligibility comes directly from the server.
+            var receipt = _inkChest ? Receipt(chest, _session.Welcome?.PlayerId) :
+                chest.Picked ? ChestReceipt.Chosen : chest.CanChoose ? ChestReceipt.Open : ChestReceipt.Unavailable;
+            if (_inkChest) ObserveChestInk(chest, receipt, _session.Welcome?.PlayerId, Active);
+            ulong signature = chest.Handle.Value;
+            unchecked
+            {
+                signature = signature * 397 ^ (ulong)chests.Count;
+                signature = signature * 397 ^ (ulong)_chestIndex;
+                signature = signature * 397 ^ (chest.Picked ? 1UL : 0UL);
+                if (_inkChest && chest.Picked)
+                {
+                    signature = signature * 397 ^ (ulong)receipt;
+                    signature = signature * 397 ^ (ulong)(_chosenRow + 1);
+                }
+                signature = signature * 397 ^ (chest.CanChoose ? 1UL : _showApproach ? 2UL : 0UL);
+                signature = signature * 397 ^ (Active ? 1UL : 0UL);
+                foreach (var option in chest.Options)
+                {
+                    signature = signature * 397 ^ (ulong)(option.Card.HasValue ? (int)option.Card.Value + 1 : 0);
+                    signature = signature * 397 ^ (ulong)(option.Boost.HasValue ? (int)option.Boost.Value + 1 : 0);
+                    signature = signature * 397 ^ (ulong)(option.KillKey.HasValue ? (int)option.KillKey.Value + 1 : 0);
+                    signature = signature * 397 ^ unchecked((ulong)BitConverter.DoubleToInt64Bits(option.KillGain));
+                    signature = signature * 397 ^ (option.Taken ? 1UL : 0UL);
+                }
+            }
+            if (_rewardSignature == signature) return;
+            _rewardSignature = signature;
+            bool trophy = false;
+            foreach (var option in chest.Options) trophy |= option.KillKey.HasValue;
+            string index = (_chestIndex + 1) + " / " + chests.Count;
+            Set(_rewardTitle, _showApproach
+                ? (chests.Count == 1 ? "Move closer" : "Move closer · " + index)
+                : (trophy ? "Trophy " : "Chest ") + index + ReceiptLabel(receipt));
+            for (int i = 0; i < _options.Length; i++)
+            {
+                _options[i].gameObject.SetActive(i < chest.Options.Count);
+                if (i >= chest.Options.Count) continue;
+                var option = chest.Options[i];
+                string label = option.KillKey.HasValue ? TrophyText.Title(option.KillKey.Value, option.KillGain)
+                    : option.Card.HasValue ? CardDisplayCatalog.Title((byte)option.Card.Value) : option.Boost.HasValue ? BoostLabel(option.Boost.Value) : "";
+                Set(_options[i].GetComponentInChildren<TMP_Text>(), label + (option.Taken ? " · taken" : ""));
+                _options[i].interactable = Active && chest.CanChoose && !chest.Picked && !option.Taken;
+                FillChestCard(i, option, _options[i].interactable);
+                _options[i].GetComponentInChildren<TMP_Text>().color = option.Taken ? ShowcasePalette.Success :
+                    _options[i].interactable ? ShowcasePalette.Gold : ShowcasePalette.MutedText;
+            }
+            _skip.interactable = Active && chest.CanChoose && !chest.Picked;
+        }
     }
 }
