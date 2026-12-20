@@ -128,9 +128,7 @@ namespace Roguehalla.Client
                         }
                         else ObjectivePoint(ox, oy, label, publicMark ? "dashring" : "diamond", canSee);
                     }
-                    var drops = quests.Drops;
-                    for (int di = 0; di < drops.Count; di++)
-                        ObjectivePoint((float)drops[di].X, (float)drops[di].Y, QuestPresentation.RewardName(drops[di].Reward), "crate", canSee);
+                    DrawDrops(quests.Drops, canSee);
                 }
                 if (c.Trade != null && c.Trade.Available)
                 {
@@ -174,13 +172,82 @@ namespace Roguehalla.Client
             return canSee == null || canSee((float)objective.X, (float)objective.Y);
         }
 
-        void ObjectivePoint(float x, float y, string label, string glyph, System.Func<float, float, bool> canSee)
+        // Sort by the delivered byte index so a reordered snapshot cannot swap lines or pooled labels.
+        readonly int[] _dropSlots = new int[byte.MaxValue + 1];
+        readonly Dictionary<(double, double), DropGroup> _dropPoints = new Dictionary<(double, double), DropGroup>();
+        readonly List<DropGroup> _dropGroups = new List<DropGroup>();
+
+        sealed class DropGroup
+        {
+            public QuestDropView First;
+            public byte Second;
+            public int Count;
+            byte _first, _second;
+            int _count;
+            string _text;
+
+            public string Caption()
+            {
+                if (Count == 1) return QuestPresentation.RewardName(First.Reward);
+                if (_count == Count && _first == First.Reward && _second == Second) return _text;
+                _first = First.Reward;
+                _second = Second;
+                _count = Count;
+                _text = QuestPresentation.RewardName(_first) + "\n" + QuestPresentation.RewardName(_second);
+                if (Count > 2) _text += " +" + (Count - 2);
+                return _text;
+            }
+        }
+
+        void DrawDrops(IReadOnlyList<QuestDropView> drops, System.Func<float, float, bool> canSee)
+        {
+            if (drops.Count == 0) return;
+            if (drops.Count == 1)
+            {
+                var only = drops[0];
+                ObjectivePoint((float)only.X, (float)only.Y, QuestPresentation.RewardName(only.Reward), "crate", canSee);
+                return;
+            }
+
+            _dropPoints.Clear();
+            for (int i = 0; i < drops.Count; i++) _dropSlots[drops[i].Index] = i + 1;
+            for (int i = 0; i < _dropSlots.Length; i++)
+            {
+                int slot = _dropSlots[i];
+                if (slot == 0) continue;
+                _dropSlots[i] = 0;
+                var drop = drops[slot - 1];
+                if (canSee != null && !canSee((float)drop.X, (float)drop.Y)) continue;
+                // Only identical server coordinates share a crate. Rounding to display floats can merge distinct drops.
+                var point = (drop.X, drop.Y);
+                if (!_dropPoints.TryGetValue(point, out var group))
+                {
+                    if (_dropPoints.Count == _dropGroups.Count) _dropGroups.Add(new DropGroup());
+                    group = _dropGroups[_dropPoints.Count];
+                    group.First = drop;
+                    group.Count = 1;
+                    _dropPoints.Add(point, group);
+                }
+                else
+                {
+                    group.Count++;
+                    if (group.Count == 2) group.Second = drop.Reward;
+                }
+            }
+            for (int i = 0; i < _dropPoints.Count; i++)
+            {
+                var group = _dropGroups[i];
+                ObjectivePoint((float)group.First.X, (float)group.First.Y, group.Caption(), "crate", null, group.Count > 1);
+            }
+        }
+
+        void ObjectivePoint(float x, float y, string label, string glyph, System.Func<float, float, bool> canSee, bool pair = false)
         {
             if (canSee != null && !canSee(x, y)) return;
             var mark = Next(); HideFigure(mark);
             var theme = UiTheme.Current;
             Place(mark, ArenaView.WorldPoint(x, y) + new Vector3(0, .9f, 0), MatchInkArt.WorldMark(glyph), theme.Accent, 1f, .42f);
-            SetLabel(mark, label, theme.TextPrimary, new Vector3(0, -.12f, 0), 2f, 2, x, y);
+            SetLabel(mark, label, theme.TextPrimary, new Vector3(0, -.12f, 0), pair ? 3f : 2f, 2, x, y, pair);
         }
 
         Mark Next()
@@ -259,18 +326,21 @@ namespace Roguehalla.Client
             m.GlyphPlate.enabled = true; m.GlyphPlate.color = plate; m.GlyphPlate.transform.position = at; m.GlyphPlate.transform.localScale = new Vector3(size * 1.32f, size * 1.32f, 1);
         }
 
-        void SetLabel(Mark m, string text, Color32 color, Vector3 offset, float size, int kind, float id0, float id1)
+        void SetLabel(Mark m, string text, Color32 color, Vector3 offset, float size, int kind, float id0, float id1, bool pair = false)
         {
             float alpha = 1f;
             if (string.IsNullOrEmpty(text)) { m.Label.gameObject.SetActive(false); m.LabelPlate.enabled = false; return; }
             if (!ReferenceEquals(m.Text, text)) { m.Text = text; m.Label.text = text; }
             m.Label.fontSize = size; var c = (Color)color; c.a = alpha; m.Label.color = c;
-            m.Label.transform.position = m.Glyph.transform.position + offset - new Vector3(0, .25f, 0);
             m.Label.gameObject.SetActive(true);
+            float width = m.Label.preferredWidth + .2f, height = pair ? m.Label.preferredHeight + .1f : size * .12f + .02f;
+            // Let both lines grow down from below the crate. Clearance still follows this point across a pickup.
+            m.Label.transform.position = pair
+                ? m.Glyph.transform.position + Vector3.down * (.32f + height * .5f)
+                : m.Glyph.transform.position + offset - new Vector3(0, .25f, 0);
             var lp = (Color)UiTheme.Current.OutlineDark; lp.a = 1f;
             m.LabelPlate.enabled = true; m.LabelPlate.color = lp;
-            m.LabelPlate.transform.position = m.Label.transform.position + new Vector3(0, .02f, 0);
-            float width = m.Label.preferredWidth + .2f, height = size * .12f + .02f;
+            m.LabelPlate.transform.position = m.Label.transform.position + (pair ? Vector3.zero : new Vector3(0, .02f, 0));
             m.LabelPlate.transform.localScale = new Vector3(width, height, 1);
             var at = m.LabelPlate.transform.position;
             var box = LabelBox.Centred(at.x, at.y, width, height);
