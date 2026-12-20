@@ -4,6 +4,224 @@ The single status record of the Rust + Unity + AWS migration. **Only the coordin
 [REQUIREMENTS.md](REQUIREMENTS.md). Invariants and their validation status: [CONTRACTS.md](CONTRACTS.md). Remaining work:
 [backlog/README.md](backlog/README.md). Decisions: [adr/](adr/README.md).
 
+## WALL-01 and WALL-02 promoted to `feature/unity-rework` by pull request (2026-12-20)
+
+**Owner direction:** "Please push and merge" (2026-12-20, chat), the approval to push `coord/WALL-01` and merge it into
+the integration branch named in `docs/agent/INTEGRATION_BRANCH`. Pushed as `origin/coord/WALL-01` and merged through
+[PR #105](https://github.com/Nevanyte/RogueHalla/pull/105), the same route as #100-#104. `origin/feature/unity-rework`
+had not moved from `28aca146c`, the base every WALL gate used, so the merged tree is the gated tree plus this record.
+**`main` is untouched; nothing deployed.** The three entries below (finer detail, WALL-02, WALL-01) say "not yet on the
+integration branch": that is now true only of their history, and their commits keep their SHAs through the merge. The
+local `feature/unity-rework` in the main checkout is still at `f3647ff0f`, behind origin; fast-forward it there when its
+uncommitted `.claude/` edits allow.
+
+## Finer detail merged on `coord/WALL-01` (2026-12-18): fine collision shapes, WALL-02e, 02f and 02f-fix; not yet on the integration branch
+
+**Owner direction:** "Please make sure the new rust engine works on much finer details" (2026-12-18, chat). **New
+test-only Rust inside D5 and D10, authorized by that request; this entry is its record.** Coordinator reading, told to
+the owner before work began: shapes far finer than the seven templates. That means any integer edge direction, features
+down to 1 world unit (1/32 of a tile), and up to four convex parts per cell, so concave shapes work. Points, rays, boxes,
+discs and slides must stay exact on them, and the seven templates must stay bit for bit. **Nothing is pushed; `main` and
+`origin/feature/unity-rework` are untouched; nothing deployed.**
+
+- **Where it is.** `coord/WALL-01` @ the records commit after `1a78cff31`, still cut from `origin/feature/unity-rework`
+  @ `28aca146c`. Merges, in order:
+  - WALL-02e `2f5c752fa` (`agent/sonnet/WALL-02e` @ `4e4f80533`): fine rows (`FineRow`, one to four parts per cell,
+    each the cell square cut by up to four integer half-planes with |nx|, |ny| <= 64 and |c| <= 4096) behind a third,
+    test-only admission door `DetailSet::checked_fine` that refuses untrusted rows by name (`FineError`, ten cases,
+    exact integer vertex arithmetic, no overflow for any `i32`); general unit normals (templates bit for bit);
+    `point_blocked`, `first_ray_hit`, `box_clear` and `first_contact` over parts; `Feature::part`; tie key
+    `(t, cell, part, face)`; box support sides 16-19 at a slanted part's extreme vertices.
+  - WALL-02f `6339a95bb` (`agent/sonnet/WALL-02f` @ `c8caa4c9f`): `disc_clear`, `first_disc_contact` and `slide_box`
+    over parts (offset edge r·|N|, vertex edge found by nearest start instead of exact float equality, a relative
+    parallel test for faces that are not axes).
+  - WALL-02f-fix `1a78cff31` (`agent/sonnet/WALL-02f-fix` @ `9466aa977`): a slide whose free first leg ends a rounding
+    hair inside a sloped face redoes that leg strictly and slides; 45° faces get the same treatment off the 1/8 grid.
+- **What it is.** All under `#[cfg(test)]` in `crates/rh-sim/src/collision/detail.rs` and `detail/fine.rs`, with five
+  new test modules (`detail_fine_tests.rs`, `detail_fine_ref_tests.rs`, `detail_fine_disc_tests.rs`,
+  `detail_fine_slide_tests.rs`, `detail_fine_chain_tests.rs`). **Nothing production can reach changes:** no state,
+  hash, tick, RNG, wire, checkpoint, replay, observation or content hash; no identity moves; no DEVIATIONS row.
+- **What is proved** (83 `collision::detail` tests: the 56 WALL-01/02 tests unchanged, 27 new):
+  - A 1-unit sliver stops rays, boxes and discs on moves of 130-200 units; posts exactly a body's width apart let it
+    through and 1 unit closer stop it; 1:31 slopes; an L inside one cell blocks only where it is solid (boxes fit in its concavity, where its convex hull would block);
+    parts split across a cell seam meet as one surface; a part never leaks out of its cell; every contact names its part;
+    each template written as a fine row answers bit for bit.
+  - Seeded sweeps against exact references written independently of the code: i128 rationals for points, rays
+    (16,000 each) and boxes (20,000 moves), exact integer predicates for discs, an exact rational slide; coverage floors
+    on later parts, general-slope faces, support sides and ties.
+  - Chained slides: a box walked tick after tick along 1:31, 3:7, 1:2 and 64:63 slopes (and 45° and flat controls),
+    at off-grid speeds and angles, on a 7x7 map and near world 4,800 on a 160x160 map: every tick ends clear and within
+    1e-9 of the exact slide.
+- **Full gate** with pgtest on `1a78cff31`, `--base 28aca146c`: **GATE PASS (full)**, nothing skipped. Log `.agent-runs/gate/20261218T073824-coord-WALL-01-full.log` in the
+  `wall-01` worktree: 5,381 passed, 0 failed, 82 ignored (83 `collision::detail` tests); C# 2745/2745; **Unity EditMode
+  2876/2876**; both Postgres suites, the parity report, the headless smoke and the release-only checks ran. (The gate on `6339a95bb`, before the
+  fix, also passed: `20261218T055927-coord-WALL-01-full.log`, 5,379 passed, 0 failed, 82 ignored; C# 2745/2745; Unity
+  EditMode 2876/2876.)
+- **Oracles.** WALL-02e (Opus oracle-author): 13 of 14 red on the stub (`--oracle-check --base coord/WALL-01`, log
+  `20261218T040750`); mutations (later parts ignored, normals not normalised, no support sides, parts not clipped,
+  ties reversed) each red. WALL-02f (same author, rebased onto the 02e merge): 4 of 11 red on the real 02e
+  (`20261218T050338`); the exact-equality vertex lookup and the sticking slide are caught by the sweeps. WALL-02f-fix
+  (Sonnet oracle-author): 2 of 2 red (619 of 3,600 and 470 of 2,700 chains stuck), `20261218T064136`.
+- **Reviews.** WALL-02e: reviewer LAND. WALL-02f: reviewer LAND (both tolerance choices judged sound for the admitted
+  bounds). **reviewer-opus on the 02e/02f integration: LAND WITH NOTES (1)**: a box sliding along a general slope ended
+  a hair inside the hull on about 0.3% of along-face ticks and was stuck for good (demonstrated with a scratch probe;
+  the sweeps missed it because every input sat on the 1/8 grid). Closed by WALL-02f-fix: **reviewer-opus LAND**.
+- **Decisions taken (coordinator, reported, not queued):** four cuts per part (a part is at most an octagon, so face
+  indices 0-7, disc vertices 8-15 and box support sides 16-19 stay disjoint; more complex outlines use more parts); a
+  fine row supersedes its whole base square, on any base class; `blocks_as` is WALL or LOW only. The seam stop of
+  WALL-02 decision 2 also occurs on fine parts split across cells (a box corner arriving exactly on the seam from one
+  side stops, the mirror slides); pinned as the rule gives it, decided with that decision.
+- **For WALL-03** (from the reviews; none blocks test-only work):
+  - One admission door: `checked_fine` builds a set without template rows; templates as fine rows are proven bit for
+    bit, so production can use one representation and must refuse a cell listed twice.
+  - Per-query cost: `cell_at` copies a `Parts` value (about 0.7 KB by layout arithmetic, not measured) for every cell
+    visited, templates included; `Face::normal` takes a square root per face per call; `slide_box` now runs one extra
+    `box_clear` per free first leg. Precompute unit normals and |N| at admission and borrow parts; the performance
+    proof should count these.
+  - `BodyContact::Free` and `first_contact` docs should state the near-parallel tolerance on faces that are not axes
+    (|n·d| <= 1e-12·|N|·(|dx|+|dy|)); it matters if WALL-03 calls `first_contact` directly.
+  - Movement chained through concave corners, multi-part cells and template corners off the 1/8 grid is not yet
+    covered by a chained probe; WALL-03's movement oracle should chain ticks through corners.
+  - `detail.rs` is about 1,100 lines of a 1,500 cap: move the disc and slide code into `detail/` before wiring.
+  - Register the literals 1e-12 (parallel tolerance, vertex lookup) with WALL-02's 1e-9 and 1e-16.
+
+## WALL-02 merged on `coord/WALL-01` (2026-12-17): shape and collision math of the 2D detail study; not yet on the integration branch
+
+**Owner direction:** "Start WALL-02" and "Keep going through WALL-02c without stopping" (2026-12-17, chat), the
+decision the study asks for after WALL-01. **New test-only Rust inside D5 and D10, authorized by that request; this entry
+is its record.** It covers study section 2 (pure math): rays, boxes, discs and one slide step. **Nothing is pushed;
+`main` and `origin/feature/unity-rework` are untouched; nothing deployed; the local `feature/unity-rework` is still
+stale (see the WALL-01 entry).**
+
+- **Where it is.** `coord/WALL-01` @ the records commit after `c46841d5e`, still cut from
+  `origin/feature/unity-rework` @ `28aca146c`. Merges, in order:
+  - WALL-02a `89d92100b` (`agent/sonnet/WALL-02a` @ `1f3f538ca`): half-plane solids (`Face`, `Solid`, `solid_at`;
+    `Template::contains` removed, as the WALL-01 review asked) and `first_ray_hit`.
+  - WALL-02a-fix `0e3b5a13e` (`agent/sonnet/WALL-02a-fix` @ `ddef7ab5c`): a ray starting far outside the map is an
+    immediate contact and never overflows.
+  - WALL-02b `e2aa97a21` (`agent/sonnet/WALL-02b` @ `dac5ee8f7`): `box_clear` and `first_contact` (expanded hull,
+    interiors only).
+  - WALL-02c `549c65dca` (`agent/sonnet/WALL-02c` @ `7b5d57a13`): `disc_clear` and `first_disc_contact` (rounded
+    expansion, vertex features `8 + k`, radius <= 0 refused).
+  - WALL-02d `3e7f11264` (`agent/sonnet/WALL-02d` @ `b364b2d4b`) and WALL-02d-fix `c46841d5e` (coordinator,
+    `agent/opus/WALL-02d-fix` @ `67225e27c`): `slide_box`, a projection slide of at most four contacts whose end is
+    always clear.
+- **What it is.** All under `#[cfg(test)]` in `crates/rh-sim/src/collision/detail.rs` with four test modules
+  (`detail_{ray,box,disc,slide}_tests.rs`). **Nothing production can reach changes:** no state, hash, tick, RNG, wire,
+  checkpoint, replay, observation or content hash; no identity moves; no DEVIATIONS row (none is due until a production
+  or admitted map carries detail).
+- **Full gate** with pgtest on `c46841d5e`, `--base 28aca146c`: **GATE PASS (full)**, nothing skipped. Log
+  `.agent-runs/gate/20261217T191055-coord-WALL-01-full.log` in the `wall-01` worktree. 469 Rust result lines, 5,354
+  passed, 0 failed, 82 ignored (56 `collision::detail` tests); C# 2745/2745; **Unity EditMode 2876/2876** (the licence
+  worked this time); both Postgres suites, the parity report, the headless smoke and the release-only checks ran.
+  - The first full run (`20261217T191043-…`) defaulted to the stale local `feature/unity-rework` as base, saw 804
+    changed files and stopped on protected paths before any test. Gates on this machine need `--base 28aca146c` (or
+    `origin/feature/unity-rework`) until the local branch is moved.
+  - Build env as WALL-01: `CARGO_INCREMENTAL=0`, debug info off, `STRIP=none` for dev and test profiles.
+- **Oracles.** Each packet's oracle was red on assertions on its stub (`--oracle-check --base coord/WALL-01`, logs
+  under `.agent-runs/gate/` in the oracle worktrees): WALL-02a 10 of 11 red; WALL-02a-fix red by the overflow panic;
+  WALL-02b 8 of 10; WALL-02c 7 of 9; WALL-02d 4 of 6 on the real WALL-02b. Oracle authors on Opus (02a–d); the
+  oracle-author split section 2's third item into 02c (discs) and 02d (slide). Every reference test compares against an
+  exact rational or exact-predicate reference (02c: 117,259 moves; 02d: 54,623 moves).
+- **Reviews.** WALL-02a: reviewer LAND WITH NOTES (1, closed by WALL-02a-fix: reviewer LAND). WALL-02b: LAND.
+  WALL-02c: LAND. WALL-02d: LAND WITH NOTES (2: the step-back could go negative past try 54; a free later leg whose
+  rounded end was not clear stopped at its start), both closed by WALL-02d-fix, a coordinator fix of a few lines (one
+  `clear_toward` helper; no oracle, as neither case could be constructed; proved by the 56 detail tests and the full
+  gate). **reviewer-opus on the integration: LAND WITH NOTES (1)**: `slide_box` on a bevel overflows to `Err(NonFinite)`
+  when the remaining move exceeds about 1.27e308. Real moves are speed × tick; **carried to WALL-03**, which caps
+  displacement before the call (and may halve-then-double the projection), not a fix packet now.
+- **Owner decisions this work raises** (defaults in force until he decides; none blocks more test-only work):
+  1. **Projection slide vs live X-then-Y.** WALL-02d pins a projection slide (only it slides along a 45° bevel); live
+     walk (`walk.ts:144-155`, `systems/terrain/walk.rs:176-200`) resolves X then Y, and study section 09 asks to keep
+     that order. Default: nothing wired; WALL-03C chooses.
+  2. **Seam stop.** One face per contact plus the lowest-cell tie key: a box corner arriving exactly at the corner
+     where two side-by-side wall cells meet takes the lower cell's inner face and stops (14 of 54,623 sweep moves). The
+     Opus review traced that the stall **repeats every tick** while the key is held. Default: pinned as the rule gives
+     it; fixing it changes WALL-02b's contact choice and belongs with the wiring.
+  3. **Legacy doubts kept:** grid-line ownership on the high side (legacy raycast DDA); legacy `segmentClear` blocks
+     exact grazes that the exact sweeps let pass (pinned one way only); zero box extent or disc radius refused where
+     legacy `geometry.ts:102` treats a zero radius as a point.
+- **For WALL-03 (from the reviews; none is a note):** a body starting inside a solid gets `Penetrating` and does not
+  move, where legacy `sweep_box` lets it walk out: WALL-03 needs the study's recovery rule (section 06 item 4), e.g. a
+  Frost wall raised on a body. Cap displacement before calling (also covers disc vertex tests above ~1e154). The
+  literals 1e-9 (disc junction) and 1e-16 (step-back) join the template numbers for registration at promotion.
+  `detail::box_clear` shares a name with `geometry::box_clear`. The numerical vectors for the C# port are the oracle
+  tables in the four test modules; exporting them as a fixture is a later packet (`protocol/fixtures` is protected).
+
+## WALL-01 merged on `coord/WALL-01` (2026-12-17): first packet of the 2D collision detail study; not yet on the integration branch
+
+**Owner direction for this work:** "Please use a mix of opus and sonnet sub agents to follow this plan" and "Please
+run the new rust changes and test them locally. Please use Opus and Sonnet sub agents to implement" (2026-12-16, chat).
+The plan is the owner's design study `docs/claude-rust-2d/` on `origin/docs/claude-rust-2d` (`5567996b0`).
+**This is new Rust work inside D5 (design freeze to 2027-01-02) and D10 (Rust frozen except the items it names). The
+owner's request is its authorization and this entry is the record of it.** It covers WALL-01 and its review fix only:
+the study says to begin with WALL-01 alone and return for a decision before WALL-02. **Nothing is pushed; `main` is
+untouched; nothing deployed.** The sections below still describe integration 88; the merges that reached
+`origin/feature/unity-rework` after it (up to #104, `28aca146c`) are not recorded in this file and this entry does not
+reconstruct them.
+
+- **Where it is.** `coord/WALL-01`, cut from `origin/feature/unity-rework` @ `28aca146c` (the revision the study
+  pins; the integration marker agrees). **The local branch `feature/unity-rework` in the main checkout was 503 commits
+  behind origin (`f3647ff0f`) with uncommitted edits under `.claude/`, and was left as it was.** Fast-forwarding it to
+  `coord/WALL-01` is the owner's call; until then every gate on this machine names `--base origin/feature/unity-rework`.
+- **Holds:** WALL-01 (`768a52353`, the tree of `agent/sonnet/WALL-01` @ `30f172e17`) and WALL-01-fix (`a99d733b1`, the
+  tree of `agent/sonnet/WALL-01-fix` @ `497ef82a1`). Six files: `crates/rh-sim/src/collision.rs` (two `#[cfg(test)]`
+  module lines), `collision/detail.rs` and `collision/detail_tests.rs` (new), `crates/rh-sim/tests/content.rs` (six
+  `NON_GAMEPLAY` entries for the oracle's fixture consts) and the two briefs. No hand-resolved hunk.
+- **What it is.** Under `#[cfg(test)]` only: a validated, bounded table of per-cell detail shapes (`DetailSet::checked`
+  over untrusted `(cell, template id)` rows; templates 1 to 7 of the study's dictionary) and one point rule
+  (`point_blocked`). A horizontal LOW rail on a cell releases its shoulders (world (112,100) is clear for movement) while
+  its centre still blocks movement and melee and passes sight; an empty table equals the whole-tile answer everywhere.
+  **Nothing production can reach changes:** no state, hash, tick, RNG, wire, checkpoint, replay, observation or content
+  hash, and no identity moves.
+- **Full gate** with pgtest on `a99d733b1`, second run: **GATE PASS (full), skipped: Unity EditMode.** Log
+  `.agent-runs/gate/20261216T235146-coord-WALL-01-full.log` in the `wall-01` worktree. 464 Rust result lines, 5,317
+  tests passed, 0 failed, 82 ignored (the `rh-sim` lib suite 1,489, all 19 `collision::detail_tests`); C# 2745/2745;
+  the JS vector checks, both Postgres suites, the parity report, the headless smoke and the release-only checks ran.
+  - **Unity EditMode did not run.** The first run ended "No valid Unity Editor license found. Please activate your
+    license."; the second skipped on the stale `Temp/UnityLockfile` the first left; a retry by hand gave the licence
+    error again. The diff holds no Unity or C# file, but the suite is unproven on this tree.
+  - **Build environment of this gate** (disk on the machine was 98% full): `CARGO_INCREMENTAL=0`,
+    `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0` (as CI) and `CARGO_PROFILE_DEV_STRIP=none`,
+    `CARGO_PROFILE_TEST_STRIP=none`. The first full run was **GATE FAIL (4 steps)** in two minutes
+    (`20261216T234837-coord-WALL-01-full.log`): with debug info off Cargo strips libraries, and this macOS refuses the
+    stripped `sqlx_macros` proc-macro ("mis-aligned LINKEDIT string pool"), which stopped both workspace clippy steps
+    and the workspace tests; the fourth step was the Unity licence. Turning stripping off fixed the three.
+  - Not run before the first packet: the full gate on the bare base `28aca146c` (docs/agent/README.md asks for it on a
+    new integration branch). The merged tree is green, so no base failure was hidden.
+- **Oracle evidence.** `packet/WALL-01` @ `8d7d4b9b3`: `GATE ORACLE-CHECK PASS`
+  (`20261216T221809-packet-WALL-01-oracle-check.log`), 13 of 18 red on the stub, the control green and the first red
+  the assertion at `detail_tests.rs:124` ("(112,100) is local y 4, clear for movement"). The oracle author's own run
+  filled the disk at the test build; the coordinator's first rerun was red outside the oracle
+  (`tests/content.rs` audits every const under `src/`), which the six `NON_GAMEPLAY` entries answer.
+  `packet/WALL-01-fix` @ `873abd35c`: `GATE ORACLE-CHECK PASS`, red by `index out of bounds` at `detail.rs:134`.
+- **Reviews.** WALL-01: reviewer **LAND WITH NOTES** (1): admission indexed the terrain layer directly, so a
+  test-constructor map with a short terrain list panicked. That note is WALL-01-fix (brief and failing test by the
+  coordinator, fix by implementer-sonnet): reviewer **LAND**. reviewer-opus on the merge: **LAND**, no notes; it read the
+  frozen oracle line by line against the study's dictionary and `Geometry-cases.json` and found every expectation
+  correct. Routing: oracle-author on Opus (the oracle fixes the API the later packets build on), implementer-sonnet
+  twice, reviewer (Sonnet) twice, reviewer-opus on the merge.
+- **No DEVIATIONS row.** Nothing differs from legacy while no admitted map can carry a row; one is due with the first
+  packet that lets a production or admitted map carry detail.
+- **For the packets that follow** (from the reviews; none is a note):
+  - The template numbers (12, 20, the bevel bound) are literals in `detail.rs`. The packet that promotes the module out
+    of `#[cfg(test)]` registers them in `constants.rs content!`, which changes the content hash.
+  - A `DetailSet` is not bound to the map it was checked against, and `point_blocked` answers from the row whatever the
+    current tile byte is. The promotion packet binds the table to its map and has derived views (Frost `with_low`,
+    WallBuster removal, gates) apply only the rows still in force.
+  - `checked_experimental` (the only door for the test-only post, template 7) stays `#[cfg(test)]` at promotion: owner
+    decision 4 (2026-11-10) says props never block movement, and the study reserves posts for a separate decision.
+  - WALL-02 should express the shapes as half-plane data that both the point rule and the sweeps read, in place of the
+    private per-variant `Template::contains`; no oracle test pins that function.
+  - The decoder a later packet adds must bound a declared row count before it allocates; a slice cannot express that
+    here.
+- **Machine notes.** Sub-agents with `isolation: worktree` could not commit in a named shared worktree ("a
+  worktree-isolated agent's git commands must stay in its own worktree"), so each worked in its harness worktree with
+  `CARGO_TARGET_DIR` pointed at one shared `target/`, and the coordinator moved the oracle commits onto
+  `packet/WALL-01` (a fast-forward of `packet/WALL-01-oracle`). Fourteen untracked folders from 2026-11-20 to 11-23
+  under `.claude/worktrees/` hold about 64 GB (39 GB of it `target/`); they have no row in `.agent-runs/worktrees.csv`
+  and were left.
+
 ## Integration 88 merged (2026-11-23); the pilot has run a second time
 
 **Owner direction in force:** "resume" (2026-11-23, chat). This section governs; the four below it record integrations

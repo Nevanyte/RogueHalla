@@ -64,3 +64,34 @@ pub(crate) fn visit_content(mut word: impl FnMut(u64)) {
 
 mod terrain;
 pub(crate) use terrain::{map, open, view, Terrain};
+
+// WALL-01: per-cell detail shapes, test-only until a later packet promotes them.
+#[cfg(test)]
+mod detail;
+#[cfg(test)]
+mod detail_tests;
+// WALL-02a: first ray hit against the detail shapes.
+#[cfg(test)]
+mod detail_ray_tests;
+// WALL-02b: box bodies against the detail shapes.
+#[cfg(test)]
+mod detail_box_tests;
+// WALL-02c: disc bodies against the detail shapes.
+#[cfg(test)]
+mod detail_disc_tests;
+// WALL-02d: one slide step of a box body against the detail shapes.
+#[cfg(test)]
+mod detail_slide_tests;
+// WALL-02e: fine detail shapes (several convex parts of any edge direction) for points, rays and boxes.
+#[cfg(test)]
+mod detail_fine_ref_tests;
+#[cfg(test)]
+mod detail_fine_tests;
+// WALL-02f: discs and the slide over fine detail shapes.
+#[cfg(test)]
+mod detail_fine_disc_tests;
+#[cfg(test)]
+mod detail_fine_slide_tests;
+// WALL-02f-fix: chained slides along general slopes end clear.
+#[cfg(test)]
+mod detail_fine_chain_tests;
