@@ -147,6 +147,63 @@ namespace Roguehalla.Client.Tests
         }
 
         [Test]
+        public void WardenTacticsStayWithTheOpenObjectiveAndClearAtTurnIn()
+        {
+            const string content = "QuestDetail/QuestTextScroll/Viewport/Content/";
+            var warden = Offer(_first);
+            warden.Def = "the_warden";
+            warden.Objective = "Shoot Warden across fence";
+            warden.Reward = "Warden's Cage";
+            Show(warden);
+
+            var tip = Find(content + "QuestFieldTip");
+            var advice = TextAt(content + "QuestFieldTip/Value");
+            Assert.IsTrue(tip.gameObject.activeSelf);
+            Assert.Less(Find(content + "QuestObjective").GetSiblingIndex(), tip.GetSiblingIndex());
+            StringAssert.Contains("bow or wand", advice.text);
+            StringAssert.Contains("Warden heals", advice.text);
+            StringAssert.Contains("along the fence", advice.text);
+            Assert.AreEqual(warden.Objective, TextAt(content + "QuestObjective/Value").text);
+            Assert.AreEqual(warden.Reward, TextAt(content + "QuestReward/Value").text);
+
+            warden.CanAccept = false;
+            warden.OwnerAccepted = true;
+            Deliver(warden); _view.Refresh();
+            Assert.IsTrue(tip.gameObject.activeSelf);
+            warden.OwnerReady = true;
+            warden.Objective = "Return to Gallows giver";
+            Deliver(warden); _view.Refresh();
+            Assert.IsFalse(tip.gameObject.activeSelf);
+            Assert.IsEmpty(advice.text);
+            Assert.AreEqual(warden.Objective, TextAt(content + "QuestObjective/Value").text);
+            Assert.AreEqual(0, AcceptCommands());
+        }
+
+        [Test]
+        public void WardenAdviceDoesNotFollowAChangedJournalRow()
+        {
+            const string content = "QuestDetail/QuestTextScroll/Viewport/Content/";
+            var warden = Offer(_first);
+            warden.Def = "the_warden";
+            Show(warden);
+            var tip = Find(content + "QuestFieldTip");
+            Assert.IsTrue(tip.gameObject.activeSelf);
+            var next = Offer(_first);
+            next.Name = "The Warden";
+            next.Def = "hold_the_fort";
+            Deliver(next); _view.Refresh();
+            Assert.IsFalse(tip.gameObject.activeSelf);
+            Assert.IsEmpty(TextAt(content + "QuestFieldTip/Value").text);
+            warden.OwnerCompleted = true;
+            Deliver(warden); _view.Refresh();
+            Assert.IsFalse(tip.gameObject.activeSelf);
+            warden.OwnerCompleted = false;
+            warden.State = QuestRowState.Expired;
+            Deliver(warden); _view.Refresh();
+            Assert.IsFalse(tip.gameObject.activeSelf);
+        }
+
+        [Test]
         public void AnOfferOutOfReachSaysWhereToGo()
         {
             var far = Offer(_first); far.CanAccept = false;

@@ -63,19 +63,20 @@ namespace Roguehalla.Client
         void Illuminate(float now, bool reduced, bool dead)
         {
             _bladeLight = 0;
-            if (reduced || dead || _arm == null || Pose != _action.name) return;
+            if (dead || _arm == null || Pose != _action.name) return;
             float age = now - _began;
-            if (_released && _arm == "Sword" && age > 0 && age < .28f)
-                Wrist(age);
-            if (now - _struck < .16f) return;
+            // The quiet pose stays on its release key for the whole receipt.
+            // Apply the same static correction without advancing a second clock.
+            if (_released && _arm == "Sword" && age >= 0 && (reduced || age < .28f))
+                Wrist(reduced ? 0f : age);
+            if (reduced || now - _struck < .16f) return;
             _bladeLight = _released
                 ? (1 - Mathf.SmoothStep(0, 1, age / .21f)) * (Ordinal == 2 ? .74f : .57f)
                 : .22f * Mathf.SmoothStep(0, 1, age / Mathf.Max(.01f, _prep));
         }
 
-        // During the follow-through the edge can appear outside a narrow projected sector.
-        // Roll the sword hand slightly toward that edge. Keep the release pose, length, shoulder,
-        // other hand, footing and aim intact. Only the delivered weapon row supplies the aperture.
+        // Pivot the grip about its own centre at contact. Keep the reach, shoulder,
+        // second hand, footing and aim intact. Use the observed aperture exclusively.
         void Wrist(float age)
         {
             if (!WeaponShapes.TryGet((byte)Roguehalla.Net.WeaponId.Sword, out var shape)) return;
@@ -92,11 +93,35 @@ namespace Roguehalla.Client
             float sn = Mathf.Sin(shape.HalfArc), cs = Mathf.Cos(shape.HalfArc);
             float over = Mathf.Abs(v) * cs - u * sn;
             if (over <= 0) return;
-            float weight = Mathf.SmoothStep(0, 1, age / .029f) * (1 - Mathf.SmoothStep(0, 1, (age - .15f) / .13f));
-            var along = new Vector3(c * sn + s * sign * cs, (c * sign * cs - s * sn) * ArenaView.GroundSquash);
-            float strength = Mathf.Min(over * 1.08f, .43f);
-            var roll = Quaternion.FromToRotation(ray, ray + along * strength);
-            hand.rotation = Quaternion.RotateTowards(Quaternion.identity, roll, 19 * weight) * hand.rotation;
+            float weight = 1 - Mathf.SmoothStep(0, 1, (age - .15f) / .13f);
+            // Lift the inward normal of the displayed edge into world space.
+            // Intersect that plane with the grip sphere, retaining the closest
+            // point on the circle. This avoids overshooting on oblique headings.
+            var inward = new Vector3(c * sn + s * sign * cs, (c * sign * cs - s * sn) / ArenaView.GroundSquash);
+            var roll = GripTurn(ray, inward, over);
+            hand.rotation = Quaternion.SlerpUnclamped(Quaternion.identity, roll, weight) * hand.rotation;
+        }
+
+        static Quaternion GripTurn(Vector3 ray, Vector3 normal, float outside)
+        {
+            float scale = normal.magnitude;
+            float reach = ray.magnitude;
+            if (outside <= 0 || scale < .00001f || reach < .00001f) return Quaternion.identity;
+            Vector3 inward = normal / scale;
+            float old = Vector3.Dot(ray, inward);
+            float next = Mathf.Min(reach, old + (outside + .0001f) / scale);
+            var tangent = ray - inward * old;
+            if (tangent.sqrMagnitude < 1e-10f) return Quaternion.identity;
+            float radius = Mathf.Sqrt(Mathf.Max(0f, reach * reach - next * next));
+            var target = inward * next + tangent.normalized * radius;
+            // FromToRotation considers very small turns already parallel.
+            // Retain those last fractions of a degree on the two sector edges.
+            Vector3 a = ray / reach, b = target / reach;
+            var axis = Vector3.Cross(a, b);
+            float w = 1f + Vector3.Dot(a, b);
+            var turn = w > .0001f ? new Quaternion(axis.x, axis.y, axis.z, w).normalized
+                                  : Quaternion.FromToRotation(a, b);
+            return Quaternion.RotateTowards(Quaternion.identity, turn, 19f);
         }
 
         void Glaze()

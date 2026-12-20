@@ -94,17 +94,18 @@ Shader "RogueHalla/Relief/Landscape"
                 float4 fibre=Ink(12.,turn*float2(.126,.176),level+.24);
                 float tooth=.14*(grain.r-.77)+.74*(fibre.r-.77);
                 float2 pull=float2(ribbon.a-.44,tooth);
-                float4 cloudy=Ink(5.,turn*float2(.046,.079)+.078*pull,level-.51);
+                // Use the paper and broad strokes already under the court.
+                float cloudy=.511+.36*(ribbon.a-.433)+.081*(fibre.r-.77);
                 float4 drag=Ink(3.,sweep*float2(.072,.21)+.057*pull.yx,level+.18);
                 float4 edgeInk=Ink(4.,turn*float2(.112,.058)+.03*pull,level-.18);
                 float2 margin=min(q,1./_World.xy-q);
                 float rim=1.-smoothstep(.82,5.7,min(margin.x,margin.y)+pull.x*1.42);
                 float2 local=abs(frac((q-float2(.5,.5))/float2(12.,10.))-.5)*float2(12.,10.);
                 float2 delta=max(0.,local-float2(.47,1.44));
-                float2 wave=turn.yx+float2(-.49,1.16)*sin(turn.xy*.42+cloudy.a*.67);
-                float wind=abs(wave.x-1.4*sin(turn.x*.27+cloudy.a*.43)-1.2);
+                float2 wave=turn.yx+float2(-.49,1.16)*sin(turn.xy*.42+cloudy*.67);
+                float wind=abs(wave.x-1.4*sin(turn.x*.27+cloudy*.43)-1.2);
                 float gleam=1.-smoothstep(.08,1.39,wind+.64*pull.x+.26*tooth);
-                float ink=saturate(.49*cloudy.a+.47*drag.a+.21*tooth+.16*edgeInk.a);
+                float ink=saturate(.49*cloudy+.47*drag.a+.21*tooth+.16*edgeInk.a);
                 float contact=SAMPLE_TEXTURE2D_LOD(_Contact,sampler_RegA,uv+.36*pull*_World.xy,0).r;
                 float edge=1.-smoothstep(.05,1.62,length(delta)+pull.x*.48+tooth*.38+(.48-ink)*.81);
                 float fade=smoothstep(.4,.67,ink+.14*sin(.32*q.y-.51*q.x));
@@ -129,6 +130,32 @@ Shader "RogueHalla/Relief/Landscape"
                 return coat;
             }
 
+            // The existing wave normal drives a broad reflection of the same sun
+            // used for diffuse lighting. The sun is distant and the camera is
+            // orthographic, so the light, view and half vectors are constant.
+            float3 WaterSunReflection(float3 n, float4 a, float2 b, float total)
+            {
+                const float3 lightDir=float3(-.5928812,-.4024617,.6975073);
+                const float3 viewDir=float3(0.,.6257795,.78);
+                const float3 halfDir=float3(-.3687969,.1389130,.9190713);
+                // The ground wash filters fine slopes. Recover a little relief
+                // for the reflected image, without raising the diffuse colour.
+                n=normalize(float3(1.57*n.xy,n.z));
+                float nl=dot(n,lightDir);
+                float nv=dot(n,viewDir);
+                float nh=saturate(dot(n,halfDir));
+                // Broad GGX distribution with water's low normal-incidence
+                // reflectance. N dot L is already included in the returned term.
+                float den=max(.036,1.-.964*nh*nh);
+                float response=.0204*.036/(3.141593*den*den);
+                response*=2.15/(4.*max(.24,nv));
+                response*=smoothstep(0.,.22,nl)*smoothstep(0.,.20,nv);
+                float3 sun=(_RhSunCol[1].rgb*a.r+_RhSunCol[2].rgb*a.g+
+                    _RhSunCol[3].rgb*a.b+_RhSunCol[4].rgb*a.a+
+                    _RhSunCol[5].rgb*b.x+_RhSunCol[6].rgb*b.y)/max(.001,total);
+                return min(float3(.075,.075,.075),sun*response);
+            }
+
             float4 Wash(Varying v):SV_Target
             {
                 float2 t=v.tile, at=t*_World.xy;
@@ -142,11 +169,13 @@ Shader "RogueHalla/Relief/Landscape"
                 [branch] if(max(outside.x,outside.y)>0.)
                 {
                     float margin=max(outside.x,outside.y);
-                    float4 bleed=Ink(5.,Turn(t,float2(.688,-.725))*.071,level);
+                    // The outer edge carries paper colour, independent of standing water.
+                    float bleed=saturate(.217+.92*(ribbon.a-.43)+.31*(grain.r-.77));
+                    float fibre=.511+.33*(ribbon.a-.433)+.049*(grain.r-.77);
                     float soft=margin+.54*(ribbon.a-.43)+.18*sin(.86*t.x+.51*t.y);
-                    float3 edgeInk=lerp(float3(.042,.056,.091),float3(.125,.115,.137),.68*bleed.g+.23*grain.r);
+                    float3 edgeInk=lerp(float3(.042,.056,.091),float3(.125,.115,.137),.68*bleed+.23*grain.r);
                     float3 outWash=lerp(edgeInk,float3(.022,.025,.05),smoothstep(.2,6.6,soft));
-                    float tide=smoothstep(.545,.665,.43*grain.r+.34*bleed.a+.23*ribbon.a);
+                    float tide=smoothstep(.545,.665,.43*grain.r+.34*fibre+.23*ribbon.a);
                     outWash+=float3(.039,.039,.061)*tide*exp(-.25*margin);
                     return float4(max(.001,outWash*(.85+.28*ribbon.a)*_World.z),1.);
                 }
@@ -159,14 +188,22 @@ Shader "RogueHalla/Relief/Landscape"
                 // Ink can interleave at a regional border. It cannot displace a hazard.
                 float4 surface=SAMPLE_TEXTURE2D_LOD(_TerrainA,sampler_RegA,at,0);
                 float2 sanct=SAMPLE_TEXTURE2D_LOD(_TerrainB,sampler_RegA,at,0).rg;
-                float3 reeds=SAMPLE_TEXTURE2D_LOD(_Reeds,sampler_RegA,edge,0).rgb;
                 float2 air=float2(sin(t.x*.27-t.y*.13+1.3*sin(t.y*.24)),
                     cos(t.y*.38+t.x*.25+1.6*sin(t.x*.22)));
                 float2 base=t+shift*.22+air*.5;
                 float2 weave=air+float2(.66*sin(t.x*.54+t.y*.17),.73*cos(longAxis.y*.43))+.23*shift;
+                // Keep the paper drift inside a quarter-tile bilinear ramp.
+                // Cross the dry-brush grain with a wider warp so the edge
+                // does not repeat the square outline of the underlying cells.
+                float2 washDrift=.81*shift+.105*weave.yx+float2(-.07,.06)*air;
+                float2 bankAt=at+clamp(washDrift,-.181,.181)*_World.xy;
+                float4 reeds=SAMPLE_TEXTURE2D_LOD(_Reeds,sampler_RegA,bankAt,0);
                 float3 dry=0.;
                 float3 wakeSlope=0.;
+                float wakeFront=0.;
+                float2 waveTilt=0.;
                 float wetSurface=0.;
+                float clayGloss=0.;
                 float total=max(.001,dot(a,float4(1.,1.,1.,1.))+b.r+b.g);
                 float3 stone=Ink(10.,t*float2(.2222,.16),level+1.05).rgb;
 
@@ -192,22 +229,49 @@ Shader "RogueHalla/Relief/Landscape"
                     float3 leaf=Layer(4.,p,level+.2,weave).rgb;
                     float3 marsh=Temper(leaf,float3(.048,.116,.136),.47);
                     marsh=lerp(marsh,float3(.16,.114,.072),saturate(.29-.32*reeds.g+.08*bristle));
-                    float3 pond=Ink(5.,p,level+.2).rgb;
-                    float flow=smoothstep(.2,.72,reeds.r+.067*bristle);
+                    // Warm, damp silt lies between the sage leaves. The public
+                    // grass plane controls the glaze; no new surface is painted.
+                    float grassCover=smoothstep(.13,.88,lerp(reeds.g,reeds.a,.78)+.04*bristle);
+                    float silt=saturate(.51+1.28*(ribbon.a-.433)+.32*(grain.r-.77)+.12*weave.y);
+                    float3 clay=lerp(float3(.052,.063,.075),float3(.157,.099,.058),silt);
+                    float flecks=smoothstep(.342,.57,ribbon.a+.067*weave.x+.17*bristle);
+                    marsh=lerp(marsh,clay,(.39+.23*flecks)*(1.-grassCover));
+                    float3 pond=MarshBed(t,grain,ribbon,air,0.);
+                    // Fray only the shallow-water transition. The painted mask
+                    // and the centre of each pool stay in their original places.
+                    float bank=4.*reeds.r*(1.-reeds.r);
+                    float bankBrush=clamp(.62*(ribbon.a-.433)+.22*(grain.r-.77)+.04*air.x,-.10,.10);
+                    float poolCover=lerp(reeds.r,reeds.b,.80);
+                    float softEdge=4.*reeds.b*(1.-reeds.b);
+                    float flow=smoothstep(.15,.84,poolCover+.067*bristle+bank*bankBrush+
+                        softEdge*clamp(.10*weave.x+.06*weave.y,-.12,.12));
+                    // Darken the porous strip and return a little jade from
+                    // the damp earth. No extra surface height or wake samples.
+                    float damp=saturate(1.24*reeds.r+.31*softEdge);
+                    marsh*=lerp(1.,float3(.62,.81,.91),damp*(1.-.55*grassCover));
+                    clayGloss=a.b*(1.-grassCover)*(1.-flow)*smoothstep(.39,.70,silt);
                     [branch] if(flow>.001)
                     {
                         float4 current=LiquidCurrent(t);
                         float wetMask=smoothstep(.012,.091,current.z);
                         [branch] if(wetMask>.001)
                         {
-                            float3 wake=WakeSample(t);
+                            float front;
+                            float3 wake=WakeSample(t,front);
                             wetSurface=saturate(a.b*flow*wetMask);
                             wakeSlope=wake*wetSurface;
-                            float3 wave=WaterWash(t,p,level+.2,pond,0.,current,wake,bristle);
+                            wakeFront=front*wetSurface;
+                            float3 wave=WaterWash(t,pond,0.,current,wake,bristle,waveTilt);
+                            float lift=smoothstep(-.012,.086,.56*waveTilt.x-.75*waveTilt.y+.51*wake.z);
+                            float rim=softEdge*(.23+.77*flecks)*lift*_RhInkClock.z;
+                            wave+=float3(.057,.164,.125)*rim;
+                            waveTilt*=wetSurface;
                             pond=lerp(pond,wave,wetMask);
                         }
                     }
-                    dry+=a.b*lerp(marsh,Temper(pond,float3(.032,.161,.194),.64),flow);
+                    float3 shallows=Temper(pond,float3(.032,.161,.194),.64);
+                    shallows*=lerp(1.,float3(.84,1.06,.75),.38*bank+.46*softEdge);
+                    dry+=a.b*lerp(marsh,shallows,flow);
                 }
                 [branch] if(a.a>.001)
                 {
@@ -255,6 +319,9 @@ Shader "RogueHalla/Relief/Landscape"
                 float feather=saturate(.52+2.1*bristle+.24*(ribbon.a-.38));
                 float2 ripple=shift*.27;
                 float3 col=dry;
+                // The bed and stones receive shadows. Hot fissures emit some light of their own.
+                float3 incandescent=0.;
+                float heat=0.;
                 float tooth=clamp(.064*bristle+.071*(ribbon.a-.4)+.045*(feather-.5)+.024*air.y,-.066,.066);
                 float coast=max(max(max(surface.r,surface.g),max(surface.b,surface.a)),max(sanct.r,sanct.g));
                 [branch] if(coast>.016 || cell.r>.5)
@@ -276,9 +343,10 @@ Shader "RogueHalla/Relief/Landscape"
                     if(wA.r>.001)
                     {
                         float3 river=LavaPigment(t,level+.8,0.,0.);
-                        float copper=1.-smoothstep(.28,.52,surface.r+tooth);
-                        river+=float3(.195,.023,.006)*copper;
                         col=lerp(col,river,wA.r);
+                        incandescent=river;
+                        float cover=max(max(wA.a,wA.b),max(wA.g,max(wB.r,wB.g)));
+                        heat=saturate(wA.r*(1.-cover))*(.55+.43*smoothstep(.03,.71,river.r));
                     }
                     if(wA.a>.001)
                     {
@@ -290,15 +358,21 @@ Shader "RogueHalla/Relief/Landscape"
                     }
                     if(wA.b>.001)
                     {
-                        float4 wet=Ink(5.,Turn(t+ripple,float2(.96,.28))*.11765,level+.24);
+                        float3 wet=MarshBed(t,grain,ribbon,air,1.);
                         float4 current=LiquidCurrent(t);
-                        float3 wake=WakeSample(t);
-                        wetSurface=lerp(wetSurface,1.,wA.b);
-                        wakeSlope=lerp(wakeSlope,wake,wA.b);
-                        wet.rgb=WaterWash(t,Turn(t+ripple,float2(.96,.28))*.11765,
-                            level+.24,wet.rgb,1.,current,wake,bristle);
-                        float3 pool=Temper(wet.rgb,float3(.064,.152,.133),.70);
+                        float bogFront;
+                        float3 wake=WakeSample(t,bogFront);
                         float bloom=smoothstep(.33,.57,surface.b+.044*bristle);
+                        // The painted bog includes sage growth. Only its visible
+                        // water receives a moving reflection and wake normal.
+                        float wetBloom=_PracticeCourt>.5 ? 1. : bloom;
+                        wetSurface=lerp(wetSurface,wetBloom,wA.b);
+                        wakeSlope=lerp(wakeSlope,wake*wetBloom,wA.b);
+                        wakeFront=lerp(wakeFront,bogFront*wetBloom,wA.b);
+                        float2 bogTilt;
+                        wet.rgb=WaterWash(t,wet.rgb,1.,current,wake,bristle,bogTilt);
+                        waveTilt=lerp(waveTilt,bogTilt*wetBloom,wA.b);
+                        float3 pool=Temper(wet.rgb,float3(.064,.152,.133),.70);
                         float3 bog=lerp(float3(.227,.294,.053)*(.9+.24*feather),pool*float3(.72,1.,.71),bloom);
                         col=lerp(col,bog,wA.b);
                     }
@@ -334,11 +408,25 @@ Shader "RogueHalla/Relief/Landscape"
                     float3 sky=lerp(float3(.32,.79,.92),float3(.63,.74,.31),surface.b);
                     col*=1.-.43*smoothstep(.055,.34,-face);
                     col+=sky*(.22*shoulder+.19*foam)*(.84+.3*feather);
+                    // Let the pressure front move with the wave.
+                    // Catch the near face in broken white and let the trough
+                    // carry darker pigment under it. The painted bank, moss
+                    // and adjacent hot rock stay outside the response.
+                    float tip=clamp(.48+1.15*bristle+.41*(ribbon.a-.43),.1,.93);
+                    float relief=saturate(.26+.68*feather+.37*tip);
+                    float rise=wakeFront*(.78+.39*tip)+.25*face;
+                    float fringe=smoothstep(.112,.28,rise)*(1.-.83*smoothstep(.32,.65,rise));
+                    float eddy=smoothstep(.13,.62,wakeFront-.42*wakeSlope.z);
+                    float wetInk=saturate(wetSurface)*(1.-saturate(heat))*_RhInkClock.z;
+                    float wash=lerp(1.,.58,surface.b);
+                    col*=1.-.26*wetInk*eddy;
+                    col+=lerp(float3(.45,.86,.96),float3(.58,.73,.30),surface.b)*
+                        (fringe*.28+.097*foam)*wetInk*wash*relief;
                 }
                 // Keep the cool sky in shadow. Nearby lanterns can still pool under a roof.
                 float2 ridges=float2(.118*bristle,.08*(ribbon.a-.43));
-                float2 capillary=float2(.071*air.x,.053*air.y);
-                float3 sn=normalize(float3(ridges+wetSurface*capillary+.73*wakeSlope.xy,1.));
+                float2 capillary=float2(.042*air.x,.038*air.y);
+                float3 sn=normalize(float3(ridges+wetSurface*capillary+waveTilt+.73*wakeSlope.xy,1.));
                 col*=SculptedSun(a,b.rg,sn);
                 float shadow=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,at,0).r*saturate(_RhSwitch.y);
                 col*=lerp(1.,float3(.669,.741,.864),shadow);
@@ -346,9 +434,23 @@ Shader "RogueHalla/Relief/Landscape"
                 contact*=1.-.88*SAMPLE_TEXTURE2D_LOD(_Openings,sampler_Cell,at,0.).r;
                 col*=lerp(1.,float3(.55,.57,.69),contact);
                 float3 ld,ls;
-                float gloss=saturate(.13*surface.g+.37*wetSurface+.058*sanct.r);
-                SculptedLights(float3(t,0.),sn,gloss,1.,ld,ls);
+                float gloss=saturate(.13*surface.g+.48*wetSurface+.058*sanct.r+
+                    .18*clayGloss*(1.-coast));
+                // Match the slope recovery used by WaterSunReflection.
+                // The existing light pass also uses this normal for diffuse.
+                float3 lampNormal=sn;
+                float lampWet=saturate(wetSurface)*(1.-saturate(heat));
+                [branch] if(lampWet>.001 && _RhLG.x>.5 && _PracticeCourt<.5)
+                    lampNormal=normalize(float3(sn.xy*lerp(1.,1.57,lampWet),sn.z));
+                SculptedLights(float3(t,0.),lampNormal,gloss,1.,ld,ls);
                 col=SculptedApply(col,.84*ld,.74*ls);
+                // Direct sun reflects only on the delivered wet surface.
+                // The sun mask, the local contact wash and molten crust occlude it.
+                [branch] if(wetSurface>.001 && _PracticeCourt<.5 &&
+                    _RhSwitch.x>.5 && _RhInkClock.z>.5)
+                    col+=WaterSunReflection(sn,a,b.rg,total)*saturate(wetSurface)*
+                        (1.-saturate(shadow))*(1.-saturate(contact))*(1.-saturate(heat));
+                col=lerp(col,incandescent,heat);
                 return float4(max(.001,col*_World.z),1.);
             }
             ENDHLSL

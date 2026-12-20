@@ -2,6 +2,8 @@ Shader "RogueHalla/Relief/Stone"
 {
     Properties
     {
+        [HideInInspector] _LipSource("Source contribution", Float) = 1
+        [HideInInspector] _LipTarget("Ground contribution", Float) = 0
         [HideInInspector] _PracticeCourt("Practice wash", Float) = 0
         [HideInInspector][NoScaleOffset] _RhLiquidFlow("Room currents", 2D) = "black" {}
         [HideInInspector] _RhLiquidInvSize("Room and crater", Vector) = (0,0,0,0)
@@ -21,7 +23,7 @@ Shader "RogueHalla/Relief/Stone"
         {
             Name "Relief"
             Tags { "LightMode"="SRPDefaultUnlit" }
-            Cull Off ZWrite On ZTest LEqual Blend One Zero
+            Cull Off ZWrite On ZTest LEqual Blend [_LipSource] [_LipTarget], One OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma target 3.5
             #pragma require 2darray
@@ -72,7 +74,7 @@ Shader "RogueHalla/Relief/Stone"
                 bool wall=v.tags.x<0.;
                 bool partition=v.tags.x>1.5;
                 float tag=(wall || _TempleBase>.5) ? 0. : v.tags.y;
-                float t=_RhInkClock.x;
+                float t=_RhInkClock.x*step(.5,_RhInkClock.y);
                 float2 tile=float2(w.x, (.6257795*h-w.y)/.78);
                 if(family>3.5)
                 {
@@ -324,7 +326,7 @@ Shader "RogueHalla/Relief/Stone"
                     color=BrokenFaceWash(color,kind,p,normal,stroke,tooth);
                 [branch] if(_TempleBase>.5 && height>.51)
                     color=SunInlay(color,i.labels.xy,stroke,tooth);
-                float tick=_RhInkClock.x;
+                float tick=_RhInkClock.x*step(.5,_RhInkClock.y);
                 if(tag>.904)
                 {
                     float heat=sin(p.z*2.+rice.r*5.-tick*1.61);
@@ -399,12 +401,26 @@ Shader "RogueHalla/Relief/Stone"
                 {
                     // Carry the ground painting up each of the three outlets.
                     // The crust opens into liquid as the slope approaches the pool.
-                    float2 delta=fwidth(tile);
+                    float2 delta=fwidth(i.model.xz-float2(0.,.6257795/.78)*height);
                     float level=log2(max(.06,max(delta.x,delta.y)*51.2));
-                    float pool=smoothstep(.16,4.89,height+.61*(dry.a-.47)+.62*stroke);
-                    float3 crust=LavaPigment(tile,level+.8,pool,max(0.,height));
+                    float pool=smoothstep(.48,5.72,height+.14*(dry.a-.47)+.12*stroke);
+                    // Keep the thin overlay and main sheet together. The parent turn
+                    // supplies the outlet direction even on rotated and mirrored maps.
+                    float3 axis=SculptedNormal(TransformObjectToWorldDir(float3(0.,0.,1.)));
+                    // The three authored courses descend along local +Z. A fixed
+                    // bearing prevents a new velocity at every faceted normal.
+                    // Release into the broad crater's public current near the rim.
+                    float course=1.-smoothstep(5.4,6.13,height);
+                    float2 fallNormal=axis.xy*course;
+                    float3 crust=LavaPigment(i.model.xz,level+.8,pool,max(0.,height),fallNormal.xy);
                     // Retain a faint painted crest in the lake without changing materials.
-                    color=crust+pool*pool*color*float3(.035,.014,.007);
+                    color=crust+pool*pool*color*float3(.026,.009,.004);
+                    // Give the last half tile back to the public ground at an irregular edge.
+                    // The two hotter layers share one material and a common projected address.
+                    float depth=max(0.,height);
+                    float lip=smoothstep(.025,.52,depth*(1.+.37*stroke+.18*(dry.a-.45)));
+                    clip(lip-.008);
+                    return float4(color,lip);
                 }
                 return float4(color,1.);
             }

@@ -5,10 +5,24 @@ using Roguehalla.Net.Protocol;
 namespace Roguehalla.Client
 {
     /// <summary>A light site: a cluster of terrain tiles (lava, ice, bog, light) or a single lantern prop (Lantern = true, Kind None).</summary>
-    public struct TerrainCluster { public float X, Y; public int Count; public TerrainKind Kind; public bool Lantern; public float Lift; public bool TempleLamp, Candle, LandmarkCandle, SteadyGlass, AuthoredLamp; public Color LightColor; public float LightIntensity, LightRadius, SpillIntensity, LightFlicker; }
+    public struct TerrainCluster
+    {
+        public float X, Y;
+        public int Count;
+        public TerrainKind Kind;
+        public bool Lantern;
+        public float Lift;
+        public bool TempleLamp, Candle, LandmarkCandle, SteadyGlass, AuthoredLamp;
+        public Color LightColor;
+        public float LightIntensity, LightRadius, SpillIntensity, LightFlicker;
+        internal bool ReliefOwned;
+        internal Renderer ReliefOwner;
+        internal bool SourceHidden => ReliefOwned && (!ReliefOwner || !ReliefOwner.enabled ||
+            ReliefOwner.forceRenderingOff || !ReliefOwner.gameObject.activeInHierarchy);
+    }
 
     /// <summary>
-    /// Pure planner for terrain-generated accent lights. Clusters (one per 8x8-tile cell and terrain kind) are built once at map
+    /// Planner for terrain-generated accent lights. Clusters (one per 8x8-tile cell and terrain kind) are built once at map
     /// load. <see cref="Select"/> culls them against the camera rectangle plus a margin first, then applies the hard cap,
     /// nearest and largest first. No allocation after Build.
     /// </summary>
@@ -77,6 +91,19 @@ namespace Roguehalla.Client
                 LightColor = color, LightIntensity = intensity, LightRadius = radius, SpillIntensity = spillIntensity, SteadyGlass = steadyGlass });
         }
 
+        internal void RemoveLanterns()
+        {
+            for (int i = _clusters.Count - 1; i >= 0; i--)
+                if (_clusters[i].Lantern) _clusters.RemoveAt(i);
+        }
+
+        internal void AddReliefLamp(RegionRelief.GlowSite site)
+        {
+            _clusters.Add(new TerrainCluster { X = site.Tile.x, Y = site.Tile.y, Count = 1,
+                Kind = TerrainKind.None, Lantern = true, TempleLamp = site.Temple, Lift = site.Lift,
+                ReliefOwned = true, ReliefOwner = site.Owner });
+        }
+
         public void RemoveLandmarkCandles()
         {
             for (int i = _clusters.Count - 1; i >= 0; i--) if (_clusters[i].LandmarkCandle) _clusters.RemoveAt(i);
@@ -92,7 +119,16 @@ namespace Roguehalla.Client
             for (int i = 0; i < _clusters.Count; i++)
             {
                 var c = _clusters[i];
-                if (c.X < minTx - margin || c.X > maxTx + margin || c.Y < minTy - margin || c.Y > maxTy + margin) continue;   // cull first
+                if (c.X < minTx - margin || c.X > maxTx + margin || c.Y < minTy - margin || c.Y > maxTy + margin) continue;
+                if (c.ReliefOwned)
+                {
+                    if (c.SourceHidden) continue;
+                    float radius = c.TempleLamp ? RegionAtmosphereTable.TempleLamp.Radius :
+                        RegionAtmosphereTable.AccentFor(TerrainKind.None).Radius;
+                    float rx = c.X - Mathf.Clamp(c.X, minTx, maxTx);
+                    float ry = (c.Y - Mathf.Clamp(c.Y, minTy, maxTy)) * ArenaView.GroundSquash;
+                    if (radius <= 0f || rx * rx + ry * ry > radius * radius) continue;
+                }
                 float dx = c.X - cx, dy = c.Y - cy, s = Mathf.Sqrt(dx * dx + dy * dy) - (c.Lantern ? 1.5f : .6f * Mathf.Sqrt(c.Count));        // lower is better
                 int at = n < cap ? n : cap;
                 while (at > 0 && score[at - 1] > s) { if (at < cap) { score[at] = score[at - 1]; result[at] = result[at - 1]; } at--; }
@@ -138,8 +174,13 @@ namespace Roguehalla.Client
         public int Light2DBlendStyle { get { foreach (var s in _slots) if (s != null && s.Light != null) return s.Light.BlendStyle; return _lastAnalytic ? 2 : 0; } }
         public const float CullMargin = 6f;
         public void Initialize(Transform parent) { _root = new GameObject("Accent lights").transform; _root.SetParent(parent, false); }
+        bool _useSockets;
+        float _lastHalfW, _lastHalfH;
+        float _checkOwners;
+
         public void Load(MapBlob map)
         {
+            _useSockets = false;
             _planner.Build(RegionMap.EffectiveTerrain(map), map.W, map.H);
             if (RegionAtmosphereTable.AccentFor(TerrainKind.None).Enabled && map.Regions != null)
             {
@@ -173,6 +214,46 @@ namespace Roguehalla.Client
                     _planner.AddTempleLamp(lamp.x, lamp.y, TempleLayout.JambLampHeight * flameAboveFoot);
             _dirty = true; _lastCellX = int.MinValue;
         }
+        /// <summary>Use the sockets of the meshes actually assembled by the relief renderer.</summary>
+        public void UseRelief(RegionRelief relief)
+        {
+            if (relief == null) return;
+            _useSockets = true;
+            RegisterLandmarkCandles(null);
+            _planner.RemoveLanterns();
+            foreach (var site in relief.GlowSites) _planner.AddReliefLamp(site);
+            // Rebind surviving sites after row indices change. Preserve their fade and
+            // shadow slots across wall refreshes; release only removed sources.
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                var slot = _slots[i];
+                if (slot == null || slot.Cluster < 0) continue;
+                int found = -1;
+                for (int j = 0; j < _planner.Count && found < 0; j++)
+                {
+                    var c = _planner.Clusters[j];
+                    if (c.Candle || slot.C.Candle || c.ReliefOwned != slot.C.ReliefOwned || c.X != slot.C.X || c.Y != slot.C.Y ||
+                        c.Kind != slot.C.Kind || c.Lantern != slot.C.Lantern ||
+                        c.TempleLamp != slot.C.TempleLamp || c.Lift != slot.C.Lift) continue;
+                    bool used = false;
+                    for (int k = 0; k < i; k++)
+                        if (_slots[k] != null && _slots[k].Cluster == j) { used = true; break; }
+                    if (!used) found = j;
+                }
+                if (found >= 0)
+                {
+                    slot.Cluster = found; slot.C = _planner.Clusters[found];
+                }
+                else
+                {
+                    FreeShadow(slot); slot.Cluster = -1; slot.Rank = 99;
+                    slot.Alpha = 0f; slot.Wanted = false; slot.C = default;
+                    if (slot.Light != null) slot.Light.SetVisible(false);
+                }
+            }
+            _dirty = true; _lastCellX = int.MinValue;
+        }
+
         public void RegisterLandmarkCandles(LandmarkView landmarks)
         {
             if (_landmarks != null)
@@ -228,25 +309,36 @@ namespace Roguehalla.Client
             }
         }
 
-        /// <summary>Per frame. Re-plans only when the camera crosses a cell boundary (or a cap changes); otherwise just fades and flickers.
+        /// <summary>Re-plan by camera cell. For relief, tighter selection also follows zoom and owner visibility.
         /// When the analytic field is on, every live light is also written to <see cref="LocalLightField"/> (call <see cref="LocalLightField.Begin"/> first).</summary>
         public void Tick(float camTx, float camTy, float halfW, float halfH, float dt, float time)
         {
             bool analytic = AtmosphereQuality.AnalyticLights;
             int l2cap = AtmosphereQuality.ActorsAnalytic ? 0 : AtmosphereQuality.EffectiveMaxLights;      // characters take the analytic lights: no Light2D twins needed
             int cap = Mathf.Max(l2cap, analytic ? AtmosphereQuality.EffectiveLocalLights : 0);
-            int cellX = Mathf.FloorToInt(camTx / AccentLightPlanner.CellTiles), cellY = Mathf.FloorToInt(camTy / AccentLightPlanner.CellTiles);
+            float span = _useSockets ? 1f : AccentLightPlanner.CellTiles;
+            int cellX = Mathf.FloorToInt(camTx / span), cellY = Mathf.FloorToInt(camTy / span);
+            if (_useSockets && cap > 0)
+            {
+                // Static sockets can become visible again without the camera changing cell.
+                _checkOwners -= dt;
+                if (_checkOwners <= 0 || Mathf.Abs(_lastHalfW - halfW) + Mathf.Abs(_lastHalfH - halfH) > .25f)
+                    _dirty = true;
+            }
             if (_dirty || cellX != _lastCellX || cellY != _lastCellY || cap != _lastCap)
             {
                 _dirty = false; _lastCellX = cellX; _lastCellY = cellY; _lastCap = cap;
+                _lastHalfW = halfW; _lastHalfH = halfH; _checkOwners = .25f;
                 Plan(camTx, camTy, halfW, halfH, cap);
             }
             if (analytic != _lastAnalytic) { _lastAnalytic = analytic; foreach (var s in _slots) if (s != null && s.Light != null) s.Light.SetBlendStyle(analytic ? 2 : 0); }
             for (int i = 0; i < _slots.Length; i++)
             {
                 var s = _slots[i]; if (s == null) continue;
+                if (s.Cluster >= 0 && s.C.SourceHidden)
+                { s.Wanted = false; s.Alpha = 0f; _dirty = true; }
                 s.Alpha = Mathf.MoveTowards(s.Alpha, s.Wanted ? 1f : 0f, dt / FadeSeconds);
-                if (s.Alpha <= 0f && !s.Wanted) { FreeShadow(s); if (s.Cluster >= 0) { s.Cluster = -1; s.Rank = 99; } if (s.Light != null) s.Light.SetVisible(false); continue; }
+                if (s.Alpha <= 0f && !s.Wanted) { FreeShadow(s); if (s.Cluster >= 0) { s.Cluster = -1; s.Rank = 99; s.C = default; } if (s.Light != null) s.Light.SetVisible(false); continue; }
                 // Layered flicker: slow breathing, mid-rate wobble, and a crackle from smooth noise (fire and lanterns).
                 float flick = 1f;
                 if (!AtmosphereQuality.ReducedMotion && s.Spec.Flicker > 0f)
@@ -308,7 +400,8 @@ namespace Roguehalla.Client
                 : c.Candle ? new AccentLightSpec { Lantern = true, Color = c.LightColor, Intensity = c.LightIntensity, Radius = c.LightRadius, Flicker = c.SteadyGlass ? 0f : .27f }
                 : c.TempleLamp ? RegionAtmosphereTable.TempleLamp : RegionAtmosphereTable.AccentFor(c.Kind);
             free.Alpha = 0f; free.Phase = c.X * 1.7f + c.Y * 2.3f;
-            free.Pos = ArenaView.WorldPoint(c.X * 32f, c.Y * 32f) + new Vector3(0, c.Lift, -1);
+            float lift = c.ReliefOwned ? c.Lift * Mathf.Sqrt(1 - ArenaView.GroundSquash * ArenaView.GroundSquash) : c.Lift;
+            free.Pos = ArenaView.WorldPoint(c.X * 32f, c.Y * 32f) + new Vector3(0, lift, -1);
             if (free.Light != null) free.Light.transform.position = free.Pos;
             return free;
         }

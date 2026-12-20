@@ -12,6 +12,7 @@ namespace Roguehalla.Client
     {
         static readonly int Paint = Shader.PropertyToID("_Paint");
         static readonly int Placement = Shader.PropertyToID("_Placement");
+        static readonly int PoseId = Shader.PropertyToID("_SpellPose");
         static readonly int Hatch = Shader.PropertyToID("_Hatch");
         static readonly Quaternion Pitch = Quaternion.Euler(
             -Mathf.Asin(ArenaView.GroundSquash) * Mathf.Rad2Deg, 0, 0);
@@ -36,7 +37,8 @@ namespace Roguehalla.Client
             internal readonly MeshFilter Filter;
             internal readonly MeshRenderer Skin;
             internal Mesh Surface;
-            internal Vector4 Placement, Color;
+            internal Vector4 Placement, Color, Pose;
+            internal Material Material;
             internal Vector2 Opening;
             internal int Order = int.MinValue;
 
@@ -51,7 +53,7 @@ namespace Roguehalla.Client
                 Skin.receiveShadows = false;
                 Skin.lightProbeUsage = LightProbeUsage.Off;
                 Skin.reflectionProbeUsage = ReflectionProbeUsage.Off;
-                Skin.sharedMaterial = ink;
+                Skin.sharedMaterial = Material = ink;
             }
         }
 
@@ -90,23 +92,28 @@ namespace Roguehalla.Client
 
         void Place(string key, Vector3 at, Quaternion orientation, float scale, int order,
             float light = 1, float glow = 0, float cover = 1, float grey = 0,
-            int layer = Solid, float crack = 0, float stretch = 1, float pivotY = 0, Vector2 hatch = default)
+            int layer = Solid, float crack = 0, float stretch = 1, float pivotY = 0, Vector2 hatch = default,
+            Mesh surface = null, Material material = null, Vector4 pose = default)
         {
             if (cover <= 0 || scale <= 0) return;
             if (_used == _pool.Count) _pool.Add(new Form(_root.transform, _book.Ink));
             var slot = _pool[_used++];
-            var mesh = _book.Get(key).Mesh;
+            var mesh = surface != null ? surface : _book.Get(key).Mesh;
+            var glaze = material != null ? material : _book.Ink;
+            if (slot.Material != glaze) slot.Skin.sharedMaterial = slot.Material = glaze;
             if (slot.Surface != mesh) slot.Filter.sharedMesh = slot.Surface = mesh;
             slot.Pivot.SetPositionAndRotation(at, orientation);
             slot.Pivot.localScale = new Vector3(scale, scale, scale * stretch);
             var colour = new Vector4(light, glow, cover, layer == Shadow ? 1 : 0);
             // Keep the assembly on one depth plane as individual hinges move.
             var placement = new Vector4(at.y - pivotY, layer, grey, crack);
-            if (slot.Color != colour || slot.Placement != placement || slot.Opening != hatch)
+            if (slot.Color != colour || slot.Placement != placement || slot.Opening != hatch || slot.Pose != pose)
             {
                 slot.Color = colour;
                 slot.Placement = placement;
                 slot.Opening = hatch;
+                slot.Pose = pose;
+                _values.SetVector(PoseId, pose);
                 _values.SetVector(Hatch, new Vector4(hatch.x, hatch.y, 0, 0));
                 _values.SetVector(Paint, colour);
                 _values.SetVector(Placement, placement);
@@ -134,6 +141,7 @@ namespace Roguehalla.Client
         {
             _traders?.Dispose();
             SculptureCache.Free(_root);
+            _spellForms?.Dispose();
             _book.Dispose();
             _pool.Clear();
             _hinges.Clear();

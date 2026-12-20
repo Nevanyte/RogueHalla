@@ -49,6 +49,7 @@ namespace Roguehalla.Client
             return Mathf.Clamp(stride*(1-.135f*side)/Mathf.Max(.01f,speed),.282f,.86f);
         }
         float cursor;
+        internal float Phase => cursor;
         bool tracking;
         Vector3 filtered, priorOrigin;
         public void Reset()

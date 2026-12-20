@@ -16,6 +16,11 @@ namespace Roguehalla.Client
         readonly float[] _cx = new float[Slots], _cy = new float[Slots], _ext = new float[Slots];
         WallSdf _sdf; bool _dirty;
         static readonly int IdAtlas = Shader.PropertyToID("_RhShadowAtlas");
+        static readonly int IdInk = Shader.PropertyToID("_RhLampInk");
+        LampInk _figures;
+        bool _projecting;
+        internal int LampCasts => _projecting ? _figures.Casts : 0;
+        internal int LampUploads { get; private set; }
         public int BakedSlots { get { int n = 0; for (int i = 0; i < Slots; i++) if (_baked[i]) n++; return n; } }
         public bool IsBaked(int slot) { return slot >= 0 && slot < Slots && _baked[slot]; }
 
@@ -25,9 +30,10 @@ namespace Roguehalla.Client
             for (int i = 0; i < _px.Length; i++) _px[i] = 255;
             Texture.SetPixelData(_px, 0); Texture.Apply(false, false);
             Shader.SetGlobalTexture(IdAtlas, Texture);
+            Shader.SetGlobalFloat(IdInk, 0);
         }
 
-        public void SetWalls(WallSdf sdf) { _sdf = sdf; for (int i = 0; i < Slots; i++) { _baked[i] = false; _wanted[i] = false; } }
+        public void SetWalls(WallSdf sdf) { ClearFigures(); _sdf = sdf; for (int i = 0; i < Slots; i++) { _baked[i] = false; _wanted[i] = false; } }
 
         /// <summary>Ask for slot <paramref name="slot"/> to hold the shadow of a light at (tx, ty) with square half-extent <paramref name="extent"/> tiles. A repeat request for the same light is free.</summary>
         public void Request(int slot, float tx, float ty, float extent)
@@ -62,6 +68,48 @@ namespace Roguehalla.Client
                 }
         }
 
-        public void Dispose() { if (Texture != null) { if (Application.isPlaying) Object.Destroy(Texture); else Object.DestroyImmediate(Texture); Texture = null; } }
+        // Keep the baked R8 page immutable between wall bakes. The optional
+        // two-channel page is only bound for a frame with a visible occluder.
+        internal LampInk BeginFigures()
+        {
+            if (Texture == null || _sdf == null || BakedSlots == 0 ||
+                !SystemInfo.SupportsTextureFormat(TextureFormat.RG16)) return null;
+            _figures ??= new LampInk();
+            return _figures.Begin(this, _px) ? _figures : null;
+        }
+
+        internal bool Matches(int slot, Vector4 light) =>
+            IsBaked(slot) && Mathf.Abs(_cx[slot] - light.x) < .01f &&
+            Mathf.Abs(_cy[slot] - light.y) < .01f &&
+            Mathf.Abs(_ext[slot] - light.w / ArenaView.GroundSquash) < .01f;
+
+        internal void PublishFigures(LampInk ink)
+        {
+            if (ink == null || ink.Casts == 0) { ClearFigures(); return; }
+            var page = ink.Upload();
+            LampUploads++;
+            Shader.SetGlobalTexture(IdAtlas, page);
+            Shader.SetGlobalFloat(IdInk, 1);
+            _projecting = true;
+        }
+
+        void ClearFigures()
+        {
+            if (!_projecting) return;
+            _projecting = false;
+            Shader.SetGlobalTexture(IdAtlas, Texture);
+            Shader.SetGlobalFloat(IdInk, 0);
+        }
+
+        public void Dispose()
+        {
+            ClearFigures();
+            _figures?.Dispose();
+            _figures = null;
+            if (Texture == null) return;
+            if (Application.isPlaying) Object.Destroy(Texture);
+            else Object.DestroyImmediate(Texture);
+            Texture = null;
+        }
     }
 }

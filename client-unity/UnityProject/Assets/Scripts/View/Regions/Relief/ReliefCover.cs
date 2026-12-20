@@ -15,13 +15,16 @@ namespace Roguehalla.Client
             readonly Vector2[] _columns;
             readonly float _left;
 
-            public Profile(Site site)
+            public Profile(int x, int width)
             {
-                _left = site.X - 12;
-                _columns = new Vector2[(site.Width + 24) * Precision];
+                _left = x - 12;
+                _columns = new Vector2[(width + 24) * Precision];
                 for (int i = 0; i < _columns.Length; i++)
                     _columns[i] = new Vector2(float.PositiveInfinity, float.NegativeInfinity);
+            }
 
+            public Profile(Site site) : this(site.X, site.Width)
+            {
                 // A split watchtower spans an empty central court. Once inside
                 // a small building, clear both halves together. Retain the real
                 // notch in each corner of the tower and burrow.
@@ -61,7 +64,8 @@ namespace Roguehalla.Client
                 }
             }
 
-            public void Project(RegionRelief world, Entry part, Vector3 foot, Quaternion turn, Vector3 size)
+            public void Project(RegionRelief world, Entry part, Vector3 foot, Quaternion turn, Vector3 size,
+                bool overhead = false)
             {
                 int p = part.Offset;
                 var points = new Vector3[part.Count];
@@ -75,8 +79,10 @@ namespace Roguehalla.Client
                     float x = foot.x + point.x;
                     float y = -foot.y / ArenaView.GroundSquash + point.z;
                     float top = y - Mathf.Max(point.y, 0) * .80228f;
-                    points[i] = new Vector3(x, top, y);
-                    Mark(Column(x), top, y);
+                    // The open arch must remain complete when the figure is in front of it.
+                    float bottom = overhead ? top : y;
+                    points[i] = new Vector3(x, top, bottom);
+                    Mark(Column(x), top, bottom);
                 }
                 for (int i = 0; i < part.Indices; i += 3, p += 6)
                 {

@@ -52,11 +52,13 @@ namespace Roguehalla.Client
             Regions.Load(map);
             _visionFog.Configure(map, vision);
             _atmos?.OnMapBuilt(map);
-            if (_relief != null && (_relief.Refresh(map) || BuildRelief(map)))
+            if (_relief != null && _relief.Refresh(map))
             {
+                _atmos?.Lights.UseRelief(_relief);
                 RefreshCourt();
                 return;
             }
+            if (_relief != null && BuildRelief(map)) return;
             if (_regionWalls != null)
             {
                 _regionWalls.Dispose();

@@ -1,6 +1,8 @@
 //! Personal quest objectives and shared physical quest resources.
 mod choices;
 pub(crate) use choices::{at_turn_in, choices};
+mod directions;
+pub(crate) use directions::direction;
 mod interactions;
 #[cfg(test)]
 mod scenarios;

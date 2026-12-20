@@ -125,7 +125,7 @@ namespace Roguehalla.Client
 
         internal static bool IsPainted(Sprite sprite)
         {
-            return sprite != null && _page != null && sprite.texture == _page;
+            return sprite != null && ((_page != null && sprite.texture == _page) || SpellMarks.Contains(sprite));
         }
 
         internal static void Icon(Image image, string key, Sprite fallback, Color fallbackTint, float alpha = 1f)
@@ -167,9 +167,11 @@ namespace Roguehalla.Client
         }
 
         // Quest spell identities use the Award enum, not the board reward enum.
-        // Other awards retain the existing Paper Hall artwork.
+        // Only equipped spell marks belong here. Permanent rewards keep their own plates.
         internal static Sprite QuestSpell(byte award)
         {
+            var mark = SpellMarks.Award(award);
+            if (mark != null) return mark;
             switch (award)
             {
                 case 15: return Get("icon.LanternWard");

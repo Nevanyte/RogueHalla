@@ -21,11 +21,11 @@ namespace Roguehalla.Client
         TMP_Text _label;
         MythicTextScale _textScale;
         ShowcaseSettings _settings;
-        string _text = "";
+        string _text = "", _detail = "";
         int _stickyFrame;
         bool _configured, _registered, _pointerInside, _selected, _sticky, _visible;
 
-        /// <summary>Hint content. Updating it while visible refreshes size and placement immediately.</summary>
+        /// <summary>Primary hint, including any changing status. The optional detail is displayed underneath.</summary>
         public string Text
         {
             get => _text;
@@ -34,10 +34,23 @@ namespace Roguehalla.Client
                 string next = value ?? "";
                 if (_text == next) return;
                 _text = next;
-                if (_label != null) _label.text = _text;
-                if (string.IsNullOrWhiteSpace(_text)) Hide();
-                else if (_visible) RefreshLayout();
+                RefreshText();
             }
+        }
+
+        internal void SetDetail(string detail)
+        {
+            detail = detail ?? "";
+            if (_detail == detail) return;
+            _detail = detail;
+            RefreshText();
+        }
+
+        void RefreshText()
+        {
+            if (_label != null) _label.text = _detail.Length == 0 ? _text : _text + "\n" + _detail;
+            if (string.IsNullOrWhiteSpace(_text)) Hide();
+            else if (_visible) RefreshLayout();
         }
 
         public bool IsVisible => _visible;
@@ -74,10 +87,11 @@ namespace Roguehalla.Client
             _overlayRect = overlayRoot as RectTransform;
             if (_overlayRect == null) throw new System.ArgumentException("The hint overlay root must have a RectTransform.", nameof(overlayRoot));
             _text = text ?? "";
+            _detail = "";
             _configured = true;
             EnsurePanel();
             if (isActiveAndEnabled) Activate();
-            if (string.IsNullOrWhiteSpace(_text)) Hide();
+            RefreshText();
         }
 
         void OnEnable() { Activate(); }
@@ -239,13 +253,25 @@ namespace Roguehalla.Client
             if (canvas == null) { Hide(); return; }
             var canvasCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
             Rect bounds = _overlayRect.rect;
-            float maxWidth = Mathf.Min(420f, Mathf.Max(1f, bounds.width - 16f));
+            // The action row scales down on compact screens. Keep detailed instructions
+            // legible at the normal text setting, then preserve any accessibility scaling.
+            float zoom = 1f;
+            if (_detail.Length != 0 && _textScale != null)
+            {
+                UiDisplayMetrics.Read(out _, out _, out float ratio);
+                float basePixels = _textScale.BaseSize * canvas.rootCanvas.scaleFactor / ratio;
+                zoom = Mathf.Clamp(12f / Mathf.Max(1f, basePixels), 1f, 2.5f);
+            }
+            _panel.localScale = new Vector3(zoom, zoom, 1f);
+            float maxWidth = Mathf.Min(420f, Mathf.Max(1f, (bounds.width - 16f) / zoom));
             float contentWidth = Mathf.Max(1f, maxWidth - 18f);
-            Vector2 preferred = _label.GetPreferredValues(_text, contentWidth, 0f);
+            Vector2 preferred = _label.GetPreferredValues(_label.text, contentWidth, 0f);
             float width = Mathf.Min(maxWidth, Mathf.Max(Mathf.Min(150f, maxWidth), preferred.x + 22f));
-            float maxHeight = Mathf.Max(1f, bounds.height - 16f);
+            float maxHeight = Mathf.Max(1f, (bounds.height - 16f) / zoom);
             float height = Mathf.Min(maxHeight, Mathf.Max(Mathf.Min(38f, maxHeight), preferred.y + 12f));
             _panel.sizeDelta = new Vector2(width, height);
+            width *= zoom;
+            height *= zoom;
 
             var targetRect = _target.transform as RectTransform;
             if (targetRect == null) { Hide(); return; }
@@ -253,7 +279,9 @@ namespace Roguehalla.Client
             Vector2 top = (ToOverlay(_worldCorners[1], canvasCamera) + ToOverlay(_worldCorners[2], canvasCamera)) * .5f;
             Vector2 bottom = (ToOverlay(_worldCorners[0], canvasCamera) + ToOverlay(_worldCorners[3], canvasCamera)) * .5f;
             const float gap = 8f, inset = 8f;
-            float x = (top.x + bottom.x) * .5f;
+            // Grow toward the centre of the action row, clear of the minimap on the right.
+            float x = _detail.Length == 0 ? (top.x + bottom.x) * .5f
+                : ToOverlay(_worldCorners[2], canvasCamera).x - width * .5f;
             float y = top.y + gap + height * .5f;
             if (y + height * .5f > bounds.yMax - inset) y = bottom.y - gap - height * .5f;
             x = ClampCenter(x, width * .5f, bounds.xMin + inset, bounds.xMax - inset);

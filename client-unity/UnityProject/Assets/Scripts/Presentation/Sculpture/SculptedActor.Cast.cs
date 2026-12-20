@@ -36,9 +36,53 @@ namespace Roguehalla.Client
         internal bool Gathering => _cast == CastPhase.Gather;
         internal bool Recovering => _cast == CastPhase.Return;
 
+        // Keep one snapshot of the last drawn upper body, in the visible
+        // actor's facing basis. Even Fists has a held guard. A bare walk
+        // sample is a different pose and can place the wrist a tile away.
+        PoseKey[] _entryGrip;
+        bool _entryValid;
+
+        void CaptureGrip(bool gather)
+        {
+            _entryValid = gather && _ready && _hidden >= .99f && _opacity >= .99f &&
+                _velocity.sqrMagnitude > .01f && (Pose == "Walk" || Pose == "Run");
+            if (!_entryValid) return;
+            int n = _hero.upper.Length;
+            _entryGrip ??= new PoseKey[n];
+            for (int i = 0; i < n; i++)
+            {
+                var joint = _hero.joints[_hero.upper[i]];
+                _entryGrip[i].Point = joint.localPosition;
+                // HeroStride turns the hips and counterturns the spine. Do not
+                // transfer the old counterturn to an unposed pelvis.
+                _entryGrip[i].Turn = _hero.upper[i] == 1
+                    ? Quaternion.Inverse(_face.rotation) * joint.rotation : joint.localRotation;
+            }
+        }
+
+        void EnterFromGrip(float elapsed)
+        {
+            if (!_entryValid) return;
+            float window = Mathf.Min(.20f, _duration * .64f);
+            if (elapsed >= window) { _entryValid = false; return; }
+            float progress = elapsed / Mathf.Max(.001f, window);
+            float w = Mathf.Lerp(progress, Mathf.SmoothStep(0, 1, progress), .46f);
+            for (int i = 0; i < _entryGrip.Length; i++)
+            {
+                var joint = _hero.joints[_hero.upper[i]];
+                var source = _entryGrip[i];
+                if (_hero.upper[i] == 1)
+                    source.Turn = Quaternion.Inverse(joint.parent.rotation) * (_face.rotation * source.Turn);
+                joint.SetLocalPositionAndRotation(
+                    Vector3.LerpUnclamped(source.Point, joint.localPosition, w),
+                    Quaternion.SlerpUnclamped(source.Turn, joint.localRotation, w));
+            }
+        }
+
         internal void ClearPerformance()
         {
             _cast = CastPhase.None;
+            _entryValid = false;
             _record = -1;
             _receipt = default;
             _wish = InkMove.None;
@@ -81,6 +125,7 @@ namespace Roguehalla.Client
                 if (!gather && _wish == move && Gathering) _cast = CastPhase.None;
                 return;
             }
+            CaptureGrip(gather);
             _record = fx.EventTime;
             _receipt = fx.Kind;
             _wish = move;
@@ -108,6 +153,7 @@ namespace Roguehalla.Client
                 hold * (reduced ? 1 : Mathf.Clamp01(elapsed / _duration)) :
                 _performance.Release + (reduced ? 0 : elapsed);
             Act(_performance, PerformanceTime, reduced);
+            if (Gathering && !reduced) EnterFromGrip(elapsed);
             return true;
         }
 

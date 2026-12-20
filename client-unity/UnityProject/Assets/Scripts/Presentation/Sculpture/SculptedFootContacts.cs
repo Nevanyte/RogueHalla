@@ -8,7 +8,10 @@ namespace Roguehalla.Client
     internal struct FootPlant
     {
         internal float x, y, dx, dy;
+        internal Vector2 travel;
         internal byte side;
+        internal PawShape shape;
+        internal float length, width;
     }
 
     /// <summary>Hysteretic contact edge, independent of gait or movement direction.</summary>
@@ -16,6 +19,26 @@ namespace Roguehalla.Client
     {
         bool seeded, down;
         public void Reset() { seeded = down = false; }
+        // A fitted paw must first be seen raised. A sample half way through
+        // a step on reveal is insufficient. Keep the standard boot path separate.
+        internal bool LandFitted(float y, float touch, float lift)
+        {
+            if (float.IsNaN(y) || float.IsInfinity(y) || y < -.12f)
+            {
+                Reset();
+                return false;
+            }
+            if (y >= lift)
+            {
+                seeded = true;
+                down = false;
+                return false;
+            }
+            if (y > touch || down) return false;
+            down = true;
+            return seeded;
+        }
+
         public bool Land(bool support, float clearance)
         {
             if (float.IsNaN(clearance) || float.IsInfinity(clearance))
@@ -41,6 +64,7 @@ namespace Roguehalla.Client
         }
 
         readonly Side[] sides = new Side[2];
+        readonly CreaturePawContacts paws;
         readonly Transform[] fieldJoints;
         readonly Transform facing;
         float last = -1;
@@ -63,6 +87,12 @@ namespace Roguehalla.Client
         {
             fieldJoints = joints;
             facing = face;
+            var profile = field != null && field.info != null ? PawProfiles.Get(field.info.id) : null;
+            if (profile != null)
+            {
+                paws = new CreaturePawContacts(profile, field, joints, travel, face);
+                return;
+            }
             var legs = travel?.Legs;
             if (field == null || legs == null || legs.Length != 2) return;
             // Only the existing named biped ankles establish an anatomical side.
@@ -83,12 +113,18 @@ namespace Roguehalla.Client
             }
         }
 
-        internal bool Supported => sides[0].sole != null && sides[1].sole != null &&
+        internal bool UsesPaws => paws != null;
+        internal void RequestStill(byte foot) => paws?.RequestStill(foot);
+
+        internal bool SuppressPaws => paws != null && paws.SuppressAll;
+
+        internal bool Supported => paws != null || sides[0].sole != null && sides[1].sole != null &&
             sides[0].foot && sides[1].foot ||
             sides[0].leg != null && sides[1].leg != null && fieldJoints != null && facing;
 
         internal void Reset()
         {
+            paws?.Reset();
             last = At = -1;
             wet = 0; lastSide = -1; lastTakenAt = -1;
             for (int i = 0; i < 2; i++)
@@ -98,10 +134,15 @@ namespace Roguehalla.Client
             }
         }
 
-        internal void Sample(Transform plane, HeroStride stride, float now, float speed,
+        internal void Sample(Transform plane, HeroStride stride, float now, Vector3 velocity,
             bool cut, bool visible, bool reduced)
         {
-            if (!Supported || !plane || reduced) { Reset(); return; }
+            float speed = velocity.magnitude;
+            if (!Supported || !plane) { Reset(); return; }
+            // Suppress all creature marks if anatomy is unresolved. Reduced
+            // motion retains ordinary sound/water cues without animated steps.
+            if (reduced && paws == null) { Reset(); return; }
+            if (SuppressPaws) { Reset(); last = At = now; return; }
             // Visibility and cuts take priority even on a duplicate Present.
             bool discontinuity = cut || !visible || now < last || (last >= 0 && now - last > .12f);
             if (discontinuity) { Reset(); last = At = now; return; }
@@ -111,8 +152,15 @@ namespace Roguehalla.Client
             for (int i = 0; i < 2; i++) sides[i].pending = false;
             if (speed < .20f)
             {
+                paws?.Reset();
                 lastSide = -1;
                 for (int i = 0; i < 2; i++) sides[i].latch.Reset();
+                return;
+            }
+            if (paws != null)
+            {
+                if (reduced) paws.Hold(plane);
+                else paws.Sample(plane, velocity);
                 return;
             }
             for (int i = 0; i < 2; i++)
@@ -170,13 +218,14 @@ namespace Roguehalla.Client
                 dir.Normalize();
                 s.plant = new FootPlant { x = world.x / ArenaView.Scale,
                     y = -world.y / (ArenaView.Scale * ArenaView.GroundSquash),
-                    dx = dir.x, dy = dir.y, side = (byte)i };
+                    dx = dir.x, dy = dir.y, side = (byte)i, travel = new Vector2(velocity.x, -velocity.z) };
                 s.pending = true;
             }
         }
 
         internal bool Take(out FootPlant plant)
         {
+            if (paws != null) return paws.Take(out plant);
             // One landing per presented instant. An uncertain repeated side is
             // skipped until the opposite foot lands.
             if (lastTakenAt != At)
@@ -211,12 +260,12 @@ namespace Roguehalla.Client
 
         void SampleContacts(float now, bool cut, bool visible, bool reduced, bool dead)
         {
-            if (_hero == null && _travel == null) return;
+            if (_hero == null && _travel == null && (_field == null || PawProfiles.Get(_field.info.id) == null)) return;
             if (_footContacts == null)
                 _footContacts = _hero != null ? new SculptedFootContacts(_hero) :
                     new SculptedFootContacts(_field, _joints, _travel, _face);
             if (dead) { _footContacts.Reset(); return; }
-            _footContacts.Sample(_face.parent, _stride?.feet, now, _velocity.magnitude, cut, visible, reduced);
+            _footContacts.Sample(_face.parent, _stride?.feet, now, _velocity, cut, visible, reduced);
         }
     }
 }

@@ -471,15 +471,6 @@ namespace Roguehalla.Client
             }
             if (Models != null && a.HpBack.enabled) a.TrackAnchor = a.HpBack.transform.position;
             int ringSteps = dead || (isMob && !neutral) ? 0 : Mathf.Clamp(barrierRingStep, (byte)0, (byte)8);
-            for (int i = 0; i < a.BarrierRing.Length; i++)
-            {
-                var segment = a.BarrierRing[i];
-                segment.enabled = false; // the barrier is the legacy bubble round the body (OverheadExtras), not ticks above the head
-                float ringAngle = i * Mathf.PI / 4f - Mathf.PI / 2f;
-                segment.transform.localPosition = new Vector3(Mathf.Cos(ringAngle) * .19f, 2.18f + lift + Mathf.Sin(ringAngle) * .19f, 0);
-                segment.color = (Color)theme.Info;
-                segment.sortingOrder = order + 10;
-            }
             if (!figureOnly)
             {
                 a.WeaponSupport.enabled = false;
@@ -582,17 +573,6 @@ namespace Roguehalla.Client
                 if (a.PoxCenser) a.PoxCenser.enabled = false;
                 a.Manacles?.Hide();
             }
-            a.Status.enabled = false; // the generic status cue is replaced by the per-status glyphs (OverheadIndicators)
-            a.Status.sortingOrder = order + 6; a.Status.color = color;
-            a.Status.transform.localPosition = new Vector3(.55f, 1.5f, 0);
-            int shown = 0;
-            for (int bit = 0; bit < a.StatusIcons.Length; bit++)
-            {
-                var icon = a.StatusIcons[bit]; icon.enabled = false;
-                if (!icon.enabled) continue;
-                icon.transform.localPosition = new Vector3(-.45f + shown++ * .16f, 2, 0);
-                icon.sortingOrder = order + 7;
-            }
             a.Light.Configure(color, local ? .65f : .2f, .3f, 2.4f, .5f, false, true);
             a.Light.SetVisible(!dead && local);
             // A hidden fighter (Swarm) is not drawn for anyone else and faint for its owner (legacy PlayerView).
@@ -659,11 +639,16 @@ namespace Roguehalla.Client
             a.WeaponSupport = ShowcaseSprites.Create(t, "Supporting hand on weapon", "handwrap", 4, Color.white,
                 new Vector2(.16f, .13f), Vector3.zero, false);
             a.WeaponSupport.enabled = false;
+            // Legacy overhead sprites remain allocated for pool compatibility and start disabled.
             a.Status = ShowcaseSprites.Create(t, "Public status cue", "rune", 6, Color.white, new Vector2(.18f, .18f), new Vector3(.55f, 1.5f), false);
+            a.Status.enabled = false;
             a.StatusIcons = new SpriteRenderer[13];
             for(int bit=0;bit<a.StatusIcons.Length;bit++)
+            {
                 a.StatusIcons[bit] = ShowcaseSprites.Create(t, "Public status bit " + bit, "sigil" + bit%5, 7,
                     bit<3 ? new Color(1,.8f,.4f) : bit<5 ? new Color(.5f,.85f,1) : bit<7 ? new Color(1,.45f,.35f) : new Color(.8f,.7f,1), new Vector2(.14f,.14f), Vector3.zero,false);
+                a.StatusIcons[bit].enabled = false;
+            }
             a.Light = ShowcaseSprites.CreateLight(t, "Observed local accent", new Vector3(0, .6f, -1));
             a.Light.Configure(Color.white, .2f, .3f, 2.4f, .5f, false, true);
             a.Ind = new OverheadIndicators(t);

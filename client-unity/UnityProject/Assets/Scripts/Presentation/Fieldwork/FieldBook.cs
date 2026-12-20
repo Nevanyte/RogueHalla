@@ -53,6 +53,22 @@ namespace Roguehalla.Client
             return model;
         }
 
+        internal void Add(string key, Mesh mesh) => _models.Add(key, new Model { Mesh = mesh });
+
+        // Quest models share the arena lifetime, but most never come into
+        // sight during a match. Upload just the requested model on first use.
+        internal bool ReadQuest(string id, string key, string token = null)
+        {
+            if (!_models.ContainsKey(key))
+            {
+                var source = Resources.Load<TextAsset>("QuestArt/" + id);
+                if (!source) return false;
+                try { Read(source.bytes); }
+                finally { Resources.UnloadAsset(source); }
+            }
+            return _models.ContainsKey(key) && (token == null || _models.ContainsKey(token));
+        }
+
         // RHF2 little endian, variable-length named records. Decode once and release
         // all CPU streams except the short lid curves after the graphics upload.
         void Read(byte[] data)

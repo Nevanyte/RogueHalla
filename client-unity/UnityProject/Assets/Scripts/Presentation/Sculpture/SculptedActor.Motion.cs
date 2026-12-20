@@ -36,6 +36,7 @@ namespace Roguehalla.Client
 
         void ClearCues(bool keepBlink = false)
         {
+            ClearCarryChange();
             EndPreparationWash();
             ClearHeroReturn();
             ForgetVisit();
@@ -50,6 +51,7 @@ namespace Roguehalla.Client
 
         public void Cancel()
         {
+            ClearCarryChange();
             EndPreparationWash();
             ClearHeroReturn();
             _arm = null; _cueEnd = -20; _released = false;

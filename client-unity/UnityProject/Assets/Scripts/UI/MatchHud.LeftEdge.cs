@@ -97,6 +97,12 @@ namespace Roguehalla.Client
             _championHud.sizeDelta = new Vector2(_championHud.sizeDelta.x, folded ? ChampionFoldedHeight : ChampionHeight);
             SetPlateMode(_plateActive);
             FollowPlate();
+            if (Bootstrap.UseSculpture && _viewport.UiWidth > 0f)
+            {
+                FitLowerPanels(_viewport);
+                FollowRowScale(_viewport);
+                FitCompactCombatStrip();
+            }
             if (!folded) RefitUnder(new[] { _championBody });
         }
 

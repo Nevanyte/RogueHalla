@@ -25,7 +25,13 @@ namespace Roguehalla.Client
         public int LargePresentCount { get; private set; }
         public int MinimapPresentCount { get; private set; }
         void PresentLarge() { LargePresentCount++; _large.Present(_bound, ShowRoute ? _routePoints : null); if (_large.Map != null) _largeFresh = true; ApplyCampKey(); }
-        void PresentMini() { MinimapPresentCount++; _mini.Present(_bound, ShowRoute ? _routePoints : null); if (_mini.Map != null) _miniFresh = true; }
+        void PresentMini()
+        {
+            MinimapPresentCount++;
+            _mini.Present(_bound, ShowRoute ? _routePoints : null);
+            ShowQuestStep(_miniMarks.Direction);
+            if (_mini.Map != null) _miniFresh = true;
+        }
         MatchClient _client;
         UiDisplayPreferences _prefs;
         Session _bound;
@@ -48,6 +54,7 @@ namespace Roguehalla.Client
         int _lastContactsSnapshot = -1;
         WeaponCounterGuide _counterGuide;
         RectTransform _contactRail, _counterRail;
+        HudStage _counterStage;
         RectTransform _planningQuestBox;
         TMP_Text _planningQuestsText;
         bool _routeStorageDirty;
@@ -94,6 +101,7 @@ namespace Roguehalla.Client
             _prefs = preferences ?? new UiDisplayPreferences();
             var theme = UiTheme.Current;
             _stage = hudStage as RectTransform;
+            _counterStage = _stage != null ? _stage.GetComponent<HudStage>() : null;
             // The panel is a stage-sized, stage-scaled rect (legacy units), so every number below is in HUD units.
             _panel = MythicUi.Rect(root, "TacticalMap", Vector2.zero, Vector2.one);
             var scrim = HudUi.Fill(_panel, "Scrim", UiTheme.With(theme.OutlineDark, .5f), true);
@@ -164,7 +172,7 @@ namespace Roguehalla.Client
             HudUi.Label(_counterRail, "WeaponHeading", "WEAPON COUNTERS", 13f, theme.Accent, TextAlignmentOptions.TopLeft, false, UiFontRole.Display).rectTransform.offsetMin = new Vector2(12f, -20f);
             ((RectTransform)_counterRail.Find("WeaponHeading")).offsetMax = new Vector2(-12f, -10f);
             var wheelFrame = HudUi.At(_counterRail, "Diagram", 10, 34, 230, 230);
-            _counterGuide = new WeaponCounterGuide(wheelFrame, "fists");
+            _counterGuide = new WeaponCounterGuide(wheelFrame, "fists", compactInk: true);
             _counterGuide.SetLayout(Vector2.zero, Vector2.one, Vector2.zero, Vector2.one);
             _counterGuide.LegendRoot.SetParent(_counterRail, false);
             foreach (var node in _counterGuide.WheelRoot.GetComponentsInChildren<UnityEngine.UI.Button>(true))
@@ -188,6 +196,7 @@ namespace Roguehalla.Client
             _miniMarks = _mini.GetComponentInChildren<TacticalMapMarks>();
             _mini.Pressed = MinimapPress; _mini.Dragged = MinimapDrag; _mini.PointerReleased = MinimapRelease; _mini.Aborted = EndMinimapGesture;
             _miniChrome = MapFrameInk.Attach(_miniRoot, MapFrameInk.Finish.Mini);
+            BuildQuestStep();
             MapFrameInk.Attach((RectTransform)_undo.transform, MapFrameInk.Finish.Chip);
             MapFrameInk.Attach((RectTransform)_clear.transform, MapFrameInk.Finish.Chip);
             // Route controls draw over both the planning card and the Tab columns.
@@ -227,7 +236,12 @@ namespace Roguehalla.Client
             var re = row("Elite camp: augment chest"); GlyphImage(re, "Icon", MapGlyph.Diamond, theme.Accent, 12f, 14f, 3f);   // the gold of the map's elite diamond
             var r3 = row("Quest giver"); GlyphImage(r3, "Icon", MapGlyph.Diamond, theme.TextPrimary, 12f, 14f, 3f);
             var r4 = row("Trader"); GlyphImage(r4, "Icon", MapGlyph.Ring, theme.TextPrimary, 12f, 14f, 3f);
-            var r5 = row("Quest objective"); GlyphImage(r5, "Icon", MapGlyph.Cross, theme.TextPrimary, 12f, 14f, 3f);
+            var r5 = row("Next step");
+            QuestInk.Compass(r5, 12, 1.5f);
+            ((RectTransform)r5.Find("Text")).offsetMax = new Vector2(-144f, -1f);
+            GlyphImage(r5, "Icon", MapGlyph.Cross, theme.TextPrimary, 12f, 113f, 3f);
+            HudUi.Label(HudUi.At(r5, "Other", 132f, 1f, 110f, 17f),
+                "Caption", "Other objective", 11f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft);
             var rq = row("Public quest mark"); GlyphImage(rq, "Icon", MapGlyph.Ring, theme.Accent, 12f, 14f, 3f);
             var r6 = row("Reward chest"); GlyphImage(r6, "Icon", MapGlyph.Plus, theme.Accent, 12f, 14f, 3f);
             var r7 = row("Route stop"); GlyphImage(r7, "Icon", MapGlyph.Disc, theme.Accent, 8f, 16f, 5f);
@@ -253,6 +267,7 @@ namespace Roguehalla.Client
         }
 
         string _laidLegend;
+        float _counterPixels;
         void ApplyLayout(bool force = false)
         {
             if (_panel == null) return;
@@ -264,7 +279,12 @@ namespace Roguehalla.Client
             int choices = PlanningChoices(plan);
             float ts = TextScale();
             float px = _panel.lossyScale.x;
-            if (!force && size == _layoutSize && mode == _layoutMode && choices == _layoutChoices && Mathf.Approximately(ts, _layoutScale) && Mathf.Approximately(px, _layoutPx)) return;
+            // A camera canvas has a world transform. At high pixel ratios that
+            // transform also differs from the CSS scale used for reading text.
+            float hudPixels = _counterStage != null && _counterStage.Viewport.Scale > 0
+                ? _counterStage.Viewport.Scale : Mathf.Abs(px);
+            if (!force && Mathf.Approximately(hudPixels, _counterPixels) && size == _layoutSize && mode == _layoutMode && choices == _layoutChoices && Mathf.Approximately(ts, _layoutScale) && Mathf.Approximately(px, _layoutPx)) return;
+            _counterPixels = hudPixels;
             _layoutSize = size; _layoutMode = mode; _layoutChoices = choices; _layoutScale = ts; _layoutPx = px;
             MarkNews();
             var L = _layout = MapScreenLayout.Compute(size.x, size.y, mode, ts);
@@ -274,7 +294,9 @@ namespace Roguehalla.Client
             Put(_titleRect, L.Header); Put(_frameRect, L.Frame);
             PlaceRails(L, size, out var leftRail, out var rightRail);
             ApplySheet(L, tab && !L.Stacked);
-            bool inKey = CampKeyLayout.InKey(tab, leftRail.W, leftRail.H);
+            bool inKey = CampKeyLayout.InKey(tab, leftRail.W, leftRail.H) && (!Bootstrap.UseSculpture || hudPixels >= 1f);
+            bool compactKey = Bootstrap.UseSculpture && tab && !inKey && leftRail.W >= 166f && leftRail.H >= 260f;
+            SetCompactKeyMode(compactKey);
             PlaceRewardStrip(leftRail, tab, inKey);
             _large.SetMarkScale(MapMarkScale.Layer(L.Map.W, px));
             if (!tab) _close.gameObject.SetActive(false);
@@ -306,22 +328,40 @@ namespace Roguehalla.Client
                 _contactScroll.anchorMin = Vector2.zero; _contactScroll.anchorMax = Vector2.one;
                 _contactScroll.offsetMin = new Vector2(8f, 112f); _contactScroll.offsetMax = new Vector2(-8f, -(viewY + 22f));
                 float rw = rightRail.W, rh = rightRail.H;
+                float reserve = 74f + Mathf.Ceil(5f * 14f * ts);
                 float sq = Mathf.Max(80f, Mathf.Min(rw - 20f, rh * .40f));
-                FixSize(_questsText, 11.5f * ts);
+                // Screen-space label size, including the canvas scale, determines
+                // when the circular guide becomes too small. Keep room for quests.
+                bool rows = Bootstrap.UseSculpture && sq * hudPixels < 220f * ts
+                    && rw >= 130f && rh >= 280f;
+                // Hold back 40 units of quest scrolling and 54 for a two-line key.
+                float rowHeight = Mathf.Min(34f * ts, (rh - 180f) / 5f);
+                const float rowGap = 3f;
+                if (!rows) sq = Mathf.Max(80f, Mathf.Min(sq, rh - reserve - 94f));
+                float guideH = rows ? 5f * rowHeight + 4f * rowGap : sq;
+                // Only a pentagonal diagram has spare corners above and below.
+                bool tight = !rows && rh < 540f && ts > 1f;
+                float diagramTop = 34f - (tight ? Mathf.Max(0f, .16f * sq - 17f) : 0);
+                float footerTop = diagramTop + guideH + 2f - (tight ? Mathf.Max(0f, .22f * sq - 17f) : 0);
+                // Allow room for the full label before the instruction scrolls.
+                if (rows) reserve = Mathf.Clamp(rh - guideH - 94f, 114f, reserve);
+                FixSize(_questsText, Bootstrap.UseSculpture && (hudPixels < 1f || rh < 610f) ? Mathf.Max(14f * ts, 10.5f / Mathf.Max(.5f, hudPixels)) : 11.5f * ts);
                 var diagram = (RectTransform)_counterGuide.WheelRoot.parent;
-                HudUi.Place(diagram, HudAnchor.TopLeft, (rw - sq) / 2f, 34f, sq, sq);
+                HudUi.Place(diagram, HudAnchor.TopLeft, rows ? 10f : (rw - sq) / 2f, diagramTop,
+                    rows ? rw - 20f : sq, guideH);
+                _counterGuide.SetMapRows(rows, rowHeight, rowGap, ts);
                 // The legend takes the height its text needs (two to four lines once a weapon is highlighted); the quests heading follows it.
                 var legendLabel = _counterGuide.LegendRoot.GetComponentInChildren<TMP_Text>();
                 float legendH = 30f;
                 if (legendLabel != null)
                 {
-                    legendH = Bootstrap.UseSculpture ? MapFrameInkType.Legend(legendLabel, rw - 20f, rh - sq - 114f, ts) :
+                    legendH = Bootstrap.UseSculpture ? MapFrameInkType.Legend(legendLabel, rw - 20f, rh - guideH - reserve, ts, hudPixels) :
                         Mathf.Max(30f, Mathf.Ceil(legendLabel.GetPreferredValues(legendLabel.text, rw - 20f, 0f).y) + 4f);
                     _laidLegend = legendLabel.text;
                 }
-                HudUi.Place(_counterGuide.LegendRoot, HudAnchor.TopLeft, 10f, 34f + sq + 2f, rw - 20f, legendH);
+                HudUi.Place(_counterGuide.LegendRoot, HudAnchor.TopLeft, 10f, footerTop, rw - 20f, legendH);
                 if (Bootstrap.UseSculpture && legendLabel != null) legendLabel.GetComponent<MythicTextScale>()?.Refit();
-                float qy = 34f + sq + 2f + legendH + 6f;
+                float qy = footerTop + legendH + 6f;
                 var qh = (RectTransform)_questHeading.transform; qh.anchorMin = qh.anchorMax = qh.pivot = new Vector2(.5f, 1f); qh.sizeDelta = new Vector2(rw - 24f, 20f); qh.anchoredPosition = new Vector2(0f, -qy);
                 _questScroll.anchorMin = Vector2.zero; _questScroll.anchorMax = Vector2.one;
                 _questScroll.offsetMin = new Vector2(8f, 10f); _questScroll.offsetMax = new Vector2(-8f, -(qy + 22f));
@@ -331,9 +371,12 @@ namespace Roguehalla.Client
                 HudUi.Place(_undo.GetComponent<RectTransform>(), HudAnchor.TopLeft, leftRail.X + 12f, leftRail.Bottom - 54f, bw, 28f);
                 HudUi.Place(_clear.GetComponent<RectTransform>(), HudAnchor.TopLeft, leftRail.X + 18f + bw, leftRail.Bottom - 54f, bw, 28f);
                 _status.gameObject.SetActive(false);
+                if (compactKey) PlaceCompactKey(lw, lh, ts, hudPixels);
             }
             else
             {
+                if (Bootstrap.UseSculpture)
+                    FixSize(_planningQuestsText, size.y < 800f ? Mathf.Max(14f * ts, 10.5f / Mathf.Max(.5f, hudPixels)) : 18.75f * ts);
                 ApplyPlanningLayout(L, rightRail, choices);
                 PlaceKnownQuests(leftRail);
             }
@@ -358,6 +401,11 @@ namespace Roguehalla.Client
         {
             if (Nullable.Equals(_trackedQuest, handle)) return;
             _trackedQuest = handle;
+            _tacGuideCopy = null;
+            // The newly tracked instruction is the first entry, even if the
+            // player was previously reading the traders at the bottom.
+            var list = _questScroll?.GetComponent<UnityEngine.UI.ScrollRect>();
+            if (list != null) { list.StopMovement(); list.verticalNormalizedPosition = 1f; }
             _largeMarks.TrackedQuest = _miniMarks.TrackedQuest = handle;
             MarkNews(); RefreshDeliveredMarks();
         }
@@ -374,7 +422,7 @@ namespace Roguehalla.Client
             if (_miniRoot == null || viewport.UiWidth <= 0f) return;
             float size = HudLayout.MinimapSize(viewport.UiWidth, viewport.UiHeight, userScale);
             var newSize = new Vector2(size, size);
-            if (_miniRoot.sizeDelta != newSize) { _miniRoot.sizeDelta = newSize; MarkNews(); }
+            if (_miniRoot.sizeDelta != newSize) { _miniRoot.sizeDelta = newSize; SizeQuestStep(); MarkNews(); }
             ApplyLayout();
         }
         public RectTransform MinimapRoot => _miniRoot;
@@ -563,7 +611,7 @@ namespace Roguehalla.Client
         {
             MarkNews();
             RefreshDeliveredMarks();
-            if (_bound?.State != SessionState.InMatch) { _contactsText.text = "No current contacts."; _lastContactsSnapshot = -1; _tacContactCount = -1; }
+            if (_bound?.State != SessionState.InMatch) { _contactsText.text = "No current contacts."; RefreshCompactContacts(); _lastContactsSnapshot = -1; _tacContactCount = -1; }
         }
         void UpdateSelections() => _selections.Update(_bound?.Collections.Plan, _bound != null && _bound.State == SessionState.InMatch, Now * 1000);
         void PickSpawn(byte pick) { UpdateSelections(); if (_bound != null) { _selections.TryPickSpawn(pick, _bound.Input, Now * 1000); MarkNews(); } }

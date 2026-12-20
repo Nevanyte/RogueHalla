@@ -35,11 +35,16 @@ namespace Roguehalla.Client
             fit.Refit();
         }
 
-        internal static float Legend(TMP_Text label, float width, float room, float scale)
+        internal static float Legend(TMP_Text label, float width, float room, float scale, float hudPixels)
         {
             // The legend's text rect is inset six units on both sides and three at top and bottom.
             var fit = label.GetComponent<MythicTextScale>();
-            fit.BaseSize = 11.5f;
+            // Measure at the same minimum we paint. Even a half-point difference
+            // can add an entire wrapped line to a weapon description.
+            // Use the spare line height at compact resolution. Leave room for
+            // the highlighted weapon's longer label and the quest scroll below it.
+            float target = hudPixels < 1f ? Mathf.Clamp(11.5f / Mathf.Max(.5f, hudPixels), 12f, 15f) : 12f;
+            fit.BaseSize = target;
             fit.FitBox = false;
             fit.Apply(scale);
             var goal = Mathf.Ceil(label.GetPreferredValues(label.text, Mathf.Max(1f, width - 13f), 0f).y) + 10f;

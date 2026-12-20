@@ -397,6 +397,66 @@ namespace Roguehalla.Client.Tests
             Assert.That(equipped.text, Is.EqualTo("SHIFT · Shoulder Charge 2 charges · Ready\nQ · Empty"));
         }
 
+        string RenderedHint(int slot)
+        {
+            var hint = Tile("QuestSpell" + (slot + 1)).GetComponent<HudIconHint>();
+            return ((TMP_Text)GetF(hint, "_label")).text;
+        }
+
+        [Test]
+        public void EquippedSpellHintsExplainHowToCastOnEitherKey()
+        {
+            BuildFullRig(); LayoutFull(Windows[0]);
+            var examples = new (byte Id, string Word)[]
+            {
+                (0, "ground"), (2, "pull"), (3, "shove"), (4, "ground"), (5, "open ground"),
+                (6, "coliseum"), (7, "nearby"), (8, "mob"), (9, "block"), (12, "again"),
+                (13, "different weapon"), (15, "open ground"), (16, "stun"), (17, "aim"),
+                (18, "freeze"), (19, "root"), (20, "wall"), (21, "faster"), (22, "stun")
+            };
+            var issues = new List<string>();
+            uint tick = 10;
+            foreach (var example in examples)
+            {
+                Snap(tick, tick * 100);
+                Items(tick++, Quests(new[] {
+                    new WireQuestSpell { Slot = 0, Reward = example.Id, Charges = 1 },
+                    new WireQuestSpell { Slot = 1, Reward = example.Id, Charges = 1 }
+                }));
+                Frame();
+                for (int i = 0; i <= 1; i++)
+                {
+                    string hint = RenderedHint(i);
+                    string[] rows = hint.Split('\n');
+                    if (rows.Length != 3 || !rows[0].StartsWith(i == 0 ? "SHIFT · " : "Q · ") ||
+                        rows[1] != "1 charge · Ready" || !rows[2].ToLowerInvariant().Contains(example.Word))
+                        issues.Add(example.Id + " slot " + i + " expected " + example.Word + " in " + hint);
+                }
+            }
+            Assert.That(issues, Is.Empty, string.Join("\n", issues));
+        }
+
+        [Test]
+        public void SpellGuidanceFollowsRechargesAndClearsOnReplacement()
+        {
+            BuildFullRig(); LayoutFull(Windows[0]);
+            Snap(10, 1000);
+            Items(10, Quests(new[] { new WireQuestSpell { Slot = 0, Reward = 5, Charges = 0, ReadyAt = 31000 } }));
+            Frame();
+            string first = RenderedHint(0);
+            Assert.That(first, Does.StartWith("SHIFT · Turret\n0 charges · 30s\n").And.Contain("open ground"));
+            Snap(11, 2000); Frame();
+            Assert.That(RenderedHint(0), Is.EqualTo(first.Replace("30s", "29s")));
+            Assert.That(((TMP_Text)GetF(_hud, "_questChoiceSpells")).text,
+                Is.EqualTo("SHIFT · Turret 0 charges · 29s\nQ · Empty"));
+            Snap(12, 32000);
+            Items(12, Quests(new[] { new WireQuestSpell { Slot = 0, Reward = 8, Charges = 1 } }));
+            Frame();
+            Assert.That(RenderedHint(0), Does.Contain("mob").And.Not.Contain("open ground"));
+            Snap(13, 33000); Items(13, Quests()); Frame();
+            Assert.That(RenderedHint(0), Is.EqualTo("Shift · Quest spell\nEmpty: a quest reward fills this slot"));
+        }
+
         // ------------------------------------------------------------------ 7. no digit caps on the weapon slots
 
         /// <summary>

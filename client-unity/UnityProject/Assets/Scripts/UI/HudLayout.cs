@@ -59,10 +59,22 @@ namespace Roguehalla.Client
         /// <summary>The minimap side in HUD units: about a third of the height (195..312), clear of the centred weapon bar, times the user scale.</summary>
         public static float MinimapSize(float uiWidth, float uiHeight, float userScale = 1f)
         {
+            if (Bootstrap.UseSculpture) return SculptedMinimapSize(uiWidth, uiHeight, userScale);
             float wanted = Mathf.Clamp(Mathf.Round(uiHeight * MinimapHeightShare), MinimapMin, MinimapMax);
             float room = Mathf.Floor(uiWidth / 2f - MinimapGutter - MinimapBarClearance);
             float baseSize = Mathf.Min(wanted, Mathf.Max(MinimapNarrowFloor, room));
             return Mathf.Round(Mathf.Min(baseSize * userScale, uiWidth * .42f, uiHeight * .6f));
+        }
+
+        /// <summary>Compact painted HUD size in HUD units. Returns to the legacy size on tall stages.</summary>
+        public static float SculptedMinimapSize(float uiWidth, float uiHeight, float userScale = 1f)
+        {
+            float wanted = Mathf.Clamp(Mathf.Round(uiHeight * MinimapHeightShare), MinimapMin, MinimapMax);
+            float compact = Mathf.Clamp(uiHeight * .2f + 50f, 150f, 200f);
+            wanted = Mathf.Lerp(Mathf.Min(wanted, compact), wanted, Mathf.InverseLerp(750f, 800f, uiHeight));
+            float room = Mathf.Floor(uiWidth / 2f - MinimapGutter - MinimapBarClearance);
+            float side = Mathf.Min(wanted, Mathf.Max(MinimapNarrowFloor, room));
+            return Mathf.Round(Mathf.Min(side * userScale, uiWidth * .42f, uiHeight * .6f));
         }
 
         /// <summary>Plate width: min(294, 0.74 * uiW) (legacy 240; widened so the GAINED cells keep their text labels at a readable size). The border-box includes 8 px padding each side.</summary>

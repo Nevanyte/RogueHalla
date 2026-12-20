@@ -199,6 +199,26 @@ namespace Roguehalla.Client
             _optState[i].color = option.Taken ? UiTheme.Current.Success : _inkChest && !interactable ? UiTheme.Current.TextSecondary : UiTheme.Current.Warning;
         }
 
+        // A cue for the existing ground ring. Only the server can enable a choice.
+        bool _showApproach;
+
+        bool ShowApproach(RewardChestView chest)
+        {
+            var me = _session.Me;
+            if (chest.Picked || chest.CanChoose || me == null || me.Status != ActorStatus.Alive) return false;
+            float dx = chest.X - me.X, dy = chest.Y - me.Y;
+            return dx * dx + dy * dy > WorldIndicatorRules.ChestRange * WorldIndicatorRules.ChestRange;
+        }
+
+        // The player can cross the ring without a new chest row, for example during another player's first pick.
+        bool ChestRangeHintChanged()
+        {
+            // An earlier snapshot handler can reject the launch and unbind the HUD.
+            if (_session == null) return false;
+            var chests = _session.Collections.RewardChests;
+            return chests.Count > 0 && _showApproach != ShowApproach(chests[_chestIndex % chests.Count]);
+        }
+
         enum ChestReceipt : byte { Open, Unavailable, Chosen, Skipped, Closed }
 
         static string ReceiptLabel(ChestReceipt receipt)
@@ -229,7 +249,8 @@ namespace Roguehalla.Client
             var offers = _inkChest ? _session?.Collections?.RewardChests : null;
             bool done = offers != null && offers.Count != 0 && offers[_chestIndex % offers.Count].Picked;
             if (_chestHint != null) Set(_chestHint, done ? (_chestFocus ? "C or Esc back" : "") :
-                _chestFocus ? "1 2 3 pick   0 skip   C or Esc back" : "Press C to use the keyboard");
+                _chestFocus ? "1 2 3 pick   0 skip   C or Esc back" :
+                _showApproach ? "Step inside the loot ring" : "Press C to use the keyboard");
             if (_chestNext != null) _chestNext.gameObject.SetActive(several);
             if (_chestFocusRing != null && _chestFocusRing.gameObject.activeSelf != _chestFocus) _chestFocusRing.gameObject.SetActive(_chestFocus);
         }

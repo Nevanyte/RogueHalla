@@ -2,6 +2,8 @@ using System;
 using Roguehalla.Net;
 using Roguehalla.Net.Protocol;
 using Roguehalla.Net.Ui;
+using TMPro;
+using UnityEngine;
 
 namespace Roguehalla.Client
 {
@@ -71,6 +73,69 @@ namespace Roguehalla.Client
             }
             if (string.IsNullOrEmpty(_feedback)) _feedback = FirstRunHint;
             if (_feedback == FirstRunHint) SetStickyNotice(_feedback);
+        }
+
+        CombatCompactFit _compactHintFit;
+        TMP_Text _compactHintText;
+        float _compactHintWidth;
+
+        // The notice model still owns the text, priority, lifetime and visibility. On small
+        // windows, move just this sticky pill below the upper notices, away from the feet.
+        // Other feedback pills retain their native bottom-lane positions.
+        void FitCompactFirstRunHint()
+        {
+            var lane = _feedbackLane?.Root;
+            bool compact = (!Application.isPlaying || Bootstrap.UseSculpture) && lane != null && _viewport.Scale > 0 &&
+                (_viewport.StageWidth <= 1100f || _viewport.StageHeight <= 650f);
+            TMP_Text found = null;
+            RectTransform pill = null;
+            if (compact && _firstRunHint && _feedback == FirstRunHint && FirstRunHintLaneVisible)
+            {
+                for (int i = 0; i < lane.childCount; i++)
+                {
+                    var child = lane.GetChild(i) as RectTransform;
+                    if (child == null || !child.gameObject.activeSelf) continue;
+                    var text = child.Find("Text");
+                    var label = text != null ? text.GetComponent<TMP_Text>() : null;
+                    if (label != null && label.text == FirstRunHint) { found = label; pill = child; break; }
+                }
+            }
+            if (found != _compactHintText)
+            {
+                _compactHintFit?.Restore();
+                _compactHintText = found; _compactHintWidth = 0f;
+                if (found != null)
+                {
+                    if (_compactHintFit == null) _compactHintFit = new CombatCompactFit();
+                    _compactHintFit.Style(found, 20, 16, true);
+                }
+            }
+            if (pill == null) return;
+            float width = Mathf.Min(350f, Mathf.Max(120f, _viewport.UiWidth - 24f));
+            float left = _viewport.UiWidth * .5f - width * .5f;
+            float minLeft = PlateLeft + HudLayout.PlateWidth(_viewport.UiWidth) + 8f;
+            float shift = Mathf.Clamp(minLeft - left, 0f, Mathf.Max(0f, _viewport.UiWidth * .5f - width * .5f - 8f));
+            float top = Mathf.Max(HudRegions.EventTop, _topCentreBottom + HudRegions.TopCentreGap) +
+                Mathf.Min(_eventModel != null ? _eventModel.Count : 0, HudRegions.EventMax + 1) *
+                (HudRegions.PillHeight + HudRegions.PillGap);
+            // If the upper lane is full, leave the hint offscreen until there is room. The
+            // existing clock still counts play time and no other notice is displaced.
+            var group = pill.GetComponent<CanvasGroup>();
+            if (top + 48f > _viewport.UiHeight * .28f)
+            {
+                if (group != null) group.alpha = 0f;
+                return;
+            }
+            // The lane can itself be shifted by the minimap clearance pass. Compensate in
+            // local coordinates, keeping the screen-space position independent of that shift.
+            HudUi.Place(pill, HudAnchor.TopCenter, shift - lane.anchoredPosition.x,
+                top + lane.anchoredPosition.y, width, 48f);
+            if (_compactHintWidth != width)
+            {
+                _compactHintWidth = width;
+                var fit = found != null ? found.GetComponent<MythicTextScale>() : null;
+                if (fit != null) fit.Refit();
+            }
         }
 
         bool TutorialMenuVisible =>
@@ -150,6 +215,7 @@ namespace Roguehalla.Client
         void TickTutorial()
         {
             TickFirstRunHint();
+            FitCompactFirstRunHint();
             if (_tutView == null) return;
             var profile = TutorialProfile;
             bool practice = _client != null && _client.ConfirmedPractice;

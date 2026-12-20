@@ -5,7 +5,8 @@ namespace Roguehalla.Client
 {
     /// <summary>
     /// Builds a bounded, world-aligned presentation light list. Each cell holds
-    /// at most eight existing light indices. No gameplay state is read or changed.
+    /// up to eight existing light indices. Full cells may evaluate the original
+    /// bounded field to avoid a visible jump as lights exchange rank.
     /// </summary>
     internal static class SculptedLightGrid
     {
@@ -16,6 +17,7 @@ namespace Roguehalla.Client
         static readonly byte[] Sent = new byte[Side * Side * Capacity];
         internal static int Uploads { get; private set; }
         internal static int OverflowOffers { get; private set; }
+        internal static int DenseCells { get; private set; }
         static readonly int GridId = Shader.PropertyToID("_RhSculptGrid");
         static readonly int InfoId = Shader.PropertyToID("_RhSculptGridInfo");
 
@@ -32,6 +34,7 @@ namespace Roguehalla.Client
             Array.Clear(Sent, 0, Sent.Length);
             Uploads = 0;
             OverflowOffers = 0;
+            DenseCells = 0;
             Shader.SetGlobalVector(InfoId, Vector4.zero);
         }
 
@@ -40,6 +43,7 @@ namespace Roguehalla.Client
                                     bool hasView, float viewX, float viewY, float halfW, float halfH)
         {
             OverflowOffers = 0;
+            DenseCells = 0;
             if (!hasView || count <= 0 || !Bootstrap.UseSculpture)
             {
                 Shader.SetGlobalVector(InfoId, Vector4.zero);
@@ -62,7 +66,8 @@ namespace Roguehalla.Client
             float cell = Mathf.Max(1f, Mathf.Ceil((Mathf.Max(halfW, halfH) + 2f) / 15f));
             float ox = Mathf.Floor(viewX / cell) * cell - 16f * cell;
             float oy = Mathf.Floor(viewY / cell) * cell - 16f * cell;
-            int limit = Mathf.Min(24, count);
+            int limit = Mathf.Min(LocalLightField.Max, count);
+            int filled = 0;
             for (int i = 0; i < limit; ++i)
             {
                 Vector4 p = positions[i], c = colours[i];
@@ -90,6 +95,7 @@ namespace Roguehalla.Client
                     while (slot < Capacity && Scores[start + slot] >= score) slot++;
                     if (slot == Capacity) { OverflowOffers++; continue; }
                     if (Codes[start + Capacity - 1] != 0) OverflowOffers++;
+                    else if (Codes[start + Capacity - 2] != 0) filled++;
                     for (int j = Capacity - 1; j > slot; --j)
                     {
                         Codes[start + j] = Codes[start + j - 1];
@@ -110,7 +116,12 @@ namespace Roguehalla.Client
                 _texture.Apply(false, false);
                 Uploads++;
             }
-            Shader.SetGlobalVector(InfoId, new Vector4(ox, oy, 1f / cell, 1f));
+            // When every affected cell fits, the regular eight indices suffice.
+            // Otherwise the shader tests the original light field only in
+            // full cells. Keep the existing two point-sampled RGBA texels.
+            bool dense = OverflowOffers > 0;
+            DenseCells = dense ? filled : 0;
+            Shader.SetGlobalVector(InfoId, new Vector4(ox, oy, 1f / cell, dense ? limit : 1f));
         }
     }
 }

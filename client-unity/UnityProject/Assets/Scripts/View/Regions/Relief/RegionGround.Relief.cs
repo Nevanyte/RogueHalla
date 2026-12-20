@@ -49,6 +49,33 @@ namespace Roguehalla.Client
             return raw;
         }
 
+        // R/G are the original soft washes. Use the two spare relief
+        // channels for the exact foot surface at the same texel. An isolated
+        // puddle should still be water after filtering the larger washes.
+        static Color32[] BankColours(PlagueGround fen, byte[] variants)
+        {
+            const int size = RegionTexelsPerTile;
+            int stride = fen.W * size;
+            var wash = fen.Bake(size, variants);
+            for (int y = 0; y < fen.H; y++)
+            for (int x = 0; x < fen.W; x++)
+            {
+                if (!fen.TryGet(x, y, RegionId.Plague, out var kind)) continue;
+                byte pool = (byte)(kind == SurfaceKind.ShallowWater ? 255 : 0);
+                byte grass = (byte)(kind == SurfaceKind.Grass ? 255 : 0);
+                for (int iy = 0; iy < size; iy++)
+                {
+                    int row = (size * y + iy) * stride + size * x;
+                    for (int ix = 0; ix < size; ix++)
+                    {
+                        wash[row + ix].b = pool;
+                        wash[row + ix].a = grass;
+                    }
+                }
+            }
+            return wash;
+        }
+
         void PaintLandscape(Transform parent, MapBlob map, float exposure, TempleLayout temple, PlagueGround fen)
         {
             int w = map.W, h = map.H, tiles = w * h;
@@ -74,7 +101,7 @@ namespace Roguehalla.Client
             Shader.SetGlobalVector("_RhMapInfo", new Vector4(w, h, ArenaView.GroundSquash,
                 temple != null && temple.Found ? 1 : 0));
             Material.SetTexture("_Reeds", fen == null ? Texture2D.blackTexture :
-                Tex("Wetlands", rw, rh, fen.Bake(RegionTexelsPerTile, map.GroundVariants)));
+                Tex("Wetlands", rw, rh, BankColours(fen, map.GroundVariants)));
 
             var types = new Color32[tiles];
             for (int i = 0; i < tiles; i++)

@@ -5,6 +5,7 @@ using Roguehalla.Net.Protocol;
 using Roguehalla.Net.Ui;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Roguehalla.Client
 {
@@ -17,12 +18,16 @@ namespace Roguehalla.Client
         readonly string[] _questSlotHints = new string[2], _questSlotEquipped = new string[2];
         readonly Roguehalla.Net.Ui.CooldownSpan[] _questSpans = new Roguehalla.Net.Ui.CooldownSpan[2];
         bool _questTilesFresh = true, _promptPair, _questViewKnown;
-        float _promptPairScale = 1f;
+        float _promptPairScale = 1f, _questRowShift;
         bool _promptLaneHooked;
         readonly UnityEngine.UI.Button[] _questChoiceButtons = new UnityEngine.UI.Button[3];
         readonly List<UnityEngine.UI.Button> _nearbyQuestButtons = new List<UnityEngine.UI.Button>();
+        UnityEngine.UI.ScrollRect _nearbyScroll;
+        ScrollIndicator _nearbyIndicator;
         TMP_Text _questChoiceTitle, _questChoiceSpells, _questChoiceStatus, _questActionCaption;
         UnityEngine.UI.Button _questActionLauncher;
+        RectTransform _questInteractKey;
+        TMP_Text _questKeyLabel;
         Session _questRewardSession;
         QuestView _questRewardView;
         QuestHandle? _questChoice, _questChoiceDeferred, _questChoiceSent;
@@ -112,6 +117,10 @@ namespace Roguehalla.Client
             fill.offsetMin = fill.offsetMax = Vector2.zero;
             if (LootInkArt.Available) LootInkArt.Edge(fill);
             _questActionCaption = HudUi.Label(fill, "Label", "", 14f, UiTheme.Current.TextPrimary, TextAlignmentOptions.Center);
+            _questInteractKey = HudUi.Box(fill, "InteractKey", HudAnchor.MiddleLeft, 6, 0, 20, 18);
+            HudUi.Surface(_questInteractKey, UiTheme.Current.SurfaceSunken, 3, QuestInk.Reward, false);
+            _questKeyLabel = HudUi.Label(_questInteractKey, "Key", "F", 13, QuestInk.Reward, TextAlignmentOptions.Center, true);
+            _questInteractKey.gameObject.SetActive(false);
             _offerCard = new QuestOfferCard(_hud, _acceptLatch, () => AcceptOffer(), CloseOffer);
 
             _questChoiceOverlay = MythicUi.Panel(_root, "QuestRewardChoiceOverlay", Vector2.zero, Vector2.one, new Color(0, 0, 0, .68f));
@@ -147,15 +156,11 @@ namespace Roguehalla.Client
                 CloseQuestRewardModal, MythicUi.ButtonStyle.Quiet, 12);
             if (LootInkArt.Available)
             {
-                LootInkArt.Edge((RectTransform)later.transform);
-                LootInkArt.FitQuest(card);
-            }
-            if (LootInkArt.Available)
-            {
                 LootInkArt.Edge((RectTransform)close.transform);
                 LootInkArt.FitQuest(nearby);
             }
-            QuestJournalView.CreateScroll(nearby, new Vector2(.04f, .04f), new Vector2(.96f, .82f), out _nearbyQuestList, "Actions");
+            _nearbyScroll = QuestJournalView.CreateScroll(nearby, new Vector2(.04f, .04f), new Vector2(.96f, .82f), out _nearbyQuestList, "Actions");
+            _nearbyIndicator = new ScrollIndicator(_nearbyScroll, (RectTransform)_nearbyScroll.transform);
 
             _questRewardHud.gameObject.SetActive(false);
             _questChoiceOverlay.gameObject.SetActive(false);
@@ -228,12 +233,32 @@ namespace Roguehalla.Client
             _questActionLauncher.gameObject.SetActive(_nearbyQuestCount > 0 || pendingCount > 0 || _offerPrompt || traderPrompt);
             bool others = _questChoice.HasValue || _nearbyQuestCount > 0;
             _questActionLauncher.interactable = others || traderPrompt || _offerPrompt && _offerPromptLive;
+            // MatchClient gives F to a focused pickup, including a travel cannon.
+            // In a pair the quest button is still usable with the pointer.
+            bool paired = _pickup != null && _pickup.gameObject.activeSelf;
+            string key = paired && _questActionLauncher.interactable ? "Click" :
+                !_questChoice.HasValue && _nearbyQuestCount > 0 ? "F" : "";
+            ShowQuestKey(key);
             if (traderPrompt) Set(_questActionCaption, _pickup != null && _pickup.gameObject.activeSelf ? "Trade" : "F · Trade");
             else if (!others && _offerPrompt) Set(_questActionCaption, OfferCaption());
             else Set(_questActionCaption, _questChoice.HasValue ? "Choose quest reward" :
                 _nearbyQuestCount > 0 ? NearbyActionsCaption() :
                 pendingCount > 0 ? "Return to turn in your reward" : "");
             UpdatePromptLane();
+        }
+
+        void ShowQuestKey(string key)
+        {
+            bool on = key.Length > 0;
+            if (_questInteractKey.gameObject.activeSelf == on && (!on || _questKeyLabel.text == key)) return;
+            _questInteractKey.gameObject.SetActive(on);
+            int width = key == "Click" ? 40 : 20;
+            _questInteractKey.sizeDelta = new Vector2(width, 18);
+            Set(_questKeyLabel, key);
+            // Keep the full paired button layout. TMP measures the inset
+            // along with the letters, so the key counts towards the fit.
+            _questActionCaption.margin = on ? new Vector4(width + 9, 0, 4, 0) : Vector4.zero;
+            RefitLabel(_questActionCaption);
         }
 
         string _nearbyCaption = "";
@@ -268,9 +293,12 @@ namespace Roguehalla.Client
             var view = session.Collections.Quests;
             var me = session.Me;
             int reach;
-            var pick = QuestOffer.Pick(view, me.X, me.Y, out reach);
+            var pick = QuestOffer.Pick(view, me.X, me.Y, out reach, _questJournal?.TrackedQuest);
             if (pick == null || !QuestPresentation.ShowsOffer(pick)) return false;
             _offerSession = session; _offerEpoch = session.TimelineEpoch;
+            // Enter belongs to this card. A button restored after closing
+            // Settings would otherwise also receive the submit event.
+            EventSystem.current?.SetSelectedGameObject(null);
             _offerCard.Open(pick, reach, session.ServerTimeMs);
             PlaceOffer();
             return true;
@@ -306,7 +334,7 @@ namespace Roguehalla.Client
             if (gates)
             {
                 var me = session.Me;
-                pick = QuestOffer.Pick(view, me.X, me.Y, out reach);
+                pick = QuestOffer.Pick(view, me.X, me.Y, out reach, _questJournal?.TrackedQuest);
                 if (pick != null && !QuestPresentation.ShowsOffer(pick)) pick = null;
             }
             if (card.IsOpen)
@@ -372,22 +400,68 @@ namespace Roguehalla.Client
                 && _pickup != null && _pickup.gameObject.activeSelf;
             float raw = _weaponBar != null ? _weaponBar.localScale.x : 1f;
             bool stateChanged = pair != _promptPair;
-            if (!stateChanged && raw == _promptPairScale) return;
+            float shift = FitQuestSlots(raw);
+            if (!stateChanged && raw == _promptPairScale && shift == _questRowShift) return;
             _promptPair = pair;
             _promptPairScale = raw;
+            _questRowShift = shift;
             float s = HudRegions.PairScale(raw);
             var at = pair ? HudRegions.PromptPair(1, s) : HudRegions.PromptLone(s);
-            var box = new HudRegion(at.Anchor, at.X, at.Y, pair ? HudRegions.PromptPairWidth : HudRegions.PromptWidth, HudRegions.PromptHeight);
+            var box = new HudRegion(at.Anchor, at.X - shift, at.Y, pair ? HudRegions.PromptPairWidth : HudRegions.PromptWidth, HudRegions.PromptHeight);
             HudUi.Place(_questRewardHud, box);
             _questRewardHud.localScale = s == 1f ? Vector3.one : new Vector3(s, s, 1f);
+            // A compressed row leaves room above the launcher. Use it for
+            // a second line instead of reducing the action to tiny type.
+            var launcher = (RectTransform)_questActionLauncher.transform;
+            float extra = PromptExtraHeight(s);
+            launcher.offsetMax = new Vector2(0, extra);
+            _questActionCaption.textWrappingMode = extra > 0 ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+            RefitLabel(_questActionCaption);
             if (!stateChanged) return;
             if (_pickup != null) HudUi.Place((RectTransform)_pickup.transform, PickupRegion(pair));
-            RefitLabel(_questActionCaption); RefitLabel(_pickupText);
+            RefitLabel(_pickupText);
+        }
+
+        static float PromptExtraHeight(float scale) => scale < .85f ? 22f : 0f;
+
+        // Keep the first-run hint below the owner and nearby quest stand on
+        // shallow screens. Use only space left above the actual prompt row.
+        float FirstRunDrop()
+        {
+            if (_feedback != FirstRunHint || _viewport.UiHeight <= 0) return 0;
+            float room = _viewport.UiHeight * .5f - 110f;
+            float overlap = HudRegions.FeedbackBottom + HudRegions.PillHeight - room;
+            if (overlap <= 0) return 0;
+            float scale = HudRegions.PairScale(_promptPairScale);
+            float top = HudRegions.PromptLone(scale).Y + (HudRegions.PromptHeight + PromptExtraHeight(scale)) * scale;
+            return Mathf.Min(overlap, Mathf.Max(0, HudRegions.FeedbackBottom - top - 4f));
+        }
+
+        // At the row's minimum scale an enlarged minimap can still cover
+        // Shift and Q. Keep both slots and their paired prompt together.
+        float FitQuestSlots(float scale)
+        {
+            var mini = _map?.MinimapRoot;
+            if (_weaponBar == null || mini == null || _viewport.UiWidth <= 0) return 0;
+            float half = _viewport.UiWidth * .5f, bar = HudRegions.AbilityWidth * scale * .5f;
+            float shift = Mathf.Max(0, HudLayout.MinimapGutter + mini.sizeDelta.x + 8f + bar - half);
+            if (shift < .01f) shift = 0;
+            if (shift == 0 && _questRowShift == 0) return 0;
+            var at = new Vector2(-shift, HudRegions.ConsumablesBottom);
+            if (_weaponBar.anchoredPosition != at) _weaponBar.anchoredPosition = at;
+            if (_championHud != null)
+            {
+                float room = half - shift - bar - ChampionLeft - 8f;
+                float fit = shift > 0 ? Mathf.Clamp(room / _championHud.sizeDelta.x, .65f, 1f) : 1f;
+                if (_championHud.localScale.x != fit) _championHud.localScale = new Vector3(fit, fit, 1f);
+            }
+            return shift;
         }
 
         void FollowRowScale(HudViewport viewport)
         {
             if (_questRewardHud != null && _questActionLauncher != null) UpdatePromptLane();
+            if (_nearbyQuestOverlay != null && _nearbyQuestOverlay.gameObject.activeInHierarchy) FitNearbyQuestList();
         }
 
         static void RefitLabel(TMP_Text label)
@@ -440,8 +514,8 @@ namespace Roguehalla.Client
                     {
                         LootInkArt.Edge((RectTransform)nearbyButton.transform);
                         LootInkArt.FitQuest(nearbyButton.transform);
+                        nearbyButton.GetComponent<UnityEngine.UI.LayoutElement>().minHeight = 52;
                     }
-                    var quest = QuestPresentation.FindRow(view, action.Quest);
                     string text = QuestPresentation.ActionText(view, action);
                     if (nearby == 1) firstText = string.IsNullOrEmpty(action.Label) ? null : text;
                     Set(nearbyButton.GetComponentInChildren<TMP_Text>(true), text);
@@ -460,7 +534,9 @@ namespace Roguehalla.Client
                 _nearbyQuestButtons[i].onClick.RemoveAllListeners();
                 _nearbyQuestButtons[i].gameObject.SetActive(false);
             }
+            bool resized = _nearbyQuestCount != nearby;
             _nearbyQuestCount = nearby;
+            if (resized && _nearbyQuestOverlay.gameObject.activeInHierarchy) FitNearbyQuestList();
             _nearbyCaption = nearby == 0 ? "" : nearby == 1 ? firstText ?? "Nearby quest actions \u00b7 1" : "Nearby quest actions \u00b7 " + nearby;
         }
 
@@ -502,6 +578,7 @@ namespace Roguehalla.Client
                 if (_questTilesFresh || !Nullable.Equals(key, _questSlotKeys[i]) || known != _questViewKnown || _questSlotHints[i] == null)
                 {
                     _questSlotKeys[i] = key; changed = true;
+                    tile.Hint.SetDetail(key.HasValue ? QuestSpellGuide.For(key.Value.Reward) : "");
                     _questSlotHints[i] = key.HasValue ? QuestSpellText(i, key) : QuestSpellHint(i, known);
                     _questSlotEquipped[i] = QuestSpellText(i, key).Replace('\n', ' ');
                 }
@@ -560,6 +637,16 @@ namespace Roguehalla.Client
                 spell.Charges + (spell.Charges == 1 ? " charge \u00b7 " : " charges \u00b7 ") + cooldown;
         }
 
+        // While the modal is closed its new rows measure zero high. Fit
+        // once the scroll layout has given them their actual rectangles.
+        void FitNearbyQuestList()
+        {
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(_nearbyQuestList);
+            for (int i = 0; i < _nearbyQuestCount; ++i)
+                RefitLabel(_nearbyQuestButtons[i].GetComponentInChildren<TMP_Text>(true));
+            _nearbyIndicator.Refresh();
+        }
+
         void OpenQuestActions()
         {
             if (!_questActionLauncher.gameObject.activeInHierarchy || !WorldHudVisible) return;
@@ -573,6 +660,9 @@ namespace Roguehalla.Client
                 ReleaseChestFocus();
                 _nearbyQuestOverlay.gameObject.SetActive(true);
                 _nearbyQuestOverlay.SetAsLastSibling();
+                _nearbyScroll.StopMovement();
+                _nearbyQuestList.anchoredPosition = Vector2.zero;
+                FitNearbyQuestList();
                 UiFocusNavigation.Cycle(_nearbyQuestOverlay, false);
             }
             else if (_offerPrompt && _offerPromptLive) OpenOffer();
@@ -598,7 +688,12 @@ namespace Roguehalla.Client
             {
                 PaperHallArt.Paint(_spellMarks[i], null, UiTheme.Current.TextPrimary);
                 _questSlotKeys[i] = null; _questSlotHints[i] = null; _questSpans[i] = default(Roguehalla.Net.Ui.CooldownSpan);
-                if (_questTiles[i] != null) { _questTiles[i].Show(AbilityFace.Empty, "", QuestSpellHint(i, false)); _questTiles[i].Cooldown(0, 0); }
+                if (_questTiles[i] != null)
+                {
+                    _questTiles[i].Hint.SetDetail("");
+                    _questTiles[i].Show(AbilityFace.Empty, "", QuestSpellHint(i, false));
+                    _questTiles[i].Cooldown(0, 0);
+                }
             }
             if (_questRewardHud != null) UpdatePromptLane();
             _questRewardSession = null;

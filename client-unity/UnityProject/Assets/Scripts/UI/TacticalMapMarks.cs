@@ -24,6 +24,7 @@ namespace Roguehalla.Client
         struct DeliveredPoint { public Vector2 At; public PointKind Kind; }
         readonly List<Vector2> _questCarriers = new List<Vector2>();
         public QuestHandle? TrackedQuest { get; set; }
+        internal QuestDirection Direction { get; private set; }
         /// <summary>True on the Tab map: bigger markers and a name beside each zone icon. The minimap draws small icons only.</summary>
         public bool Large { get; set; }
         public int MerchantCount { get; private set; }
@@ -106,6 +107,7 @@ namespace Roguehalla.Client
         public void SetMap(MapBlob map)
         {
             _map = map;
+            _brushAreas = null;
             _stampFrame = default;
             _ping.Active = false;
             if (map == null) { _actors.Clear(); _contactMarks.Clear(); _marked.Clear(); RefreshContactLabels(); _route.Clear(); _chests.Clear(); _self = null; ClearDelivered(); _camps.Clear(); _wards.Clear(); _chestRows.Clear(); _realIcons = 0; for (int r = 0; r <= MapZones.Count; r++) _zoneFound[r] = false; ClearCampTexts(); ClearCover(); CampKey.Forget(); }
@@ -218,6 +220,8 @@ namespace Roguehalla.Client
                 var quests = session.Collections.Quests;
                 if (quests != null && quests.Available)
                 {
+                    if (session.Phase == MatchPhase.Active)
+                        Direction = QuestDirection.Read(quests, QuestDirection.Focus(quests, TrackedQuest));
                     foreach (var row in quests.Rows)
                     {
                         if (QuestPresentation.ShowsOffer(row))
@@ -277,6 +281,7 @@ namespace Roguehalla.Client
 
         void ClearDelivered()
         {
+            Direction = default;
             _delivered.Clear(); _questCarriers.Clear(); RebirthEggCount = 0;
             MerchantCount = QuestGiverCount = QuestObjectiveCount = PublicQuestMarkCount = 0;
         }
@@ -483,6 +488,9 @@ namespace Roguehalla.Client
                     icon.sprite = stamp != null ? stamp : CampRespawnLabels.Art(b.IconKey);
                     var c = stamp != null ? new Color32(255, 255, 255, 255) : Rgb(b.IconRgb);
                     if (b.Dim) c.a = 110;
+                    // Camp images are children, drawn over this graphic. Keep
+                    // the focus readable when the camp itself is the target.
+                    if (UnderQuestPin(p, size)) c.a = 32;
                     icon.color = c;
                     icon.rectTransform.sizeDelta = new Vector2(size, size);
                     icon.rectTransform.anchoredPosition = p;
@@ -563,6 +571,7 @@ namespace Roguehalla.Client
             TraceAmounts(vh, ink);
             DrawCamps(vh, theme, ink, s * FieldStampScale);
             DrawBadges(vh, ink, s);
+            if (Direction.SearchingBrush) DrawBrushAreas(vh, s, ink);
             // A quiet ink under-stroke keeps the personal route legible on pale terrain.
             if (HubMapInk.Texture != null)
                 for (int i = 1; i < _route.Count; i++) LineAA(vh, At(_route[i - 1]), At(_route[i]), (InkMini ? 4.3f : 3.5f), Alpha(ink, .75f));
@@ -578,6 +587,8 @@ namespace Roguehalla.Client
             {
                 var p = At(point.At);
                 if (!rectTransform.rect.Contains(p)) continue;
+                if (Direction.HasPoint && point.At.x == (float)Direction.X && point.At.y == (float)Direction.Y &&
+                    point.Kind is PointKind.Objective or PointKind.TrackedObjective or PointKind.Giver) continue;
                 switch (point.Kind)
                 {
                     case PointKind.Objective: Marker(vh, p, 13f * pointSize, MapGlyph.Cross, theme.TextPrimary, ink); break;
@@ -628,6 +639,7 @@ namespace Roguehalla.Client
             }
             foreach (var at in _questCarriers)
                 Marker(vh, At(at), 21f * s, MapGlyph.Ring, theme.Accent, ink);
+            DrawQuestPin(vh, s, ink);
             double progress = _ping.Active ? _ping.Progress(NowMs) : -1d;
             if (progress >= 0d)
             {

@@ -57,7 +57,30 @@ namespace Roguehalla.Client
             }
         }
 
-        internal void ForgetVisit() => _visit?.Clear();
+        internal void ForgetVisit()
+        {
+            _visit?.Clear();
+            // ClearCues also runs on regular hits. Keep the costume through
+            // them and restore the regional mesh on reset or return to the pool.
+            if (!_ready && _inBarrow) DressArcher(null, false, false);
+        }
+
+        bool _inBarrow;
+
+        internal void DressArcher(FieldObjects field, bool named, bool falling)
+        {
+            if (Key != "RatOgre" || !(_body is SkinnedMeshRenderer skin)) return;
+            // A visible kill can advance the step before the defeat clip finishes.
+            // Do not dress an unseen corpse or introduce a new renderer.
+            if (falling && _inBarrow && field != null) return;
+            var mesh = named ? field?.BarrowArcher(_field.info) : null;
+            if (!mesh && !_inBarrow) return;
+            if (mesh && _inBarrow && skin.sharedMesh == mesh) return;
+            var bounds = skin.localBounds;
+            skin.sharedMesh = mesh ? mesh : _field.mesh;
+            skin.localBounds = bounds;
+            _inBarrow = mesh != null;
+        }
 
         // Rust publishes one merchant per kind. These fields belong to the current seat.
         // Stats sets TradeUsed once. A barter uniquely advances that owner's deadline.

@@ -98,6 +98,7 @@ namespace Roguehalla.Client
 
         // render-pass overrides, indexed like the Pass enum below
         enum Pass { LocalLights, Relief, LShadows, Cookies, Gloss, Wind, Clouds, Water, Fireflies, EmberLight, FxLights, Sparks, ActorLights, Painterly, Tonemap, Count }
+        internal static int ProjectedFigures { get; private set; } = 12;
         static readonly bool?[] _ovPass = new bool?[(int)Pass.Count]; static int? _ovMaxLocal;
 
         /// <summary>Per-preset defaults of the render-pass switches (Ultra: everything).</summary>
@@ -106,6 +107,7 @@ namespace Roguehalla.Client
             bool low = q == ShowcaseQuality.Low, med = q == ShowcaseQuality.Medium, high = q == ShowcaseQuality.High, ultra = q == ShowcaseQuality.Ultra;
             LocalLights = !low; Relief = !low; LocalShadows = ultra || high; Cookies = high || ultra; Gloss = high || ultra;
             ActorLights = !low; Painterly = false; Tonemap = false; Wind = !low; Clouds = !low; Water = high || ultra; Fireflies = ultra; EmberLight = ultra || high; FxLights = !low; Sparks = !low;
+            ProjectedFigures = low ? 0 : med ? 6 : 12;
             MaxLocalLights = low ? 0 : med ? 6 : high ? 12 : 20;
             for (int i = 0; i < _ovPass.Length; i++) if (_ovPass[i].HasValue) SetPass((Pass)i, _ovPass[i].Value);
             if (_ovMaxLocal.HasValue) MaxLocalLights = Mathf.Clamp(_ovMaxLocal.Value, 0, HardMaxLocalLights);

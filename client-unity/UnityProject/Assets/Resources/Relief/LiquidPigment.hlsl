@@ -15,11 +15,11 @@ float4 LiquidCurrent(float2 tile)
 }
 
 // Two intervals of the same wash overlap. Each restarts at zero weight with
-// a zero derivative. Stretch and compression at bends cannot grow over time.
+// a zero derivative. Short intervals limit double edges at the crossfade.
 float4 DriftingWash(float layer, float2 tile, float2 uv, float2 velocity, float level)
 {
     float seconds = _RhInkClock.x * step(.5, _RhInkClock.y);
-    float2 phase = frac(seconds * .157 + dot(tile, float2(.017, -.024)) + float2(0., .5));
+    float2 phase = frac(seconds * .314 + dot(tile, float2(.017, -.024)) + float2(0., .5));
     float weight = smoothstep(0., 1., abs(2. * phase.x - 1.));
     float4 first = SAMPLE_TEXTURE2D_ARRAY_LOD(_Paint, sampler_Paint,
         uv - velocity * (phase.x - .5), layer, max(0., level));
@@ -28,48 +28,69 @@ float4 DriftingWash(float layer, float2 tile, float2 uv, float2 velocity, float 
     return lerp(first, second, weight);
 }
 
-// Use a single connected bed of basalt from the lake through the three lips
-// to the end of the rivers. The moving wash exposes heat between the plates.
-float3 LavaPigment(float2 tile, float level, float pool, float descent)
+// The map-space projection is shared by the level river and elevated outlets.
+// On a sloping relief face the projected outward normal points downhill.
+// Blend into the public flow field at grade; never infer new wet cells.
+float3 LavaPigment(float2 tile, float level, float pool, float descent, float2 downhill)
 {
-    float4 current = LiquidCurrent(tile);
+    // The thin painted overlay, caldera, and rock lips share a projected address.
+    // For points at one camera pixel this exactly cancels the vertical offset.
+    float2 run = tile - float2(0., .6257795 / .78) * descent;
+    // At the lip, follow the receiving floor's projected current. Blend back
+    // to the physical course only once the raised sheet is clear of the floor.
+    float2 flowAt = lerp(run, tile, smoothstep(.42, 1.60, descent));
+    float4 current = LiquidCurrent(flowAt);
     float seconds = _RhInkClock.x * step(.5, _RhInkClock.y);
-    float2 radial = tile - _RhLiquidInvSize.zw;
+    float2 radial = run - _RhLiquidInvSize.zw;
     float2 axis = radial * rsqrt(1. + dot(radial, radial));
     float2 eddy = float2(-axis.y, axis.x);
-    float2 slope = lerp(float2(.02, .71), axis * .55 + eddy * .35, pool);
-    float2 speed = lerp(slope, current.xy, smoothstep(.07, .74, current.w));
-    // Unroll a little of the steep fall into the texture. This reaches zero at
-    // ground level. Both meshes sample the identical stroke at their meeting point.
-    float2 run = tile - float2(.19 * axis.x, .46) * descent;
-    // The crust is sampled once. Advect the broad wash below it instead of
-    // cross-fading two copies of the crack edges. A small extension at the
-    // front of the wave tightens into a darker backwash behind it.
-    float4 currentInk = DriftingWash(3.,tile,run*.068,speed*.18,level+.96);
-    float2 curve = float2(sin(run.y*.74+run.x*.53),cos(run.x*.62-run.y*.44));
-    float2 pressure = currentInk.ra - float2(.34,.43);
-    float2 drift = speed * sin(1.04*run.y + .43*run.x + curve.x - .77*seconds);
-    drift += float2(-speed.y,speed.x) * cos(.68*run.x-1.18*run.y+.59*seconds)*.51;
-    float2 uv = run*.163 + curve*.037 + pressure*.024 + drift*.021;
-    float4 paint = SAMPLE_TEXTURE2D_ARRAY_LOD(_Paint, sampler_Paint, uv, 1., max(0.,level));
-    float2 wash = paint.rg;
+    float2 fallback = axis * .66 + eddy * (.16 * pool);
+    float2 floorFlow = lerp(fallback, current.xy, smoothstep(.07, .74, current.w));
+    float fall = smoothstep(.10, .66, length(downhill)) * smoothstep(.08, 1.03, descent);
+    float2 down = downhill * rsqrt(max(.0001, dot(downhill, downhill)));
+    // Remove an uphill component before turning toward the steep face.
+    float sloped = smoothstep(.02, .12, length(downhill)) * smoothstep(.02, .20, descent);
+    floorFlow -= down * min(0., dot(floorFlow, down)) * sloped;
+    float2 speed = lerp(floorFlow, down * .96, fall);
+    // One continuous coordinate field crosses the floor/rock join. Height
+    // stretches the brush on steep faces without normal-dependent UV seams.
+    float2 bend = float2(sin(.34 * run.x + .47 * run.y),
+                         cos(.38 * run.x - .29 * run.y));
+    // A slower, finer tide folds the edges of the moving plates.
+    float roll = sin(run.y * 1.91 - seconds * .73 + .88 * bend.x);
+    float drift = cos(run.x * 2.26 + 1.27 * roll - seconds * .56);
+    float2 uv = run * .132 + bend * .024 + float2(roll, drift) * .0095;
+
+    // Advect the actual fissure pigment. The broad stationary bed supplies
+    // weight, while the two overlapping phases move cracks without a reset.
+    float4 crust = DriftingWash(1., run, uv, speed * .1815, max(0., level + .24));
+    float4 bed = SAMPLE_TEXTURE2D_ARRAY_LOD(_Paint, sampler_Paint,
+        run * .054 + bend * .018, 3., max(0., level + .65));
+    float2 wash = crust.rg;
     #if !defined(UNITY_COLORSPACE_GAMMA)
         wash = pow(max(.0001, wash), .45455);
     #endif
-    float head = sin(.64*run.x+1.57*run.y-.86*seconds+.78*curve.y);
-    float surge = currentInk.a + .16*head + .27*pool;
-    float hot = smoothstep(.41,.87,surge);
-    float fissure = wash.x + .11*pool + .17*(surge-.5);
-    float seam = smoothstep(.24,.74,fissure);
-    float fire = smoothstep(.62,1.02,fissure);
-    float gold = smoothstep(.35,1.1,wash.y+.23*hot);
-    float3 coal = lerp(float3(.006,.006,.018),float3(.114,.026,.028),
-        saturate(fissure+.29*hot+.08*paint.a));
-    float3 dye = lerp(coal,float3(.63,.041,.009),seam);
-    dye = lerp(dye,float3(.994,.212,.015),fire);
-    dye = lerp(dye,float3(1.,.705,.17),.89*gold);
-    float3 body = lerp(dye, paint.rgb*float3(.97,.76,.56),.41);
-    body += float3(.053,.012,.006)*pool*(.57+.77*hot);
-    return body * (.87+.105*hot+.116*currentInk.a);
+    float head = .69 * roll + .31 * drift;
+    float fissure = wash.x + .050 * head + .12 * (bed.a - .45) + .028 * pool;
+    float smoulder = smoothstep(.26, .72, fissure);
+    float seam = smoothstep(.53, .89, fissure);
+    float gold = smoothstep(.62, .92, wash.y + .082 * head + .071 * pool);
+    // Blue-black plate interiors and red, pigment-rich edges. A few tiny
+    // hot spots run with the flow, leaving quiet areas between them.
+    float3 coal = lerp(float3(.011, .008, .021), float3(.092, .022, .028),
+        saturate(.61 * bed.r + .29 * pool + .17 * head));
+    float3 dye = lerp(coal, float3(.36, .019, .008), smoulder * .79);
+    dye = lerp(dye, float3(.965, .13, .012), seam);
+    dye = lerp(dye, float3(1., .71, .14), gold * .92);
+    float body = smoothstep(.32, .99, wash.x + .034 * drift);
+    float streak = smoothstep(.49, .85, bed.r + .13 * roll + .042 * drift);
+    dye += float3(.16, .043, .003) * streak * body;
+    return dye * (.93 + .12 * bed.r + .021 * head);
+}
+
+// Level ground has no relief normal or height.
+float3 LavaPigment(float2 tile, float level, float pool, float descent)
+{
+    return LavaPigment(tile, level, pool, descent, float2(0., 0.));
 }
 #endif

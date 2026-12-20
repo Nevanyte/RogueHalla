@@ -53,9 +53,29 @@ namespace Roguehalla.Client
                 return;
             }
             var centre = Foot(a.X + a.W * .5f, a.Y + a.H * .5f);
+            Roof north = null, south = null;
             foreach (var part in library)
             {
+                bool span = large && part.Id.StartsWith("Grand/Gate_", StringComparison.Ordinal) &&
+                    (part.Id.EndsWith("_Arch", StringComparison.Ordinal) || part.Id.EndsWith("_Roof", StringComparison.Ordinal));
+                char side = span ? part.Id["Grand/Gate_".Length] : ' ';
+                // The fixed pitch puts an edge-on cap over the entire side passage.
+                // Keep piers, bowls, gate leaves and the real lock, with a cut through the crown.
+                if (side == 'E' || side == 'W') continue;
                 var renderer = Show(Template(part), centre, Quaternion.identity, Vector3.one, _stone);
+                if (side == 'N' || side == 'S')
+                {
+                    var cover = side == 'N' ? north : south;
+                    if (cover == null)
+                    {
+                        cover = new Roof { Shape = new Profile(a.X, a.W) };
+                        _roofs.Add(cover);
+                        if (side == 'N') north = cover;
+                        else south = cover;
+                    }
+                    cover.Shape.Project(this, part, centre, Quaternion.identity, Vector3.one, true);
+                    cover.Parts.Add(renderer);
+                }
                 if (part.Id.StartsWith("Coliseum/Door", StringComparison.Ordinal))
                 {
                     // The reference leaves are open at rest. In their closed pose their
@@ -99,6 +119,7 @@ namespace Roguehalla.Client
                 ReplaceCell(tx, ty);
                 ArenaPillars++;
             }
+            if (large) ShowSills(a);
             HasArena = true;
         }
 

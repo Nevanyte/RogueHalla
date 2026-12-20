@@ -118,6 +118,17 @@ namespace Roguehalla.Client
             foreach (var r in _surfaces) r.SetPropertyBlock(_paint);
         }
 
+        ProjectedFigureShadow _projectedShadow;
+
+        internal bool HasCaster => _ready && !LostShadow && _hidden * _opacity * _softFade > .001f;
+
+        internal void CastFromPose(ProjectedShadowPage page, SpriteRenderer oldCast)
+        {
+            if (!HasCaster || !oldCast || !page.Ready()) return;
+            _projectedShadow ??= new ProjectedFigureShadow(page, Key, _hero?.joints ?? _joints, _hero?.equipment);
+            _projectedShadow.Write(page, Root.position, oldCast, _opacity * _hidden * _softFade);
+        }
+
         internal void Reset()
         {
             Dress(null);
@@ -193,7 +204,9 @@ namespace Roguehalla.Client
         {
             if (_ready && _held != held)
             {
+                bool freeCarry = Pose == "Idle" || Pose == "Walk" || Pose == "Run";
                 ClearCues();
+                if (freeCarry) QueueCarryChange(_held, held);
                 _raiseShield = held == WeaponId.Shield;
             }
             _held = held;
@@ -281,6 +294,8 @@ namespace Roguehalla.Client
             }
             if (_stride != null && !dead && !reduced && !cut)
                 _stride.feet.Follow(Pitch * _velocity, dt, cut);
+            CarryFigure(now, held, dead, reduced, cut, hidden, opacity);
+            BodyTransitionFrame(now, dt, cut, dead, reduced, hidden, opacity);
             if (reduced) _stride?.feet.Reset();
             if (_hero != null)
             {
@@ -291,6 +306,7 @@ namespace Roguehalla.Client
             else
             {
                 Feet(now, dead, reduced, cut);
+                ClearDrakeContact(dead);
                 if (_field.Preparation != Vector3.zero)
                 {
                     bool gathering = !dead && !reduced && Prepared && _prep > 0 && now < _cueEnd;

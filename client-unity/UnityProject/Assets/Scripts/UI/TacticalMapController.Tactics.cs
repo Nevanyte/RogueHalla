@@ -110,6 +110,7 @@ namespace Roguehalla.Client
             }
             if (shown == 0) text.Append("No other contacts in view.");
             _contactsText.text = Trimmed(text);
+            RefreshCompactContacts();
         }
 
         /// <summary>The builder's text without trailing newlines (rows are separated, not terminated).</summary>
@@ -127,7 +128,7 @@ namespace Roguehalla.Client
             if (!ReferenceEquals(qs, _tacGuideView) || _tacGuideCopy == null)
             {
                 _tacGuideView = qs;
-                _tacGuideCopy = QuestMapGuide.Copy(qs);
+                _tacGuideCopy = QuestMapGuide.Copy(qs, _trackedQuest);
             }
             now.Add(_tacGuideCopy);
             var trade = _bound.Collections.Trade;

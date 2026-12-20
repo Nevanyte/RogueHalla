@@ -49,6 +49,7 @@ namespace Roguehalla.Client
         InventoryView? _inventoryShown;
         PropView? _focusShown;
         byte[] _cardsShown = Array.Empty<byte>();
+        uint _meterCardsShown;
         readonly byte[] _boostsShown = new byte[8];
         bool _buildShown, _hasBuildShown;
         ulong _rewardSignature = ulong.MaxValue;
@@ -221,7 +222,13 @@ namespace Roguehalla.Client
         void OnDisable() { HudIconHint.CloseAll(); CloseResumeChooser(); UnbindTrainingSession(); }
         void OnDestroy() { Unbind(); if (_trainingConsole != null) _trainingConsole.OpenStateChanged -= ConsumeTrainingUiUpdate; if (_showcaseSettings != null) _showcaseSettings.Changed -= ApplyTextScale; if (_uiPrefs != null) _uiPrefs.Changed -= ApplyDisplayPreferences; UiBrowserStorage.CaptureTab(false); }
         void Changed(SessionState state) { NoteSessionState(state); if (_session != null) RefreshCollections(_session.Collections); RefreshPlayerFlows(); _dirty = _rewardsDirty = true; }
-        void Snapshot(ServerMsg.Snapshot snapshot) { RefreshTrainingConsole(_session, snapshot); RefreshTutorial(_session, snapshot); _dirty = true; }
+        void Snapshot(ServerMsg.Snapshot snapshot)
+        {
+            RefreshTrainingConsole(_session, snapshot);
+            RefreshTutorial(_session, snapshot);
+            _rewardsDirty |= ChestRangeHintChanged();
+            _dirty = true;
+        }
         void Collections(CollectionsView view) { RefreshCollections(view); RefreshPlayerFlows(); _dirty = _rewardsDirty = true; }
         void Events(ServerMsg.Events events)
         {
@@ -410,6 +417,7 @@ namespace Roguehalla.Client
             if (a.Ability != b.Ability || a.ReadyAt != b.ReadyAt || a.FullAt != b.FullAt || a.MaxCharges != b.MaxCharges || a.RechargeMs != b.RechargeMs || a.Charges != b.Charges || a.NextChargeAt != b.NextChargeAt || a.Cast.HasValue != b.Cast.HasValue) return false;
             return !a.Cast.HasValue || a.Cast.Value.Ability == b.Cast.Value.Ability && a.Cast.Value.StartedAt == b.Cast.Value.StartedAt && a.Cast.Value.LandsAt == b.Cast.Value.LandsAt;
         }
+
         void RefreshCollections(CollectionsView view)
         {
             RefreshBuildIcons(view);
@@ -441,6 +449,8 @@ namespace Roguehalla.Client
                 if (_pickupHint != null) _pickupHint.Text = view.Focus.HasValue ? "F · Pick up " + what : "F · Pick up\nNo pickup in range";
             }
             bool buildChanged = !_buildShown || _hasBuildShown != view.HasBuild || BuildSummaryKeyMoved(view.Summary);
+            uint meters = MeterCards(view);
+            if (_meterCardsShown != meters) { _meterCardsShown = meters; buildChanged = true; }
             if (_cardsShown.Length != view.Cards.Count)
             {
                 _cardsShown = new byte[view.Cards.Count];
@@ -455,10 +465,12 @@ namespace Roguehalla.Client
             var text = new StringBuilder("BUILD  "); bool any = false;
             for (int i = 0; i < view.Cards.Count; i++) if (view.Cards[i] > 0) { text.Append(CardDisplayCatalog.Title((byte)i)).Append('×').Append(view.Cards[i]).Append("  "); any = true; }
             for (int i = 0; i < view.Boosts.Count; i++) if (view.Boosts[i] > 0) { text.Append(PlayerWords.Word((BoostId)i)).Append(" +").Append(view.Boosts[i]).Append("  "); any = true; }
-            if (!any) text.Append(view.HasBuild ? "None" : "awaiting server");
-            Set(_build, view.HasBuild ? BuildHudText.ExtrasHeader(CountCards(view), view.Summary) : "Cards & mob bonuses");
+            string metered = MeterNames(meters, out int meterCount);
+            if (meterCount > 0) text.Append(metered);
+            else if (!any) text.Append(view.HasBuild ? EmptyCardPanel : "awaiting server");
+            Set(_build, view.HasBuild ? BuildHudText.ExtrasHeader(CountCards(view) + meterCount, view.Summary) : "Cards & mob bonuses");
             if (_buildHint != null) _buildHint.Text = "B · Full build details\n" + text;
-            RefreshCardsRow(view);
+            RefreshCardsRow(view, metered);
         }
         void RefreshRewards()
         {
@@ -469,6 +481,7 @@ namespace Roguehalla.Client
             if (!show) { _shownChest = default; HideChestInk(); ReleaseChestFocus(); return; }
             _chestIndex %= chests.Count;
             var chest = chests[_chestIndex]; if (!_shownChest.Equals(chest.Handle)) ReleaseChestFocus(); _shownChest = chest.Handle;
+            _showApproach = ShowApproach(chest);
             RefreshChestClock(chest); RefreshChestHint(chests.Count > 1);
             // A presentation cache only; all option eligibility comes directly from the server.
             var receipt = _inkChest ? Receipt(chest, _session.Welcome?.PlayerId) :
@@ -485,7 +498,7 @@ namespace Roguehalla.Client
                     signature = signature * 397 ^ (ulong)receipt;
                     signature = signature * 397 ^ (ulong)(_chosenRow + 1);
                 }
-                signature = signature * 397 ^ (chest.CanChoose ? 1UL : 0UL);
+                signature = signature * 397 ^ (chest.CanChoose ? 1UL : _showApproach ? 2UL : 0UL);
                 signature = signature * 397 ^ (Active ? 1UL : 0UL);
                 foreach (var option in chest.Options)
                 {
@@ -500,7 +513,10 @@ namespace Roguehalla.Client
             _rewardSignature = signature;
             bool trophy = false;
             foreach (var option in chest.Options) trophy |= option.KillKey.HasValue;
-            Set(_rewardTitle, (trophy ? "Trophy " : "Chest ") + (_chestIndex + 1) + " / " + chests.Count + ReceiptLabel(receipt));
+            string index = (_chestIndex + 1) + " / " + chests.Count;
+            Set(_rewardTitle, _showApproach
+                ? (chests.Count == 1 ? "Move closer" : "Move closer · " + index)
+                : (trophy ? "Trophy " : "Chest ") + index + ReceiptLabel(receipt));
             for (int i = 0; i < _options.Length; i++)
             {
                 _options[i].gameObject.SetActive(i < chest.Options.Count);

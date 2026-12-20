@@ -314,7 +314,8 @@ namespace Roguehalla.Client
             Hud?.ReadUiInput();
             if (!ReferenceEquals(Session, session) || !LaunchVerified) return;
             if (Session.State != SessionState.InMatch && Session.State != SessionState.Ended) return;
-            if (Arena != null && !Arena.HasMap && Session.Map != null) Arena.Build(Session.Map, Session.Vision);
+            // Terrain revisions include confirmed WallBuster removals. Build ignores an unchanged map.
+            if (Arena != null && Session.TerrainMap != null) Arena.Build(Session.TerrainMap, Session.Vision);
             Session.Remote.Sample(Session.Clock.DrawMs, _actors);
             Spectator.Update(Session);
             // Camera first: the cursor ground point read by ReadInput must use this frame's camera, or aim is a frame stale.

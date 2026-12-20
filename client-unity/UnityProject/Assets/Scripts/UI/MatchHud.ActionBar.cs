@@ -72,6 +72,7 @@ namespace Roguehalla.Client
         void TickActionRow()
         {
             if (_session != null && _session.Latest != null) _hudClock.OnServerTime(_session.ServerTimeMs, HudLocalMs());
+            FitCompactCombatStrip();
             TickWishTileMotion();
             TickDealInk();
             TickPulses();

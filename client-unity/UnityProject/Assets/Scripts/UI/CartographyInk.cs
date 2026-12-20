@@ -67,6 +67,43 @@ namespace Roguehalla.Client
             return kinds;
         }
 
+        /// <summary>Index only explicit public entrance and gate tiles. Never infer connecting roads.</summary>
+        internal static byte[] Thresholds(MapBlob map)
+        {
+            if ((map.Anchors == null || map.Anchors.Length == 0) && map.Coliseum == null) return null;
+            int w = map.W, h = map.H;
+            var index = new byte[w * h];
+            if (map.Anchors != null)
+                foreach (var anchor in map.Anchors)
+                {
+                    if (anchor == null || anchor.Kind < MapBlob.AnchorKindVolcano || anchor.Kind > MapBlob.AnchorKindHall) continue;
+                    foreach (var tile in anchor.Entrance)
+                        if (tile.X < w && tile.Y < h) index[tile.Y * w + tile.X] = anchor.Kind;
+                }
+            if (map.Coliseum != null && map.Coliseum.Gates != null)
+                foreach (var gate in map.Coliseum.Gates)
+                    if (gate != null && gate.Tiles != null)
+                        foreach (var tile in gate.Tiles)
+                            if (tile.X < w && tile.Y < h) index[tile.Y * w + tile.X] = 6;
+            return index;
+        }
+
+        /// <summary>Dry, broken threshold pigment, confined to one explicitly supplied floor tile.</summary>
+        internal static Color Threshold(Color c, byte kind, int k, int col, int row)
+        {
+            float x = (col % k + .5f) / k, y = (row % k + .5f) / k;
+            int cellX = col / k, cellY = row / k;
+            float seed = Grain(cellX + 37 * kind, cellY);
+            if (seed > .5f) x = 1f - x;
+            float line = y - (.24f + .47f * x + (seed - .5f) * .16f);
+            float width = .09f + .035f * Wash(col, row, 2, 2);
+            float stroke = Mathf.Clamp01(1f - Mathf.Abs(line) / width);
+            float gap = Mathf.InverseLerp(.27f, .60f, Wash(col, row, 2, 2));
+            float edge = Mathf.Clamp01(1f - Mathf.Abs(y - .73f + .25f * x) / .065f);
+            float a = (stroke * .38f + edge * .16f) * gap;
+            return Color.Lerp(c, new Color(.78f, .66f, .46f, 1f), a);
+        }
+
         static readonly Color[] Crests =
         {
             Color.clear, new Color(.88f,.42f,.21f), new Color(.74f,.59f,.83f),
@@ -79,7 +116,17 @@ namespace Roguehalla.Client
             if (kinds == null) return c;
             byte kind = kinds[(row / k) * w + col / k];
             if (kind == 0) return c;
-            float brush = Wash(col + row / (kind % 3 + 1), row, 4 * k, k);
+            // Each public landmark kind carries a different direction of broken pigment.
+            int u, v;
+            switch (kind)
+            {
+                case 1: u = col + row; v = row; break;
+                case 2: u = col; v = row + col / 2; break;
+                case 3: u = col + row / 3; v = row; break;
+                case 4: u = col + (1 << 20) - row / 2; v = row; break;
+                default: u = col; v = row; break;
+            }
+            float brush = Wash(u, v, 4 * k, k);
             float broken = Wash(col, row, 2 * k, 2 * k);
             float stroke = .19f + .40f * Mathf.InverseLerp(.31f, .82f, brush);
             stroke *= (.58f + .42f * broken) * coverage;

@@ -8,7 +8,7 @@ namespace Roguehalla.Client
     /// <summary>Shared, presentation-only ink for the existing actor overhead elements.</summary>
     internal static class ActorOverheadInk
     {
-        static Sprite _track, _fill, _seal;
+        static Sprite _seal;
 
         /// <summary>A dry, rounded ink stamp behind the same public weapon and stat identities.</summary>
         internal static Sprite Back(bool sculpted)
@@ -86,54 +86,21 @@ namespace Roguehalla.Client
         internal static Material LabelMaterial(TMP_FontAsset font, bool pale, bool sculpted)
             => sculpted ? NameMaterial(font, pale) : OverheadIndicators.OutlinedMaterial(font, pale);
 
-        /// <summary>Replace the existing unit-square bar sprites without changing their bounds or layout.</summary>
+        /// <summary>Use shared unit-square pigment without changing the measured bar geometry.</summary>
         internal static void Bars(SpriteRenderer track, SpriteRenderer health, SpriteRenderer barrier, bool sculpted)
         {
-            Sprite back = sculpted ? (_track != null ? _track : (_track = Bar(true))) : ShowcaseSprites.Get("bar");
-            Sprite fill = sculpted ? (_fill != null ? _fill : (_fill = Bar(false))) : back;
-            if (track.sprite != back) track.sprite = back;
+            Sprite back = sculpted ? ActorVitalPigment.Track : ShowcaseSprites.Get("bar");
+            Sprite fill = sculpted ? ActorVitalPigment.Fill : back;
+            if (track.sprite != back)
+            {
+                track.sprite = back;
+                // Keep the current fade alpha when switching between the coloured ground and classic tint.
+                Color tint = sculpted ? Color.white : (Color)UiTheme.Current.OutlineDark;
+                tint.a = track.color.a;
+                track.color = tint;
+            }
             if (health.sprite != fill) health.sprite = fill;
             if (barrier.sprite != fill) barrier.sprite = fill;
-        }
-
-        static Sprite Bar(bool track)
-        {
-            const int n = 128;
-            var texture = new Texture2D(n, n, TextureFormat.RGBA32, false)
-            {
-                name = track ? "Actor ink / trough pixels" : "Actor ink / pigment pixels",
-                hideFlags = HideFlags.HideAndDontSave,
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-            var pixels = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                // Tiny worn tips leave the measured rectangular bar almost entirely filled.
-                int tip = Mathf.Min(x, n - 1 - x);
-                int rim = Mathf.Min(y, n - 1 - y);
-                bool cut = tip < 2 && rim < (2 - tip) * 7;
-                int tooth = (x * 37 + y * 17 + x * y % 29) % 19;
-                // Broad, quiet pigment washes survive the very shallow on-screen bar.
-                // RGB only. The original alpha mask and all renderer tints remain intact.
-                float flow = y + x * .105f - 3f * Mathf.Sin(x * .061f);
-                float wash = Mathf.Clamp01(1f - Mathf.Abs(flow - 112f) / 13f);
-                float dry = Mathf.Clamp01(1f - Mathf.Abs(flow - 27f) / 8f);
-                float fibre = .65f + .35f * Mathf.Sin(x * .13f + y * .31f);
-                int value = track ? 220 : 239;
-                value += Mathf.RoundToInt((track ? 8f : 12f) * wash * fibre);
-                value -= Mathf.RoundToInt((track ? 5f : 8f) * dry * fibre);
-                if (!track && rim < 13) value = 66 + tooth;
-                byte v = (byte)Mathf.Clamp(value, 0, 255);
-                pixels[y * n + x] = new Color32(v, v, v, cut ? (byte)0 : (byte)255);
-            }
-            texture.SetPixels32(pixels);
-            texture.Apply(false, true);
-            var sprite = Sprite.Create(texture, new Rect(0, 0, n, n), new Vector2(.5f, .5f), n, 0, SpriteMeshType.FullRect);
-            sprite.name = track ? "Actor ink / trough" : "Actor ink / pigment";
-            sprite.hideFlags = HideFlags.HideAndDontSave;
-            return sprite;
         }
 
         /// <summary>Return an existing HUD stat identity with unit bounds for the overhead renderer.</summary>

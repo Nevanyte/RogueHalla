@@ -26,7 +26,7 @@ namespace Roguehalla.Client
         RectTransform _detailContent;
         UnityEngine.UI.Image _detailMark;
         QuestInkType _inkType;
-        TMP_Text _state, _detailName, _giver, _brief, _objective, _reward, _participants, _status, _acceptHint, _acceptLabel;
+        TMP_Text _state, _detailName, _giver, _brief, _objective, _fieldTip, _reward, _participants, _status, _acceptHint, _acceptLabel;
         UnityEngine.UI.Button _close, _accept, _track;
         readonly List<Row> _rows = new List<Row>();
         readonly List<UnityEngine.UI.Button> _actions = new List<UnityEngine.UI.Button>();
@@ -58,7 +58,7 @@ namespace Roguehalla.Client
         ScrollIndicator _textIndicator, _stripIndicator;
         UnityEngine.UI.Button _abandon;
         TMP_Text _abandonLabel, _trackLabel;
-        GameObject _objectiveField, _giverField, _briefField, _rewardField, _participantsField;
+        GameObject _objectiveField, _tipField, _giverField, _briefField, _rewardField, _participantsField;
         int _stripRows;
         QuestHandle? _stripQuest, _renderedHandle, _abandonQuest;
         bool _abandonArmed;
@@ -92,6 +92,8 @@ namespace Roguehalla.Client
             _textFrame = (RectTransform)_detailScroll.transform;
             _detailName = CreateQuestField(_detailContent, "QuestName", "QUEST NAME", 21, ShowcasePalette.Text);
             _objective = CreateQuestField(_detailContent, "QuestObjective", "OBJECTIVE", 20, QuestInk.Enabled ? QuestInk.Objective : (Color)ShowcasePalette.Text);
+            _fieldTip = CreateQuestField(_detailContent, "QuestFieldTip", "FIELD TIP", 18, ShowcasePalette.Text);
+            _tipField = _fieldTip.transform.parent.gameObject;
             _giver = CreateQuestField(_detailContent, "QuestGiver", "GIVER", 17, ShowcasePalette.Gold);
             _brief = CreateQuestField(_detailContent, "QuestBrief", "BRIEF", 18, ShowcasePalette.MutedText);
             _reward = CreateQuestField(_detailContent, "QuestReward", "REWARD", 19, QuestInk.Enabled ? QuestInk.Reward : (Color)ShowcasePalette.Text);
@@ -297,6 +299,8 @@ namespace Roguehalla.Client
         void LateUpdate()
         {
             if (_inkType == null || !IsVisible) return;
+            UiDisplayMetrics.Read(out float width, out float height, out _);
+            QuestInkType.FitViewport(_card, width, height);
             _inkType.FitHeader();
             for (int i = 0; i < _visibleRowCount; ++i)
                 QuestInkType.FitRow(_rows[i].Box, _rows[i].Label);
@@ -364,11 +368,18 @@ namespace Roguehalla.Client
         {
             QuestRowView q = _selected.HasValue ? Find(_selected.Value) : null;
             bool has = q != null;
-            if (_detailMark != null) PaperHallArt.Paint(_detailMark, has ? PaperHallArt.Quest(q.Def) : null, Color.white);
+            if (_detailMark != null) PaperHallArt.Paint(_detailMark, has ? QuestEnamel.Illustration(q.Def) : null, Color.white);
             SetText(_detailName, has ? q.Name : "Select a quest");
+            bool atFence = has && q.Def == "the_warden" && q.State == QuestRowState.Open &&
+                !q.OwnerReady && !q.OwnerCompleted;
+            SetText(_fieldTip, atFence
+                ? "Shoot across the fence with a bow or wand. If the Warden heals, move a few steps along the fence and try again."
+                : "");
+            Show(_tipField, atFence);
             SetText(_giver, has ? q.GiverLabel : "");
             SetText(_brief, has ? q.Brief : "");
-            SetText(_objective, has ? q.Objective : "");
+            var direction = has ? QuestDirection.Read(_view, q) : default;
+            SetText(_objective, !has ? "" : direction.SearchingBrush ? direction.Step : q.Objective);
             SetText(_reward, has ? q.Reward : "");
             SetText(_participants, has ? ParticipantCopyCached(_view, q) : "");
             Show(_objectiveField, has && !string.IsNullOrEmpty(_objective.text));

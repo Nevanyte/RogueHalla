@@ -699,10 +699,12 @@ pub(crate) fn packet_with_sheet(
     let m = p.modifiers.mirrors();
     let base = crate::content::damage_per_hit(f, weapon, m.as_mult);
     let shares = crate::content::damage_shares(f);
+    // weapons.ts packetFor: scale the whole hit once. The shares still split the unscaled total.
+    let hit = p.modifiers.hit_mult();
     let (phys, magic) = weapon_scaling(p, weapon, f, base_max_hp);
     if phys == 0. && magic == 0. {
         return crate::state::Packet {
-            raw: base,
+            raw: base * hit,
             phys: shares.phys,
             magic: shares.magic,
             true_: shares.true_,
@@ -718,7 +720,7 @@ pub(crate) fn packet_with_sheet(
         };
     }
     crate::state::Packet {
-        raw: total,
+        raw: total * hit,
         phys: (base * shares.phys + phys) / total,
         magic: (base * shares.magic + magic) / total,
         true_: base * shares.true_ / total,

@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using Roguehalla.Net;
 using Roguehalla.Net.Ui;
+using ReadoutsState = Roguehalla.Net.Protocol.ReadoutsState;
 using TMPro;
 using UnityEngine;
 
@@ -165,33 +166,65 @@ namespace Roguehalla.Client
         {
             float y = 18 + BuildTop + 5 * BuildRowStep + 3;
             _extrasToggle = HudUi.Button(_plateBody, "BuildDetails", null, HudAnchor.TopLeft, 0, y, PlateInner, 14, ToggleExtras, radius: 3f);
-            _extrasToggle.GetComponent<UnityEngine.UI.Image>().enabled = false;
+            // Keep the resting row clear but raycastable, like GAINED. Disabling the image sends clicks to combat.
+            _extrasToggle.targetGraphic.canvasRenderer.cullTransparentMesh = false;
+            HudUi.ApplyColors(_extrasToggle, UiTheme.With(theme.SurfaceHover, 0f));
             _extrasToggle.GetComponent<RectTransform>().Find("Frame").gameObject.SetActive(false);
             _extrasLabel = HudUi.Label(_extrasToggle.transform, "Label", "Cards & mob bonuses", theme.SizeTiny, theme.TextSecondary);
             _build = _extrasLabel;
             _buildHint = HudIconHint.Attach(_extrasToggle, _root, "B · Full build details\nClick to show cards and mob bonuses");
             _extrasBody = HudUi.At(_plateBody, "ExtrasBody", 0, y + 16, PlateInner, 62);
-            _cardsText = HudUi.Label(HudUi.At(_extrasBody, "Cards", 0, 0, PlateInner, 40), "Label", "Cards: none", theme.SizeSmall, theme.TextPrimary, TextAlignmentOptions.TopLeft, wrap: true);
+            _cardsText = HudUi.Label(HudUi.At(_extrasBody, "Cards", 0, 0, PlateInner, 40), "Label", "Cards: awaiting server", theme.SizeSmall, theme.TextPrimary, TextAlignmentOptions.TopLeft, wrap: true);
             _mobText = HudUi.Label(HudUi.At(_extrasBody, "MobBonuses", 0, 42, PlateInner, 18), "Label", "", theme.SizeSmall, theme.TextSecondary, TextAlignmentOptions.TopLeft, wrap: true);
             _mobText.gameObject.SetActive(false); // hidden until a summary arrives
             _extrasBody.gameObject.SetActive(false);
         }
 
-        void RefreshCardsRow(CollectionsView view)
+        // Owner readouts are ordered by card (protocol key 16). Several meters can represent one held
+        // augment. Keep only the identities for the bonus panel so changing a value doesn't rebuild it.
+        static uint MeterCards(CollectionsView view)
+        {
+            uint mask = 0;
+            for (int i = 0; i < view.Readouts.Count; i++)
+                mask |= 1u << (view.Readouts[i].Card - ReadoutsState.FirstCard);
+            return mask;
+        }
+
+        static string MeterNames(uint mask, out int count)
+        {
+            count = 0;
+            if (mask == 0) return "";
+            var names = new StringBuilder();
+            for (byte id = ReadoutsState.FirstCard; id <= ReadoutsState.LastCard; id++)
+            {
+                if ((mask & (1u << (id - ReadoutsState.FirstCard))) == 0) continue;
+                if (count > 0) names.Append(" · ");
+                names.Append(CardDisplayCatalog.Title(id));
+                count++;
+            }
+            return names.ToString();
+        }
+
+        // Some passive awards have neither a stack nor an owner meter.
+        const string EmptyCardPanel = "No card stacks or meters.\nPassive effects can still apply.";
+
+        void RefreshCardsRow(CollectionsView view, string metered)
         {
             if (_cardsText == null) return;
             var cards = new StringBuilder();
             for (int i = 0; i < view.Cards.Count; i++)
                 if (view.Cards[i] > 0) cards.Append(cards.Length > 0 ? " · " : "").Append(CardDisplayCatalog.Title((byte)i)).Append(" ×").Append(view.Cards[i]);
-            Set(_cardsText, cards.Length > 0 ? "Cards: " + cards : view.HasBuild ? "Cards: none" : "Cards: awaiting server");
+            if (metered.Length > 0) cards.Append(cards.Length > 0 ? " · " : "").Append(metered);
+            Set(_cardsText, cards.Length > 0 ? "Cards: " + cards : view.HasBuild ? EmptyCardPanel : "Cards: awaiting server");
             // The mob-bonus row is drawn from the build summary in ApplyBuildSummary.
         }
 
         void ToggleExtras()
         {
             _extrasOpen = !_extrasOpen;
-            _extrasBody.gameObject.SetActive(_extrasOpen);
+            if (Bootstrap.UseSculpture) _buildHint?.DismissToggleHint();
             SetPlateMode(_plateActive);
+            FollowPlate();
         }
 
         /// <summary>Legacy hud.ts:21, the first line of the practice HUD block (no Kills or GV line is shown beside it).</summary>
@@ -341,16 +374,7 @@ namespace Roguehalla.Client
             _viewport = viewport;
             PlacePhasePill();
             if (_vitalsPanel != null) _vitalsPanel.sizeDelta = new Vector2(HudLayout.PlateWidth(viewport.UiWidth), _vitalsPanel.sizeDelta.y);
-            if (_championHud != null)
-                _championHud.sizeDelta = new Vector2(HudLayout.ChampionWidth(viewport.UiWidth, viewport.Narrow), _championHud.sizeDelta.y);
-            if (_weaponBar != null)
-            {
-                // The row shrinks to clear the champion panel and the minimap; the minimap keeps its size.
-                float minimap = HudLayout.MinimapSize(viewport.UiWidth, viewport.UiHeight, _uiPrefs != null ? _uiPrefs.MinimapScale : 1f);
-                float scale = HudRegions.AbilityRowScale(viewport.UiWidth, ChampionLeft + HudLayout.ChampionWidth(viewport.UiWidth, viewport.Narrow),
-                    viewport.UiWidth - HudLayout.MinimapGutter - minimap);
-                _weaponBar.localScale = new Vector3(scale, scale, 1f);
-            }
+            FitLowerPanels(viewport);
             _map?.ApplyViewport(viewport, _uiPrefs != null ? _uiPrefs.MinimapScale : 1f);
             ApplyRewardsAnchor();
             _modernSettings?.ApplyViewport(viewport);

@@ -14,6 +14,61 @@ namespace Roguehalla.Client
         Dictionary<uint, SculptedActor.Visit> _lastGivers = new Dictionary<uint, SculptedActor.Visit>();
         Dictionary<uint, SculptedActor.Visit> _thisGivers = new Dictionary<uint, SculptedActor.Visit>();
 
+        // A named hunt uses a regional actor. Match only the visible contact
+        // in this snapshot. Tab hides the label without interrupting the
+        // actor's current pose or swapping its skin during defeat.
+        internal void NameQuestTarget(InterpActor actor, List<InterpActor> current, QuestView view, FieldObjects field)
+        {
+            if (!_active.TryGetValue(actor.Id, out var art) || art.Stamp != _stamp) return;
+            var label = art.VisibleForCombatCue ? QuestTargetLabel(actor, current, view) : null;
+            if (actor.MobType == MobTypeId.RatOgre)
+                art.Figure?.DressArcher(field, label == "The Barrow Archer", art.Dead && view?.Available == true);
+            if (label == null || WorldLabelVisibility.Hidden) return;
+            var facts = art.IndFacts;
+            facts.Name = label;
+            art.IndFacts = facts;
+        }
+
+        static string QuestTargetLabel(InterpActor actor, List<InterpActor> current, QuestView view)
+        {
+            if (view?.Available != true || actor.Kind != ActorKind.RegionalMob || actor.Status != ActorStatus.Alive)
+                return null;
+            string found = null;
+            for (int i = 0; i < view.Rows.Count; i++)
+            {
+                var row = view.Rows[i];
+                if (!row.OwnerAccepted || row.OwnerReady) continue;
+                string name = row.Def switch
+                {
+                    "the_warden" when actor.MobType == MobTypeId.Gaoler && row.Objective == "Shoot Warden across fence" => "The Warden",
+                    "a_bone_to_pick" when actor.MobType == MobTypeId.RatOgre => "The Barrow Archer",
+                    "feed_or_hunt" when QuestCarving.Illustration(row) == "forager" => "Warren Forager",
+                    _ => null
+                };
+                if (name == null) continue;
+                var step = QuestDirection.Read(view, row);
+                if (!step.HasPoint || !AtTarget(actor, step)) continue;
+                if (found != null) return null;
+                // Do not guess if two visible bodies overlap. Do not keep any
+                // actor reference, label or position from a previous frame.
+                for (int j = 0; j < current.Count; j++)
+                {
+                    var other = current[j];
+                    if (other.Id != actor.Id && other.Kind == ActorKind.RegionalMob &&
+                        other.Status == ActorStatus.Alive && AtTarget(other, step)) return null;
+                }
+                found = name;
+            }
+            return found;
+        }
+
+        static bool AtTarget(InterpActor actor, QuestDirection step)
+        {
+            // The objective and NPC coordinates are quantized independently.
+            double dx = actor.X - step.X, dy = actor.Y - step.Y;
+            return dx * dx + dy * dy <= .25;
+        }
+
         string DefaultGiverKey(Art a)
         {
             if (SculptureRegions != null)

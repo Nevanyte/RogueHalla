@@ -8,6 +8,7 @@ namespace Roguehalla.Client
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class CounterGuideInk : MaskableGraphic
     {
+        internal bool Compact;
         string[] _order;
         WeaponCounterGuide.Edge[] _edges;
         Button[] _nodes;
@@ -78,6 +79,7 @@ namespace Roguehalla.Client
 
         void Arrow(VertexHelper vh, int from, int to, bool dashed, bool picked, Color32 pigment)
         {
+            if (Compact) { CompactArrow(vh, from, to, dashed, picked, pigment); return; }
             Vector2 delta = _centres[to] - _centres[from];
             float distance = delta.magnitude;
             if (distance < .01f) return;
@@ -109,6 +111,44 @@ namespace Roguehalla.Client
             Triangle(vh, end, basePoint + side * wing, basePoint - side * wing, pigment);
         }
 
+        // At map-rail size use a finer cut nib. The same edge data and node bounds
+        // determine every path. No additional mark is placed on the map.
+        void CompactArrow(VertexHelper vh, int from, int to, bool dashed, bool picked, Color32 pigment)
+        {
+            Vector2 delta = _centres[to] - _centres[from];
+            float distance = delta.magnitude;
+            if (distance < .01f) return;
+            Vector2 dir = delta / distance, side = new Vector2(-dir.y, dir.x);
+            Vector2 start = _centres[from] + dir * (Exit(dir, _half[from]) - 3f);
+            Vector2 end = _centres[to] - dir * (Exit(dir, _half[to]) - 3f);
+            float length = Vector2.Dot(end - start, dir);
+            if (length < 4f) return;
+            float head = Mathf.Min(picked ? 11f : 8f, length * .42f);
+            float wing = Mathf.Min(picked ? 4.8f : 3.6f, head * .52f);
+            float shaft = length - head;
+            float width = picked ? 1.85f : 1.15f;
+            float step = dashed ? 13f : 11f;
+            for (float d = 0; d < shaft; d += step)
+            {
+                float stop = Mathf.Min(shaft, d + (dashed ? 8f : step));
+                Vector2 a = start + dir * d, b = start + dir * stop;
+                float pressure = 1f - .25f * d / length;
+                float wa = width * (d == 0f ? .55f : 1f) * pressure, wb = width * .72f * pressure;
+                Ribbon(vh, a, b, side, wa + .65f, wb + .65f, Shadow);
+                Ribbon(vh, a, b, side, wa, wb, pigment);
+                if (picked && stop - d > 4f)
+                    Ribbon(vh, Vector2.Lerp(a, b, .1f) + side * .8f,
+                        Vector2.Lerp(a, b, .51f) + side * .8f, side, .38f, .07f, Dry);
+            }
+            Vector2 basePoint = end - dir * head;
+            Triangle(vh, end, basePoint + side * (wing + .65f) - dir * .65f,
+                basePoint - side * (wing + .65f) - dir * .65f, Shadow);
+            Triangle(vh, end, basePoint + side * wing, basePoint - side * wing, pigment);
+            if (picked && head > 5f)
+                Triangle(vh, end - dir * 1.5f, basePoint + side * wing * .65f,
+                    basePoint + side * wing * .22f, Dry);
+        }
+
         static void Ribbon(VertexHelper vh, Vector2 a, Vector2 b, Vector2 side, float wa, float wb, Color32 color)
         {
             int i = vh.currentVertCount;
@@ -124,6 +164,39 @@ namespace Roguehalla.Client
             int i = vh.currentVertCount;
             vh.AddVert(a, color, Vector2.zero); vh.AddVert(b, color, Vector2.zero); vh.AddVert(c, color, Vector2.zero);
             vh.AddTriangle(i, i + 1, i + 2);
+        }
+    }
+
+    // Keep room for the 68 x 26 labels and all ten corridors. Scale the
+    // complete square, so each hit target travels with its painted button.
+    [ExecuteAlways]
+    internal sealed class CounterGuideFit : UnityEngine.EventSystems.UIBehaviour
+    {
+        RectTransform _paper;
+
+        internal void Bind(RectTransform paper)
+        {
+            _paper = paper;
+            Fit();
+        }
+
+        protected override void OnEnable() { base.OnEnable(); Fit(); }
+
+        protected override void OnRectTransformDimensionsChange()
+        {
+            base.OnRectTransformDimensionsChange();
+            Fit();
+        }
+
+        void Fit()
+        {
+            if (_paper == null) return;
+            var region = ((RectTransform)transform).rect;
+            float side = Mathf.Max(0, Mathf.Min(region.width, region.height));
+            const float design = 230f;
+            _paper.sizeDelta = new Vector2(design, design);
+            float scale = side / design;
+            _paper.localScale = new Vector3(scale, scale, 1f);
         }
     }
 }

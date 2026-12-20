@@ -472,12 +472,12 @@ namespace Roguehalla.Client
             _actors.PresentIndicators(a.Id, a.Bounty, player, a.OffhandWeapon ?? WeaponId.Fists, locked, -1, a.Id == _hoverId, _huntTarget.HasValue && _huntTarget.Value == a.Id,
                 LegacyFacts.RemoteWish(a), a.Faction.HasValue ? (byte)Indicators.WishOf(a.Faction.Value) : (byte)0);
         }
+
         void PresentLatestNpcs()
         {
-            foreach(var a in _latestNpcs)
+            foreach (var a in _latestNpcs)
             {
-                _actors.Present(a.Id,a.X,a.Y,a.Facing,a.HpPct,a.Faction,a.Status,a.Weapon,a.Kind,a.MobType,a.Effects,a.SourceSig,false,a.BarrierPct,a.BarrierRingStep,ArchetypeKey(a.Archetype), FootHx(a.Archetype), FootHy(a.Archetype));
-                RemoteIndicators(a, _lockForNpc.HasValue && _lockForNpc.Value == a.Id);
+                PresentNpcFigure(a);
                 _overlay?.NoteActor(a.Id, a.Archetype, (byte)a.Kind); _hitZones?.NoteActor(a.Id, a.Archetype);
                 _actors.FigureOrigin(a.Id, _archetypes, a.Archetype);
                 if (_collectWishNotes) _wishFx.NoteActor(a.Id, a.Kind, a.Effects, a.Status != ActorStatus.Dead && a.Status != ActorStatus.Mia);
@@ -503,6 +503,7 @@ namespace Roguehalla.Client
             _used = 0; _inventory = collections != null ? collections.Inventory : null;
             bool calm = ShowcaseSettings.Current != null && ShowcaseSettings.Current.ReducedMotion;
             BeginFieldwork(calm);
+            _fieldwork?.ObserveShellRenewals(collections);
             _frostWall.PresentWalls(collections != null ? collections.Fields : null, _sourceTimeMs);
             _flight.Begin(calm, Quality.Particles <= .5f);
             _objects.Begin(calm, Quality.Particles <= .5f);
@@ -711,7 +712,6 @@ namespace Roguehalla.Client
         public static Vector3 ProjectileDrawPoint(float x, float y, float height) { return WorldPoint(x, y - height); }
         /// <summary>Screen rotation of a sprite that points along the ground heading (sim radians, +y south): the ground is drawn squashed.</summary>
         public static float ProjectileScreenAngleDeg(float facing) { return Mathf.Atan2(-Mathf.Sin(facing) * GroundSquash, Mathf.Cos(facing)) * Mathf.Rad2Deg; }
-        void LateUpdate() { if (_overlay != null) _overlay.Draw(_archetypes); _vignette?.Tick(Time.unscaledTime, ShowcaseSettings.Current != null && ShowcaseSettings.Current.ReducedMotion); }
         void PresentQuestReward(QuestDropView reward)
         {
             if (_fieldwork != null) { _fieldwork.Dropped(in reward); return; }

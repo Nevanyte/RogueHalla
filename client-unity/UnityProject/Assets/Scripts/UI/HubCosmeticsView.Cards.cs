@@ -20,23 +20,28 @@ namespace Roguehalla.Client
         void AddCosmeticCard(AccountCosmeticDefinition item, AccountFullProfile profile, bool allowMutation)
         {
             var card = NewCard("Cosmetic_" + SafeName(item.Id));
-            var equipmentPreview = HubArtworkAssets.EquipmentPreview(item.Id);
-            if (equipmentPreview != null) AddEquipmentPreview(card, equipmentPreview);
-            else AddAccent(card, item);
+            bool titleArt = HubPaint.Enabled && item.Slot == "title" && WardrobeTitleInk.Add(card, item.Id);
+            var equipmentPreview = titleArt ? null : HubArtworkAssets.EquipmentPreview(item.Id);
+            bool hasPreview = titleArt || equipmentPreview != null;
+            if (!titleArt)
+            {
+                if (equipmentPreview != null) AddEquipmentPreview(card, equipmentPreview);
+                else AddAccent(card, item);
+            }
             // Rows top to bottom (no overlap): preview/accent, name, category, details, then state and the action below.
-            Vector2 nameMin = equipmentPreview != null ? new Vector2(.27f, .70f) : new Vector2(.045f, .66f);
-            Vector2 nameMax = equipmentPreview != null ? new Vector2(.96f, .94f) : new Vector2(.96f, .84f);
+            Vector2 nameMin = hasPreview ? new Vector2(.27f, .70f) : new Vector2(.045f, .66f);
+            Vector2 nameMax = hasPreview ? new Vector2(.96f, .94f) : new Vector2(.96f, .84f);
             MythicUi.Text(card, "ItemName", item.Name, nameMin, nameMax, 21, ShowcasePalette.Text).fontStyle = FontStyles.Bold;
             string category = SlotLabel(item.Slot);
-            Vector2 categoryMin = equipmentPreview != null ? new Vector2(.27f, .57f) : new Vector2(.045f, .55f);
-            Vector2 categoryMax = equipmentPreview != null ? new Vector2(.96f, .70f) : new Vector2(.96f, .66f);
+            Vector2 categoryMin = hasPreview ? new Vector2(.27f, .57f) : new Vector2(.045f, .55f);
+            Vector2 categoryMax = hasPreview ? new Vector2(.96f, .70f) : new Vector2(.96f, .66f);
             MythicUi.Text(card, "ItemCategory", category, categoryMin, categoryMax, 13, ShowcasePalette.MutedText);
             var info = CatalogDetails(item);
             MythicUi.Text(card, "CatalogDetails", info, new Vector2(.045f, .29f), new Vector2(.96f, .55f), 15, ShowcasePalette.Text);
 
             bool owned = profile != null && _owned.Contains(item.Id);
             bool equipped = profile != null && _equipped.TryGetValue(item.Slot, out var current) && current == item.Id;
-            WardrobeCardInk.Add(card, equipmentPreview != null, profile != null, owned, equipped);
+            WardrobeCardInk.Add(card, hasPreview, profile != null, owned, equipped);
             string state = item.Price.HasValue ? "Price · " + FormatGv(item.Price.Value) + " GV" : "Not for sale.";
             var op = profile == null ? null : FindLatest(item, _tab == HubCosmeticsTab.Shop ? AccountMutationKind.Purchase : AccountMutationKind.Equip);
             bool submitting = op != null && op.Submitting;
@@ -51,7 +56,11 @@ namespace Roguehalla.Client
             MythicUi.Text(card, "ItemState", state, new Vector2(.045f, .07f), new Vector2(.66f, .27f), 14,
                 op != null && op.Operation.State == AccountMutationState.Refused ? ShowcasePalette.Warning : ShowcasePalette.MutedText);
 
-            if (!allowMutation || profile == null) return;
+            if (!allowMutation || profile == null)
+            {
+                if (titleArt) WardrobeTitleInk.SetType(card, null);
+                return;
+            }
             Button action = null;
             bool busy = HasCurrentOwnerMutationInFlight(profile.Name) || submitting;
             if (_tab == HubCosmeticsTab.Shop)
@@ -78,6 +87,7 @@ namespace Roguehalla.Client
             }
             if (op != null && (op.Operation.State == AccountMutationState.InFlight || submitting) && action != null)
                 action.GetComponentInChildren<TMP_Text>().text = "REQUEST IN FLIGHT";
+            if (titleArt) WardrobeTitleInk.SetType(card, action);
         }
 
         void AddUnknownOwnedCard(string id, AccountFullProfile profile)

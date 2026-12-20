@@ -39,6 +39,7 @@ namespace Roguehalla.Client
 
         void ClearBrush()
         {
+            _fieldwork?.ForgetQuestMotion();
             _inkSerial = 0;
             _strokeCount = 0;
             _actions?.Clear();
@@ -169,7 +170,11 @@ namespace Roguehalla.Client
             // Spell and award notices carry no entity ID or public aim point.
             if (_localId == 0 || _visionSession == null || _visionSession.PlayerId != _localId || !_actors.IsLiving(_localId)) return;
             InkMove cue = InkMove.None;
-            if (ev.Kind == EventKind.Toast) cue = MoveBook.OwnerNotice(ev.ToastText);
+            if (ev.Kind == EventKind.Toast)
+            {
+                _fieldwork?.AwardNotice(ev.ToastText, Time.unscaledTime);
+                cue = MoveBook.OwnerNotice(ev.ToastText);
+            }
             else if (ev.Kind == EventKind.WindEmblem) cue = InkMove.WindEmblem;
             else if (ev.Kind == EventKind.PotionNotice &&
                     (ev.PotionNotice == (byte)PotionNotice.Used || ev.PotionNotice == (byte)PotionNotice.LargeUsed))

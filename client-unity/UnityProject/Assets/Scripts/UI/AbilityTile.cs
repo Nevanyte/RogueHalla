@@ -91,6 +91,19 @@ namespace Roguehalla.Client
             Apply(AbilityFace.Empty, "", "");
         }
 
+        // The compact row trades some weapon width for a wider ability face. The same button,
+        // wedge, charge, hint and cast objects remain in place in the hierarchy.
+        internal void CompactLayout(CombatCompactFit fit, float left, float bottom)
+        {
+            fit.Place(_root, HudAnchor.BottomLeft, left, bottom, 82f, 76f);
+            fit.Label(_key, 3, 1, 50, 27, 21, 17);
+            if (_icon != null) fit.Place(_icon.rectTransform, HudAnchor.TopLeft, 55, 3, 24, 24);
+            fit.Label(_name, 2, 25, 78, 36, 18, 11, true);
+            fit.Label(_seconds, 16, 27, 50, 31, 25, 19);
+            fit.Label(_badge, 51, 58, 27, 18, 16, 12);
+            fit.Place(_cast.rectTransform, HudAnchor.BottomLeft, 0, 0, 82, 3);
+        }
+
         public RectTransform Root { get { return _root; } }
         /// <summary>Carries the hover / keyboard hint; it sends nothing.</summary>
         public UnityEngine.UI.Button Button { get { return _button; } }

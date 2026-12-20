@@ -138,7 +138,7 @@ namespace Roguehalla.Client
         public sealed class Entry
         {
             internal bool Painted;
-            internal byte[] Landmarks;
+            internal byte[] Landmarks, Thresholds;
             internal MapBlob Map; internal UiTheme Theme; internal int Refs; internal float[][] Weights;
             public Texture2D Texture; public bool Tinted; public int TexelsPerTile;
         }
@@ -187,7 +187,29 @@ namespace Roguehalla.Client
             {
                 if (a[i] == null || b[i] == null) { if (a[i] != b[i]) return false; continue; }
                 var x = a[i].Footprint; var y = b[i].Footprint;
-                if (a[i].Kind != b[i].Kind || x.X != y.X || x.Y != y.Y || x.W != y.W || x.H != y.H) return false;
+                if (a[i].Kind != b[i].Kind || x.X != y.X || x.Y != y.Y || x.W != y.W || x.H != y.H ||
+                    !SameTiles(a[i].Entrance, b[i].Entrance)) return false;
+            }
+            return true;
+        }
+
+        static bool SameTiles(MapTile[] a, MapTile[] b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null || a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i].X != b[i].X || a[i].Y != b[i].Y) return false;
+            return true;
+        }
+
+        static bool SameGates(MapColiseum a, MapColiseum b)
+        {
+            if (ReferenceEquals(a, b)) return true;
+            if (a == null || b == null || a.Gates == null || b.Gates == null || a.Gates.Length != b.Gates.Length) return false;
+            for (int i = 0; i < a.Gates.Length; i++)
+            {
+                var x = a.Gates[i]; var y = b.Gates[i];
+                if (ReferenceEquals(x, y)) continue;
+                if (x == null || y == null || !SameTiles(x.Tiles, y.Tiles)) return false;
             }
             return true;
         }
@@ -198,7 +220,7 @@ namespace Roguehalla.Client
             if (e.Painted != (HubMapInk.Texture != null) || e.Map.W != map.W || e.Map.H != map.H) return false;
             if (!SameBytes(e.Map.Regions, map.Regions)) return false;
             return !e.Painted || (e.Map.TerrainMode == map.TerrainMode &&
-                SameFootprints(e.Map.Anchors, map.Anchors) &&
+                SameFootprints(e.Map.Anchors, map.Anchors) && SameGates(e.Map.Coliseum, map.Coliseum) &&
                 (Surface(e.Map) == null) == (Surface(map) == null));
         }
 
@@ -269,7 +291,7 @@ namespace Roguehalla.Client
             readonly int _w, _h, _k;
             readonly bool _hasRegions, _painted;
             readonly float[][] _weights;
-            readonly byte[] _terrain, _landmark;
+            readonly byte[] _terrain, _landmark, _thresholds, _tiles;
             readonly byte _terrainMode;
             readonly Func<int, int, float> _wall, _low;
             readonly Color _backing, _wallFill, _wallStroke, _lowFill;
@@ -288,6 +310,8 @@ namespace Roguehalla.Client
                 _terrain = Surface(map);
                 _terrainMode = map.TerrainMode;
                 _landmark = entry.Landmarks;
+                _thresholds = entry.Thresholds;
+                _tiles = map.Tiles;
                 var tiles = map.Tiles; int w = _w;
                 _wall = (x, y) => tiles[y * w + x] == MapBlob.Wall ? 1f : 0f;
                 _low = (x, y) => tiles[y * w + x] == MapBlob.Low ? 1f : 0f;
@@ -330,6 +354,13 @@ namespace Roguehalla.Client
                     if (aSum > 0f) c = Color.Lerp(c, new Color(rr / aSum, gg / aSum, bb / aSum, 1f), aSum);
                 }
                 if (_painted) c = CartographyInk.Ground(c, _terrain, _terrainMode, _w, _k, col, row);
+                if (_painted && _thresholds != null)
+                {
+                    int cell = (row / _k) * _w + col / _k;
+                    // Never paint walls, low cover or any supplied nonzero terrain.
+                    if (_thresholds[cell] != 0 && _tiles[cell] == MapBlob.Floor && (_terrain == null || _terrain[cell] == 0))
+                        c = CartographyInk.Threshold(c, _thresholds[cell], _k, col, row);
+                }
                 float cl = MapSmoothing.Coverage(_low, _w, _h, tx, ty);
                 if (cl > .05f) c = Color.Lerp(c, _lowFill, MapSmoothing.Inside(cl, _edge) * .9f);
                 float cw = MapSmoothing.Coverage(_wall, _w, _h, tx, ty);
@@ -358,7 +389,11 @@ namespace Roguehalla.Client
             bool hasRegions = map.Regions != null && map.Regions.Length == w * h;
             entry.Tinted = hasRegions;
             entry.Weights = hasRegions ? ZoneWeights.Bake(map.Regions, w, h) : null;
-            if (entry.Painted) entry.Landmarks = CartographyInk.Footprints(map.Anchors, w, h);
+            if (entry.Painted)
+            {
+                entry.Landmarks = CartographyInk.Footprints(map.Anchors, w, h);
+                entry.Thresholds = CartographyInk.Thresholds(map);
+            }
             var shade = new Shade(entry);
             int tw = w * k, th = h * k;
             var texture = NewTexture(tw, th);
@@ -377,7 +412,7 @@ namespace Roguehalla.Client
         {
             int w = map.W, h = map.H, k = kin.TexelsPerTile, tw = w * k, th = h * k;
             var entry = new Entry { Map = map, Theme = kin.Theme, Refs = 1, Weights = kin.Weights,
-                Tinted = kin.Tinted, TexelsPerTile = k, Painted = kin.Painted, Landmarks = kin.Landmarks };
+                Tinted = kin.Tinted, TexelsPerTile = k, Painted = kin.Painted, Landmarks = kin.Landmarks, Thresholds = kin.Thresholds };
             var dirty = new bool[w * h];
             var a = kin.Map.Tiles; var b = map.Tiles;
             bool groundChanged = kin.Painted && Surface(map) != null && !ReferenceEquals(kin.Map.Terrain, map.Terrain);

@@ -57,6 +57,8 @@ pub(super) fn stage(
             next.actionable.insert(offer.id);
         }
         let accepted = attempts::is_accepted(&sim.w, me.id, offer.id);
+        let start = view.objectives.len();
+        let actions = view.actions.len();
         if accepted {
             view.objectives.extend(
                 (0..8)
@@ -116,7 +118,18 @@ pub(super) fn stage(
             name: def.name.to_owned(),
             giver_label: def.giver.to_owned(),
             brief: def.objective.to_owned(),
-            objective: def.objective.to_owned(),
+            objective: if accepted {
+                attempts::direction(
+                    &sim.w,
+                    me.id,
+                    offer,
+                    quest,
+                    &mut view.objectives[start..],
+                    &view.actions[actions..],
+                )
+            } else {
+                def.objective.to_owned()
+            },
             reward: def.reward_text.to_owned(),
             giver: offer.at,
             state: if planning {

@@ -70,6 +70,7 @@ namespace Roguehalla.Client
             _used = 0;
             _book.Begin(); _names.Begin();
             _run = !WorldLabelVisibility.Hidden && _root.gameObject.activeInHierarchy;
+            Sculptures?.QuestSites(_run ? c?.Quests : null);
             _dt = dt; _haveCluster = false;
             if (_run)
             {
@@ -114,7 +115,18 @@ namespace Roguehalla.Client
                         bool turnIn = row.OwnerAccepted && row.OwnerReady && !row.OwnerCompleted;
                         if (turnIn && objective.X == row.GiverX && objective.Y == row.GiverY) continue;
                         string label = turnIn ? "Turn in here" : _names.Carries(objective.Quest.Value, ox, oy) ? row.Name : null;
-                        ObjectivePoint(ox, oy, label, publicMark ? "dashring" : "diamond", canSee);
+                        if (Sculptures != null && Sculptures.TrySign(row.Handle, ox, oy, out var stand))
+                        {
+                            if (string.IsNullOrEmpty(label)) continue;
+                            if (row.Def == "the_warden" && !turnIn && row.Objective == "Shoot Warden across fence")
+                                label = "Fire across the fence";
+                            var mark = Next();
+                            HideFigure(mark);
+                            mark.Glyph.enabled = mark.GlyphPlate.enabled = false;
+                            mark.Glyph.transform.position = stand;
+                            SetLabel(mark, label, QuestInk.Objective, Vector3.down * .25f, 2.2f, 2, ox, oy);
+                        }
+                        else ObjectivePoint(ox, oy, label, publicMark ? "dashring" : "diamond", canSee);
                     }
                     var drops = quests.Drops;
                     for (int di = 0; di < drops.Count; di++)

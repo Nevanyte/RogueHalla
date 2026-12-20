@@ -46,12 +46,50 @@ namespace Roguehalla.Client
             _camCenter = cam.transform.position; _camHalf = cam.orthographic ? new Vector2(cam.orthographicSize * cam.aspect, cam.orthographicSize) : new Vector2(12, 9);
             UpdateLampVisibility(p);
             var pmAtmos = PerfMarks.Begin();
-            if (_atmos != null) _atmos.OnFollow(cam, Time.unscaledDeltaTime);
+            if (_atmos != null)
+            {
+                _atmos.OnFollow(cam, Time.unscaledDeltaTime);
+                // Camera follow precedes Present in MatchClient. Defer the
+                // figure mask until the newly drawn poses and fades are ready.
+                _lampFrame = Time.frameCount;
+                _peekAtComposition = _airMapPeek;
+                if (!Application.isPlaying || _airMapPeek) ResolveLampCast();
+            }
             PerfMarks.End(PerfMarks.Sec.Atmosphere, pmAtmos);
             bool ambient = Quality.AmbientParticles && Quality.Particles > 0f;
             bool motion = ShowcaseSettings.Current == null || !ShowcaseSettings.Current.ReducedMotion;
             FollowAtmosphericInk(cam, p, ambient, motion);
         }
+        void LateUpdate()
+        {
+            FlushContactLights();
+            ResolveLampCast();
+            if (_overlay != null) _overlay.Draw(_archetypes);
+            _vignette?.Tick(Time.unscaledTime, ShowcaseSettings.Current != null && ShowcaseSettings.Current.ReducedMotion);
+        }
+
+        int _lampFrame = -1, _castFrame = -1;
+        bool _peekAtComposition;
+
+        void ResolveLampCast()
+        {
+            if (_atmos == null) return;
+            int frame = Time.frameCount;
+            var atlas = _atmos.Lights.ShadowAtlas;
+            if (_lampFrame == frame)
+            {
+                _lampFrame = -1;
+                _castFrame = frame;
+                _actors?.CastIntoLights(atlas, _peekAtComposition);
+            }
+            else if (_castFrame >= 0 && _castFrame != frame)
+            {
+                // A spectator between cameras can skip Follow altogether.
+                _castFrame = -1;
+                atlas?.PublishFigures(null);
+            }
+        }
+
         void UpdateLampVisibility(Vector3 p)
         {
             int budget = Quality.DynamicLights;

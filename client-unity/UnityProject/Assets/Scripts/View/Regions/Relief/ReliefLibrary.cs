@@ -181,6 +181,7 @@ namespace Roguehalla.Client
             r.allowOcclusionWhenDynamic = false;
             RendererCount++;
             TrackAmbience(mesh, r, turn, scale);
+            TrackGlowSite(mesh.name, r, foot, turn, scale);
             return r;
         }
     }

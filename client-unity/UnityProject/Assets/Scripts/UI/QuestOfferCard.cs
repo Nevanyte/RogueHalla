@@ -113,7 +113,7 @@ namespace Roguehalla.Client
         public void Refresh(QuestRowView offer, int inReach, double serverMs)
         {
             if (offer == null) return;
-            var icon = PaperHallArt.Quest(offer.Def);
+            var icon = QuestInk.Enabled ? QuestEnamel.Illustration(offer.Def) : PaperHallArt.Quest(offer.Def);
             bool changed = _seal.enabled != (icon != null);
             PaperHallArt.Paint(_seal, icon, Color.white);
             changed |= Write(Giver, ref _giverText, offer.GiverLabel);

@@ -102,8 +102,11 @@ namespace Roguehalla.Client
                         Focus(pos, order + 3, size);
                     }
                     else Shade(pos, .74f, order);
-                    Place("RebirthEgg", pos, Aim(154), 1.32f, order + 2, 1.13f, overFog ? .61f : .07f,
-                        hatch: Hatching(item.Handle.Value, overFog));
+                    var opening = Hatching(item.Handle.Value, overFog);
+                    if (HasForms())
+                        Model(SpellForms.Shape.RebirthEgg, pos, Aim(154), 1.07f, order + 2,
+                            overFog ? .17f : .075f, hatch: opening);
+                    else Place("RebirthEgg", pos, Aim(154), 1.32f, order + 2, 1.13f, overFog ? .61f : .07f, hatch: opening);
                     break;
                 default:
                     Place("Pebble", pos, Pitch, .92f, order);

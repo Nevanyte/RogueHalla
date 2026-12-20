@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>Builds temporary barriers from observed tiles and articulates the six physical quest cues.</summary>
+    /// <summary>Builds temporary barriers from observed tiles and articulates visible spell cues.</summary>
     internal sealed partial class FieldObjects
     {
         static readonly string[] IceShapes = IceNames();
@@ -43,7 +43,11 @@ namespace Roguehalla.Client
                 var facing = vertical ? Aim(90) : Pitch;
                 int order = Order(y) + 3;
                 Place("Shadow", at, facing, 1, order - 7, cover: .78f, layer: Shadow, stretch: .48f);
-                Place(Timber[(tile.X + 2 * tile.Y) % 3], at, facing, 1, order);
+                int selected = (tile.X + 2 * tile.Y) % 3;
+                if (HasForms())
+                    Model((SpellForms.Shape)((int)SpellForms.Shape.QuestCageRail_0 + selected),
+                        at, facing, 1, order, .16f, shift: selected * .25f);
+                else Place(Timber[selected], at, facing, 1, order);
             }
         }
 
@@ -66,6 +70,8 @@ namespace Roguehalla.Client
             float now = _calm ? 0 : _clock;
             float pulse = Mathf.Sin(now * 3.86f);
             int order = Order(cue.Y) + 4;
+            if ((byte)cue.Kind >= (byte)AreaKind.QuestTurret && (byte)cue.Kind <= (byte)AreaKind.QuestSeed &&
+                HasForms() && SpellBody(in cue, at, order, pulse)) return true;
             var still = Quaternion.identity;
             var front = Aim(173);
             switch (cue.Kind)

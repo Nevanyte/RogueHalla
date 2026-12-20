@@ -93,6 +93,7 @@ namespace Roguehalla.Client
             _shotsForPresentedActors = null;
             _pendingFx.Clear();
             _scheduledFx.Clear();
+            _contactLight.Clear();
             ClearBrush();
             _wishes.Reset();
             _wishFx.Reset(); _campAttack.Clear(); _hitZones?.Clear(); _worldIndicators?.Clear(); _vignette?.Clear(); _patience?.Update(null, null, null, false, null); _carrierFlags?.Update(null, null, null);
@@ -112,6 +113,8 @@ namespace Roguehalla.Client
                 if (!_actors.VisibleBody(f.Subject) || !_actors.TryPosition(f.Subject, out var p)) return;
                 _actors.ConfirmedCue(f.Subject, f.Kind, (WeaponId)f.Weapon, f.A, f.WindupMs);
                 StrokeFromFx(f, p);
+                if (f.Kind == FxKind.SigHit && Time.unscaledTime - f.CreatedAt < .35f)
+                    OfferSignatureLight(f.Subject, f.SigKind, f.Passive);
                 if (f.Kind == FxKind.Windup || f.Kind == FxKind.Cancel) return;
                 // The fitted figure and its ink own contact. Preserve the number,
                 // plate and light, while leaving the sprite route unchanged.
@@ -121,12 +124,16 @@ namespace Roguehalla.Client
                 {
                     FactionId? pigment = _actors.VisibleBody(f.By) && _actors.TrySoundContext(f.By, out _, out var faction, out _, out _) ? faction : (FactionId?)null;
                     var delta = _actors.VisibleBody(f.By) && _actors.TryPosition(f.By, out var source) ? p - source : Vector3.right;
+                    NoteExistingContactLight(f.Subject, f.By, p, f.Passive);
                     _sparks.Hit(p, f.Kind == FxKind.Block, ref _sparkRng, pigment, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, f.Passive, sculptedContact);
                 }
                 if (f.Kind == FxKind.Swing)
                 {
                     if (Time.unscaledTime - f.CreatedAt < .35f)
+                    {
                         _hitZones.Swing(f.Subject, f.Weapon, f.X, f.Y, f.A, Time.unscaledTime);
+                        OfferMeleeLight(f.Subject, f.Weapon, f.A);
+                    }
                     // Melee has the ground stroke and the attack animation. The
                     // above-actor impact rim belongs to a delivered contact.
                     return;

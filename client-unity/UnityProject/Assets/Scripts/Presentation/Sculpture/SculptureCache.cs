@@ -24,6 +24,7 @@ namespace Roguehalla.Client
         readonly Material _mineral, _silk;
         readonly HashSet<string> _bad = new HashSet<string>();
         readonly Transform _shelf;
+        internal readonly ProjectedShadowPage ShadowPage;
         bool _closed;
         Mesh _ice;
 
@@ -57,6 +58,7 @@ namespace Roguehalla.Client
 
         public SculptureCache(Transform parent)
         {
+            ShadowPage = new ProjectedShadowPage(parent);
             _shelf = new GameObject("Resting figures").transform;
             _shelf.SetParent(parent, false); _shelf.gameObject.SetActive(false);
             var shader = Resources.Load<Shader>("Sculpture/Figure");
@@ -154,6 +156,7 @@ namespace Roguehalla.Client
             if (_shelf) Free(_shelf.gameObject);
             foreach (var b in _heroes.Values) b.Release();
             foreach (var b in _field.Values) Free(b.mesh);
+            ShadowPage.Dispose();
             Free(_ice); Free(_mineral); Free(_silk);
             _heroes.Clear(); _field.Clear(); _spare.Clear();
         }

@@ -50,10 +50,13 @@ namespace Roguehalla.Client
         readonly SurfaceWaves _waves;
         static bool WavesEnabled => AtmosphereQuality.SurfaceRipples && AtmosphereQuality.SurfaceFluidCap > 0
             && AtmosphereQuality.SurfaceGlisten && !AtmosphereQuality.ReducedMotion;
-        void Pressure(in FootEvent ev, float weight)
+        void Pressure(in FootEvent ev, float weight, Vector2 travel = default)
         {
             if (_waves == null || !WavesEnabled) return;
-            _waves.Push(ev.X / 32, ev.Y / 32, ev.DirX, ev.DirY, ev.Size, weight);
+            // Keep the shape of the print with the toe. Fitted steps push
+            // water along actual travel, even on a strafe or backstep.
+            Vector2 motion = travel.sqrMagnitude > .01f ? travel.normalized : new Vector2(ev.DirX, ev.DirY);
+            _waves.Push(ev.X / 32, ev.Y / 32, motion.x, motion.y, ev.Size, weight);
         }
         readonly RippleInfo[] _ripples = new RippleInfo[MaxRipples];
         int _rippleNext;
@@ -146,11 +149,19 @@ namespace Roguehalla.Client
             for (int i = 0; i < _tracker.EventCount; i++)
             {
                 var ev = _tracker.Events[i];
-                if (contacts != null && ev.Kind == FootEventKind.Print) continue;
+                // Tracker still times sounds and continuous wakes. A fitted
+                // foot produces its own contact, once, on its own material.
+                if (contacts != null && ev.Kind == FootEventKind.Print)
+                {
+                    contacts.RequestStill(ev.Foot);
+                    continue;
+                }
+                if (contacts != null && contacts.SuppressPaws &&
+                    (ev.Kind == FootEventKind.Wake || ev.Kind == FootEventKind.Idle)) continue;
                 Handle(ev, kind);
             }
             if (contacts == null) return;
-            if (SurfaceFxTable.IsWet(o.Surface)) contacts.Wet();
+            if (!contacts.UsesPaws && SurfaceFxTable.IsWet(o.Surface)) contacts.Wet();
             while (contacts.Take(out var plant))
             {
                 var plantSurface = (FxSurface)(byte)_surfaceAt(plant.x, plant.y);
@@ -163,7 +174,7 @@ namespace Roguehalla.Client
                     Mob = kind != ActorKind.Player, X = plant.x, Y = plant.y, DirX = plant.dx,
                     DirY = plant.dy, Foot = plant.side, Surface = plantSurface, Style = style,
                     Wetness = wetness, Size = o.Size };
-                Print(ev, kind);
+                Print(ev, kind, plant.shape, plant.length, plant.width, plant.travel);
             }
         }
 
@@ -186,10 +197,22 @@ namespace Roguehalla.Client
         float Rnd() { return (float)_rng.NextDouble(); }
 
         // ---- prints ----
-        void Print(in FootEvent ev, ActorKind kind)
+        void Print(in FootEvent ev, ActorKind kind, PawShape shape = PawShape.Boot, float pawLength = 0, float pawWidth = 0, Vector2 travel = default)
         {
             var sf = (SurfaceKind)(byte)ev.Surface;
-            if (SurfaceFxTable.IsWet(ev.Surface)) { if (AtmosphereQuality.SurfaceRipples) Footfall(ev, kind); return; }
+            if (SurfaceFxTable.IsWet(ev.Surface))
+            {
+                if (shape != PawShape.Boot)
+                {
+                    Wade(ev, kind, shape, pawLength, pawWidth, travel);
+                    return;
+                }
+                if (AtmosphereQuality.SurfaceRipples) Footfall(ev, kind, travel);
+                else if (_strokeTracks != null && _strokeTracks.StillPrint(Ground(ev.X, ev.Y),
+                    new Vector2(ev.DirX, ev.DirY), ev.Size, sf, _now, ev.Foot == 1))
+                    PrintsEmitted++;
+                return;
+            }
             if (_tracks.Capacity == 0 || ev.Style == PrintStyle.None) return;
             Vector2 c = Ground(ev.X, ev.Y), d = new Vector2(ev.DirX, ev.DirY), sd = new Vector2(-d.y, d.x);
             float s = ev.Size, len = .9f * s, wid = .66f * s;
@@ -207,9 +230,20 @@ namespace Roguehalla.Client
                 case PrintStyle.Wet: col = Col(.04f, .06f, .08f, .75f * ev.Wetness); style = 3; life = 3.2f; fade = 1.6f; break;
                 default: return;
             }
+            if (shape != PawShape.Boot && _strokeTracks != null)
+            {
+                // A rejected fit, mixed surface or full ledger is deliberately
+                // dropped. Never substitute a boot when a fitted batch rejects.
+                if (!_strokeTracks.Paw(c, d, pawLength, pawWidth, shape, ev.Style,
+                    sf, col, _now, life, fade, ev.Foot == 1, travel)) return;
+                PrintsEmitted++;
+                LogLine("paw surface=" + sf + " shape=" + shape + " actor=" + Kind(ev));
+                return;
+            }
+            // No sculpted stroke shader: retain the original atlas fallback.
             Vector2 u = Vec(sd.x, sd.y) * wid, v = Vec(d.x, d.y) * len;
             var r = SurfaceFxAtlas.Rect(cell); if (mirror) { float t = r.x; r.x = r.z; r.z = t; }
-            bool nativePrint = _strokeTracks != null && _strokeTracks.Print(c, d, len, wid, ev.Style, sf, col, _now, life, fade, ev.Foot == 1);
+            bool nativePrint = _strokeTracks != null && _strokeTracks.Print(c, d, len, wid, ev.Style, sf, col, _now, life, fade, ev.Foot == 1, travel);
             if (!nativePrint) _tracks.Add(c, u, v, r, col, _now, life, fade, 1f, 1f, style, SunWorld);
             // One brief, low-contrast dry-brush drag behind the local foot.
             // Preserve the original print, surface and track budget. Reduced
@@ -244,9 +278,34 @@ namespace Roguehalla.Client
             if (cell == SurfaceFxAtlas.RingThin || cell == SurfaceFxAtlas.RingThick) { _ripples[_rippleNext] = info; _rippleNext = (_rippleNext + 1) % MaxRipples; }
         }
 
-        void Footfall(in FootEvent ev, ActorKind kind)
+        // One mark under the posed limb. The wash and its two travelling
+        // rims share one slot, including when two feet arrive together.
+        void Wade(in FootEvent ev, ActorKind kind, PawShape shape, float length, float width, Vector2 travel)
         {
-            Pressure(ev, 1f);
+            bool animate = AtmosphereQuality.SurfaceRipples && !AtmosphereQuality.ReducedMotion;
+            var batch = animate ? _strokeFluids : _strokeTracks;
+            if (batch == null) return;
+            bool bog = ev.Surface == FxSurface.Bog;
+            var p = Ground(ev.X, ev.Y);
+            float life = animate ? (bog ? .81f : .55f) : .67f;
+            var pigment = bog ? new Color32(13, 29, 23, 215) : new Color32(7, 35, 58, 208);
+            if (!batch.Paw(p, new Vector2(ev.DirX, ev.DirY), length, width, shape, PrintStyle.Wet,
+                (SurfaceKind)(byte)ev.Surface, pigment, _now, life, life * .77f, ev.Foot == 1, travel)) return;
+            if (animate)
+            {
+                Pressure(ev, Mathf.Clamp(.59f * (length + width), .22f, .85f), travel);
+                _ripples[_rippleNext] = new RippleInfo { World = p, Birth = _now, Life = life,
+                    Diameter = Mathf.Max(length, width), Reaction = bog ? WaterReaction.Bog : WaterReaction.Shallow };
+                _rippleNext = (_rippleNext + 1) % MaxRipples;
+                RipplesEmitted++;
+            }
+            else PrintsEmitted++;
+            LogLine((animate ? "ripple surface=" : "paw surface=") + ev.Surface + " shape=" + shape + " actor=" + Kind(ev));
+        }
+
+        void Footfall(in FootEvent ev, ActorKind kind, Vector2 travel)
+        {
+            Pressure(ev, 1f, travel);
             var reaction = ev.Surface == FxSurface.Bog ? WaterReaction.Bog : WaterReaction.Shallow;
             Vector2 c = Ground(ev.X, ev.Y); float s = ev.Size;
             if (reaction == WaterReaction.Shallow)

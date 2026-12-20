@@ -18,6 +18,9 @@ namespace Roguehalla.Client
 
         readonly RectTransform _root;
         readonly TMP_Text _text;
+        readonly InspectorInkCard _ink;
+        bool _inkShown;
+        uint _shownSelf;
         readonly List<string> _lines = new List<string>();
         uint _shownId; int _shownSig; bool _visible;
         readonly MythicTextScale _follow;
@@ -27,7 +30,7 @@ namespace Roguehalla.Client
         {
             _root = HudUi.Box(parent, "InspectorCard", HudAnchor.TopRight, WideRight, WideTop, WideMax, 60f);
             HudUi.Surface(_root, new Color(0f, 0f, 0f, HudUi.PlateAlpha), 8f, ShowcasePalette.PanelStroke, raycast: false);
-            NoticeInk.Panel(_root);
+            if (NoticeInk.Panel(_root)) _ink = new InspectorInkCard(_root);
             var body = HudUi.Inset(_root, "Lines", Pad, Pad, Pad, Pad);
             _text = HudUi.Label(body, "Text", "", 14f, Color.white, TextAlignmentOptions.TopLeft, false, UiFontRole.Body, true);
             _follow = _text.GetComponent<MythicTextScale>();
@@ -51,10 +54,13 @@ namespace Roguehalla.Client
             if (at < 0) { Hide(); return; }
             var row = rows[at];
             int sig = Signature(row);
-            if (_visible && _shownId == id && _shownSig == sig) { Layout(); return; }
+            if (_visible && _shownId == id && _shownSelf == selfId && _shownSig == sig) { Layout(); return; }
             if (!InspectorCard.Build(row, selfId, _lines)) { Hide(); return; }
-            _shownId = id; _shownSig = sig;
+            _shownId = id; _shownSig = sig; _shownSelf = selfId;
             _text.text = string.Join("\n", _lines);
+            _inkShown = _ink != null && _ink.Set(row, _lines);
+            _text.gameObject.SetActive(!_inkShown);
+            if (!_inkShown && _ink != null) _ink.Hide();
             _lastWidth = -1f;
             _visible = true;
             _root.gameObject.SetActive(true);
@@ -94,6 +100,16 @@ namespace Roguehalla.Client
             _lastWidth = view; _lastScale = scale;
             bool narrow = view <= NarrowScreen;
             float width = narrow ? NarrowWidth : Mathf.Min(WideMax, view * .4f);
+            if (_inkShown)
+            {
+                float wantedInk = BaseSize * Mathf.Clamp(scale, .85f, 1.5f);
+                float inkHeight = _ink.Arrange(width, wantedInk);
+                HudUi.Place(_root, HudAnchor.TopRight, narrow ? NarrowRight : WideRight, narrow ? NarrowTop : WideTop, width, inkHeight);
+                // Keep the native text mirror current for diagnostics and text-scale checks.
+                _text.enableAutoSizing = false; _text.fontSize = wantedInk;
+                if (_follow != null) _follow.Apply(scale);
+                return;
+            }
             // The box grows with the lines: measure the (wrapped) text at the size the setting asks for, then size the card to it.
             float wanted = BaseSize * Mathf.Clamp(scale, .85f, 1.5f);
             _text.enableAutoSizing = false; _text.fontSize = wanted;

@@ -33,7 +33,7 @@ namespace Roguehalla.Client
         readonly HashSet<int> _gateCells = new HashSet<int>();
 
         MapBlob _map;
-        Material _stone;
+        Material _stone, _outlet;
         Texture2D _clear;
         byte[] _people, _shade;
         byte[] _terrain;
@@ -105,6 +105,13 @@ namespace Roguehalla.Client
             _approaches = null;
             PrepareChanges(ground);
             MarkFooting(map);
+            if (_outlet)
+            {
+                // Bind the same opening, character and floor textures after all have been created.
+                _outlet.CopyPropertiesFromMaterial(_stone);
+                _outlet.SetFloat("_LipSource", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                _outlet.SetFloat("_LipTarget", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            }
             CloseLibrary();
             var contacts = Field("Contact wash");
             UpdateField(contacts, _shade);
@@ -216,7 +223,13 @@ namespace Roguehalla.Client
                     PaintThreshold(part, foot, bearing, size);
                     continue;
                 }
-                var renderer = Show(Template(part), foot, bearing, size, _stone);
+                var material = _stone;
+                if (part.Id == "Scorch/Caldera" || part.Id == "Scorch/Light")
+                {
+                    if (!_outlet) _outlet = Own(new Material(_stone) { name = "Molten edge" });
+                    material = _outlet;
+                }
+                var renderer = Show(Template(part), foot, bearing, size, material);
                 if (part.Id == "Sanctum/Bases")
                 {
                     var settings = new MaterialPropertyBlock();

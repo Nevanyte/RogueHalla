@@ -3,9 +3,9 @@ namespace Roguehalla.Net.Ui
     /// <summary>Which quest offer the player can take where they stand.</summary>
     public static class QuestOffer
     {
-        /// <summary>The CanAccept row whose giver is nearest (x, y) by squared distance: the first met, replaced
+        /// <summary>The CanAccept row whose giver is nearest (x, y) by squared distance unless the player has pinned an eligible offer: the first met, replaced
         /// only by a strictly nearer one (ties and NaN keep the first). Null when none; inReach counts them.</summary>
-        public static QuestRowView Pick(QuestView view, double x, double y, out int inReach)
+        public static QuestRowView Pick(QuestView view, double x, double y, out int inReach, QuestHandle? tracked = null)
         {
             inReach = 0;
             if (view == null || !view.Available) return null;
@@ -19,7 +19,8 @@ namespace Roguehalla.Net.Ui
                 inReach++;
                 double dx = row.GiverX - x, dy = row.GiverY - y;
                 double distance = dx * dx + dy * dy;
-                if (best == null || distance < bestDistance) { best = row; bestDistance = distance; }
+                if (best == null || tracked.HasValue && row.Handle.Equals(tracked.Value)
+                    || distance < bestDistance && !(tracked.HasValue && best.Handle.Equals(tracked.Value))) { best = row; bestDistance = distance; }
             }
             return best;
         }

@@ -37,6 +37,7 @@ namespace Roguehalla.Client
             {
                 Evict(id);
             }
+            if (_sculpture != null) ApplyProjectedShadows();
         }
         /// <summary>Growth in x of every name rectangle handed to the camp labels, world units.</summary>
         public const float NameRectPad = .03f;

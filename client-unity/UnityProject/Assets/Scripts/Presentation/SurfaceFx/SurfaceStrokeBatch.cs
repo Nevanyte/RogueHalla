@@ -292,12 +292,13 @@ namespace Roguehalla.Client
         }
 
         internal bool Print(Vector2 p, Vector2 d, float len, float wid, PrintStyle style,
-            SurfaceKind surface, Color32 col, float at, float duration, float fade, bool right)
+            SurfaceKind surface, Color32 col, float at, float duration, float fade, bool right, Vector2 travel = default)
         {
             if (limit == 0 || d.sqrMagnitude < .5f || style == PrintStyle.None) return false;
-            if (style == PrintStyle.Sand || style == PrintStyle.Mud || style == PrintStyle.Grass)
-                return Press(p, d.normalized, style == PrintStyle.Grass ? len / 1.7f : len / .9f,
-                    style, surface, at, duration, fade, right);
+            if (style == PrintStyle.Grass)
+                return Press(p, d.normalized, len / 1.7f, style, surface, at, duration, fade, right);
+            if (style == PrintStyle.Sand || style == PrintStyle.Mud)
+                return PressMoving(p, d.normalized, len / .9f, style, surface, at, duration, fade, right, travel);
             float bound = Mathf.Sqrt(len*len+wid*wid)*.55f;
             if (!Safe(p,bound+.06f,surface)) return false;
             // Indigo settles into snow. Warm clay and olive stay below the boot.

@@ -3,6 +3,7 @@
 
 // Existing atmosphere globals. Positions are tile X, tile Y, height and radius.
 float4 _RhMapInfo, _RhLI, _RhLG;
+float _RhLampInk;
 #ifndef RH_SCULPT_SWITCH_DECLARED
 float4 _RhSwitch;
 #endif
@@ -15,7 +16,7 @@ TEXTURE2D(_RhShadowAtlas); SAMPLER(sampler_RhShadowAtlas);
 
 // Two point-sampled RGBA texels hold eight light indices for each 32x32 cell.
 TEXTURE2D(_RhSculptGrid); SAMPLER(sampler_RhSculptGrid);
-float4 _RhSculptGridInfo; // origin X/Y, inverse cell size, valid
+float4 _RhSculptGridInfo; // origin X/Y, inverse cell size, 0 off / 1 sparse / field length
 
 float3 SculptedNormal(float3 worldNormal)
 {
@@ -26,52 +27,64 @@ float3 SculptedNormal(float3 worldNormal)
 
 float3 SculptedSun(float4 a, float2 b, float3 n)
 {
-    [branch] if (_RhSwitch.x < .5) return 1.;
-    float weights[6] = {a.r,a.g,a.b,a.a,b.r,b.g};
-    float total=0., strength=0.; float3 sun=0., sky=0.;
-    [unroll] for (int k=0;k<6;k++)
+    // Single initialized result and fixed indices also suit GLES vertex code.
+    float3 result=float3(1.,1.,1.);
+    [branch] if (_RhSwitch.x >= .5)
     {
-        float w=weights[k]; total+=w;
-        sun+=_RhSunCol[k+1].rgb*w;
-        sky+=_RhAmbCol[k+1].rgb*w;
-        strength+=_RhAmbCol[k+1].a*w;
+        float total=dot(a,float4(1.,1.,1.,1.))+b.x+b.y;
+        [branch] if (total >= .01)
+        {
+            float inv=rcp(max(.01,total));
+            float3 sun=(_RhSunCol[1].rgb*a.r+_RhSunCol[2].rgb*a.g+
+                _RhSunCol[3].rgb*a.b+_RhSunCol[4].rgb*a.a+
+                _RhSunCol[5].rgb*b.x+_RhSunCol[6].rgb*b.y)*inv;
+            float3 sky=(_RhAmbCol[1].rgb*a.r+_RhAmbCol[2].rgb*a.g+
+                _RhAmbCol[3].rgb*a.b+_RhAmbCol[4].rgb*a.a+
+                _RhAmbCol[5].rgb*b.x+_RhAmbCol[6].rgb*b.y)*inv;
+            float strength=saturate((_RhAmbCol[1].a*a.r+_RhAmbCol[2].a*a.g+
+                _RhAmbCol[3].a*a.b+_RhAmbCol[4].a*a.a+
+                _RhAmbCol[5].a*b.x+_RhAmbCol[6].a*b.y)*inv);
+            float lum=dot(sun,float3(.2126,.7152,.0722));
+            float3 tint=lerp(1.,clamp(sun/max(.16,lum),.78,1.22),.16);
+            float slope=dot(n,normalize(float3(-.85,-.577,1.)))-.697;
+            float skyLum=dot(sky,float3(.2126,.7152,.0722));
+            float3 bounce=lerp(1.,clamp(sky/max(.12,skyLum),.78,1.22),
+                .14*(1.-saturate(slope+.697)));
+            result=tint*bounce*(1.+clamp(slope*.40*strength,-.26,.13));
+        }
     }
-    [branch] if (total < .01) return 1.;
-    sun/=total; sky/=total; strength=saturate(strength/total);
-    float lum=dot(sun,float3(.2126,.7152,.0722));
-    float3 tint=lerp(1.,clamp(sun/max(.16,lum),.78,1.22),.16);
-    // Same direction as RegionShadowMap.ShadowPerHeight. A level floor is neutral.
-    float slope=dot(n,normalize(float3(-.85,-.577,1.)))-.697;
-    float skyLum=dot(sky,float3(.2126,.7152,.0722));
-    float3 bounce=lerp(1.,clamp(sky/max(.12,skyLum),.78,1.22),
-        .14*(1.-saturate(slope+.697)));
-    return tint*bounce*(1.+clamp(slope*.40*strength,-.26,.13));
+    return result;
 }
 
 #ifndef RH_GROUND_HAS_REGION_WEIGHTS
 float3 SculptedSunAt(float2 pt, float3 n)
 {
-    [branch] if (_RhSwitch.x < .5 || _RhMapInfo.x < 1. || _RhMapInfo.y < 1.) return 1.;
-    float2 uv=saturate(pt/_RhMapInfo.xy);
-    float4 a=SAMPLE_TEXTURE2D_LOD(_RhRegA,sampler_RhRegA,uv,0.);
-    float2 b=SAMPLE_TEXTURE2D_LOD(_RhRegB,sampler_RhRegA,uv,0.).rg;
-    return SculptedSun(a,b,n);
+    float3 result=float3(1.,1.,1.);
+    [branch] if (_RhSwitch.x >= .5 && _RhMapInfo.x >= 1. && _RhMapInfo.y >= 1.)
+    {
+        float2 uv=saturate(pt/_RhMapInfo.xy);
+        float4 a=SAMPLE_TEXTURE2D_LOD(_RhRegA,sampler_RhRegA,uv,0.);
+        float2 b=SAMPLE_TEXTURE2D_LOD(_RhRegB,sampler_RhRegA,uv,0.).rg;
+        result=SculptedSun(a,b,n);
+    }
+    return result;
 }
-
 #endif
 
-// Attenuate the edges of grated lanterns, leaf dapple and pierced temple shades.
-// The rotation follows the same clock as the flame and can be held for reduced motion.
+// A fixed shade projects a fixed pattern. Fire intensity already flickers in
+// the source field; rotating the shade would move the shadow of a rigid cage.
 float LampPattern(float code, float2 ray, float falloff)
 {
-    float2 unit = ray * rsqrt(max(.0001, dot(ray, ray)));
-    float t = _RhInkClock.x;
-    float crossBar = 4.*unit.x*unit.y*(unit.x*unit.x-unit.y*unit.y);
-    float grate = smoothstep(.07,.54,abs(crossBar+.18*sin(.8*t)));
-    float leaf = sin(4.12*ray.x+.27*t)*cos(5.3*ray.y-.61*t);
-    float glass = abs(dot(unit,float2(.961,.276)));
-    float cover = code < 1.5 ? .69+.42*grate : code < 2.5 ? .92+.18*leaf : .79+.23*smoothstep(.15,.44,glass);
-    return lerp(1.,cover,falloff);
+    float d2=dot(ray,ray);
+    float2 unit=ray*rsqrt(max(.0001,d2));
+    float crossBar=4.*unit.x*unit.y*(unit.x*unit.x-unit.y*unit.y);
+    float grate=smoothstep(.07,.54,abs(crossBar));
+    float leaf=sin(4.12*ray.x)*cos(5.3*ray.y);
+    float glass=abs(dot(unit,float2(.961,.276)));
+    float cover=code<1.5 ? .69+.42*grate :
+        code<2.5 ? .92+.18*leaf : .79+.23*smoothstep(.15,.44,glass);
+    // The direction at the emitter is undefined. Soften the tiny central core.
+    return lerp(1.,cover,falloff*smoothstep(.0064,.1225,d2));
 }
 
 // Wall occlusion uses the atlas baked by the existing light planner.
@@ -86,42 +99,58 @@ void SculptedLights(float3 p, float3 n, float gloss, float shadowAmount,
     float2 uv=float2((cell.x*2.+.5)/64.,(cell.y+.5)/32.);
     float4 a=SAMPLE_TEXTURE2D_LOD(_RhSculptGrid,sampler_RhSculptGrid,uv,0.);
     float4 b=SAMPLE_TEXTURE2D_LOD(_RhSculptGrid,sampler_RhSculptGrid,uv+float2(1./64.,0.),0.);
-    [loop] for (int j=0;j<8;j++)
+    // A field with more contributors than fit in a full cell uses the
+    // existing bounded uniforms there. Each lamp is still shaded once.
+    bool dense=_RhSculptGridInfo.w>8.5 && b.a>0.;
+    int limit=dense ? min(24,(int)_RhSculptGridInfo.w) : 8;
+    [loop] for (int j=0;j<limit;j++)
     {
-        float code=j<4 ? a[j&3] : b[j&3];
-        int i=(int)floor(code*255.+.5)-1;
-        if (i<0) break;
+        int i=j;
+        [branch] if (!dense)
+        {
+            float code=j<4 ? a[j&3] : b[j&3];
+            i=(int)floor(code*255.+.5)-1;
+            if (i<0) break;
+        }
         [branch] if (i>=24 || i>=(int)_RhLI.x) continue;
         float4 lp=_RhLP[i], lc=_RhLC[i];
         float2 dv=lp.xy-p.xy;
-        float dist=length(dv*float2(1.,.78));
-        [branch] if (dist>=lp.w) continue;
-        float att=saturate((1.-dist/max(.01,lp.w))*1.3);
-        att=att*att*(3.-2.*att);
+        // Map X, map Y and height are all measured in tiles. Use one
+        // distance for the emitting sphere and the surface normal.
+        float3 ray=float3(dv,lp.z-p.z);
+        float d2=dot(ray,ray);
+        float radial=d2/max(.0001,lp.w*lp.w);
+        [branch] if (radial>=1.) continue;
+        float edge=1.-radial;
+        float att=edge*edge*(1.-.18*radial);
         [branch] if (att<.003) continue;
         float vis=1.;
         float slot=round(frac(lc.a)/.05)-1.;
         [branch] if (_RhLI.z>.5 && shadowAmount>.01 && slot>=0.)
         {
             float2 q=clamp((p.xy-lp.xy)/(lp.w/.78)*.5+.5,.0052,.9948);
-            float mask=SAMPLE_TEXTURE2D_LOD(_RhShadowAtlas,sampler_RhShadowAtlas,
-                float2((slot+q.x)*.2,q.y),0.).r;
-            vis=lerp(1.,mask,shadowAmount);
+            float2 masks=SAMPLE_TEXTURE2D_LOD(_RhShadowAtlas,sampler_RhShadowAtlas,
+                float2((slot+q.x)*.2,q.y),0.).rg;
+            vis=lerp(1.,masks.r,shadowAmount);
+            // The second channel projects the pose onto the ground only.
+            // A fighter must not block its own lamp or darken another light.
+            if (shadowAmount>.99) vis*=1.-.69*masks.g*_RhLampInk;
         }
         [branch] if (lc.a>=1. && _RhLI.w>.5 && shadowAmount>.01)
             vis*=LampPattern(floor(lc.a),dv,att);
-        float3 ray=float3(dv,lp.z-p.z);
-        float3 l=ray*rsqrt(max(.00001,dot(ray,ray)));
-        float wrap=saturate((dot(n,l)+.24)/1.24);
-        float direct=lerp(.74,.14+.93*wrap,_RhLI.y);
-        float vertical=saturate(1.-abs(ray.z)/max(.9,lp.w*1.6));
-        float3 energy=lc.rgb*(att*vis*lerp(.32,1.,vertical));
+        float3 l=ray*rsqrt(max(.00001,d2));
+        float facing=dot(n,l);
+        // A small wrap keeps painted planes legible. Back-facing surfaces
+        // receive no direct light from this source.
+        float wrap=saturate((facing+.08)/1.08);
+        float direct=lerp(.74,wrap,_RhLI.y);
+        float3 energy=lc.rgb*(att*vis);
         diffuse+=energy*direct;
         [branch] if (gloss>.01 && _RhLG.x>.5)
         {
             float3 halfV=l+float3(0.,.6257795,.78);
             halfV*=rsqrt(max(.00001,dot(halfV,halfV)));
-            spec+=energy*pow(saturate(dot(n,halfV)),23.)*gloss;
+            spec+=energy*pow(saturate(dot(n,halfV)),23.)*gloss*smoothstep(0.,.22,facing);
         }
     }
 }

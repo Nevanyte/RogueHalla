@@ -197,14 +197,8 @@ pub(crate) fn block_hit(
     // Source packetFor: a fighter without a faction sheet has `{raw: 0, phys: 1}` (no panic on this hook path); otherwise
     // the hit multiplier is folded into raw (`hit === 1 ? base : base * hit`, `total * hit`).
     let (raw, phys) = if p.core.faction_id().is_some() {
-        let hit = p.modifiers.hit_mult();
         let packet = crate::modifiers::packet(&p.core, weapon);
-        let raw = if hit == 1. {
-            packet.raw
-        } else {
-            packet.raw * hit
-        };
-        (raw, packet.phys)
+        (packet.raw, packet.phys)
     } else {
         (0., 1.)
     };

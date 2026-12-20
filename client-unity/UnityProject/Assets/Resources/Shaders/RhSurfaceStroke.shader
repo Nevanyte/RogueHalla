@@ -60,6 +60,50 @@ Shader "Roguehalla/SurfaceStroke"
             // The plate under the heel has no displacement channel.
             float4 Transfer(float4 motion, float age, out float coat)
             {
+                // Dry grains lose most of their energy on the first landing.
+                // A single small rebound gives way to friction on the surface.
+                if (motion.w > 2.)
+                {
+                    float flight = max(.001, motion.w - 2.);
+                    float t = saturate(age / flight);
+                    float land = max(0., age - flight);
+                    float hop = saturate(land / (.38 * flight));
+                    float roll = saturate(land / (.72 * flight));
+                    float lift = 4.*t*(1.-t) + .1444*4.*hop*(1.-hop);
+                    float reach = .79*t + .21*roll*(2.-roll);
+                    coat = (1.-smoothstep(.012,.19,land))*_RhGroundMotion;
+                    return float4(motion.xy*reach, motion.z*lift, 0.);
+                }
+                // Clay sticks to the lifting sole, then slumps where it lands.
+                if (motion.w > 1.)
+                {
+                    float t = saturate(max(0., age - .055) / max(.001, motion.w - 1.));
+                    float tack = smoothstep(0., .055, max(0., age));
+                    float lift = 4.*t*(1.-t) + .17*tack*(1.-t);
+                    float settle = max(0., age - .055 - (motion.w - 1.));
+                    coat = (1.-smoothstep(0.,.17,settle))*_RhGroundMotion;
+                    return float4(motion.xy*t, motion.z*lift, 0.);
+                }
+                // A wet crest spreads fastest on release. Its cross section
+                // lifts once and falls back into the pigment behind the foot.
+                if (motion.w < -5.)
+                {
+                    float flow = saturate(max(0., age) / max(.001, -motion.w - 5.));
+                    float front = flow * (2. - flow);
+                    float swell = 4. * front * (1. - front);
+                    coat = (1. - smoothstep(.33, 1., flow)) * _RhGroundMotion;
+                    return float4(motion.xy * front, motion.z * swell, 0.);
+                }
+                // Grass uses a shorter, visibly oscillating angular recovery.
+                // The root remains fixed. Other negative durations retain the
+                // original mud slump and positive durations retain ballistic flight.
+                if (motion.w < -3.)
+                {
+                    float grassS = saturate(max(0., age) / max(.001, -motion.w - 3.));
+                    float grassSpring = 1. - exp2(-3.8 * grassS) * cos(10.5 * grassS);
+                    coat = (1. - smoothstep(.68, 1., grassS)) * _RhGroundMotion;
+                    return float4(motion.xy * grassSpring, motion.z * grassSpring, 0.);
+                }
                 float duration = abs(motion.w);
                 float s = saturate(max(0.,age) / max(.001, duration));
                 float spring = 1. - exp2(-7.*s)*cos(6.2831853*s);

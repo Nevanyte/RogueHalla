@@ -137,6 +137,34 @@ namespace Roguehalla.Client
             }
         }
 
+        // Consult the four authored directional curves once when a sole is fitted.
+        // The intersection of their ranges also works for oblique travel. At run
+        // time the actual presented joint must still cross both thresholds.
+        internal bool SoleBand(int leg, out float touch, out float lift)
+        {
+            touch = lift = 0;
+            if ((uint)leg >= (uint)_index.legs.Length) return false;
+            float rest = 0, peak = float.PositiveInfinity;
+            for (int i = leg; i < _index.floors.Length; i += _index.legs.Length)
+            {
+                float bottom = float.PositiveInfinity, top = float.NegativeInfinity;
+                foreach (float y in _index.floors[i].values)
+                {
+                    bottom = Mathf.Min(bottom, y);
+                    top = Mathf.Max(top, y);
+                }
+                rest = Mathf.Max(rest, bottom);
+                peak = Mathf.Min(peak, top);
+            }
+            // A dragging plate may have as little as 6 mm of lift. Require a
+            // measurable swing and never treat a hovering mesh as grounded.
+            float travel = peak - rest;
+            if (travel < .004f || rest >= .044f || float.IsInfinity(peak)) return false;
+            touch = Mathf.Min(.045f, rest + .23f * travel);
+            lift = Mathf.Min(.075f, rest + .64f * travel);
+            return lift > touch + .0015f;
+        }
+
         internal float Height(int leg, Vector3 localVelocity, float phase)
         {
             float angle = Mathf.Repeat(Mathf.Atan2(localVelocity.x, localVelocity.z) * Mathf.Rad2Deg / 90f, 4);

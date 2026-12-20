@@ -8,10 +8,22 @@ namespace Roguehalla.Client
     internal static class QuestInk
     {
         internal static bool Enabled => Bootstrap.UseSculpture;
-        internal static Color Objective => new Color32(244, 226, 192, 255);
-        internal static Color Reward => new Color32(238, 188, 102, 255);
+        internal static Color Objective => Enabled ? (Color)new Color32(244, 226, 192, 255) : UiTheme.Current.TextPrimary;
+        internal static Color Reward => Enabled ? (Color)new Color32(238, 188, 102, 255) : UiTheme.Current.Accent;
         internal static Color Quiet => new Color32(194, 190, 184, 255);
-        internal static Color Progress => new Color32(130, 214, 199, 255);
+        internal static Color Progress => Enabled ? (Color)new Color32(130, 214, 199, 255) : UiTheme.Current.Success;
+
+        // The same dark stop, gold ring and light diamond appear on both maps.
+        internal static RectTransform Compass(Transform parent, float x, float y)
+        {
+            var mark = HudUi.At(parent, "QuestPin", x, y, 16, 16);
+            var ring = HudUi.Fill(mark, "Ring", Reward);
+            ring.sprite = MapGlyphs.Sprite(MapGlyph.Ring);
+            var diamond = HudUi.Fill(mark, "Point", Progress);
+            diamond.sprite = MapGlyphs.Sprite(MapGlyph.Diamond);
+            diamond.rectTransform.localScale = Vector3.one * .6f;
+            return mark;
+        }
 
         static Sprite _edge, _seal;
         static bool _readEdge, _readSeal;

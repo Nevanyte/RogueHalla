@@ -147,14 +147,10 @@ namespace Roguehalla.Client
             _potionKey = key; _potionKeyValid = _healText != null && _potionHint != null;
             if (_healText != null)
             {
-                Set(_healText, SlotText.PotionCounts(key.Large, key.Small, key.Delivered));
-                Set(_healStatus, SlotText.HealingSlot(inventory, now));
-                if (_windText != null)
-                {
-                    Set(_windText, SlotText.WindEmblem(inventory, now));
-                    var fit = _windText.GetComponent<MythicTextScale>();
-                    if (fit != null) fit.Refit();   // the longer text is fitted when it changes (once a second), not left to the next LateUpdate
-                }
+                _potionCounts = SlotText.PotionCounts(key.Large, key.Small, key.Delivered);
+                _potionStatus = SlotText.HealingSlot(inventory, now);
+                _windStatus = SlotText.WindEmblem(inventory, now);
+                WriteCompactInventory();
             }
             if (_potionHint != null) _potionHint.Text = key.Delivered ? "E · Drink potion\n" + key.Small + " small / " + key.Large + " camp / " + key.Healing + " healing" : "E · Drink potion\nAwaiting inventory";
         }

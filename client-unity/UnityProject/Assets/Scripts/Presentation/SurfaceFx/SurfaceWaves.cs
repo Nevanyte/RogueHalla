@@ -37,9 +37,12 @@ namespace Roguehalla.Client
         internal void Push(float x, float y, float dx, float dy, float size, float pressure)
         {
             if (_pending == _events.Length || !Finite(x + y + dx + dy + size + pressure)) return;
+            // A very fast step can turn the pressure front, never stretch
+            // the kernel beyond its bounded stencil.
+            float inv = 1f / Mathf.Sqrt(Mathf.Max(1f, dx * dx + dy * dy));
             _events[_pending++] = new Impulse
             {
-                x = x, y = y, dx = dx, dy = dy,
+                x = x, y = y, dx = dx * inv, dy = dy * inv,
                 size = Mathf.Clamp(size, .6f, 1.6f), pressure = Mathf.Clamp(pressure, .01f, 1f)
             };
         }
@@ -118,7 +121,10 @@ namespace Roguehalla.Client
                 float along = u * ev.dx + v * ev.dy;
                 float d = Math.Max(0, u*u + v*v - .29f * along*along);
                 float weight = Mathf.Clamp01(1f - d * .56f);
-                float bump = amplitude * (d * 2.55f - 1) * weight * weight;
+                // Momentum displaces a little water forward. The odd part
+                // adds an equal trough behind the centre in an open pool.
+                float bow = (kind == 1 ? .83f : .53f) * along;
+                float bump = amplitude * (d * 2.55f - 1 + bow) * weight * weight;
                 _height[k] = Mathf.Clamp(_height[k] + bump, -1, 1);
             }
             return true;
@@ -159,7 +165,14 @@ namespace Roguehalla.Client
                     - (_water[i - 1] == w ? _height[i - 1] : h);
                 float dy = (_water[i + Width] == w ? _height[i + Width] : h)
                     - (_water[i - Width] == w ? _height[i - Width] : h);
-                _pixels[i] = new Color32(Signed(dx), Signed(dy), Signed(h), 255);
+                // Preserve the three signed components. The fourth byte
+                // records the travelling face of the wave. A crest with
+                // little velocity fades into a softer surface reflection.
+                float lift = Mathf.Max(0, h - _previous[i]);
+                float crest = Mathf.Max(0, h) * .57f + lift * 1.68f;
+                crest += (Mathf.Abs(dx) + Mathf.Abs(dy)) * .13f;
+                byte foam = (byte)Mathf.RoundToInt(255 * Mathf.Clamp01(crest * (w == 1 ? 3.9f : 3.6f)));
+                _pixels[i] = new Color32(Signed(dx), Signed(dy), Signed(h), foam);
             }
             _sheet.SetPixelData(_pixels, 0); _sheet.Apply(false, false);
             Shader.SetGlobalTexture(SheetId, _sheet);

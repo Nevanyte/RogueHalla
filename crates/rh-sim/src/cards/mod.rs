@@ -666,6 +666,12 @@ mod on_hit_salvage2_review_tests;
 mod plant_feet_tests;
 
 #[cfg(test)]
+mod overkill_target_tests;
+
+#[cfg(test)]
+mod weapon_hit_tests;
+
+#[cfg(test)]
 mod wishful_rework_tests;
 
 #[cfg(test)]

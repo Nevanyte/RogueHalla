@@ -10,6 +10,7 @@ namespace Roguehalla.Client
     {
         const float RewardRow = 19f;
         RectTransform _rewardStrip;
+        TMP_Text _rewardHeading;
         bool _briefRewards;
         int _rewardColumns;
         float _rewardHeight;
@@ -39,33 +40,38 @@ namespace Roguehalla.Client
             _rewardStrip = HudUi.At(_panel, "CampRewards", 0f, 0f, 240f, 150f);
             HudUi.Surface(_rewardStrip, theme.SurfaceRaised, theme.CornerRadiusSmall, theme.Border, false, false);
             MapFrameInk.Attach(_rewardStrip, MapFrameInk.Finish.Rail);
-            var title = HudUi.Label(_rewardStrip, "CampHeading", "BONUS PER KILL", 12f, theme.Accent,
+            _rewardHeading = HudUi.Label(_rewardStrip, "CampHeading", "BONUS PER KILL", 12f, theme.Accent,
                 TextAlignmentOptions.MidlineLeft, false, UiFontRole.Display);
-            var header = title.rectTransform;
+            var header = _rewardHeading.rectTransform;
             header.anchorMin = Vector2.up; header.anchorMax = Vector2.one;
-            header.offsetMin = new Vector2(10f, -24f); header.offsetMax = new Vector2(-10f, -4f);
+            // The strip has 26 units at each end outside its grid. Let
+            // enlarged lettering use the full cap while keeping the inset.
+            header.offsetMin = new Vector2(10f, -25f); header.offsetMax = new Vector2(-10f, -1f);
             var elite = HudUi.Box(_rewardStrip, "Elite", HudAnchor.BottomLeft, 0f, 5f, 0f, RewardRow);
             elite.anchorMax = Vector2.right;
             elite.offsetMin = new Vector2(0f, 5f); elite.offsetMax = new Vector2(0f, 5f + RewardRow);
             GlyphImage(elite, "EliteMark", MapGlyph.Diamond, theme.Accent, 11f, 10f, 4f);
             var label = HudUi.Label(elite, "EliteText", "Elite · augment chest", 11f, theme.TextPrimary,
                 TextAlignmentOptions.MidlineLeft);
-            label.rectTransform.offsetMin = new Vector2(27f, 0f);
-            label.rectTransform.offsetMax = new Vector2(-6f, 0f);
+            label.rectTransform.offsetMin = new Vector2(27f, -3f);
+            label.rectTransform.offsetMax = new Vector2(-6f, 2f);
         }
 
         void PlaceRewardStrip(MapRect rail, bool tab, bool whole)
         {
             bool sculpted = Bootstrap.UseSculpture;
-            int columns = rail.W >= 246f ? 2 : 1;
+            int columns = rail.W >= (_compactKeyOn ? 280f * TextScale() : 246f) ? 2 : 1;
             int rows = (CampAmountKey.Kinds + columns - 1) / columns;
-            float needed = 52f + rows * RewardRow;
+            float needed = 52f + rows * (_compactKeyOn ? 24f * TextScale() : RewardRow);
             // Reserve space for the contacts, route and controls, or the scrollable quest list.
-            bool compact = sculpted && !whole && rail.W >= 166f && rail.H >= needed + (tab ? 195f : 120f);
+            bool compact = sculpted && !whole && rail.W >= 166f &&
+                (_compactKeyOn || rail.H >= needed + (tab ? 195f : 120f));
             if (compact && _rewardStrip == null) BuildRewardStrip();
             if (_rewardStrip != null) _rewardStrip.gameObject.SetActive(compact);
             if (compact)
             {
+                // The display face has taller ascenders than the reward text.
+                FixSize(_rewardHeading, Mathf.Min(20f, (_compactKeyOn ? 14f : 12f) * TextScale()));
                 float inset = tab ? 3f : 0f;
                 Put(_rewardStrip, new MapRect(rail.X + inset, rail.Y + inset, rail.W - inset * 2f, needed));
             }
@@ -98,7 +104,8 @@ namespace Roguehalla.Client
         {
             if (!_briefRewards) return CampKeyLayout.Cell(slot, width);
             float cell = width / _rewardColumns;
-            return new MapRect((slot % _rewardColumns) * cell, 26f + (slot / _rewardColumns) * RewardRow, cell, RewardRow);
+            float row = _compactKeyOn ? 24f * TextScale() : RewardRow;
+            return new MapRect((slot % _rewardColumns) * cell, 26f + (slot / _rewardColumns) * row, cell, row);
         }
 
         // The smallest planning frame has a free band under the route

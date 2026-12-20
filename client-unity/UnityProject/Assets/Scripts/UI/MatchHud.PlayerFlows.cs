@@ -156,9 +156,31 @@ namespace Roguehalla.Client
             if (_session != null && _playerFlowEpoch != _session.TimelineEpoch) ResetPlayerFlowTimeline();
             RefreshPlayerFlows();
             TickNotices();
+            ClearQuestMap();
             _orderedNotices?.Refresh();
             _huntPanel?.Refresh(_session, _session != null && WorldHudVisible && !PlayerFlowVisible);
+            if (_questTracker != null) _questTracker.TrackedQuest = _questJournal?.TrackedQuest;
             _questTracker?.Refresh(_session, _session != null && WorldHudVisible && !PlayerFlowVisible, PlateChainBottom() + Roguehalla.Net.Ui.HudRegions.TrackerGap, TrackerFloor(), Time.unscaledDeltaTime);
+        }
+        // Preserve centred feedback where it fits. On a narrow window, shift
+        // the lane only as far as the widest visible hint actually requires.
+        void ClearQuestMap()
+        {
+            var lane = _feedbackLane?.Root;
+            if (lane == null) return;
+            float shift = 0, half = _stage.rect.width * .5f, down = FirstRunDrop();
+            if (_map != null && half > 0)
+                for (int i = 0; i < lane.childCount; i++)
+                {
+                    var pill = (RectTransform)lane.GetChild(i);
+                    if (!pill.gameObject.activeSelf) continue;
+                    float inset = _map.QuestMapInset(pill.anchoredPosition.y - down);
+                    if (inset <= 0) continue;
+                    float gap = half - pill.sizeDelta.x * .5f;
+                    shift = Mathf.Max(shift, Mathf.Min(gap - 4f, inset + 8f - gap));
+                }
+            var at = new Vector2(-shift, -down);
+            if (lane.anchoredPosition != at) lane.anchoredPosition = at;
         }
         void RefreshJournalLauncher()
         {

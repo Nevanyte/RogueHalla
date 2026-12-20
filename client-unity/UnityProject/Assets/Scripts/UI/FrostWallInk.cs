@@ -79,6 +79,8 @@ namespace Roguehalla.Client
 
         internal static Sprite Get()
         {
+            var mark = SpellMarks.Wall();
+            if (mark != null) return mark;
             if (_sprite != null) return _sprite;
             const int size = 64;
             var pixels = new Color32[size * size];

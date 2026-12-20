@@ -72,7 +72,7 @@ namespace Roguehalla.Client
             return "ACTIVE  " + Labels[id] + "     + ADVANTAGE  " + Names(beats) + "     ! WATCH FOR  " + Names(losesTo);
         }
 
-        public WeaponCounterGuide(Transform parent, string activeWeapon, Action<string> onSelect = null, bool paintedGuide = false)
+        public WeaponCounterGuide(Transform parent, string activeWeapon, Action<string> onSelect = null, bool paintedGuide = false, bool compactInk = false)
         {
             _onSelect = onSelect;
             _wheel = MythicUi.Rect(parent, "WeaponCounterWheel", new Vector2(0, 1), new Vector2(1, 1));
@@ -80,12 +80,14 @@ namespace Roguehalla.Client
             _wheel.sizeDelta = new Vector2(0, 410);
             _wheel.gameObject.AddComponent<LayoutElement>().preferredHeight = 410;
             _artRoot = MythicUi.Rect(_wheel, "SquareWheelArt", Vector2.zero, Vector2.one);
-            if (paintedGuide && Bootstrap.UseSculpture)
+            if ((paintedGuide || compactInk) && Bootstrap.UseSculpture)
             {
                 _artRoot.anchorMin = _artRoot.anchorMax = new Vector2(.5f, .5f);
-                _artRoot.sizeDelta = new Vector2(410f, 410f);
+                if (compactInk) _wheel.gameObject.AddComponent<CounterGuideFit>().Bind(_artRoot);
+                else _artRoot.sizeDelta = new Vector2(410f, 410f);
                 _ink = _artRoot.gameObject.AddComponent<CounterGuideInk>();
                 _ink.raycastTarget = false;
+                _ink.Compact = compactInk;
             }
             else
             {
@@ -129,6 +131,86 @@ namespace Roguehalla.Client
             _legend.enableWordWrapping = true;
             _active = Normalize(activeWeapon);
             Redraw();
+        }
+
+        bool _mapRows, _shortKey;
+
+        // The tactical rail alone can use a readable list when the square would
+        // shrink its labels and arrowheads below screen size. The same buttons,
+        // selections, source edges and callbacks remain in use.
+        internal void SetMapRows(bool rows, float rowHeight, float gap, float textScale)
+        {
+            if (_ink == null || !_ink.Compact) return;
+            bool shortKey = rows && rowHeight < 32f;
+            bool changed = _mapRows != rows || _shortKey != shortKey;
+            _shortKey = shortKey;
+            if (!rows && !changed) return;
+            _mapRows = rows;
+            var fit = _wheel.GetComponent<CounterGuideFit>();
+            if (rows)
+            {
+                if (fit != null) { fit.Bind(null); fit.enabled = false; }
+                _ink.enabled = false;
+                _artRoot.anchorMin = Vector2.zero; _artRoot.anchorMax = Vector2.one;
+                _artRoot.pivot = new Vector2(.5f, .5f);
+                _artRoot.offsetMin = Vector2.zero; _artRoot.offsetMax = Vector2.zero;
+                _artRoot.localScale = Vector3.one;
+                for (int i = 0; i < _nodes.Length; i++)
+                {
+                    var node = _nodes[i];
+                    var rect = (RectTransform)node.transform;
+                    rect.anchorMin = new Vector2(0, 1); rect.anchorMax = new Vector2(1, 1);
+                    rect.pivot = new Vector2(.5f, 1);
+                    rect.sizeDelta = new Vector2(0, rowHeight);
+                    rect.anchoredPosition = new Vector2(0, -i * (rowHeight + gap));
+                    var icon = (RectTransform)rect.Find("WeaponIcon");
+                    icon.anchorMin = new Vector2(0, .12f); icon.anchorMax = new Vector2(0, .88f);
+                    icon.offsetMin = new Vector2(3, 0); icon.offsetMax = new Vector2(23, 0);
+                    var label = rect.Find("Label").GetComponent<TMPro.TMP_Text>();
+                    label.rectTransform.anchorMin = Vector2.zero; label.rectTransform.anchorMax = Vector2.one;
+                    label.rectTransform.offsetMin = new Vector2(29, 1); label.rectTransform.offsetMax = new Vector2(-30, -1);
+                    label.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+                    MapTextSize(label, Mathf.Min(18f * textScale, rowHeight * .61f), true, 10f);
+                    var sign = rect.Find("StateMark").GetComponent<TMPro.TMP_Text>();
+                    sign.rectTransform.anchorMin = sign.rectTransform.anchorMax = new Vector2(1, .5f);
+                    sign.rectTransform.sizeDelta = new Vector2(26, rowHeight);
+                    sign.rectTransform.anchoredPosition = new Vector2(-15, 0);
+                    MapTextSize(sign, Mathf.Min(19f * textScale, rowHeight * .65f), true, 10f);
+                }
+            }
+            else
+            {
+                _artRoot.anchorMin = _artRoot.anchorMax = new Vector2(.5f, .5f);
+                _artRoot.pivot = new Vector2(.5f, .5f);
+                _artRoot.sizeDelta = new Vector2(230, 230);
+                _artRoot.anchoredPosition = Vector2.zero; _artRoot.localScale = Vector3.one;
+                for (int i = 0; i < _nodes.Length; i++)
+                {
+                    var node = _nodes[i];
+                    var rect = (RectTransform)node.transform;
+                    double angle = -Math.PI / 2 + i * Math.PI * 2 / RingData.Length;
+                    var at = new Vector2(.5f + Mathf.Cos((float)angle) * .34f,
+                        .5f - Mathf.Sin((float)angle) * .34f);
+                    rect.anchorMin = rect.anchorMax = at; rect.pivot = new Vector2(.5f, .5f);
+                    rect.anchoredPosition = Vector2.zero; rect.sizeDelta = new Vector2(68, 26);
+                    MapFrameInkType.Weapon(node);
+                    var label = rect.Find("Label").GetComponent<TMPro.TMP_Text>();
+                    label.alignment = TMPro.TextAlignmentOptions.Center;
+                    MapTextSize(label, 12, true);
+                    MapTextSize(rect.Find("StateMark").GetComponent<TMPro.TMP_Text>(), 13, true);
+                }
+                if (fit != null) { fit.enabled = true; fit.Bind(_artRoot); }
+                _ink.enabled = true; _ink.SetVerticesDirty();
+            }
+            if (changed) Redraw();
+        }
+
+        static void MapTextSize(TMPro.TMP_Text text, float size, bool fitBox, float floor = 8f)
+        {
+            text.enableAutoSizing = false;
+            var fit = text.GetComponent<MythicTextScale>();
+            if (fit == null) { text.fontSize = size; return; }
+            fit.BaseSize = size; fit.MinSize = floor; fit.FitBox = fitBox; fit.Apply(1f);
         }
 
         static int WeaponSpriteIndex(string id) { switch (id) { case "sword": return 0; case "bow": return 1; case "wand": return 2; case "shield": return 3; case "axe": return 4; default: return 5; } }
@@ -192,16 +274,26 @@ namespace Roguehalla.Client
                 string id = RingData[i];
                 bool selected = _active == id;
                 Matchups(id, out var wins, out var losses);
-                // "+" = this weapon has the advantage over the active one, "!" = the active weapon beats it (the legend's wording).
+                // Read every advantage from the selected weapon in both layouts.
                 bool advantage = IsWheelWeapon(_active) && !selected && losses.Contains(_active), danger = IsWheelWeapon(_active) && !selected && wins.Contains(_active);
                 var mark = _nodes[i].transform.Find("StateMark").GetComponent<TMPro.TextMeshProUGUI>();
-                mark.text = advantage ? "+" : danger ? "!" : ""; mark.color = advantage ? (Color)UiTheme.Current.Success : (Color)UiTheme.Current.Warning;
+                mark.text = selected && _mapRows ? "•" : advantage ? "+" : danger ? "!" : "";
+                mark.color = selected && _mapRows ? (Color)UiTheme.Current.Accent : advantage ? (Color)UiTheme.Current.Success : (Color)UiTheme.Current.Warning;
                 _nodes[i].GetComponentInChildren<TMPro.TMP_Text>().text = Labels[id];
                 MythicUi.Select(_nodes[i], selected);
             }
+            if (_mapRows)
+            {
+                if (!IsWheelWeapon(_active))
+                    _legend.text = _shortKey ? "Fists have no counters." : "Fists have no counters.\nSelect a weapon.";
+                else
+                    _legend.text = _shortKey ? "+  Advantage     !  Threat" :
+                        "+   Weak to " + Labels[_active] + "\n!   Strong against " + Labels[_active];
+                return;
+            }
             _legend.text = IsWheelWeapon(_active)
-                ? Describe(_active) + "\nArrows point winner → countered weapon. Solid: next clockwise · Dashed: one after that."
-                : "Fists are your unarmed starting weapon. They sit outside the five-weapon counter loop.\nArrows point winner → countered weapon. Solid: next clockwise · Dashed: one after that.";
+                    ? Describe(_active) + "\nArrows point winner → countered weapon. Solid: next clockwise · Dashed: one after that."
+                    : "Fists are your unarmed starting weapon. They sit outside the five-weapon counter loop.\nArrows point winner → countered weapon. Solid: next clockwise · Dashed: one after that.";
         }
 
         static Vector2 At(int index)

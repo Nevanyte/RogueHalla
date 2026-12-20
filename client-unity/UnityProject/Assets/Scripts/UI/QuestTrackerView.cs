@@ -13,7 +13,7 @@ namespace Roguehalla.Client
     {
         sealed class RowUi
         {
-            public RectTransform Box;
+            public RectTransform Box, Pin;
             public TMP_Text Name, Clock, Objective, Progress;
         }
 
@@ -42,10 +42,11 @@ namespace Roguehalla.Client
             for (int i = 0; i < _rowUi.Length; i++)
             {
                 var row = new RowUi { Box = HudUi.At(_root, "Row" + i, 0f, HudRegions.TrackerHeader + i * HudRegions.TrackerRow, HudRegions.TrackerWidth, HudRegions.TrackerRow) };
-                row.Name = HudUi.Label(HudUi.At(row.Box, "Name", 8f, 3f, 222f, 17f), "Label", "", 15f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true);
+                row.Pin = QuestInk.Compass(row.Box, 7f, 4f);
+                row.Name = HudUi.Label(HudUi.At(row.Box, "Name", 26f, 3f, 204f, 17f), "Label", "", 15f, theme.TextPrimary, TextAlignmentOptions.MidlineLeft, true);
                 row.Clock = HudUi.Label(HudUi.At(row.Box, "Clock", 234f, 3f, 62f, 17f), "Label", "", 14f, theme.TextSecondary, TextAlignmentOptions.MidlineRight);
-                row.Objective = HudUi.Label(HudUi.At(row.Box, "Objective", 8f, 20f, 204f, 15f), "Label", "", 13f, QuestInk.Enabled ? QuestInk.Objective : (Color)theme.TextSecondary, TextAlignmentOptions.MidlineLeft);
-                row.Progress = HudUi.Label(HudUi.At(row.Box, "Progress", 216f, 20f, 80f, 15f), "Label", "", 12f, theme.TextSecondary, TextAlignmentOptions.MidlineRight);
+                row.Objective = HudUi.Label(HudUi.At(row.Box, "Objective", 8f, 20f, 215f, 15f), "Label", "", 13f, QuestInk.Enabled ? QuestInk.Objective : (Color)theme.TextSecondary, TextAlignmentOptions.MidlineLeft);
+                row.Progress = HudUi.Label(HudUi.At(row.Box, "Progress", 226f, 20f, 70f, 15f), "Label", "", 12f, theme.TextSecondary, TextAlignmentOptions.MidlineRight);
                 row.Name.GetComponent<MythicTextScale>().MinSize = 11f;
                 row.Objective.GetComponent<MythicTextScale>().MinSize = 11f;
                 row.Box.gameObject.SetActive(false);
@@ -57,6 +58,7 @@ namespace Roguehalla.Client
         }
 
         public RectTransform Root { get { return _root; } }
+        public QuestHandle? TrackedQuest { get; set; }
         /// <summary>Rows wanted and showing; 0 while hidden or leaving.</summary>
         public int Rows { get { return _count; } }
 
@@ -74,7 +76,9 @@ namespace Roguehalla.Client
                 _fade.Snap(false);
                 return;
             }
-            int running = QuestTracker.Build(session.Collections.Quests, session.ServerTimeMs, _rows);
+            var view = session.Collections.Quests;
+            int running = QuestTracker.Build(view, session.ServerTimeMs, _rows, TrackedQuest);
+            var focus = QuestDirection.Focus(view, TrackedQuest);
             int shown = System.Math.Min(_rows.Count, QuestTracker.RowsThatFit(dockTop, dockFloor));
             _count = shown;
             if (shown > 0)
@@ -89,7 +93,9 @@ namespace Roguehalla.Client
                     bool on = i < shown;
                     if (_rowUi[i].Box.gameObject.activeSelf != on) _rowUi[i].Box.gameObject.SetActive(on);
                     if (!on) continue;
-                    if (i >= _drawnCount || !_drawn[i].SameFace(_rows[i])) Draw(_rowUi[i], _rows[i]);
+                    bool focused = _rows[i].Quest == focus;
+                    if (_rowUi[i].Pin.gameObject.activeSelf != focused) _rowUi[i].Pin.gameObject.SetActive(focused);
+                    if (i >= _drawnCount || !_drawn[i].SameFace(_rows[i])) Draw(_rowUi[i], _rows[i], view);
                     _drawn[i] = _rows[i];
                 }
                 _drawnCount = shown;
@@ -127,7 +133,7 @@ namespace Roguehalla.Client
             if (fit != null) fit.Refit();
         }
 
-        static void Draw(RowUi row, QuestTrackerRow r)
+        static void Draw(RowUi row, QuestTrackerRow r, QuestView view)
         {
             var theme = UiTheme.Current;
             var q = r.Quest;
@@ -137,8 +143,9 @@ namespace Roguehalla.Client
             row.Clock.color = r.SecondsLeft < 0 ? theme.TextSecondary
                 : r.SecondsLeft <= QuestTracker.CriticalSeconds ? theme.Danger
                 : r.SecondsLeft <= QuestTracker.UrgentSeconds ? theme.Warning : theme.TextSecondary;
-            SetText(row.Objective, QuestTracker.Short(q.Objective, QuestTracker.ObjectiveChars));
-            SetText(row.Progress, QuestTracker.Progress(q));
+            var guide = QuestDirection.Read(view, q);
+            SetText(row.Objective, QuestTracker.Short(guide.Step, QuestTracker.ObjectiveChars));
+            SetText(row.Progress, guide.Choosing ? "Choose" : QuestDirection.Progress(q));
             row.Progress.color = q.OwnerReady ? (Color)theme.Success : QuestInk.Enabled ? QuestInk.Progress : (Color)theme.TextSecondary;
             row.Progress.fontStyle = q.OwnerReady ? FontStyles.Bold : FontStyles.Normal;
         }
