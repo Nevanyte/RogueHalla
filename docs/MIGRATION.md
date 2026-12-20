@@ -4,6 +4,17 @@ The single status record of the Rust + Unity + AWS migration. **Only the coordin
 [REQUIREMENTS.md](REQUIREMENTS.md). Invariants and their validation status: [CONTRACTS.md](CONTRACTS.md). Remaining work:
 [backlog/README.md](backlog/README.md). Decisions: [adr/](adr/README.md).
 
+## WALL-01 and WALL-02 promoted to `feature/unity-rework` by pull request (2026-12-20)
+
+**Owner direction:** "Please push and merge" (2026-12-20, chat), the approval to push `coord/WALL-01` and merge it into
+the integration branch named in `docs/agent/INTEGRATION_BRANCH`. Pushed as `origin/coord/WALL-01` and merged through
+[PR #105](https://github.com/Nevanyte/RogueHalla/pull/105), the same route as #100-#104. `origin/feature/unity-rework`
+had not moved from `28aca146c`, the base every WALL gate used, so the merged tree is the gated tree plus this record.
+**`main` is untouched; nothing deployed.** The three entries below (finer detail, WALL-02, WALL-01) say "not yet on the
+integration branch": that is now true only of their history, and their commits keep their SHAs through the merge. The
+local `feature/unity-rework` in the main checkout is still at `f3647ff0f`, behind origin; fast-forward it there when its
+uncommitted `.claude/` edits allow.
+
 ## Finer detail merged on `coord/WALL-01` (2026-12-18): fine collision shapes, WALL-02e, 02f and 02f-fix; not yet on the integration branch
 
 **Owner direction:** "Please make sure the new rust engine works on much finer details" (2026-12-18, chat). **New
