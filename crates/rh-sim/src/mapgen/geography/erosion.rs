@@ -54,7 +54,20 @@ pub(super) fn weather(kind: Formation, centre: usize, vertical: bool, salt: u32)
         grain - along * x * x - across * y * y + shear * 4 * x * y
     });
     let keep = area + ((salt >> 1) & 1) as usize;
-    for _ in keep..21 {
+    // If the lens still fills a rectangle, weather it for one extra step.
+    // The only possible rectangles of area 7..9 in this lens are
+    // 2x4, 4x2 and 3x3, so losing a removable cell makes the outline irregular.
+    for remaining in (keep..=21).rev() {
+        if remaining == keep {
+            let rows = rock
+                .chunks_exact(5)
+                .filter(|row| row.contains(&true))
+                .count();
+            let cols = (0..5).filter(|&x| (0..5).any(|y| rock[y * 5 + x])).count();
+            if rows * cols > keep {
+                break;
+            }
+        }
         let weakest = (0..25)
             .filter(|&i| i != 12 && rock[i])
             .filter_map(|i| {

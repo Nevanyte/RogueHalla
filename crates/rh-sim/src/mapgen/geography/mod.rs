@@ -83,7 +83,7 @@ struct Site {
     home: u8,
     other: u8,
     vertical: bool,
-    near_camp: bool,
+    shelter: usize,
     salt: u32,
 }
 
@@ -113,22 +113,35 @@ fn sites(state: &repair::State, input: &repair::Input<'_>, key: (u32, u32)) -> V
                 {
                     continue;
                 }
-                let near_camp = input
+                // Rank sites by the rolled pack's nearby members. A rock can
+                // back several members without intruding on the clearing.
+                let shelter = input
                     .camps
                     .iter()
-                    .any(|c| !c.elite && distance(centre, c.site) <= 6);
+                    .filter(|c| {
+                        !c.elite && c.zone == state.zone[centre] && distance(centre, c.site) <= 6
+                    })
+                    .map(|c| {
+                        1 + c
+                            .spots
+                            .iter()
+                            .filter(|&&p| distance(p, centre) <= 4)
+                            .count()
+                    })
+                    .max()
+                    .unwrap_or_default();
                 sites.push(Site {
                     centre,
                     home,
                     other,
                     vertical: t.abs_diff(q) == 1,
-                    near_camp,
+                    shelter,
                     salt: hash_seed(key.0, key.1, centre as u32, 0x726f636b ^ u32::from(other)),
                 });
             }
         }
     }
-    sites.sort_by_key(|s| (!s.near_camp, s.salt, s.centre));
+    sites.sort_by_key(|s| (std::cmp::Reverse(s.shelter), s.salt, s.centre));
     sites
 }
 
