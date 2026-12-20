@@ -31,6 +31,8 @@ pub struct Settings {
     /// `--legacy-coliseum` (P-COLISEUM-GRAND-1; needs `--map-pool`): pooled maps are generated around the legacy
     /// coliseum (`rh_sim::mapgen::coliseum::fixed_layout`) instead of the grand one, the pool's default.
     pub legacy_coliseum: bool,
+    pub natural_geography: bool,
+    pub natural_seed: Option<u32>,
 }
 
 /// How long a matchmaking lobby runs on after its bots are seated (the 15 s lobby with bots at second 13).
@@ -254,6 +256,8 @@ impl Settings {
             map_pool: switch_flag(args, "--map-pool")?,
             signature_landmarks: switch_flag(args, "--signature-landmarks")?,
             legacy_coliseum: switch_flag(args, "--legacy-coliseum")?,
+            natural_geography: false,
+            natural_seed: None,
         };
         if settings.signature_landmarks && !settings.map_pool {
             return Err("--signature-landmarks needs --map-pool".into());

@@ -77,6 +77,9 @@ pub struct MadeMap {
     pub anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
 }
 
+mod natural;
+pub use natural::NaturalMaker;
+
 /// The generator as the server runs it: legacy `certifiedMap(seed, { decor: false })`, the complete styled pipeline. The
 /// generator builds no decor; the server dresses the finished map with `rh_mapdress` (P-DRESS-BAKE-1,
 /// [`MapMaker::make_dressed`]) before it becomes an arena, since the arena drops the landmark anchors the dressing reads.
