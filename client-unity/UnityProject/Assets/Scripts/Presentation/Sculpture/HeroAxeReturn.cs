@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    // Presentation only. Degrees in the facing basis; never drives the root or a cue.
+    /// <summary>Turns a moving hero through axe recovery in facing space without changing the root or attack cues.</summary>
     internal sealed partial class SculptedActor
     {
         Vector3 _axeReturnDrive;
