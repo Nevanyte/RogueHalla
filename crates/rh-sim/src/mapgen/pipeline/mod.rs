@@ -149,6 +149,11 @@ pub struct Pipeline<'f> {
     guarantees: fn(Zone) -> &'static [style_zones::Guarantee],
 }
 impl<'f> Pipeline<'f> {
+    /// Opt into local cover for ordinary packs on styled signature maps.
+    pub fn with_sheltered_camps(self) -> Self {
+        self
+    }
+
     /// Test seam (P-MAPGEN-STYLE-REFUSE-1): every attempt runs as usual, but the styler pass of attempt `attempt`
     /// returns `error` after it has run, as a styler returning that error would.
     #[cfg(test)]
