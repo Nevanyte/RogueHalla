@@ -5,6 +5,7 @@ using UnityEngine.UI;
 
 namespace Roguehalla.Client
 {
+    /// <summary>Fits the combat controls and folded champion tab into the space left by the minimap.</summary>
     public sealed partial class MatchHud
     {
         CombatCompactFit _compactCombat;

@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
+    /// <summary>Pairs each quest sign with its moving part, hinge and motion.</summary>
     internal sealed partial class QuestCarving
     {
         QuestCarving(string stand, string token, Vector3 pivot, Motion movement)

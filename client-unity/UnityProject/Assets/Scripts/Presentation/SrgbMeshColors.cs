@@ -51,6 +51,12 @@ namespace Roguehalla.Client
             mesh.SetColors(values);
         }
 
+        /// <summary>Upload the live prefix of a reusable buffer of final linear vertex values, including alpha.</summary>
+        public static void UploadLinear(Mesh mesh, Color[] values, int count)
+        {
+            mesh.SetColors(values, 0, count);
+        }
+
         /// <summary>Converts src into scratch and sets it as the mesh's vertex colours.</summary>
         public static void Upload(Mesh mesh, Color32[] src, Color[] scratch)
         {

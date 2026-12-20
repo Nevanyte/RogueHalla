@@ -138,7 +138,7 @@ namespace Roguehalla.Client
             _mesh.Clear();
             _mesh.SetVertices(_xyz, 0, n);
             _mesh.SetUVs(0, _uv, 0, n);
-            _mesh.SetColors(_wash, 0, n);
+            SrgbMeshColors.UploadLinear(_mesh, _wash, n);
             _mesh.SetIndices(_indices, 0, Count * 6, MeshTopology.Triangles, 0, true);
             _renderer.sortingOrder = _order;
         }
