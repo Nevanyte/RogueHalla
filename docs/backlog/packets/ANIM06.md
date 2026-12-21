@@ -48,11 +48,11 @@ R-AUTH, R-VIS, C-OBS, C-TICK, C-INPUT, C-PARITY, ADR 0008 and 0024. No change to
 
 ## Oracle files (read-only for implementers)
 
-Under `client-unity/UnityProject/Assets/Tests/Editor/`: TractionEditModeTests.cs, CreatureSettleOracleTests.cs, FieldPerformanceOracleTests.cs and their metadata.
+Under `client-unity/UnityProject/Assets/Tests/Editor/`: TractionEditModeTests.cs, CreatureSettleOracleTests.cs, CreatureFollowThroughOracleTests.cs, FieldPerformanceOracleTests.cs and their metadata.
 
 ## 9. Validation commands
 
-- `unity test client-unity/UnityProject --mode EditMode --filter 'TractionEditModeTests;CreatureSettleOracleTests;FieldPerformanceOracleTests' --output /tmp/rh-anim06.xml -- -buildTarget WebGL -nographics -noaudio`
+- `unity test client-unity/UnityProject --mode EditMode --filter 'TractionEditModeTests;CreatureSettleOracleTests;CreatureFollowThroughOracleTests;FieldPerformanceOracleTests' --output /tmp/rh-anim06.xml -- -buildTarget WebGL -nographics -noaudio`
 - `scripts/gate.sh --quick --base cfda8ae7adf8 --oracle packet/ANIM06`
 - `scripts/gate.sh --base cfda8ae7adf8 --oracle packet/ANIM06` with isolated Postgres.
 
