@@ -206,15 +206,15 @@ namespace Roguehalla.Client
 
         void SkillBolt(Vector3 c, float open, float lift)
         {
-            var top = c + Stamp(.29f, .31f + .21f * open);
-            var tip = c + Stamp(-.25f, -.49f);
-            var a = c + Stamp(-.27f, -.052f);
-            var b = c + Stamp(.25f, .067f);
-            Face(top + Stamp(.08f, .08f), a - Stamp(.10f, .05f), b, Sun.Deep);
-            Face(tip - Stamp(.05f, .05f), b + Stamp(.08f, .045f), a, Sun.Deep);
-            Face(top, a, b, Sun.Light);
-            Face(a, b, tip, Sun.Body);
-            Nib(c, Stamp(.134f, .28f), Stamp(.081f, -.03f), Sun.Tip, Paper);
+            // Opposing corners read as a bolt at game size. The dark backing
+            // separates the two tips from the gold of a Last Stand landing.
+            var top = c + Stamp(.22f, .32f + .22f * open);
+            var tip = c + Stamp(-.22f, -.54f);
+            Face(top + Stamp(.12f, .14f), c + Stamp(-.50f, -.16f), c + Stamp(.14f, -.16f), Coal);
+            Face(tip - Stamp(.12f, .14f), c + Stamp(.50f, .16f), c + Stamp(-.14f, .16f), Coal);
+            Face(top, c + Stamp(-.34f, -.088f), c + Stamp(.055f, -.088f), Paper);
+            Face(tip, c + Stamp(.34f, .088f), c + Stamp(-.055f, .088f), Sun.Light);
+            Nib(c, Stamp(.118f, .30f), Stamp(.06f, -.03f), White, Paper);
             if (!_low) Glint(top, .2f, .158f * open, Paper);
         }
 
