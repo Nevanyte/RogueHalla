@@ -56,6 +56,10 @@ namespace Roguehalla.Client
         // Exactly one subscription per HUD, detached by Unbind.
         void ResetHudTimeline()
         {
+            // Welcome clears the owner. A clock correction can instead carry a
+            // fresh change of status. Discard elapsed time, keep that transition.
+            if (_session?.Me == null) ResetFall();
+            else _fallStartMs = null;
             ResetPlayerFlowTimeline();
             ResetCardTimeline();
             ResetReceiptInk();

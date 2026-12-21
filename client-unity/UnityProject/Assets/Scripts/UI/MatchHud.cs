@@ -283,7 +283,9 @@ namespace Roguehalla.Client
         void LateUpdate()
         {
             var pmHud = PerfMarks.Begin();
-            HudLateUpdate(); PerfMarks.End(PerfMarks.Sec.Hud, pmHud);
+            HudLateUpdate();
+            TickFall();
+            PerfMarks.End(PerfMarks.Sec.Hud, pmHud);
         }
         void HudLateUpdate()
         {

@@ -312,6 +312,8 @@ namespace Roguehalla.Client
             OutcomeInk.Death(box);
             _deathLine = HudUi.Label(box, "Label", "YOU DIED", theme.SizeDisplay, theme.Danger, TextAlignmentOptions.Center, true, UiFontRole.Display);
             _deathLine.characterSpacing = 6f;
+            _fallGroup = box.gameObject.AddComponent<CanvasGroup>();
+            _fallGroup.blocksRaycasts = _fallGroup.interactable = false;
             _deathLine.outlineWidth = .22f; _deathLine.outlineColor = theme.OutlineDark; // legible over any ground
             box.gameObject.SetActive(false);
         }
@@ -331,13 +333,7 @@ namespace Roguehalla.Client
             if (active != _plateActive || practice != _platePractice) SetPlateMode(active);
             _barWanted = alive;
             _championWanted = _session != null && Roguehalla.Net.Ui.ChampionPanelText.Visible(alive, _session.Phase == MatchPhase.Active, practice);
-            if (_deathLine != null)
-            {
-                bool dead = me != null && me.Status == ActorStatus.Dead && _session != null && !_results.gameObject.activeSelf && !practice && !Spectating;
-                var box = _deathLine.transform.parent.gameObject;
-                if (box.activeSelf != dead) box.SetActive(dead);
-            }
-            if (me == null) { RefreshHudElementVisibility(); return; }
+            if (me == null) { ResetFall(); RefreshHudElementVisibility(); return; }
 
             // Health row value, tone and bounty tag.
             float hp = me.Hp > 0 ? me.Hp : 0f, max = me.MaxHp > 0 ? me.MaxHp : 0f;
