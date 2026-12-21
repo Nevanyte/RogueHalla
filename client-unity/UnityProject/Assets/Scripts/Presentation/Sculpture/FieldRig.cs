@@ -91,6 +91,10 @@ namespace Roguehalla.Client
             int floats=checked(frames*bones*10);
             if(input.Length-input.Position!=floats*4)throw new InvalidDataException("Pose byte count");
             keys=new float[floats];Buffer.BlockCopy(bytes,(int)input.Position,keys,0,floats*4);
+            // Finish the shared local keys once. Sampling and mixed poses use the same curves.
+            CreatureSettle.Apply(info, keys);
+            CreatureFollowThrough.Apply(info, keys);
+            FieldPerformance.Apply(info, keys);
             mesh=new Mesh{name=info.id+" · pigment",indexFormat=large?IndexFormat.UInt32:IndexFormat.UInt16};
             mesh.vertices=pos;mesh.normals=normals;SrgbMeshColors.UploadLinear(mesh, colors);
             if (accented) mesh.SetUVs(0,marked); else mesh.SetUVs(0,glint);
