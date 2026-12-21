@@ -22,6 +22,7 @@ namespace Roguehalla.Client
             _rest = _field.Find("Idle");
             _cancelled = new PoseKey[_joints.Length];
             _travel = CreatureTravel.Load(_field.info);
+            InitPlants();
             FindZombie();
         }
 
@@ -90,28 +91,37 @@ namespace Roguehalla.Client
             {
                 _unwind = -20;
                 _phase = 0;
+                ResetPlantMotion();
                 return;
             }
             float speed = _velocity.magnitude;
             if (_travel != null)
             {
                 var soles = _travel.Legs;
-                if (_step != null && soles != null && soles.Length > 0 && speed > .13f)
+                if (_step != null && soles != null && soles.Length > 0 && (speed > .13f || _plantBlend > 0))
                 {
                     var q = Quaternion.Euler(0, 90 + Heading * Mathf.Rad2Deg, 0);
                     var local = Quaternion.Inverse(q) * _velocity;
                     float weight = Mathf.InverseLerp(.13f, .85f, speed);
+                    var plantDirection = PlantDirection(now, local);
+                    weight = Mathf.Max(weight, _plantBlend);
                     // Preserve the authored braced stance around the confirmed contact.
                     if (_arm != null && _released && _paintFrame >= 0)
                     {
                         float distance = (_paintFrame - _release * 30) / 4f;
                         weight *= 1 - .45f * Mathf.Exp(-distance * distance);
                     }
-                    _travel.Apply(_joints, local, _phase, weight, Pose == _step.key);
+                    if (speed > .13f)
+                        _travel.Apply(_joints, local, _phase, weight, Pose == _step.key);
                     var ground = _face.worldToLocalMatrix;
                     for (int i = 0; i < soles.Length; i++)
-                        GroundFoot(soles[i], ground, _travel.Height(i, local, _phase), weight);
+                    {
+                        float height = PlantHeight(i, plantDirection);
+                        PlantSole(i, soles[i], plantDirection, weight);
+                        GroundFoot(soles[i], ground, height, weight);
+                    }
                 }
+                else ResetPlantMotion();
                 ReturnToStride(now);
                 return;
             }
