@@ -4,6 +4,7 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
+    /// <summary>Shows the death notice below the fight on short stages and fades it on a fresh fall.</summary>
     public sealed partial class MatchHud
     {
         CanvasGroup _fallGroup;
