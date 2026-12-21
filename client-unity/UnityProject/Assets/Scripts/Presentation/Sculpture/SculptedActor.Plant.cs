@@ -2,6 +2,7 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
+    /// <summary>Follow the observed path under the actor. Resolve legs in the facing plane without moving the root.</summary>
     internal sealed partial class SculptedActor
     {
         struct SoleAnchor
@@ -57,7 +58,7 @@ namespace Roguehalla.Client
         void InitPlants()
         {
             var legs = _travel?.Legs;
-            if (legs == null || _step == null) return;
+            if (legs == null || legs.Length == 0 || _step == null || _step.duration <= 0) return;
             _plants = new SoleAnchor[legs.Length];
             float centre = 0, hipHeight = 0;
             foreach (var leg in legs)
@@ -89,7 +90,7 @@ namespace Roguehalla.Client
                         if (local.y >= low) continue;
                         low = local.y; a.tip = local;
                     }
-                if (float.IsInfinity(low) || !_travel.SoleBand(i, out float touch, out float lift)) continue;
+                if (float.IsInfinity(low) || !_travel.SoleBand(i, out float touch, out _)) continue;
                 a.offset = (a.hip.x < 0 ? 0 : .5f) +
                     (legs.Length == 4 && a.hip.z > centre ? .54f : 0);
                 a.duty = chain.Length == 3 ? .31f : .34f;

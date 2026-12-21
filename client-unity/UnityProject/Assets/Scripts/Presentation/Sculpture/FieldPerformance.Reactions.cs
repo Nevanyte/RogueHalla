@@ -1,5 +1,6 @@
 namespace Roguehalla.Client
 {
+    /// <summary>The delivered jolt leads the guard or fabric. Archon feathers fan only after the release key.</summary>
     internal readonly partial struct FieldPerformance
     {
         void Flinch(float frame)

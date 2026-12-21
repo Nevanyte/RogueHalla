@@ -1,5 +1,6 @@
 namespace Roguehalla.Client
 {
+    /// <summary>Quiet personal gestures for visitors. The free arm and folio acknowledge a public quest return.</summary>
     internal readonly partial struct FieldPerformance
     {
         static bool Archivist(string id) => id is "QuestArchivist" or "QuestArchivist_Fire" or

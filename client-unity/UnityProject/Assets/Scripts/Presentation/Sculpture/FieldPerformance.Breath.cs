@@ -1,5 +1,6 @@
 namespace Roguehalla.Client
 {
+    /// <summary>The ribcage leads each rest pose. Staggered turns follow the weight of the head, arms and tail.</summary>
     internal readonly partial struct FieldPerformance
     {
         float Breath(float crest, float settle = 0) =>
