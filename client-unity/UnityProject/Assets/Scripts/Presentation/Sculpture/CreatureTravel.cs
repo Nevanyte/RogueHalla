@@ -33,6 +33,7 @@ namespace Roguehalla.Client
 
         // End before the fourth 20 Hz sample while preserving the authored delays between joints.
         readonly float _returnRate;
+        readonly int _longArc;
         internal float ReturnDuration { get; }
 
         CreatureTravel(Index index, float[] keys)
@@ -43,6 +44,17 @@ namespace Roguehalla.Client
             foreach (var t in index.cancel) end = Mathf.Max(end, t.delay + t.duration);
             ReturnDuration = Mathf.Min(end, .185f);
             _returnRate = end / ReturnDuration;
+            // Four windups turn one joint so far that its short, eased track can whip through
+            // 60 degrees per frame. Use the full remaining time for this joint alone.
+            string joint = index.id switch
+            {
+                "Executioner" => "Cleaver grip",
+                "Pardoner" => "Elbow -1",
+                "RotMonk" => "Elbow -1",
+                "FrostbowSentry" => "Draw forearm",
+                _ => null
+            };
+            _longArc = joint == null || index.nodes == null ? -1 : Array.IndexOf(index.nodes, joint);
         }
 
         internal static CreatureTravel Load(FieldRig.Index rig)
@@ -183,7 +195,17 @@ namespace Roguehalla.Client
         internal float ReturnWeight(int bone, float elapsed)
         {
             var t = _index.cancel[bone];
-            return Mathf.SmoothStep(0, 1, Mathf.Clamp01((elapsed * _returnRate - t.delay) / t.duration));
+            if (bone != _longArc)
+                return Mathf.SmoothStep(0, 1, Mathf.Clamp01((elapsed * _returnRate - t.delay) / t.duration));
+
+            // Honour the authored offset. Accelerate briefly, coast, then brake to rest
+            // at the same cancellation deadline. Normalise by the area under the speed curve.
+            float start = t.delay / _returnRate;
+            float p = Mathf.Clamp01((elapsed - start) / (ReturnDuration - start));
+            const float ramp = .12f, area = 1f - ramp;
+            if (p < ramp) return p * p / (2 * ramp * area);
+            if (p > area) return 1 - (1 - p) * (1 - p) / (2 * ramp * area);
+            return (p - .5f * ramp) / area;
         }
 
         // Knots come from the peak displacement of the skinned mesh over each sixteenth
