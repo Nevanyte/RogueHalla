@@ -9,11 +9,17 @@ namespace Roguehalla.Client
         {
             internal Vector3 hip, knee, ankle, tip;
             internal Quaternion hipTurn, kneeTurn, ankleTurn;
-            internal float offset, duty, baseHeight, liftHeight;
+            internal float offset, duty, baseHeight, liftHeight, upper, lower;
+            internal Transform pad;
+            internal Vector3 localPad, previous, shift;
+            internal float shiftedAt;
+            internal bool down;
             internal bool supported;
         }
 
         SoleAnchor[] _plants;
+        Vector3 _lastTravel;
+        float _lastBearing;
         Vector3 _plantAxis;
         float _plantAt = -1, _plantPhase, _plantBlend, _strideLength = 1.3f;
 
@@ -51,7 +57,7 @@ namespace Roguehalla.Client
         void SetFaceTurn(Transform joint, Quaternion turn, float weight)
         {
             var target = Quaternion.Inverse(joint.parent.rotation) * _face.rotation * turn;
-            joint.localRotation = Quaternion.Slerp(joint.localRotation, target, weight);
+            joint.localRotation = weight >= 1 ? target : Quaternion.Slerp(joint.localRotation, target, weight);
         }
 
         // Capture the idle chain and the support centre before any movement is sampled.
@@ -81,6 +87,8 @@ namespace Roguehalla.Client
                 {
                     a.knee = InFace(_joints[chain[1]]);
                     a.kneeTurn = FaceTurn(_joints[chain[1]]);
+                    a.upper = Vector3.Distance(a.hip, a.knee);
+                    a.lower = Vector3.Distance(a.knee, a.ankle);
                 }
                 float low = float.PositiveInfinity;
                 foreach (var probe in legs[i].probes)
@@ -89,6 +97,7 @@ namespace Roguehalla.Client
                         var local = _face.InverseTransformPoint(_joints[probe.bone].TransformPoint(p));
                         if (local.y >= low) continue;
                         low = local.y; a.tip = local;
+                        a.pad = _joints[probe.bone]; a.localPad = p;
                     }
                 if (float.IsInfinity(low) || !_travel.SoleBand(i, out float touch, out _)) continue;
                 a.offset = (a.hip.x < 0 ? 0 : .5f) +
@@ -101,29 +110,64 @@ namespace Roguehalla.Client
             }
         }
 
-        float PlantHeight(int index, Vector3 direction)
+        // A sharp turn can carry an already planted foot sideways as the
+        // torso changes heading. Leave ordinary strides and long frames alone.
+        float TurnLimit(float now, float speed)
         {
-            if (_plants == null || !_plants[index].supported) return _travel.Height(index, direction, _plantPhase);
-            var a = _plants[index];
-            float p = Mathf.Repeat(_plantPhase / Mathf.Max(.001f, _step.duration) + a.offset, 1);
-            float swing = Mathf.Clamp01((p - a.duty) / (1 - a.duty));
-            float lift = 16 * swing * swing * (1 - swing) * (1 - swing);
-            return a.baseHeight + lift * a.liftHeight;
+            if (_plants == null) return 0;
+            float dt = now - _plantAt;
+            var direction = speed > .13f ? _velocity / speed : _lastTravel;
+            bool reset = _plantAt < 0 || dt < 0 || dt > .12f || _opacity < .99f || _hidden < .99f;
+            if (reset)
+                for (int i = 0; i < _plants.Length; i++) _plants[i].down = false;
+            bool turn = !reset && dt > .0001f &&
+                (Vector3.Dot(direction, _lastTravel) < .82f ||
+                 Mathf.Abs(Mathf.DeltaAngle(_lastBearing, Heading * Mathf.Rad2Deg)) > 25);
+            _lastTravel = direction;
+            _lastBearing = Heading * Mathf.Rad2Deg;
+            // Allow a normal step even at low display rates. The correction
+            // itself never exceeds six hundredths of a world unit.
+            return turn ? Mathf.Max(.125f, 4 * dt) : 0;
         }
 
-        void PlantSole(int index, FieldRig.Leg leg, Vector3 velocity, float weight)
+        // Track the same point on the sole across the turn. Limit only
+        // excess tangential travel. Never borrow height or move the body.
+        Vector3 TurnOffset(int index, float now, float limit, float height, float weight, Vector3 up)
         {
-            if (_plants == null || !_plants[index].supported) return;
-            var a = _plants[index];
-            float cycle = Mathf.Repeat(_plantPhase / Mathf.Max(.001f, _step.duration), 1);
+            if (_plants == null || !_plants[index].supported) return Vector3.zero;
+            ref var a = ref _plants[index];
+            bool wasDown = a.down;
+            a.down = weight > 1 - StrikeBrace && height <= a.baseHeight + .012f && _opacity >= .99f && _hidden >= .99f;
+            if (!a.down) return Vector3.zero;
+            var point = a.pad.TransformPoint(a.localPad);
+            if (!wasDown) a.shift = Vector3.zero;
+            else if (limit > 0)
+            {
+                var delta = Vector3.ProjectOnPlane(a.previous - point, up);
+                a.shift = Vector3.ClampMagnitude(delta - Vector3.ClampMagnitude(delta, limit), .06f);
+                a.shiftedAt = now;
+            }
+            float age = now - a.shiftedAt;
+            // Give the authored release key its full stance, even when a
+            // prior turn is still easing away under a fresh strike.
+            float carry = Mathf.InverseLerp(1 - StrikeBrace, 1, weight);
+            var offset = age >= .1f ? Vector3.zero : a.shift * (carry * Mathf.SmoothStep(1, 0, age / .1f));
+            a.previous = point + offset;
+            return offset;
+        }
+
+        float PlantSole(int index, FieldRig.Leg leg, Vector3 direction, float cycle, float weight)
+        {
+            ref var a = ref _plants[index];
             float p = Mathf.Repeat(cycle + a.offset, 1);
             float swing = Mathf.Clamp01((p - a.duty) / (1 - a.duty));
             float ease = swing * swing * (3 - 2 * swing);
             float stride = _strideLength;
             float along = stride * (a.duty * .5f - p + ease);
             float lift = 16 * swing * swing * (1 - swing) * (1 - swing);
-            var goal = velocity.normalized * along;
+            var goal = direction * along;
             goal.y = lift * a.liftHeight;
+            float height = a.baseHeight + goal.y;
             var chain = leg.joints;
             var hip = _joints[chain[0]];
             var origin = InFace(hip);
@@ -137,24 +181,23 @@ namespace Roguehalla.Client
                 var pos = a.hip + .55f * (origin - a.hip);
                 pos.y = Mathf.Clamp(origin.y, a.hip.y - .095f, a.hip.y + .13f);
                 hip.position = _face.TransformPoint(Vector3.Lerp(origin, pos, weight));
-                return;
+                return height;
             }
             var knee = _joints[chain[1]];
             var ankle = _joints[chain[2]];
-            float upper = Vector3.Distance(a.hip, a.knee);
-            float lower = Vector3.Distance(a.knee, a.ankle);
-            if (upper < .001f || lower < .001f) return;
+            float upper = a.upper, lower = a.lower;
+            if (upper < .001f || lower < .001f) return height;
             var start = a.hip + .48f * (origin - a.hip);
             start.y = a.hip.y + .018f * lift - .017f;
             var end = a.ankle + goal;
             var axis = end - start;
-            if (axis.sqrMagnitude < .000001f) return;
+            if (axis.sqrMagnitude < .000001f) return height;
             float size = Mathf.Clamp(axis.magnitude, Mathf.Abs(upper - lower) + .0001f, upper + lower - .001f);
             axis.Normalize();
             float alongBone = (upper * upper - lower * lower + size * size) / (2 * size);
             var pole = a.knee - (a.hip + a.ankle) * .5f;
             pole = Vector3.ProjectOnPlane(pole, axis).normalized;
-            if (pole.sqrMagnitude < .01f) return;
+            if (pole.sqrMagnitude < .01f) return height;
             var mid = start + axis * alongBone + pole * Mathf.Sqrt(Mathf.Max(0, upper * upper - alongBone * alongBone));
             end = start + axis * size;
             var upperTurn = Quaternion.FromToRotation(a.knee - a.hip, mid - start) * a.hipTurn;
@@ -163,6 +206,7 @@ namespace Roguehalla.Client
             SetFaceTurn(hip, upperTurn, weight);
             SetFaceTurn(knee, lowerTurn, weight);
             SetFaceTurn(ankle, a.ankleTurn, weight);
+            return height;
         }
     }
 }

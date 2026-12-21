@@ -6,6 +6,7 @@ namespace Roguehalla.Client
     internal sealed partial class SculptedActor
     {
         static readonly string[] Variations = { "AttackFirst", "AttackSecond", "AttackThird" };
+        const float StrikeBrace = .45f;
         FieldRig.Clip _step, _rest;
         float _phase, _unwind = -20;
         PoseKey[] _cancelled;
@@ -103,22 +104,28 @@ namespace Roguehalla.Client
                     var q = Quaternion.Euler(0, 90 + Heading * Mathf.Rad2Deg, 0);
                     var local = Quaternion.Inverse(q) * _velocity;
                     float weight = Mathf.InverseLerp(.13f, .85f, speed);
+                    float limit = TurnLimit(now, speed);
                     var plantDirection = PlantDirection(now, local);
                     weight = Mathf.Max(weight, _plantBlend);
                     // Preserve the authored braced stance around the confirmed contact.
                     if (_arm != null && _released && _paintFrame >= 0)
                     {
                         float distance = (_paintFrame - _release * 30) / 4f;
-                        weight *= 1 - .45f * Mathf.Exp(-distance * distance);
+                        weight *= 1 - StrikeBrace * Mathf.Exp(-distance * distance);
                     }
                     if (speed > .13f)
                         _travel.Apply(_joints, local, _phase, weight, Pose == _step.key);
                     var ground = _face.worldToLocalMatrix;
+                    var up = _face.up;
+                    float cycle = Mathf.Repeat(_plantPhase / Mathf.Max(.001f, _step.duration), 1);
+                    var direction = plantDirection.normalized;
                     for (int i = 0; i < soles.Length; i++)
                     {
-                        float height = PlantHeight(i, plantDirection);
-                        PlantSole(i, soles[i], plantDirection, weight);
-                        GroundFoot(soles[i], ground, height, weight);
+                        float height = _plants == null || !_plants[i].supported
+                            ? _travel.Height(i, plantDirection, _plantPhase)
+                            : PlantSole(i, soles[i], direction, cycle, weight);
+                        var offset = TurnOffset(i, now, limit, height, weight, up);
+                        GroundFoot(soles[i], ground, height, weight, up, offset);
                     }
                 }
                 else ResetPlantMotion();
@@ -153,13 +160,13 @@ namespace Roguehalla.Client
                             joint.localPosition += (direction * delta - (Pose == _step.key ? delta : Vector3.zero)) * weight;
                     }
                     float targetHeight = Mathf.LerpUnclamped(leg.floor[key], leg.floor[key + 1], u);
-                    GroundFoot(leg, ground, targetHeight, weight);
+                    GroundFoot(leg, ground, targetHeight, weight, _face.up, Vector3.zero);
                 }
             }
             ReturnToStride(now);
         }
 
-        void GroundFoot(FieldRig.Leg leg, Matrix4x4 ground, float height, float weight)
+        void GroundFoot(FieldRig.Leg leg, Matrix4x4 ground, float height, float weight, Vector3 up, Vector3 offset)
         {
             float lowest = float.PositiveInfinity;
             foreach (var probe in leg.probes)
@@ -171,7 +178,7 @@ namespace Roguehalla.Client
             }
             float d = height - lowest;
             var hip = _joints[leg.joints[0]];
-            hip.position += _face.up * Mathf.Clamp(d * (lowest < 0 ? 1 : weight), -.14f, .17f);
+            hip.position += up * Mathf.Clamp(d * (lowest < 0 ? 1 : weight), -.14f, .17f) + offset;
         }
     }
 }
