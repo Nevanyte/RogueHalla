@@ -466,6 +466,10 @@ namespace Roguehalla.Client
             }
             var kb = Keyboard.current;
             if (kb == null) return;
+            // A click (including a placed Wish) may already be queued. Only tag
+            // new commands from this block of direct keyboard shortcuts.
+            var inputs = Session.Input;
+            int firstKey = inputs.PendingCount;
             if (kb.rKey.wasPressedThisFrame)
             {
                 uint target = haveCursor && mouse != null ? VisibleActorAt(mouse.position.ReadValue()) : 0;
@@ -490,6 +494,7 @@ namespace Roguehalla.Client
             }
             if (kb.eKey.wasPressedThisFrame) Session.Input.UseConsumable();
             if (kb.fKey.wasPressedThisFrame) { if (Session.Collections.Focus.HasValue) PickupFocus(); else Hud?.TryInteract(); }
+            if (Hud != null) Hud.RememberHotkeys(inputs, firstKey);
             // Server +y points down the screen. This sends destinations; it never simulates movement. As in legacy
             // keyboardMoveGoal, the destination is the first body-clear straight goal (held heading, then each axis of a
             // diagonal, 64 down to 8 u) so steering into or along a wall slides instead of path-walking around it.

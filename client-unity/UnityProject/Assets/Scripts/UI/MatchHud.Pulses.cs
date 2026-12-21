@@ -19,6 +19,7 @@ namespace Roguehalla.Client
 
         void InputCue(WireCommand command)
         {
+            bool hotkey = FromHotkey(command);
             switch (command.Kind)
             {
                 case CommandKind.Cast:
@@ -28,16 +29,16 @@ namespace Roguehalla.Client
                     else if (!reading.Empty)
                     {
                         _feedbackModel?.End(CastReadiness.LineKey);
-                        Sent(slot == 0 ? _wishTile : slot >= 1 && slot <= 2 ? _questSlotTiles[slot - 1] : null);
+                        Sent(slot == 0 ? _wishTile : slot >= 1 && slot <= 2 ? _questSlotTiles[slot - 1] : null, hotkey);
                     }
                     if (_client != null && _session != null && _client.Arena != null) _client.Arena.LocalCastCue(_session.PlayerId);
                     break;
-                case CommandKind.UseConsumable: Sent(_potionButton != null ? (RectTransform)_potionButton.transform : null); break;
-                case CommandKind.Pickup: Sent(_pickup != null ? (RectTransform)_pickup.transform : null); break;
+                case CommandKind.UseConsumable: Sent(_potionButton != null ? (RectTransform)_potionButton.transform : null, hotkey); break;
+                case CommandKind.Pickup: Sent(_pickup != null ? (RectTransform)_pickup.transform : null, hotkey); break;
                 case CommandKind.Swap:
                     if (command.Slot.HasValue && command.Slot.Value < _slots.Length && _slots[command.Slot.Value] != null)
-                        Sent((RectTransform)_slots[command.Slot.Value].transform);
-                    else for (int i = 0; i < _slots.Length; i++) if (_slots[i] != null) Sent((RectTransform)_slots[i].transform);
+                        Sent((RectTransform)_slots[command.Slot.Value].transform, hotkey);
+                    else for (int i = 0; i < _slots.Length; i++) if (_slots[i] != null) Sent((RectTransform)_slots[i].transform, hotkey);
                     break;
             }
         }
@@ -75,6 +76,6 @@ namespace Roguehalla.Client
             _wishAimWasArmed = armed;
         }
 
-        void ClearPulses() { _pulses.Clear(); TickEdges(0, true); _wishAimWasArmed = false; }
+        void ClearPulses() { _hotkeys.Clear(); _pulses.Clear(); TickEdges(0, true); _wishAimWasArmed = false; }
     }
 }

@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Roguehalla.Net;
+using Roguehalla.Net.Protocol;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,6 +9,22 @@ namespace Roguehalla.Client
     /// <summary>Light a control on send. Leave its labels and hit area in place during rapid input.</summary>
     public sealed partial class MatchHud
     {
+        readonly List<InputSender.PendingCommand> _hotkeys = new List<InputSender.PendingCommand>(6);
+
+        // MatchClient reads the keys once before flushing. An identity cannot
+        // match a later press, even after a dropped input or a sequence wrap.
+        internal void RememberHotkeys(InputSender source, int first)
+        {
+            _hotkeys.Clear();
+            for (int i = first; i < source.PendingCount; i++) _hotkeys.Add(source.PendingAt(i));
+        }
+
+        bool FromHotkey(WireCommand sent)
+        {
+            foreach (var key in _hotkeys) if (key.Matches(sent)) return true;
+            return false;
+        }
+
         sealed class PressEdge
         {
             internal RectTransform Tile;
@@ -34,16 +52,16 @@ namespace Roguehalla.Client
             return made;
         }
 
-        void Sent(RectTransform tile)
+        void Sent(RectTransform tile, bool hotkey)
         {
             if (!tile) return;
             float now = HudSeconds;
             var edge = EdgeFor(tile);
             bool quiet = UiMotion.Reduced;
             bool repeat = !edge.Quiet && now >= edge.Last && now - edge.Last < RepeatSeconds;
-            // Keep the first short press response and the independent ready
-            // and accepted cues. A repeat only refreshes the steady border.
-            if (!quiet && !repeat) _pulses.Play(tile, now);
+            // Keys light the border immediately. A pointer or unclassified
+            // press can also pop once. Ready and accepted cues are independent.
+            if (!quiet && !hotkey && !repeat) _pulses.Play(tile, now);
             edge.Quiet = quiet;
             edge.Last = now;
             edge.Ring.enabled = true;
