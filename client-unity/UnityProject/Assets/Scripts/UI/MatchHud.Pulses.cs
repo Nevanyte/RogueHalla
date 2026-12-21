@@ -9,11 +9,11 @@ using UnityEngine.EventSystems;
 
 namespace Roguehalla.Client
 {
-    /// <summary>HUD part for the press pulses: a short scale pop on the element a command was sent from.</summary>
+    /// <summary>Immediate send feedback and the separate Wish state cues.</summary>
     public sealed partial class MatchHud
     {
-        // Press pulses (P-UI-INPUT-CUES-1): a ~150 ms scale pop on an existing element the moment a cast, swap, pickup or
-        // potion command leaves. It means the client knows no reason for a refusal, not that the server accepted.
+        // A sent press means the client knows no reason for refusal. Only the
+        // public response can say whether the action was accepted.
         const float PulseSeconds = HudPulses.Seconds, PulsePop = HudPulses.Pop;
         readonly HudPulses _pulses = new HudPulses();
 
@@ -28,16 +28,16 @@ namespace Roguehalla.Client
                     else if (!reading.Empty)
                     {
                         _feedbackModel?.End(CastReadiness.LineKey);
-                        Pulse(slot == 0 ? _wishTile : slot >= 1 && slot <= 2 ? _questSlotTiles[slot - 1] : null);
+                        Sent(slot == 0 ? _wishTile : slot >= 1 && slot <= 2 ? _questSlotTiles[slot - 1] : null);
                     }
                     if (_client != null && _session != null && _client.Arena != null) _client.Arena.LocalCastCue(_session.PlayerId);
                     break;
-                case CommandKind.UseConsumable: Pulse(_potionButton != null ? (RectTransform)_potionButton.transform : null); break;
-                case CommandKind.Pickup: Pulse(_pickup != null ? (RectTransform)_pickup.transform : null); break;
+                case CommandKind.UseConsumable: Sent(_potionButton != null ? (RectTransform)_potionButton.transform : null); break;
+                case CommandKind.Pickup: Sent(_pickup != null ? (RectTransform)_pickup.transform : null); break;
                 case CommandKind.Swap:
                     if (command.Slot.HasValue && command.Slot.Value < _slots.Length && _slots[command.Slot.Value] != null)
-                        Pulse((RectTransform)_slots[command.Slot.Value].transform);
-                    else for (int i = 0; i < _slots.Length; i++) if (_slots[i] != null) Pulse((RectTransform)_slots[i].transform);
+                        Sent((RectTransform)_slots[command.Slot.Value].transform);
+                    else for (int i = 0; i < _slots.Length; i++) if (_slots[i] != null) Sent((RectTransform)_slots[i].transform);
                     break;
             }
         }
@@ -62,7 +62,9 @@ namespace Roguehalla.Client
 
         void TickPulses()
         {
-            _pulses.Tick(HudSeconds);
+            float now = HudSeconds;
+            _pulses.Tick(now);
+            TickEdges(now);
             var aim = _client != null ? _client.WishAim : null;
             bool armed = aim != null && aim.Aiming;
             if (armed && !_wishAimWasArmed)
@@ -73,6 +75,6 @@ namespace Roguehalla.Client
             _wishAimWasArmed = armed;
         }
 
-        void ClearPulses() { _pulses.Clear(); _wishAimWasArmed = false; }
+        void ClearPulses() { _pulses.Clear(); TickEdges(0, true); _wishAimWasArmed = false; }
     }
 }

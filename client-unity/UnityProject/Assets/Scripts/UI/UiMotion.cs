@@ -76,7 +76,7 @@ namespace Roguehalla.Client
     /// <summary>Press pulses that scale a rect about its centre, whatever its pivot. Needs point-anchored rects.</summary>
     public sealed class HudPulses
     {
-        public const float Seconds = .15f, Pop = .08f;
+        public const float Seconds = .15f, Pop = .025f;
 
         struct Entry { public RectTransform Rect; public float Start; public Vector2 Origin, Last; }
         readonly List<Entry> _entries = new List<Entry>();
