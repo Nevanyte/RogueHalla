@@ -106,7 +106,6 @@ namespace Roguehalla.Client
         internal void ObserveCast(WireFx fx, InkMove move, double sourceMs, float now)
         {
             if (_hero == null || move == InkMove.None || fx.EventTime < _record) return;
-            ClearHeroReturn();
             if (fx.EventTime == _record && (_receipt != FxKind.WishStarted || fx.Kind == FxKind.WishStarted)) return;
             if (fx.Kind == FxKind.WishEnded)
             {
@@ -125,6 +124,9 @@ namespace Roguehalla.Client
                 if (!gather && _wish == move && Gathering) _cast = CastPhase.None;
                 return;
             }
+            // Only a live pose replaces the returning hand. An actual
+            // interruption takes ownership through Gesture above.
+            ClearHeroReturn();
             CaptureGrip(gather);
             _record = fx.EventTime;
             _receipt = fx.Kind;
