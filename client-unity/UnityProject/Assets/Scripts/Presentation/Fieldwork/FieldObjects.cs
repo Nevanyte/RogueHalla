@@ -66,13 +66,18 @@ namespace Roguehalla.Client
 
         public void Map(MapBlob room)
         {
-            if (!ReferenceEquals(_map, room)) _hinges.Clear();
+            if (!ReferenceEquals(_map, room))
+            {
+                _hinges.Clear();
+                NextMarks(true);
+            }
             _map = room;
         }
 
         public void Begin(bool reduced, float clock, double serverMs, bool cull, Vector2 centre, Vector2 half,
             Func<float, float, bool> visible)
         {
+            NextMarks(clock < _clock || serverMs < _serverMs);
             _used = 0;
             _clock = clock;
             _serverMs = serverMs;
@@ -145,6 +150,7 @@ namespace Roguehalla.Client
             _book.Dispose();
             _pool.Clear();
             _hinges.Clear();
+            NextMarks(true);
             _shops.Clear();
             _visible = null;
             _map = null;

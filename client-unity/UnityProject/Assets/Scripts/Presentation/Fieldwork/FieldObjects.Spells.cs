@@ -23,11 +23,12 @@ namespace Roguehalla.Client
         }
 
         void Model(Shape shape, Vector3 at, Quaternion aim, float scale, int order, float glow,
-            Motion motion = Motion.Hold, int layer = Solid, float shift = 0f, float flash = 0f,
-            Vector2 hatch = default, float cover = 1f)
+            Motion motion = Motion.Hold, int layer = Solid, float flash = 0f,
+            Vector2 hatch = default, float cover = 1f, float sampledRow = -1f)
         {
             var form = _spellForms[shape];
-            float row = _calm ? form.Rest : form.Tracks[(int)motion].Row(_clock + shift, true);
+            float row = _calm ? form.Rest : sampledRow >= 0 ? sampledRow :
+                form.Tracks[(int)motion].Row(_clock, true);
             var pose = new Vector4((row + .5f) / _spellForms.Rows, shape == Shape.Tornado ? 1 : 0, flash, 0);
             Place(null, at, aim, scale, order, 1.06f, glow, cover, layer: layer, hatch: hatch,
                 surface: form.Surface, material: _spellForms.Paint, pose: pose);
@@ -40,11 +41,13 @@ namespace Roguehalla.Client
             {
                 case AreaKind.QuestTurret:
                     Shade(at, .94f, order);
-                    Model(Shape.Turret, at, Aim(154), .97f, order, .14f);
+                    Model(Shape.Turret, at, Aim(154), .97f, order, .14f,
+                        sampledRow: StandingRow(Shape.Turret, in cue));
                     return true;
                 case AreaKind.QuestWard:
                     Shade(at, .8f, order);
-                    Model(Shape.LanternWard, at, Aim(164), 1.07f, order, .23f + pulse * .055f);
+                    Model(Shape.LanternWard, at, Aim(164), 1.07f, order, .23f + pulse * .055f,
+                        sampledRow: StandingRow(Shape.LanternWard, in cue));
                     return true;
                 case AreaKind.QuestFalcon:
                     float dx = cue.X2 - cue.X, dz = cue.Y - cue.Y2;
@@ -60,7 +63,8 @@ namespace Roguehalla.Client
                     return true;
                 case AreaKind.QuestSeed:
                     Shade(at, .64f, order);
-                    Model(Shape.ForgetMeNotSeed, at, Aim(162), 1.11f, order, .25f + pulse * .038f);
+                    Model(Shape.ForgetMeNotSeed, at, Aim(162), 1.11f, order, .25f + pulse * .038f,
+                        sampledRow: StandingRow(Shape.ForgetMeNotSeed, in cue));
                     return true;
                 case AreaKind.QuestTornado:
                     // The public deadline is a landing cue. It cannot establish a hit or name a recipient.
@@ -68,7 +72,7 @@ namespace Roguehalla.Client
                     double left = cue.EndsAt - _serverMs;
                     float rush = _calm ? 0f : Mathf.Clamp01(1 - Mathf.Abs((float)left) / 160f);
                     Model(Shape.Tornado, at, Pitch, .86f, order, .20f, left > 0 ? Motion.Flight : Motion.Hold,
-                        Ground, flash: rush * .38f, cover: left > 0 ? 1 : .69f);
+                        Ground, flash: rush * .38f, cover: left > 0 ? 1 : .69f, sampledRow: TornadoRow(in cue));
                     return true;
                 default: return false;
             }

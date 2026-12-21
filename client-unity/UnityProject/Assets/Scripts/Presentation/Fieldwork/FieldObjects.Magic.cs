@@ -45,8 +45,10 @@ namespace Roguehalla.Client
                 Place("Shadow", at, facing, 1, order - 7, cover: .78f, layer: Shadow, stretch: .48f);
                 int selected = (tile.X + 2 * tile.Y) % 3;
                 if (HasForms())
-                    Model((SpellForms.Shape)((int)SpellForms.Shape.QuestCageRail_0 + selected),
-                        at, facing, 1, order, .16f, shift: selected * .25f);
+                {
+                    var rail = (SpellForms.Shape)((int)SpellForms.Shape.QuestCageRail_0 + selected);
+                    Model(rail, at, facing, 1, order, .16f, sampledRow: RailRow(rail, in cage, selected));
+                }
                 else Place(Timber[selected], at, facing, 1, order);
             }
         }
@@ -66,7 +68,7 @@ namespace Roguehalla.Client
         public bool Cue(in AreaView cue)
         {
             var at = ArenaView.WorldPoint(cue.X, cue.Y);
-            if (Outside(at)) return true;
+            if (Outside(at)) { OutsideMark(in cue); return true; }
             float now = _calm ? 0 : _clock;
             float pulse = Mathf.Sin(now * 3.86f);
             int order = Order(cue.Y) + 4;
