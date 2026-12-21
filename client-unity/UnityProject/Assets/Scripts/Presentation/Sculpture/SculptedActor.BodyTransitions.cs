@@ -70,6 +70,9 @@ namespace Roguehalla.Client
         // sampled free pose is eligible. Every other presentation owns its own body.
         void BodyTransitionFrame(float now, float dt, bool cut, bool dead, bool reduced, float hidden, float opacity)
         {
+            // A discontinuity discards an unfinished blend. A newly lifted
+            // reduced setting can still start from its fixed guard.
+            if (cut && _resumeTime > 0) _resumeTime = -1;
             ResumeLook(dt, reduced, !dead && hidden >= .99f && opacity >= .99f);
             if (_hero == null || _stride == null || dead || reduced || cut || hidden < .99f || opacity < .99f ||
                 (Pose != "Idle" && Pose != "Walk" && Pose != "Run") ||
