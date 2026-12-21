@@ -35,6 +35,7 @@ namespace Roguehalla.Client
         void Retrace(float time)
         {
             _hero.Show(_heroReturnClip, time);
+            PlaceSword(_heroReturnClip, time);
             if (_heroReturnClip.arm == "Shield") _brace?.Apply(time * 30);
         }
 

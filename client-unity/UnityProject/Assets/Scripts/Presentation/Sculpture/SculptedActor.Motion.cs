@@ -46,6 +46,9 @@ namespace Roguehalla.Client
             _next = 0; Ordinal = 0;
             _cueEnd = _impactEnd = _gestureEnd = _lastRelease = _struck = -20;
             _strong = _released = false;
+            _flinchAt = -20;
+            _resumeTime = -1;
+            ForgetWatch();
             _guardUntil = _unwind = -20;
         }
 
@@ -54,7 +57,7 @@ namespace Roguehalla.Client
             ClearCarryChange();
             EndPreparationWash();
             ClearHeroReturn();
-            _arm = null; _cueEnd = -20; _released = false;
+            _arm = null; _cueEnd = _flinchAt = -20; _released = false;
         }
 
         public void Gesture(string key, float now)
@@ -109,6 +112,7 @@ namespace Roguehalla.Client
                 }
 
                 _paintFrame = -1;
+                _flinchAt = -20;
                 _began = now;
                 _release = mark;
                 _prep = windup;
@@ -145,6 +149,7 @@ namespace Roguehalla.Client
                     _impact = _field.Find("Hit");
                     if (_impact != null) _impactEnd = now + _impact.duration;
                 }
+                NoticeOverlap(move, now);
                 return;
             }
             Gesture(move.ToString(), now);
@@ -184,6 +189,7 @@ namespace Roguehalla.Client
                 {
                     Pose = _action.name;
                     _hero.Show(_action, time);
+                    PlaceSword(_action, time);
                     if (_arm == "Bow" && _released && !reduced)
                     {
                         var basis = Quaternion.Euler(0, 90 + _aim * Mathf.Rad2Deg, 0);
@@ -206,6 +212,7 @@ namespace Roguehalla.Client
                     }
                     if (_zombie && _released) ShowZombieReturn(time);
                 }
+                ShowOverlap(now, reduced);
                 return true;
             }
             Face(facing);

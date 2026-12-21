@@ -70,10 +70,12 @@ namespace Roguehalla.Client
         // sampled free pose is eligible. Every other presentation owns its own body.
         void BodyTransitionFrame(float now, float dt, bool cut, bool dead, bool reduced, float hidden, float opacity)
         {
+            ResumeLook(dt, reduced, !dead && hidden >= .99f && opacity >= .99f);
             if (_hero == null || _stride == null || dead || reduced || cut || hidden < .99f || opacity < .99f ||
                 (Pose != "Idle" && Pose != "Walk" && Pose != "Run") ||
                 (_arm != null && now < _cueEnd) || _cast != CastPhase.None)
             {
+                ForgetWatch();
                 _bodyMotion.Reset();
                 return;
             }
@@ -82,10 +84,12 @@ namespace Roguehalla.Client
             var spine = chest ? chest.parent : null;
             if (!spine || !head)
             {
+                ForgetWatch();
                 _bodyMotion.Reset();
                 return;
             }
             Vector3 tilt = _bodyMotion.Step(_hero.identity, _velocity, Heading, dt, false);
+            Watch(dt, spine, head, tilt);
             if (tilt.sqrMagnitude < .000001f) return;
             Quaternion look = head.rotation;
             Quaternion turn = Quaternion.AngleAxis(tilt.x, _face.up) *
