@@ -97,6 +97,9 @@ namespace Roguehalla.Client
             float minLeft = stageWidth > 0f ? PlateLeft + HudLayout.PlateWidth(stageWidth) + 8f : 0f;
             _eventLane.SetVisible(visible); _feedbackLane.SetVisible(visible);
             _eventLane.Present(_eventModel, stageWidth, _topCentreBottom, minLeft);
+            // Paint measures and caches the new text. Release the wrapping reminder
+            // style before its pooled label can shrink a one-line reply to one word.
+            if (_compactHintText != null && !ReminderInFirstSlot) RestoreReminderStyle();
             _feedbackLane.Present(_feedbackModel, stageWidth, 0f, 0f);
         }
     }

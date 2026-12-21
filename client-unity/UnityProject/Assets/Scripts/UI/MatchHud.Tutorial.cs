@@ -79,9 +79,18 @@ namespace Roguehalla.Client
         TMP_Text _compactHintText;
         float _compactHintWidth;
 
-        // The notice model still owns the text, priority, lifetime and visibility. On small
-        // windows, move just this sticky pill below the upper notices, away from the feet.
-        // Other feedback pills retain their native bottom-lane positions.
+        bool ReminderInFirstSlot => _feedbackModel != null && _feedbackModel.Count > 0 &&
+            _feedbackModel.Line(0).Sticky && _feedbackModel.Line(0).Text == FirstRunHint;
+
+        void RestoreReminderStyle()
+        {
+            _compactHintFit?.Restore();
+            _compactHintText = null;
+            _compactHintWidth = 0f;
+        }
+
+        // The notice model owns the text, lifetime and opacity through the last fade frame.
+        // Let the reminder finish in place even after its control flag has been cleared.
         void FitCompactFirstRunHint()
         {
             var lane = _feedbackLane?.Root;
@@ -89,39 +98,47 @@ namespace Roguehalla.Client
                 (_viewport.StageWidth <= 1100f || _viewport.StageHeight <= 650f);
             TMP_Text found = null;
             RectTransform pill = null;
-            if (compact && _firstRunHint && _feedback == FirstRunHint && FirstRunHintLaneVisible)
+            bool visible = compact && FirstRunHintLaneVisible && _feedbackModel != null && _feedbackModel.Count > 0;
+            if (visible && ReminderInFirstSlot && lane.childCount > 0)
             {
-                for (int i = 0; i < lane.childCount; i++)
+                var child = (RectTransform)lane.GetChild(0);
+                if (child.gameObject.activeSelf)
                 {
-                    var child = lane.GetChild(i) as RectTransform;
-                    if (child == null || !child.gameObject.activeSelf) continue;
-                    var text = child.Find("Text");
-                    var label = text != null ? text.GetComponent<TMP_Text>() : null;
-                    if (label != null && label.text == FirstRunHint) { found = label; pill = child; break; }
+                    found = child.Find("Text").GetComponent<TMP_Text>();
+                    pill = child;
                 }
             }
             if (found != _compactHintText)
             {
-                _compactHintFit?.Restore();
-                _compactHintText = found; _compactHintWidth = 0f;
+                RestoreReminderStyle();
+                _compactHintText = found;
                 if (found != null)
                 {
                     if (_compactHintFit == null) _compactHintFit = new CombatCompactFit();
                     _compactHintFit.Style(found, 20, 16, true);
                 }
             }
+            if (!visible) return;
+            float top = Mathf.Max(HudRegions.EventTop, _topCentreBottom + HudRegions.TopCentreGap);
+            // A departing event can leave the last line between slots for a few frames.
+            if (_eventModel != null && _eventModel.Count > 0)
+                top += (1f + _eventModel.Line(_eventModel.Count - 1).Slot) * (HudRegions.PillHeight + HudRegions.PillGap);
+            const float hintHeight = 48f;
+            float limit = HudRegions.CombatZone(_viewport.UiWidth, _viewport.UiHeight).Top;
+            if (_viewport.Short)
+            {
+                bool roomForHint = pill != null && top + hintHeight <= limit;
+                FitShortFeedback(lane, roomForHint ? top + hintHeight + HudRegions.PillGap : top, limit);
+            }
             if (pill == null) return;
             float width = Mathf.Min(350f, Mathf.Max(120f, _viewport.UiWidth - 24f));
             float left = _viewport.UiWidth * .5f - width * .5f;
             float minLeft = PlateLeft + HudLayout.PlateWidth(_viewport.UiWidth) + 8f;
             float shift = Mathf.Clamp(minLeft - left, 0f, Mathf.Max(0f, _viewport.UiWidth * .5f - width * .5f - 8f));
-            float top = Mathf.Max(HudRegions.EventTop, _topCentreBottom + HudRegions.TopCentreGap) +
-                Mathf.Min(_eventModel != null ? _eventModel.Count : 0, HudRegions.EventMax + 1) *
-                (HudRegions.PillHeight + HudRegions.PillGap);
             // If the upper lane is full, leave the hint offscreen until there is room. The
             // existing clock still counts play time and no other notice is displaced.
             var group = pill.GetComponent<CanvasGroup>();
-            if (top + 48f > _viewport.UiHeight * .28f)
+            if (top + hintHeight > limit)
             {
                 if (group != null) group.alpha = 0f;
                 return;
@@ -129,7 +146,7 @@ namespace Roguehalla.Client
             // The lane can itself be shifted by the minimap clearance pass. Compensate in
             // local coordinates, keeping the screen-space position independent of that shift.
             HudUi.Place(pill, HudAnchor.TopCenter, shift - lane.anchoredPosition.x,
-                top + lane.anchoredPosition.y, width, 48f);
+                top + lane.anchoredPosition.y, width, hintHeight);
             // The reward panel refreshes later this frame. Use the delivered list so
             // the reminder yields on arrival and returns on the first clear frame.
             // ToastLane reapplies the model's opacity before each fit.
@@ -144,6 +161,49 @@ namespace Roguehalla.Client
                 _compactHintWidth = width;
                 var fit = found != null ? found.GetComponent<MythicTextScale>() : null;
                 if (fit != null) fit.Refit();
+            }
+        }
+
+        // On short stages the usual feedback slots cross the player. Stack replies upward
+        // from a fixed edge, so the first reply stays still when the reminder expires.
+        // Present restores the original map-cleared position every frame. Keep that
+        // fallback whenever an upper slot is occupied or too narrow for the full line.
+        void FitShortFeedback(RectTransform lane, float top, float limit)
+        {
+            const float gap = HudRegions.TopCentreGap;
+            float bottom = Mathf.Floor(limit) - 1f;
+            float left = PlateLeft + HudLayout.PlateWidth(_viewport.UiWidth) + gap;
+            float right = _viewport.UiWidth - gap;
+            if (_rewards != null && _session != null && _session.Collections.RewardChests.Count > 0)
+            {
+                var corner = _stage.InverseTransformPoint(_rewards.TransformPoint(_rewards.rect.min));
+                right = Mathf.Min(right, corner.x + _viewport.UiWidth * .5f - gap);
+            }
+            bool usedLower = false;
+            for (int i = 0; i < _feedbackModel.Count && i < lane.childCount; i++)
+            {
+                if (_feedbackModel.Line(i).Sticky) continue;
+                var rect = (RectTransform)lane.GetChild(i);
+                float width = rect.sizeDelta.x;
+                float y = _viewport.UiHeight - bottom;
+                float edge = right;
+                if (bottom - HudRegions.PillHeight >= top && width <= right - left)
+                    bottom -= HudRegions.PillHeight + HudRegions.PillGap;
+                else
+                {
+                    // If events fill the top, a compressed row can leave one line in
+                    // the unused prompt space. Never borrow it from an active prompt.
+                    if (usedLower || !_weaponBar || (_pickup && _pickup.gameObject.activeInHierarchy) ||
+                        (_questActionLauncher && _questActionLauncher.gameObject.activeInHierarchy)) continue;
+                    y = Mathf.Floor(limit) - 1f - HudRegions.PillHeight;
+                    var barTop = _stage.InverseTransformPoint(_weaponBar.TransformPoint(_weaponBar.rect.max));
+                    if (y < barTop.y + _viewport.UiHeight * .5f + HudRegions.PillGap) continue;
+                    if (_map != null) edge = Mathf.Min(edge, _viewport.UiWidth - _map.QuestMapInset(y) - gap);
+                    if (width > edge - left) continue;
+                    usedLower = true;
+                }
+                float offset = Mathf.Clamp((_viewport.UiWidth - width) * .5f, left, edge - width);
+                rect.anchoredPosition = new Vector2(offset + (width - _viewport.UiWidth) * .5f, y) - lane.anchoredPosition;
             }
         }
 
@@ -223,8 +283,9 @@ namespace Roguehalla.Client
 
         void TickTutorial()
         {
-            TickFirstRunHint();
+            // Fit the lines just presented. The reminder clock can insert a new sticky line.
             FitCompactFirstRunHint();
+            TickFirstRunHint();
             if (_tutView == null) return;
             var profile = TutorialProfile;
             bool practice = _client != null && _client.ConfirmedPractice;
