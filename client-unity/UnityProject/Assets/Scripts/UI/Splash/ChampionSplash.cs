@@ -127,11 +127,11 @@ namespace Roguehalla.Client
             if (still || _failed) _shade = 1;
             if (still) _began = now;   // the ink will set off from the picture that is shown
             _fade.alpha = Mathf.SmoothStep(0, 1, _shade);
-            if (_failed) return;
+            if (_failed) { if (_stale) Words(Frame.rect.height); _stale = false; return; }
             try { Paint(Mathf.Repeat((now - _began) / LoopSeconds, 1)); }
             catch (Exception e)
             {
-                _failed = true; _fade.alpha = 1; Release();
+                _failed = _stale = true; _fade.alpha = 1; Release();
                 Debug.LogWarning("The champion splash is shown without its picture. " + e.Message);
             }
         }
@@ -208,14 +208,18 @@ namespace Roguehalla.Client
             Put(_wash, hand.Wash.position, hand.Wash.width * _unit, hand.Wash.height * _unit);
             _back.Fit(middle, _unit); _front.Fit(middle, _unit);
             _motto.Fit(new Vector2(_mottoAt.x, Frame.rect.height + _mottoAt.y), _mottoWide);
+            Words(high);
+        }
 
-            // The name, low on the right: letters on a black stroke, and two lines of type under them.
+        /// <summary>The name, low on the right: letters on a black stroke, and two lines of type under them.</summary>
+        void Words(float high)
+        {
             float width = Frame.rect.width, name = Mathf.Min(width * .36f, high * .355f), floor = Net.Ui.MapMarkScale.MinLabelPx / PixelsPerUnit + .02f;
             float big = Mathf.Max(floor, name * .052f), small = Mathf.Max(floor, name * .042f), rows = big * 1.35f + small * 1.4f;
             float words = Mathf.Max(name, small * 17f), centre = width - words * .5f - name * .05f, bottom = high * .035f;
-            _title.Fit(new Vector2(centre, bottom + rows + name * .1f), name);
+            if (_title) _title.Fit(new Vector2(centre, bottom + rows + name * .1f), name);
             // The last line stands below the name's stroke, on one of its own.
-            _under.Fit(new Vector2(centre + small * 2.2f, bottom + small * .75f), small * 18.5f);
+            if (_under) _under.Fit(new Vector2(centre + small * 2.2f, bottom + small * .75f), small * 18.5f);
             HudUi.Place(_words, HudAnchor.BottomLeft, centre - words * .5f, bottom, words, rows);
             Set(_house, 0, big * 1.35f, words, big); Set(_line, big * 1.35f, small * 1.4f, words, small);
         }
