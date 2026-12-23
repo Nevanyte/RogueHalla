@@ -110,7 +110,7 @@ building is placed in eight turns and a wall may face away from the camera, so t
 - Floor lines stay about a tenth of a tile wide, and dimmer than any fighter, health bar or spell marker.
 - The Ember is the only gold light in the church, so the rear wall's gold candles turn violet. The temple has no violet.
 - The Last Shadow lies flat. As a cube, or set in a wall or corner, it would copy a real holy place.
-- The tree's limbs go up and stay inside the pier's edge, never out like arms. No crosses on new pieces.
+- The tree's limbs go up and out like a winter tree's, never level like arms, and never over the plate of the dial. No crosses on new pieces.
 
 ## 7. Lines for later
 
