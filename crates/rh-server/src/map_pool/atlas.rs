@@ -39,12 +39,19 @@ pub struct SavedMap {
     pub file: String,
     /// Everything the generator wrote, landmark anchors included.
     pub export: MapExport,
+    /// Change lines of the touch-up replayed on it; 0 when untouched.
+    pub touched: u32,
 }
 
 impl SavedMap {
     /// The map as the live natural maker would serve it: dressed, admitted and encoded.
     pub fn assets(&self) -> Result<MapAssets, String> {
         admit_made(dress_export(self.export.clone(), true)?)
+    }
+
+    /// The decoration [`Self::assets`] sends.
+    pub fn dressing(&self) -> Result<rh_mapdress::Dressing, String> {
+        Err("touch-ups are not implemented".into())
     }
 }
 
@@ -91,6 +98,11 @@ impl Atlas {
             .map_err(|e| format!("saved maps in {}: {e}", dir.display()))
     }
 
+    /// The numbers of the maps that differ from their regenerated seed with `dir`'s touch-up replayed.
+    pub fn stale(&self, _dir: &Path) -> Result<Vec<u32>, String> {
+        Err("touch-ups are not implemented".into())
+    }
+
     fn load(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<Self, String> {
         let text = read(MANIFEST).map_err(|e| format!("{MANIFEST}: {e}"))?;
         let value: serde_json::Value =
@@ -131,6 +143,7 @@ impl Atlas {
                     commit: row.commit,
                     file: row.file,
                     export,
+                    touched: 0,
                 })
             })
             .collect::<Result<_, _>>()?;
