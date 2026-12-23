@@ -92,8 +92,8 @@
    "name": "Varr",
    "role": 1,
    "faction": "sentenced",
-   "runtimeSha256": "0f5ec757e4117a9ef6d2aa848650cbb726552db9bd2693defeffac0f95aeea8c",
-   "maskSha256": "26b302d2b2182643f725729b1c4d3e531303feb287cd918944882c03b03b3a04",
+   "runtimeSha256": "e35541d1a61c0e328266d879f00d4cf356f6e42255ae171922519a70e0ef01ce",
+   "maskSha256": "86af76b7b8d613df1577e3453f42812df1849fb35da32bb3ea3682aefe420054",
    "mask": "Masks/Varr.u8",
    "sections": [
     {
@@ -172,8 +172,8 @@
    "name": "Moss",
    "role": 2,
    "faction": "plague",
-   "runtimeSha256": "4b76a858f77ce54ab7d729ffb32823def526570951f5714d2902945fd0a63d1d",
-   "maskSha256": "739dce73fba56248a29d14a419732a7faf6347eed635c2dda30e9bb3db8be561",
+   "runtimeSha256": "fd8152982678bee27947f2a1d578e4a632b7acaffe3f864d7d163aecb4f8ba64",
+   "maskSha256": "886355dc36e68f3368e1dbc48067c5c757cafc2e60ed74d7183dc6bdef40202a",
    "mask": "Masks/Moss.u8",
    "sections": [
     {
