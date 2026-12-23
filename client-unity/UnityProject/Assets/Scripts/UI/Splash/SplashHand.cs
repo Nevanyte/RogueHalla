@@ -408,7 +408,7 @@ namespace Roguehalla.Client
                 Round(h.Front, fx, fy, 0, 0, .40f, 0, Run(3, .9f, .55f + .38f * i, i % 2 == 0 ? .7f : 1, Stroke(Sweep, i % 2 == 0 ? Deep : Light, i % 2 == 0 ? Ink : Body, i % 2 == 0 ? .15f : .10f, .45f, fx, fy, mid.x, mid.y, end.x, end.y)));
             }
             // A cold ribbon goes round him on the ground, behind him and before his boots, under the rim of the shield.
-            h.Wisp(Line, Light, Body, .095f, -.10f, -.25f, .55f, .225f, 0, -1, .30f);
+            h.Wisp(Line, Light, Body, .095f, -.10f, -.262f, .55f, .236f, 0, -1, .30f);
             // The cracks in the ground stay.
             for (int i = 0; i < 9; i++)
             {
