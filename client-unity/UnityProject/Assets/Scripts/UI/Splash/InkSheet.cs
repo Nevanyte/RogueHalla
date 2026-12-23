@@ -1,0 +1,118 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Roguehalla.Client
+{
+    /// <summary>One mark of the brush in a splash: a ribbon laid along a path, or a single splash. Lengths are in shares of the
+    /// picture's height, from the champion's feet: x to the right, y up.</summary>
+    internal sealed class InkMark
+    {
+        internal Rect Cut;              // the part of the ink sheet, in its pixels from the upper left
+        internal Vector2[] Path;        // two points or more; a splash has one
+        internal float Width, Turn;     // across the ribbon, or the splash's height; the splash's turn in degrees
+        internal int Thin, Thick;       // palette entries for thin and for pooled ink
+        internal float Start, Time;     // when the brush arrives and how long it takes, in seconds after the pick
+        internal float Hard = .10f, Drift, Alpha = 1f;
+        internal bool Flip, Written;
+    }
+
+    /// <summary>Draws ink marks as one mesh from the shared ink sheet. The material's clock paints them along their paths, so a frame of
+    /// the painting costs no new mesh.</summary>
+    [DisallowMultipleComponent, RequireComponent(typeof(CanvasRenderer))]
+    internal sealed class InkSheet : MaskableGraphic
+    {
+        const float SheetSize = 2048f;
+        IReadOnlyList<InkMark> _marks;
+        Vector2 _origin;
+        float _unit = 1f;
+        Texture _sheet;
+
+        public override Texture mainTexture => _sheet ? _sheet : Texture2D.blackTexture;
+
+        internal static InkSheet Open(Transform parent, string name, Material material)
+        {
+            var sheet = HudUi.Inset(parent, name, 0, 0, 0, 0).gameObject.AddComponent<InkSheet>();
+            sheet.raycastTarget = false; sheet.material = material;
+            return sheet;
+        }
+
+        internal void Show(Texture ink, IReadOnlyList<InkMark> marks) { _sheet = ink; _marks = marks; SetAllDirty(); }
+
+        /// <summary>Places the marks: the origin in this rect from its lower left, and the length of one unit.</summary>
+        internal void Fit(Vector2 origin, float unit)
+        {
+            if (_origin == origin && _unit == unit) return;
+            _origin = origin; _unit = unit; SetVerticesDirty();
+        }
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            if (canvas) canvas.additionalShaderChannels |= AdditionalCanvasShaderChannels.TexCoord1;
+        }
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (_marks == null || !_sheet) return;
+            Vector2 corner = rectTransform.rect.min + _origin;
+            foreach (var mark in _marks) if (mark.Path.Length == 1) Splash(mesh, mark, corner); else Ribbon(mesh, mark, corner);
+        }
+
+        static Vector2 Sheet(float x, float y) => new Vector2(x / SheetSize, 1f - y / SheetSize);
+
+        static void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, float order)
+        {
+            var v = UIVertex.simpleVert;
+            v.position = at; v.color = new Color(1, 1, 1, mark.Alpha);
+            v.uv0 = new Vector4(uv.x, uv.y, order, mark.Written ? 1 : 0);
+            v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, mark.Drift);
+            mesh.AddVert(v);
+        }
+
+        void Splash(VertexHelper mesh, InkMark mark, Vector2 corner)
+        {
+            float high = mark.Width * _unit, wide = high * mark.Cut.width / mark.Cut.height, a = mark.Turn * Mathf.Deg2Rad;
+            Vector2 centre = corner + mark.Path[0] * _unit, x = new Vector2(Mathf.Cos(a), Mathf.Sin(a)), y = new Vector2(-x.y, x.x);
+            int n = mesh.currentVertCount;
+            for (int i = 0; i < 4; i++)
+            {
+                float u = i == 1 || i == 2 ? 1 : 0, w = i > 1 ? 1 : 0;
+                Vertex(mesh, mark, centre + x * ((u - .5f) * wide) + y * ((w - .5f) * high * (mark.Flip ? -1 : 1)),
+                    Sheet(mark.Cut.x + 1 + u * (mark.Cut.width - 2), mark.Cut.yMax - 1 - w * (mark.Cut.height - 2)), mark.Start + (mark.Written ? 0 : u * mark.Time));
+            }
+            mesh.AddTriangle(n, n + 1, n + 2); mesh.AddTriangle(n, n + 2, n + 3);
+        }
+
+        static Vector2 At(Vector2[] p, float t)
+        {
+            float f = t * (p.Length - 1); int i = Mathf.Min((int)f, p.Length - 2); f -= i;
+            if (p.Length == 2) return Vector2.Lerp(p[0], p[1], f);
+            Vector2 b = p[i], c = p[i + 1], a = i > 0 ? p[i - 1] : 2 * b - c, d = i + 2 < p.Length ? p[i + 2] : 2 * c - b;
+            return .5f * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * (f * f) + (3 * b - a - 3 * c + d) * (f * f * f));
+        }
+
+        void Ribbon(VertexHelper mesh, InkMark mark, Vector2 corner)
+        {
+            int steps = mark.Path.Length == 2 ? 6 : 14 * (mark.Path.Length - 1);
+            float length = 0; Vector2 last = At(mark.Path, 0);
+            for (int i = 1; i <= steps; i++) { var next = At(mark.Path, i / (float)steps); length += (next - last).magnitude; last = next; }
+            float gone = 0; last = At(mark.Path, 0);
+            int n = mesh.currentVertCount;
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps; Vector2 at = At(mark.Path, t);
+                gone += (at - last).magnitude; last = at;
+                Vector2 way = (At(mark.Path, Mathf.Min(1, t + .01f)) - At(mark.Path, Mathf.Max(0, t - .01f))).normalized;
+                Vector2 side = new Vector2(-way.y, way.x) * (.5f * mark.Width * _unit * (mark.Flip ? -1 : 1));
+                float s = gone / Mathf.Max(1e-4f, length), x = mark.Cut.x + 1 + s * (mark.Cut.width - 2), order = mark.Start + s * mark.Time;
+                Vertex(mesh, mark, corner + at * _unit + side, Sheet(x, mark.Cut.y + 2), order);
+                Vertex(mesh, mark, corner + at * _unit - side, Sheet(x, mark.Cut.yMax - 2), order);
+                if (i == 0) continue;
+                int k = n + 2 * i;
+                mesh.AddTriangle(k - 2, k - 1, k); mesh.AddTriangle(k, k - 1, k + 1);
+            }
+        }
+    }
+}

@@ -15,6 +15,13 @@ namespace Roguehalla.Client
         { Name = name; Region = region; Weapon = weapon; WeaponGlyph = weaponGlyph; Shape = shape; }
     }
 
+    /// <summary>One faction's champion as the splash names them. Presentation text only.</summary>
+    public readonly struct ChampionInfo
+    {
+        public readonly string Name, House, Weapon, Line;
+        public ChampionInfo(string name, string house, string weapon, string line) { Name = name; House = house; Weapon = weapon; Line = line; }
+    }
+
     /// <summary>
     /// Player-facing wording for the launch screen. Pure functions of facts the client already holds (the launch targets, the callsign
     /// text, the session state); nothing here decides whether a launch is allowed, it only explains the decision made elsewhere.
@@ -30,6 +37,17 @@ namespace Roguehalla.Client
             new HouseInfo(Roguehalla.Net.Ui.FactionPresentation.Name(3), "Frozen plains", "Shields", MythicGlyph.Shield, MapGlyph.Asterisk),
             new HouseInfo(Roguehalla.Net.Ui.FactionPresentation.Name(4), "Desert oasis", "Wands", MythicGlyph.Wand, MapGlyph.Ring),
         };
+
+        /// <summary>The champion of each house, in the same order.</summary>
+        public static readonly ChampionInfo[] Champions =
+        {
+            new ChampionInfo("Eldra", Houses[0].Name, "Axe", "She burns the path, then walks it."),
+            new ChampionInfo("Varr", Houses[1].Name, "Sword", "Every debt is cut in full."),
+            new ChampionInfo("Moss", Houses[2].Name, "Bow", "Patience grows on everything."),
+            new ChampionInfo("Torven", Houses[3].Name, "Shield", "The mountain does not step aside."),
+            new ChampionInfo("Solvi", Houses[4].Name, "Wand", "Even the sand remembers the sun."),
+        };
+        public const string OpenHall = "ENTER THE HALL", CloseHall = "CHAMPION";
 
         public const string Tagline = "Last one standing wins.";
 
