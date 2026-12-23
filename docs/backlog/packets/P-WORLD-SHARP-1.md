@@ -123,11 +123,14 @@ A fade of 0.2 to 0.6 that stays is what this is made for.
 | 553-563 | the dry brush on firm ground | right after `dry*=1.+clamp(bristle*.22+...)`, a line of the base |
 
 Both packets also add one line to `AtmosphereQuality.ApplyPasses` and one to `RegionAtmosphere.PushSwitches`. If P-WORLD-DEPTH-1
-lands with other names than its prototype, use its names. Nothing here changes one of its lines.
+lands with other names than its prototype, use its names. At `fdab1b9d7` the names are the same and
+the difference of section 4 applies with `git apply --3way` without a conflict; the two together have not been run. Nothing here changes one of its lines.
 
 ## 8. Acceptance checks
 
-- `scripts/gate.sh --quick --oracle packet/P-WORLD-SHARP-1`, with the base the coordinator names, passes.
+- `scripts/gate.sh --quick --oracle packet/P-WORLD-SHARP-1`, with the base the coordinator names, passes. That base must hold the fix of
+  `Tools/editmode.sh` (`7da3e578b`, already in `agent/sonnet/P-WORLD-DEPTH-1` @ `fdab1b9d7`). It runs the 12 drawing tests here on a graphics
+  device. Without it, as at `a1f48ee65`, they are skipped, and the step counts every skipped test as a failure.
 - The existing tests above stay green with no edit.
 - The browser step below.
 
@@ -148,7 +151,7 @@ Measured on the prototype (editor, Metal):
 **The whole EditMode suite with the prototype on: 4488 of 4489 pass**, the 21 new tests among them, in the suite's own order (one
 measure of the rock test was corrected after that run, and the 21 were run again). No existing test conflicts with this packet. The
 one failure is `LookCaptureEditModeTests.TheRenderTargetIsSrgbSoAShotIsNotWrittenAsALinearPng` (depth bits 32, expected 24). It fails
-the same way on this packet branch without the prototype, and nothing here touches it. The dotnet suite passes with the prototype: 2765 of 2765.
+the same way on this packet branch without the prototype, and passes headless, where the gate runs it: the depth format differs by device. The dotnet suite passes with the prototype: 2765 of 2765.
 
 Frame time in ms, High, middle of three runs of 24 frames, Mac under heavy load. "Today" is the new shaders with everything off.
 
@@ -196,7 +199,7 @@ everything back, so other tests cannot colour them. They never save the pipeline
 
 ## 9. Validation commands
 
-- Unity EditMode with `-testFilter "WorldSharpTests|WorldDepthTests|WorldDriftTests|WorldShade|WorldRock|Sculpted|ImpactTiming"`
+- Unity EditMode, `-batchmode` without `-nographics`, with `-testFilter "WorldSharpTests|WorldDepthTests|WorldDriftTests|WorldShade|WorldRock|Sculpted|ImpactTiming"`
 - `dotnet test client-unity/RoguehallaNet.Tests`
 - `node --test client-unity/UnityProject/Tools/canvas-ratio.test.cjs`
 - `-executeMethod Roguehalla.Editor.WorldShots.Run` with `-shotQuality High` and `Low` for the pictures
