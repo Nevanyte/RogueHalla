@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Roguehalla.Net;
 using UnityEngine;
 
@@ -13,8 +12,7 @@ namespace Roguehalla.Client
         const float Blend = .16f, Rate = 1 / 30f, Leave = .20f, Settle = .42f;
         internal readonly string Name;
         internal readonly Transform Root;
-        /// <summary>One texel for each vertex of the body: how freely that point of hair or cloth hangs.</summary>
-        internal readonly Texture2D Loose;
+        internal Texture2D Loose => _grasp.Loose;
 
         readonly ChampionRig _rig;
         readonly BrushFighter _hero;
@@ -23,7 +21,15 @@ namespace Roguehalla.Client
         readonly Leg _right, _left;
         readonly int _spine, _chest, _neck, _head, _locks, _train, _hem, _tunic, _halo;
         readonly int[] _living, _bent;
-        readonly int _fingers; readonly Quaternion _grip;
+        readonly SplashGrasp _grasp;
+        readonly Arm _main, _second;
+        readonly Transform _grip;
+
+        sealed class Arm
+        {
+            internal Transform Upper, Lower, Hand;
+            internal SplashGrasp.Hold Hold;
+        }
         readonly Transform _tool;
         readonly Vector3 _tip;
         readonly float _follow, _return;
@@ -52,15 +58,16 @@ namespace Roguehalla.Client
             _hero.body.sharedMaterial = body;
             // The echo and the figure can be drawn in one frame, in two poses.
             foreach (var skin in Root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { skin.forceMatrixRecalculationPerRender = true; skin.updateWhenOffscreen = true; }
-            Loose = Weigh(bytes, _hero.joints);
+            bool bow = _hand.Gear == "Bow";
+            _grasp = new SplashGrasp(bytes, _hero.joints, _hand.Handle, !bow, bow || _hand.Second > -9);
+            _hero.body.sharedMesh = _grasp.Body;
+            _main = Reach(bow ? "L" : "R", bow ? _grasp.Left : _grasp.Right); _second = Reach("L", _grasp.Left); _grip = bow ? _hero.left : _hero.right;
             _clip = _hero.Find(_hand.Clip); _idle = _hero.Find("Idle");
             _spine = Joint("Spine"); _chest = Joint("Chest"); _neck = Joint("Neck"); _head = Joint("Head"); _locks = Joint("Locks"); _train = Joint("Train"); _hem = Joint("Hem");
             _tunic = Joint("Tunic"); _halo = Joint("Halo");
             _living = Array.FindAll(new[] { _spine, _chest, _neck, _head, _locks, _train, _hem, _tunic, _halo, Joint("Bell.R"), Joint("Bell.L") }, j => j >= 0);
             _bent = Array.ConvertAll(_hand.Bends, b => Joint(b.joint));
             _right = Limb("R"); _left = Limb("L");
-            _fingers = Joint(_hand.Gear == "Bow" ? "Fingers.L" : "Fingers.R");
-            if (_fingers >= 0) _hero.BoneKey(_idle, 0, _fingers, out _, out _grip);
             foreach (var piece in _hero.equipment) if (piece && piece.name == _hand.Gear) _tool = piece;
             if (_tool)
             {
@@ -70,10 +77,11 @@ namespace Roguehalla.Client
             // Feet are planted where the held pose has them.
             Show(_hand.Frame); if (_hand.Stride) Bend(1);
             foreach (var leg in new[] { _right, _left }) { leg.At = Root.InverseTransformPoint(leg.Foot.position); leg.Turn = Quaternion.Inverse(Root.rotation) * leg.Foot.rotation; }
-            _follow = Mathf.Max(.3f, (_clip.n - _hand.Frame) * Rate); _return = Mathf.Max(.45f, _hand.Frame * Rate * (_hand.Frame > _clip.mark ? 1.3f : 1.6f));
+            _follow = Mathf.Max(.3f, (_clip.n - _hand.Frame) * Rate * _hand.Pace); _return = Mathf.Max(.45f, _hand.Frame * Rate * (_hand.Frame > _clip.mark ? 1.3f : 1.6f));
             Lands = _follow;
             for (float s = 0; s < ActTime; s += .01f)
                 if (Tick(s) <= _clip.mark && Tick(s + .01f) >= _clip.mark && Tick(s + .01f) > Tick(s)) { Lands = s; break; }
+            foreach (var key in _hand.Carries) if (key.Strike) Lands = key.When * ActTime;
         }
 
         int Joint(string name) => Array.FindIndex(_hero.joints, j => j.name == name);
@@ -81,19 +89,25 @@ namespace Roguehalla.Client
         Leg Limb(string side) => new Leg
         { Thigh = _hero.joints[Joint("Thigh." + side)], Shin = _hero.joints[Joint("Shin." + side)], Foot = _hero.joints[Joint("Foot." + side)] };
 
+        Arm Reach(string side, SplashGrasp.Hold hold) => new Arm { Upper = _hero.joints[Joint("Arm." + side)], Lower = _hero.joints[Joint("Forearm." + side)], Hand = _hero.joints[Joint("Hand." + side)], Hold = hold };
+
         // The clip's frame at a moment of the move: on from the held frame to the end, then from the beginning up to the held frame.
         float Tick(float s)
         {
-            if (s < _follow) return Mathf.Lerp(_hand.Frame, _clip.n, Mathf.Pow(s / _follow, 1.35f));
+            if (s < _follow) return Mathf.Lerp(_hand.Frame, _clip.n, Mathf.Pow(s / _follow, _hand.Ease));
             float y = Mathf.Clamp01((s - _follow) / _return);
             return _hand.Frame * (_hand.Frame > _clip.mark ? Mathf.SmoothStep(0, 1, y) : 1 - Mathf.Pow(1 - y, 1.9f));
         }
 
-        // Ability clips are cut for empty hands. The splash keeps the champion's weapon in them, held as in the idle stance.
+        // Ability clips are cut for empty hands. The splash keeps the champion's weapon in them, and lays it across the closed palm.
         void Show(float tick)
         {
             _hero.Show(_clip, tick * Rate);
-            if (_fingers >= 0) _hero.joints[_fingers].localRotation = _grip;
+            if (_main.Hold.Closed)
+            {
+                var turn = _main.Hold.Turn * Quaternion.Euler(0, _hand.Roll, 0);
+                _grip.SetLocalPositionAndRotation(_main.Hold.At - turn * new Vector3(0, _hand.First, 0), turn);
+            }
             foreach (var piece in _hero.equipment)
                 if (piece && piece.gameObject.activeSelf != (piece == _tool)) piece.gameObject.SetActive(piece == _tool);
             if (_hero.flame && !_hero.flame.gameObject.activeSelf) _hero.flame.gameObject.SetActive(true);
@@ -131,7 +145,49 @@ namespace Roguehalla.Client
             Bend(hold);
             if (!still) Live(now, hold);
             if (hold > 0) { Plant(_right, hold); Plant(_left, hold); }
+            Carry(acting ? act / ActTime : 0, hold);
             foreach (var piece in _rig.Drapes) piece.Fit(_hero);
+        }
+
+        // Brings the weapon to where the splash wants it, and the hands with it. Keys are relative to the chest, in the picture's axes.
+        void Carry(float share, float hold)
+        {
+            var keys = _hand.Carries;
+            if (keys.Length == 0 || !_main.Hold.Closed) return;
+            var key = keys[0];
+            for (int i = 1; i < keys.Length && share > keys[i - 1].When; i++)
+            {
+                float t = Mathf.Clamp01((share - keys[i - 1].When) / (keys[i].When - keys[i - 1].When)); t = keys[i].Strike ? t * t : Mathf.SmoothStep(0, 1, t);
+                key.At = Vector3.Lerp(keys[i - 1].At, keys[i].At, t); key.Along = Vector3.Slerp(keys[i - 1].Along.normalized, keys[i].Along.normalized, t); key.Elbow = Vector3.Lerp(keys[i - 1].Elbow, keys[i].Elbow, t); key.Other = Vector3.Lerp(keys[i - 1].Other, keys[i].Other, t);
+            }
+            float weight = keys.Length > 1 ? 1 : hold;
+            if (weight > 0) Grip(_main, _hero.joints[_chest].position + key.At, key.Along.normalized, key.Elbow, weight);
+            if (_hand.Second > -9 && _second.Hold.Closed) Grip(_second, _grip.TransformPoint(0, _hand.Second, 0), _grip.up, key.Other, 1);
+        }
+
+        // Two bones reach for the handle. The hand turns about the handle until it lies in line with the forearm.
+        static void Grip(Arm arm, Vector3 at, Vector3 along, Vector3 elbow, float weight)
+        {
+            Quaternion upper = arm.Upper.rotation, lower = arm.Lower.rotation, hand = arm.Hand.rotation;
+            Vector3 shoulder = arm.Upper.position, forward = Vector3.ProjectOnPlane(at - shoulder, along).normalized, joint = shoulder, wrist = at;
+            float a = (arm.Lower.position - shoulder).magnitude, b = (arm.Hand.position - arm.Lower.position).magnitude;
+            var turn = Quaternion.identity;
+            for (int i = 0; i < 6; i++)
+            {
+                turn = Quaternion.LookRotation(Vector3.Cross(forward, along), along) * Quaternion.Inverse(arm.Hold.Turn);
+                wrist = at - turn * arm.Hold.At;
+                Vector3 way = wrist - shoulder; float reach = Mathf.Clamp(way.magnitude, .05f, a + b - .002f); way = way.normalized;
+                float x = (a * a - b * b + reach * reach) / (2 * reach);
+                joint = shoulder + way * x + Vector3.ProjectOnPlane(elbow, way).normalized * Mathf.Sqrt(Mathf.Max(0, a * a - x * x)); wrist = shoulder + way * reach;
+                forward = Vector3.ProjectOnPlane(wrist - joint, along).normalized;
+            }
+            arm.Upper.rotation = Quaternion.FromToRotation(arm.Lower.position - shoulder, joint - shoulder) * arm.Upper.rotation;
+            arm.Lower.rotation = Quaternion.FromToRotation(arm.Hand.position - arm.Lower.position, wrist - joint) * arm.Lower.rotation;
+            // The forearm takes half of the hand's twist, as a real one does.
+            Vector3 axis = (wrist - joint).normalized; var twist = turn * Quaternion.Inverse(arm.Hand.rotation); float half = Mathf.Atan2(Vector3.Dot(new Vector3(twist.x, twist.y, twist.z), axis), twist.w) * Mathf.Rad2Deg;
+            arm.Lower.rotation = Quaternion.AngleAxis(Mathf.DeltaAngle(0, 2 * half) * .5f, axis) * arm.Lower.rotation;
+            Quaternion newUpper = arm.Upper.rotation, newLower = arm.Lower.rotation;
+            arm.Upper.rotation = Quaternion.Slerp(upper, newUpper, weight); arm.Lower.rotation = Quaternion.Slerp(lower, newLower, weight); arm.Hand.rotation = Quaternion.Slerp(hand, turn, weight);
         }
 
         void Live(float now, float hold)
@@ -180,39 +236,10 @@ namespace Roguehalla.Client
         /// <summary>The weapon's point in the world, for the trail.</summary>
         internal Vector3 Tip => _tool ? _tool.TransformPoint(_tip) : _hero.right.position;
 
-        // The rig keeps bone weights on the graphics card alone, so read how much of each vertex hangs on hair or cloth from its file.
-        static Texture2D Weigh(byte[] bytes, Transform[] joints)
-        {
-            using var input = new BinaryReader(new MemoryStream(bytes, false));
-            input.ReadUInt32(); input.ReadBytes(input.ReadInt32());
-            while (true)
-            {
-                input.ReadString(); int socket = input.ReadInt32(); input.ReadBytes(12);
-                int n = input.ReadInt32(), count = input.ReadInt32();
-                input.ReadBytes(22 * n + 2 * count);
-                if (socket != -1) continue;
-                var loose = new Color32[256 * Mathf.CeilToInt(n / 256f)];
-                for (int v = 0; v < n; v++)
-                {
-                    var bones = input.ReadBytes(4); float sum = 0, free = 0;
-                    for (int k = 0; k < 4; k++)
-                    {
-                        float w = input.ReadUInt16(); sum += w;
-                        string name = joints[bones[k]].name;
-                        free += w * (name == "Hem" || name == "Locks" || name == "Train" ? 1 : name == "Tunic" ? .35f : name.StartsWith("Bell") ? .5f : 0);
-                    }
-                    loose[v] = new Color32((byte)Mathf.RoundToInt(255 * free / Mathf.Max(1, sum)), 0, 0, 255);
-                }
-                var map = new Texture2D(256, loose.Length / 256, TextureFormat.RGBA32, false, true) { name = "Splash loose cloth", filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
-                map.SetPixels32(loose); map.Apply(false, true);
-                return map;
-            }
-        }
-
         public void Dispose()
         {
             if (Root) SculptureCache.Free(Root.gameObject);
-            _rig.Release(); SculptureCache.Free(Loose);
+            _rig.Release(); _grasp.Dispose();
         }
     }
 }

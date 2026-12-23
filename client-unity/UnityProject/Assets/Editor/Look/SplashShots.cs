@@ -77,6 +77,7 @@ namespace Roguehalla.Editor
             {
                 var p = shot.Split(':');
                 if (p[0]=="P"){ TempExplorer.Poses(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],int.Parse(p[4]),int.Parse(p[5]),int.Parse(p[6])); continue; } // TEMP
+                if (p[0]=="H"){ TempExplorer.Hand(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],F(p[4]),int.Parse(p[5]),F(p[6]),F(p[7])); continue; } // TEMP
                 if (p.Length < 5) continue;
                 Take(dir, p[0], Who(p[1]), int.Parse(p[2]), int.Parse(p[3]), F(p[4]), p.Length > 5 && p[5] != "" ? Who(p[5]) : -1, still, hall, fps, game, land, p.Length > 7 ? F(p[6]) : 0, p.Length > 7 ? F(p[7]) : 1);
             }
