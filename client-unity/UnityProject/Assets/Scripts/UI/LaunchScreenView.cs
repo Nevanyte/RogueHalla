@@ -471,7 +471,7 @@ namespace Roguehalla.Client
             }
             HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (width - 600f * titleScale) * .5f, 14f, 600f, HeroH);
             float top = 14f + HeroH + 2f;
-            Atrium.TextFloor = MapMarkScale.MinLabelPx / viewport.Scale;
+            if (viewport.Scale > 0f) Atrium.TextFloor = MapMarkScale.MinLabelPx / viewport.Scale;
             Atrium.ApplyArea(x0, top, width, Mathf.Max(300f, viewport.UiHeight - top - Gutter));
             Splash.PixelsPerUnit = StageScaler.PixelsPerUnit;
             Splash.ApplyArea(x0, top - 6f, width, Mathf.Max(300f, viewport.UiHeight - top + 6f));
@@ -520,6 +520,8 @@ namespace Roguehalla.Client
         /// <summary>The lobby's one size rule: no label is drawn under <see cref="MapMarkScale.MinLabelPx"/>, whatever the window.</summary>
         void FloorText(float pixelsPerUnit)
         {
+            // A canvas that is not laid out yet has no scale; there is no window to read in, and a size worked out from it is not a number.
+            if (!(pixelsPerUnit > 0f) || !(Stage.lossyScale.y > 0f)) return;
             foreach (var fit in Stage.GetComponentsInChildren<MythicTextScale>(true))
             {
                 var label = fit.GetComponent<TMP_Text>();
