@@ -14,8 +14,11 @@ def check(name):
     old, new = sb.parse(sb.base_bytes(BASE, path)), sb.load(path)
     a, b, n = old.body(), new.body(), len(old.body().pos)
     i, j = ({k: v for k, v in x.info.items() if k not in ("vertices", "indices")} for x in (old, new))
+    held = [k for k, name in enumerate(old.info["nodes"]) if name.startswith(("Held", "Offered", "Suspended", "Folded"))]
+    body = ~np.isin(a.bone, held)                      # what is held in the hand may be larger, the figure may not
+    moved = np.linalg.norm(a.pos - b.pos[:n], axis=1)
     found = {"joints and clips": i == j, "animation bytes": old.keys == new.keys,
-             "original vertices": len(b.pos) >= n and (a.pos == b.pos[:n]).all() and (a.nrm == b.nrm[:n]).all() and (a.bone == b.bone[:n]).all() and (a.glow == b.glow[:n]).all(),
+             "original vertices": len(b.pos) >= n and (moved[body] == 0).all() and moved.max() < .12 and (a.nrm == b.nrm[:n]).all() and (a.bone == b.bone[:n]).all() and (a.glow == b.glow[:n]).all(),
              "indices": b.tri.min() >= 0 and b.tri.max() < len(b.pos), "bones": b.bone.max() < len(old.info["nodes"]),
              "numbers": bool(np.isfinite(b.pos).all()), "16 bit": len(b.pos) <= 65535}
     P, Q = (sb.posed(x)[0][np.unique(x.body().tri)] for x in (old, new))

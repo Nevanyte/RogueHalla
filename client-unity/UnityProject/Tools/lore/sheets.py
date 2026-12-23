@@ -54,8 +54,8 @@ def archivists(out):
 
 def choice(out):
     W, H = 380, 470
-    jobs = [look.job(A.build(r, way).bank, r, yaw=-20, pitch=26, w=W, h=H, scale=262, ss=2) for r in ORDER for way in (False, True)]
-    jobs += [small(A.build(r, way).bank, r, 200, 200) for r in ORDER for way in (False, True)]
+    jobs = [look.job(A.build(r, way, world=False).bank, r, yaw=-20, pitch=26, w=W, h=H, scale=262, ss=2) for r in ORDER for way in (False, True)]
+    jobs += [small(A.build(r, way, world=False).bank, r, 200, 200) for r in ORDER for way in (False, True)]
     im = look.shots(jobs)
     rows = []
     for k, r in enumerate(ORDER):
@@ -69,7 +69,7 @@ def choice(out):
 
 
 def palette(out):
-    """Left the colours of the banks, right the same clothes in the palette of the world."""
+    """Left the first colours, right the same clothes in the palette of the world, which the banks have."""
     W, H, S = 350, 470, 150
     figures = [(r, A.build(r, world=w).bank) for r in ORDER for w in (False, True)]
     im = look.shots([look.job(b, r, yaw=-20, pitch=26, w=W, h=H, scale=262, ss=2) for r, b in figures] + [small(b, r, S, H) for r, b in figures])

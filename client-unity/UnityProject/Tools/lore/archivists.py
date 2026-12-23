@@ -140,6 +140,21 @@ def folio(f, cover, page="F3EAD3", line="5B4A3C", spine=None):
         f.paint(i, {720: cover, 360: page, 180: "D9C9A4", 240: spine or cover}.get(n, line), .7)
 
 
+GRIP, LARGER = V3(.115, .84, .315), 1.27
+
+
+def larger(q):
+    return GRIP + (np.asarray(q, float) - GRIP) * LARGER
+
+
+def enlarge(f):
+    """The open folio and all that is on it so far, larger about the hand that carries it."""
+    bone = f.nodes.index("Held folio")
+    i, M = np.where(f.p.bone == bone)[0], f.M[bone]
+    P = larger(f.p.pos[i] @ M[:3, :3].T + M[:3, 3])
+    f.p.pos[i] = (P - M[:3, 3]) @ np.linalg.inv(M[:3, :3]).T
+
+
 def fluff(path, radius, colour, dark, seed=3, sides=12, amount=.28, closed=True):
     """A rope of fleece: a tube with a restless surface, darker underneath."""
     s = tube(path, radius, colour, sides=sides, closed=closed)
@@ -414,6 +429,7 @@ def frost(f):
         f.add("Clothing", numbered(text, .095, .118, "F3E8CF", INK, cord[k] + [0, .006, .018], euler(-24, cord[k][0] * 130, turn), .62))
     frost_tags(f)
     frost_folio(f)
+    enlarge(f)
 
 
 def ring_path(centre, axis, radius, n=18):
@@ -472,6 +488,7 @@ def holy(f):
     f.add("Clothing", tube(loop(.15, .152, .132, 1.142, .006, 36, tilt=-.034), .020, ivory, 9, closed=True), crease=85)
 
     holy_tray(f)
+    enlarge(f)
 
 
 def apple(at, r, colour="C8402F", leaf="5E8B3A"):
@@ -546,6 +563,7 @@ def plague(f):
         f.add(f"Ankle {s}", blob((x, .098, z + .082), (.026, .022, .026), "F6EDDA", 6, 9, bump=.1), crease=85)
 
     plague_folio(f)
+    enlarge(f)
 
 
 def fire(f):
@@ -622,6 +640,7 @@ def fire(f):
     f.add("Head", tube([a + d * .012, a + d * .036], .0175, "4A3A38", 6), crease=30)
 
     fire_board(f)
+    enlarge(f)
 
 
 def sentenced(f):
@@ -671,8 +690,10 @@ def sentenced(f):
     f.add("Head", tube(curve([(-.02, 1.342, .150), (0, 1.35, .158), (.02, 1.342, .150)], 6), .005, "2B2A31", 5))
 
     # chain from the folio to the belt
-    path = curve([ringat + [.012, -.02, .012], (.275, .665, .31), (.345, .655, .44), (.356, .812, .550)], 60)
-    f.add("Held folio", chain(path, 11, .021, .0085), crease=85)
+    sentenced_folio(f)
+    enlarge(f)
+    path = curve([ringat + [.012, -.02, .012], (.30, .665, .31), (.40, .655, .46), larger((.356, .812, .550))], 60)
+    f.add("Held folio", chain(path, 13, .021, .0085), crease=85)
     # the same chain goes up across the chest to the shoulder
     x = np.linspace(.170, -.150, 26)
     y = np.interp(x, [-.150, .170], [1.055, .815])
@@ -680,7 +701,6 @@ def sentenced(f):
     z = z + .022 * smooth(.98, 1.04, y)
     f.add("Clothing", chain(np.c_[x, y, z], 13, .021, .0085), crease=85)
     f.add("Clothing", tube(ring_path((-.152, 1.062, z[-1]), (-.5, .3, 1), .024, 14), .008, "8B8578", 6, closed=True), crease=85)
-    sentenced_folio(f)
 
 
 def chain(path, links, width, thick, light="E2DAC6", dark="A79F8E"):
@@ -775,18 +795,18 @@ def dyes(text):
 
 # the same clothes in the palette of the whole world: bone, shadow and one accent for each region
 WORLD = dict(
-    Frost=dyes("7A4931>2A3550 482B20>151B2E 97633F>46577F 855237>324064 2A1812>0F1424 DFC79C>E6EAEC 9A7B52>94A2B2 BC552C>C0836A A44B2A>9C5F49 2F5F7A>2A3550 "
-               "2B1C18>12182A 3E281F>1B2338 5B3A2A>232D47 6A4431>2A3550 7A5038>344165 875A3F>3F4E75 33241F>1B2338 4A3228>232D47 2C2020>151B2E "
-               "E2C28C>E6EAEC EBCFA2>E6EAEC 35546E>C0836A"),
+    Frost=dyes("7A4931>22305A 482B20>121A36 97633F>3A4B7E 855237>2A3A69 2A1812>0D1328 DFC79C>E8DECB 9A7B52>A39A8C BC552C>7E5C44 A44B2A>C0836A 2F5F7A>C0836A "
+               "2B1C18>10172E 3E281F>4A3426 5B3A2A>67493A 6A4431>7E5C44 7A5038>8C6A50 875A3F>9A775B 33241F>1B2338 4A3228>5A4132 2C2020>2E2219 "
+               "E2C28C>E8DECB EBCFA2>C0836A 35546E>22305A"),
     Holy=dyes("F5ECD9>EFE7D8 BFAE93>B9AC9A 0E9C9A>279FA4 0A6968>176A6E 35B5AF>50BABE D98C6A>8A2B34 7DD6CF>8ED3D4"),
-    Plague=dyes("EFE3C8>DCCB9A E3D9C4>DCCB9A 8C8068>857550 B7AC95>A8966A E8DFCB>DCCB9A F7F0DF>EBDFB8 33507F>3B2F24 26365C>291F18 B5525A>6BB797 7A3550>2F5F50 "
-                "3F6596>4C3D2E 8A3F4A>33291F E9D9B8>DCCB9A 9C8A68>857550 F6EDDA>EFE4C2 B5A488>A8966A 34548A>6BB797 EADCC0>EBDFB8 D8504A>6BB797 6E4A44>241C15 5E6B4A>33291F"),
+    Plague=dyes("EFE3C8>DCCB9A E3D9C4>DCCB9A 8C8068>857550 B7AC95>A8966A E8DFCB>DCCB9A F7F0DF>EBDFB8 33507F>3B2F24 26365C>291F18 B5525A>B8794E 7A3550>5B4433 "
+                "3F6596>E9DD8C 8A3F4A>33291F E9D9B8>EBDFB8 9C8A68>857550 F6EDDA>F1E7C9 B5A488>A8966A 34548A>4A3A2C EADCC0>EBDFB8 D8504A>6BB797 6E4A44>241C15 5E6B4A>33291F B7BF8C>D2D2A6 6F8F7C>9DB096 EFE6C6>F3EBCF"),
     Fire=dyes("F0DFC0>D8CDB6 F7EAD0>E4DAC6 FFF6E2>EBE3D2 B39A78>8F8570 8A6F52>6E6454 C9793F>8A5A38 7C4425>4F3220 E09A5C>A97450 5A3220>1C1A1C 8A4E2A>3A2A20 "
               "4A3A38>1C1A1C 5A3B2C>2A2422 3A2822>1C1A1C D9622B>D8CDB6 B04A1C>8F8570 F39A58>EBE3D2 B84E20>B0A48C D69A58>8A5A38 E0A968>A97450 262C36>1C1A1C 6A3B24>8A5A38"),
     Sentenced=dyes("EFE6D2>E4DACA F3EAD6>EDE4D6 3E3C45>24282F 201F26>14171C 5A5863>434A55 26242B>14171C 6E6B76>535B67 2B2A31>14171C 9E1B2B>751E26 4A4750>751E26"))
 
 
-def build(region, one_dress=False, world=False):
+def build(region, one_dress=False, world=True):
     f = Figure("QuestArchivist_" + region, BASE)
     kit.DYES.update(WORLD[region] if world else {})
     (shared(region) if one_dress else BUILD[region])(f)
