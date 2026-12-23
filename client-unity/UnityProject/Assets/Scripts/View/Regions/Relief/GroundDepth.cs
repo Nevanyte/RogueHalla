@@ -51,12 +51,12 @@ namespace Roguehalla.Client
             var lift = new float[n];
             var light = WindGround.Bake(map, region, codes, built, lift);
             var firm = new bool[n];
-            for (int y = 0; y < th; y++)
-            for (int x = 0; x < tw; x++)
+            for (int tile = 0; tile < w * h; tile++)
             {
-                int tile = y / Texels * w + x / Texels;
-                firm[y * tw + x] = map.Tiles[tile] != MapBlob.Floor || built[tile] > .99f || codes != null && codes[tile] != 0 ||
-                    region[tile] == (byte)RegionId.Coliseum || region[tile] == (byte)RegionId.None;
+                if (map.Tiles[tile] == MapBlob.Floor && built[tile] <= .99f && (codes == null || codes[tile] == 0) &&
+                    region[tile] != (byte)RegionId.Coliseum && region[tile] != (byte)RegionId.None) continue;
+                for (int row = tile / w * Texels * tw + tile % w * Texels, j = 0; j < Texels; j++, row += tw)
+                    for (int i = 0; i < Texels; i++) firm[row + i] = true;
             }
             foreach (var anchor in map.Anchors ?? Array.Empty<MapAnchor>())
             {
@@ -158,25 +158,40 @@ namespace Roguehalla.Client
                 down[i] = deep; tall[i] = -deep * lit;
             }
 
+            // Each region's ray toward its sun, in texels, at the heights where the bank is looked for.
+            const int Looks = 8;
+            var east = new int[rays.Length * Looks]; var south = new int[east.Length]; var above = new float[Looks];
+            float look = .16f;
+            for (int k = 0; k < Looks; k++, look += .19f)
+            {
+                above[k] = look;
+                for (int r = 0; r < rays.Length; r++) { east[r * Looks + k] = Mathf.RoundToInt(-rays[r].x * look * Texels); south[r * Looks + k] = Mathf.RoundToInt(-rays[r].y * look * Texels); }
+            }
             var depth = new Color32[n];
             for (int y = 0; y < th; y++)
             for (int x = 0; x < tw; x++)
             {
                 int i = y * tw + x, e = x + 1 < tw ? i + 1 : i, l = x > 0 ? i - 1 : i, s = y + 1 < th ? i + tw : i, u = y > 0 ? i - tw : i;
-                var ray = rays[Mathf.Min(6, region[y / Texels * w + x / Texels])];
+                int tile = y / Texels * w + x / Texels, sky = Math.Min(6, (int)region[tile]) * Looks;
+                var zone = (RegionId)region[tile];
                 float hidden = 0;
-                float faint = (RegionId)region[y / Texels * w + x / Texels] switch { RegionId.Holy => .8f, RegionId.Fire => .55f, RegionId.Sentenced => .7f, _ => 1f };
-                bool drawnFace = faces != null && ((RegionId)region[y / Texels * w + x / Texels] == RegionId.Holy || (RegionId)region[y / Texels * w + x / Texels] == RegionId.Frost);
+                bool drawnFace = faces != null && (zone == RegionId.Holy || zone == RegionId.Frost);
                 if (down[i] > .004f && !(drawnFace && light[i].b <= 40))
-                    for (float high = .16f; high < 1.5f; high += .19f)
+                {
+                    float faint = zone switch { RegionId.Holy => .8f, RegionId.Fire => .55f, RegionId.Sentenced => .7f, _ => 1f };
+                    // Nothing stands above the plane, so a ray higher than this hollow is deep passes over everything.
+                    for (int k = 0; k < Looks && above[k] < -tall[i]; k++)
                     {
-                        int fx = Mathf.RoundToInt(x - ray.x * high * Texels), fy = Mathf.RoundToInt(y - ray.y * high * Texels);
+                        int fx = x + east[sky + k], fy = y + south[sky + k];
                         if (fx < 0 || fy < 0 || fx >= tw || fy >= th) break;
-                        hidden = Mathf.Max(hidden, faint * Mathf.Clamp01((tall[fy * tw + fx] - tall[i] - high) * 3.2f));
+                        float over = (tall[fy * tw + fx] - tall[i] - above[k]) * 3.2f;
+                        if (over > 0) hidden = Math.Max(hidden, faint * (over < 1 ? over : 1));
                     }
+                }
                 if (drawnFace) hidden = Mathf.Max(hidden, faces[i] * bed[i] / Deepest);
-                light[i].r = Slope(tall[e] - tall[l]); light[i].g = Slope(tall[s] - tall[u]);
-                depth[i] = new Color32(Unit(down[i] / Deepest), Unit(.5f + lava[i] / (2 * BankReach)), Unit(hidden), Unit(bed[i] / Deepest));
+                light[i].r = tall[e] == tall[l] ? (byte)128 : Slope(tall[e] - tall[l]); light[i].g = tall[s] == tall[u] ? (byte)128 : Slope(tall[s] - tall[u]);
+                depth[i] = new Color32(down[i] == 0 ? (byte)0 : Unit(down[i] / Deepest), lava[i] <= -BankReach ? (byte)0 : Unit(.5f + lava[i] / (2 * BankReach)),
+                    hidden == 0 ? (byte)0 : Unit(hidden), bed[i] == 0 ? (byte)0 : Unit(bed[i] / Deepest));
             }
             return new Picture { Light = light, Depth = depth };
         }
@@ -353,16 +368,25 @@ namespace Roguehalla.Client
         // A lane trodden from the middle of the map to the door of a landmark.
         struct Path
         {
-            internal byte Zone; Vector2 _a, _b, _c;
-            internal Path(byte zone, Vector2 a, Vector2 b, Vector2 c) { Zone = zone; _a = a; _b = b; _c = c; }
+            const int Pieces = 12;
+            // Past this from the box round the lane nothing is trodden, however its edge wanders.
+            const float Out = 3.1f;
+            internal byte Zone; readonly Vector2[] _at; readonly Vector2 _low, _high;
+            internal Path(byte zone, Vector2 a, Vector2 b, Vector2 c)
+            {
+                Zone = zone; _at = new Vector2[Pieces + 1];
+                for (int k = 0; k <= Pieces; k++) { float t = k / (float)Pieces; _at[k] = Vector2.Lerp(Vector2.Lerp(a, b, t), Vector2.Lerp(b, c, t), t); }
+                _low = _high = _at[0];
+                foreach (var point in _at) { _low = Vector2.Min(_low, point); _high = Vector2.Max(_high, point); }
+            }
             internal float At(Vector2 p)
             {
+                if (p.x < _low.x - Out || p.y < _low.y - Out || p.x > _high.x + Out || p.y > _high.y + Out) return 0;
                 float best = 99;
-                for (int k = 0; k < 12; k++) { var a = Curve(k / 12f); var d = Curve((k + 1) / 12f) - a; best = Mathf.Min(best, (a + d * Mathf.Clamp01(Vector2.Dot(p - a, d) / Mathf.Max(.01f, d.sqrMagnitude)) - p).magnitude); }
+                for (int k = 0; k < Pieces; k++) { var a = _at[k]; var d = _at[k + 1] - a; best = Mathf.Min(best, (a + d * Mathf.Clamp01(Vector2.Dot(p - a, d) / Mathf.Max(.01f, d.sqrMagnitude)) - p).magnitude); }
                 best += 1.1f * (WindGround.Noise(p.x * .4f, p.y * .4f + 5) - .5f);
                 return Smooth(2.5f, 1.0f, best);
             }
-            Vector2 Curve(float t) => Vector2.Lerp(Vector2.Lerp(_a, _b, t), Vector2.Lerp(_b, _c, t), t);
         }
 
         static Path[] Paths(MapBlob map, byte[] region)
@@ -380,38 +404,61 @@ namespace Roguehalla.Client
             return found.ToArray();
         }
 
-        // Tiles to the nearest marked texel (a chamfer walk, 8% long at worst).
-        static float[] Away(bool[] marked, int w, int h, int per = Texels)
+        // Tiles to the nearest marked texel (a chamfer walk, 8% long at worst). Tiles not in `near` are passed over.
+        static float[] Away(bool[] marked, int w, int h, int per = Texels, bool[] near = null)
         {
-            float side = 1f / per, slant = side * 1.41421f;
+            float side = 1f / per, slant = side * 1.41421f, other;
             var to = new float[marked.Length];
             for (int i = 0; i < to.Length; i++) to[i] = marked[i] ? 0 : 99;
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
+                if (near != null && !near[y / per * (w / per) + x / per]) { x += per - 1; continue; }
                 int i = y * w + x; float d = to[i]; if (d == 0) continue;
-                if (x > 0) d = Math.Min(d, to[i - 1] + side);
-                if (y > 0) { d = Math.Min(d, to[i - w] + side); if (x > 0) d = Math.Min(d, to[i - w - 1] + slant); if (x + 1 < w) d = Math.Min(d, to[i - w + 1] + slant); }
+                if (x > 0 && (other = to[i - 1] + side) < d) d = other;
+                if (y > 0)
+                {
+                    if ((other = to[i - w] + side) < d) d = other;
+                    if (x > 0 && (other = to[i - w - 1] + slant) < d) d = other;
+                    if (x + 1 < w && (other = to[i - w + 1] + slant) < d) d = other;
+                }
                 to[i] = d;
             }
             for (int y = h - 1; y >= 0; y--)
             for (int x = w - 1; x >= 0; x--)
             {
+                if (near != null && !near[y / per * (w / per) + x / per]) { x -= per - 1; continue; }
                 int i = y * w + x; float d = to[i]; if (d == 0) continue;
-                if (x + 1 < w) d = Math.Min(d, to[i + 1] + side);
-                if (y + 1 < h) { d = Math.Min(d, to[i + w] + side); if (x > 0) d = Math.Min(d, to[i + w - 1] + slant); if (x + 1 < w) d = Math.Min(d, to[i + w + 1] + slant); }
+                if (x + 1 < w && (other = to[i + 1] + side) < d) d = other;
+                if (y + 1 < h)
+                {
+                    if ((other = to[i + w] + side) < d) d = other;
+                    if (x > 0 && (other = to[i + w - 1] + slant) < d) d = other;
+                    if (x + 1 < w && (other = to[i + w + 1] + slant) < d) d = other;
+                }
                 to[i] = d;
             }
             return to;
         }
 
         // Tiles inside a painted shore, negative outside it. Between full and no cover the paint itself is the ruler.
+        // Nothing reads how far outside a shore a place lies beyond two tiles, so only tiles near some cover are walked.
         static float[] Inside(Color32[] cover, int channel, int w, int h)
         {
-            var some = new bool[cover.Length]; var less = new bool[cover.Length]; var to = new float[cover.Length]; bool any = false;
-            for (int i = 0; i < cover.Length; i++) { byte c = channel == 0 ? cover[i].r : channel == 1 ? cover[i].g : cover[i].b; some[i] = c > 0; less[i] = c < 255; any |= c > 0; to[i] = c / 255f; }
-            if (!any) { for (int i = 0; i < to.Length; i++) to[i] = -99; return to; }
-            var outside = Away(some, w, h); var inside = Away(less, w, h);
+            const int Margin = 3;
+            var some = new bool[cover.Length]; var less = new bool[cover.Length]; var to = new float[cover.Length];
+            int across = w / Texels, down = h / Texels; var near = new bool[across * down]; var done = new bool[near.Length];
+            for (int i = 0; i < cover.Length; i++)
+            {
+                byte c = channel == 0 ? cover[i].r : channel == 1 ? cover[i].g : cover[i].b; some[i] = c > 0; less[i] = c < 255; to[i] = c / 255f;
+                if (c == 0) continue;
+                int x = i % w / Texels, y = i / w / Texels;
+                if (done[y * across + x]) continue;
+                done[y * across + x] = true;
+                for (int v = Mathf.Max(0, y - Margin); v <= Mathf.Min(down - 1, y + Margin); v++)
+                for (int u = Mathf.Max(0, x - Margin); u <= Mathf.Min(across - 1, x + Margin); u++) near[v * across + u] = true;
+            }
+            var outside = Away(some, w, h, Texels, near); var inside = Away(less, w, h, Texels, near);
             for (int i = 0; i < to.Length; i++)
                 to[i] = !some[i] ? -Middle / Steep - outside[i] : !less[i] ? (1 - Middle) / Steep + inside[i] : (to[i] - Middle) / Steep;
             return to;

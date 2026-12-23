@@ -33,7 +33,9 @@ namespace Roguehalla.Client
 
         static Vector2 Step(int dir) => new Vector2(Mathf.Cos(dir * Mathf.PI / 8), Mathf.Sin(dir * Mathf.PI / 8));
 
-        /// <summary>R, G: slope east and south around 128. B: how much was laid down. A: how much was carried off.</summary>
+        /// <summary>R, G: slope east and south around 128. B: how much was laid down. A: how much was carried off.
+        /// With <paramref name="lifts"/> the heights are handed back instead and R, G are left flat: GroundDepth lights
+        /// the ground as carved.</summary>
         public static Color32[] Bake(MapBlob map, byte[] region, byte[] codes, float[] built, float[] lifts = null)
         {
             int w = map.W, h = map.H, tw = w * Texels, th = h * Texels;
@@ -93,7 +95,9 @@ namespace Roguehalla.Client
             for (int x = 0; x < tw; x++)
             {
                 int i = y * tw + x, e = x + 1 < tw ? i + 1 : i, l = x > 0 ? i - 1 : i, s = y + 1 < th ? i + tw : i, n = y > 0 ? i - tw : i;
-                pixels[i] = new Color32(Slope(height[e] - height[l]), Slope(height[s] - height[n]), Unit(laid[i]), Unit(bare[i]));
+                byte east = 128, south = 128;
+                if (lifts == null) { east = Slope(height[e] - height[l]); south = Slope(height[s] - height[n]); }
+                pixels[i] = new Color32(east, south, laid[i] == 0 ? (byte)0 : Unit(laid[i]), bare[i] == 0 ? (byte)0 : Unit(bare[i]));
             }
             return pixels;
         }
@@ -169,11 +173,22 @@ namespace Roguehalla.Client
             }
         }
 
+        // Value noise over Hash. Written out flat: the bakes ask for it millions of times.
         internal static float Noise(float x, float y)
         {
-            int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y); float fx = x - ix, fy = y - iy;
+            int ix = (int)x, iy = (int)y; if (ix > x) ix--; if (iy > y) iy--;
+            float fx = x - ix, fy = y - iy;
             fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-            return Mathf.Lerp(Mathf.Lerp(Hash(ix, iy), Hash(ix + 1, iy), fx), Mathf.Lerp(Hash(ix, iy + 1), Hash(ix + 1, iy + 1), fx), fy);
+            unchecked
+            {
+                uint west = (uint)ix * 374761393u, north = (uint)iy * 668265263u, east = west + 374761393u, south = north + 668265263u;
+                uint a = west + north, b = east + north, c = west + south, d = east + south;
+                a = (a ^ (a >> 13)) * 1274126177u; b = (b ^ (b >> 13)) * 1274126177u; c = (c ^ (c >> 13)) * 1274126177u; d = (d ^ (d >> 13)) * 1274126177u;
+                float nw = ((a ^ (a >> 16)) & 0xffff) / 65535f, ne = ((b ^ (b >> 16)) & 0xffff) / 65535f;
+                float sw = ((c ^ (c >> 16)) & 0xffff) / 65535f, se = ((d ^ (d >> 16)) & 0xffff) / 65535f;
+                float top = nw + (ne - nw) * fx;
+                return top + (sw + (se - sw) * fx - top) * fy;
+            }
         }
 
         sealed class Ground
@@ -195,7 +210,14 @@ namespace Roguehalla.Client
                 // The bake asks for rock tens of times a texel: lay the blend out once, and know which tiles have none near.
                 _fw = _w * Texels; _fh = _h * Texels; _fine = new float[_fw * _fh];
                 for (int y = 0; y < _fh; y++)
-                for (int x = 0; x < _fw; x++) _fine[y * _fw + x] = Read(_rock, new Vector2((x + .5f) / Texels, (y + .5f) / Texels));
+                for (int x = 0; x < _fw; x++)
+                {
+                    // Most ground has no rock at any of the four tiles round a texel: leave it at none.
+                    int west = Mathf.Max(0, (x - Texels / 2) / Texels), north = Mathf.Max(0, (y - Texels / 2) / Texels);
+                    int at = Mathf.Min(north, _h - 2) * _w + Mathf.Min(west, _w - 2);
+                    if (_rock[at] != 0 || _rock[at + 1] != 0 || _rock[at + _w] != 0 || _rock[at + _w + 1] != 0)
+                        _fine[y * _fw + x] = Read(_rock, new Vector2((x + .5f) / Texels, (y + .5f) / Texels));
+                }
                 _far = Steps(i => _rock[i] > 0);
                 _inner = Steps(i =>
                 {

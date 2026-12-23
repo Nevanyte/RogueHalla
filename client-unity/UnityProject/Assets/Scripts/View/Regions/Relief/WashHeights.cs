@@ -46,7 +46,9 @@ namespace Roguehalla.Client
             float x = uv.x * size - .5f, y = uv.y * size - .5f;
             int ix = (int)(x + 65536f) - 65536, iy = (int)(y + 65536f) - 65536; float fx = x - ix, fy = y - iy; int wrap = size - 1;
             int r0 = (iy & wrap) * size, r1 = (iy + 1 & wrap) * size, c0 = ix & wrap, c1 = ix + 1 & wrap;
-            return Mathf.Lerp(Mathf.Lerp(level[r0 + c0], level[r0 + c1], fx), Mathf.Lerp(level[r1 + c0], level[r1 + c1], fx), fy);
+            // Mathf.Lerp written out: the bake reads hundreds of thousands of times.
+            float top = level[r0 + c0] + (level[r0 + c1] - level[r0 + c0]) * fx;
+            return top + (level[r1 + c0] + (level[r1 + c1] - level[r1 + c0]) * fx - top) * fy;
         }
 
         static Vector2 Turn(Vector2 p, float c, float s) => new Vector2(p.x * c - p.y * s, p.x * s + p.y * c);
