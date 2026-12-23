@@ -141,19 +141,64 @@ impl Atlas {
             .map_err(|e| format!("saved maps in {}: {e}", dir.display()))
     }
 
-    /// The numbers of the maps that differ from their regenerated seed with `dir`'s touch-up replayed.
+    /// The numbers of the maps that differ from their regenerated seed with `dir`'s touch-up replayed. When a touch-up
+    /// is refused on the regenerated map, an error that names those numbers and keeps why each was refused.
     pub fn stale(&self, dir: &Path) -> Result<Vec<u32>, String> {
         let mut out = Vec::new();
+        let mut refused = Vec::new();
         for map in &self.maps {
             let seed = u32::try_from(map.export.map.seed).map_err(|e| e.to_string())?;
             let touch = touch_file(dir, map.export.map.seed)?;
-            let now = NaturalMaker.export(seed)?.and_then(|fresh| match &touch {
-                Some((_, up)) => up.apply(&fresh).ok(),
-                None => Some(fresh),
-            });
+            let now = match (NaturalMaker.export(seed)?, &touch) {
+                (Some(fresh), Some((_, up))) => up
+                    .apply(&fresh)
+                    .map_err(|e| refused.push(format!("map {} (seed {seed}): {e}", map.number)))
+                    .ok(),
+                (fresh, _) => fresh,
+            };
             if now.as_ref() != Some(&map.export) {
                 out.push(map.number);
             }
+        }
+        if refused.is_empty() {
+            Ok(out)
+        } else {
+            Err(format!(
+                "maps {out:?} no longer match; {}",
+                refused.join("; ")
+            ))
+        }
+    }
+
+    /// The number of each map and the change lines of its `.touch` file in `dir`. An error unless every file there is
+    /// the file of a saved map, a map is stored as touched exactly when its file holds changes, and that file replayed on
+    /// the stored untouched map gives the saved one. Generates nothing.
+    pub fn check_touches(&self, dir: &Path) -> Result<Vec<(u32, usize)>, String> {
+        let seeds: Vec<i64> = self.maps.iter().map(|m| m.export.map.seed).collect();
+        no_stray_touch_files(dir, &seeds)?;
+        let mut out = Vec::with_capacity(self.maps.len());
+        for map in &self.maps {
+            let seed = map.export.map.seed;
+            let fail = |e: &str| format!("map {} (seed {seed}): {e}", map.number);
+            let file = touch_file(dir, seed)?;
+            let lines = file.as_ref().map_or(0, |(_, up)| up.changes());
+            if (lines > 0) != map.untouched.is_some() {
+                return Err(fail(if lines > 0 {
+                    "its .touch file holds changes that were never saved"
+                } else {
+                    "it is saved as touched, and its .touch file is gone or holds no change"
+                }));
+            }
+            if let Some((path, up)) = file {
+                let untouched = map.untouched.as_deref().unwrap_or(&map.export);
+                let replayed = up
+                    .apply(untouched)
+                    .map_err(|e| fail(&format!("{}: {e}", path.display())))?;
+                if replayed != map.export || lines != map.touched as usize {
+                    return Err(fail("its .touch file changed since it was saved"));
+                }
+            }
+            out.push((map.number, lines));
         }
         Ok(out)
     }
@@ -224,15 +269,34 @@ impl Atlas {
     /// Write the folder: one file per map, numbered from 1 in the given order, and `manifest.json`. Map files an earlier
     /// save left in the folder are removed. `maps` are untouched: each `<seed>.touch` file in the folder is replayed on
     /// its map, all of them before anything is written, so a refusal leaves the folder as it was. A map keeps the commit
-    /// of its earlier row when its untouched map is the one that row was made from.
+    /// of its earlier row when its untouched map is the one that row was made from. Refused: a `.touch` file that would
+    /// not be replayed, and the loss of an earlier row's touch-up (see [`Self::save_dropping`]).
     pub fn save(dir: &Path, commit: &str, maps: &[MapExport]) -> Result<(), String> {
+        Self::save_dropping(dir, commit, maps, &[])
+    }
+
+    /// [`Self::save`], also allowing the earlier touch-up of each seed in `drop` to be gone.
+    pub fn save_dropping(
+        dir: &Path,
+        commit: &str,
+        maps: &[MapExport],
+        drop: &[i64],
+    ) -> Result<(), String> {
         let io = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
-        // A folder with no manifest, or one this build cannot read, gives every map the new commit.
-        let earlier = std::fs::read(dir.join(MANIFEST))
-            .ok()
-            .and_then(|text| serde_json::from_slice::<Manifest>(&text).ok())
-            .filter(|m| m.format == FORMAT)
-            .map_or_else(Vec::new, |m| m.maps);
+        let seeds: Vec<i64> = maps.iter().map(|m| m.map.seed).collect();
+        no_stray_touch_files(dir, &seeds)?;
+        let earlier = earlier_rows(dir)?;
+        for row in earlier.iter().filter(|r| r.touched.is_some()) {
+            let kept = seeds.contains(&row.seed)
+                && touch_file(dir, row.seed)?.is_some_and(|(_, up)| up.changes() > 0);
+            if !kept && !drop.contains(&row.seed) {
+                return Err(format!(
+                    "seed {0} was saved touched and {0}.touch is gone, holds no change or its seed is not listed; \
+                     restore it, or drop the touch-up of seed {0} by name",
+                    row.seed
+                ));
+            }
+        }
         let mut rows = Vec::with_capacity(maps.len());
         let mut files = Vec::with_capacity(maps.len());
         for (number, untouched) in (1u32..).zip(maps) {
@@ -246,6 +310,19 @@ impl Atlas {
                 }
                 None => (0, untouched.clone()),
             };
+            if touched > 0 {
+                // `apply` judged the map bare; the server sends it decorated.
+                SavedMap {
+                    number,
+                    commit: String::new(),
+                    file: String::new(),
+                    export: export.clone(),
+                    touched: 0,
+                    untouched: Some(Arc::new(untouched.clone())),
+                }
+                .assets()
+                .map_err(|e| format!("seed {seed}: the decorated map: {e}"))?;
+            }
             let file = format!("{number:03}-seed-{seed}.{EXTENSION}");
             let bytes = encode(&export)?;
             let base = encode(untouched)?;
@@ -300,6 +377,47 @@ impl Atlas {
         let path = dir.join(MANIFEST);
         std::fs::write(&path, text).map_err(|e| io(&path, e))
     }
+}
+
+/// The rows the folder's manifest holds now; none without a manifest. A manifest that cannot be read is an error, since
+/// it may record touch-ups.
+fn earlier_rows(dir: &Path) -> Result<Vec<Row>, String> {
+    let path = dir.join(MANIFEST);
+    let fail = |e: String| format!("{}: {e}", path.display());
+    let text = match std::fs::read(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(fail(e.to_string())),
+    };
+    let manifest: Manifest = serde_json::from_slice(&text).map_err(|e| fail(e.to_string()))?;
+    if manifest.format != FORMAT {
+        return Err(fail(format!("format {}", manifest.format)));
+    }
+    Ok(manifest.maps)
+}
+
+/// Refuses any file of `dir` that looks like a touch-up and is not exactly `<seed>.touch` of one of `seeds`: it would
+/// never be replayed.
+fn no_stray_touch_files(dir: &Path, seeds: &[i64]) -> Result<(), String> {
+    let fail = |e: std::io::Error| format!("{}: {e}", dir.display());
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(fail(e)),
+    };
+    for entry in entries {
+        let name = entry.map_err(fail)?.file_name();
+        let name = name.to_string_lossy();
+        if name.to_ascii_lowercase().ends_with(".touch")
+            && !seeds.iter().any(|seed| *name == format!("{seed}.touch"))
+        {
+            return Err(format!(
+                "{}: not `<seed>.touch` of a listed seed, so it would never be replayed",
+                dir.join(&*name).display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// `dir/<seed>.touch`, parsed, with its path; `None` when there is none.

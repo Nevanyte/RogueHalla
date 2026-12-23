@@ -6,10 +6,11 @@
 //!   go on: seeds already in `scores.csv` are skipped.
 //! * `sheet <dir> <seed>... [--threads N]`: a large picture of each seed (`close/`) and contact sheets of the list.
 //! * `save <candidates-dir> <dir> <seed>...`: write the saved-map folder from these seeds, numbered in the order given. A
-//!   seed whose map differs from the one `candidates` pictured (its content hash) is refused.
+//!   seed whose map differs from the one `candidates` pictured (its content hash) is refused. Each `<seed>.touch` in the
+//!   folder is replayed; `--drop-touch <seed>` allows losing that seed's earlier touch-up.
 //! * `touch <candidates-dir> <seed> <file>`: try a touch-up file (P-MAP-ATLAS-2) on a passing candidate: print the
 //!   measures and checks before and after and the one-tile passages it makes, and draw `touched/<seed>.png`.
-//! * `check [dir]`: open the folder against its manifest; generates nothing.
+//! * `check [dir]`: open the folder against its manifest and replay its `.touch` files; generates nothing.
 use rh_server::map_pool::{
     admit,
     atlas::{content_hash, Atlas},
@@ -17,7 +18,7 @@ use rh_server::map_pool::{
     touch::{self, Change, TouchUp},
     NaturalMaker,
 };
-use rh_sim::mapdata::{MapExport, Zone};
+use rh_sim::mapdata::{FeatureKind, MapExport, Zone};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -45,7 +46,7 @@ content_hash";
 // Pictures: a palette canvas, a 3x5 font and a PNG writer (fixed-Huffman deflate with run and row matches).
 // ---------------------------------------------------------------------------------------------------------------------
 
-const PALETTE: [[u8; 3]; 23] = [
+const PALETTE: [[u8; 3]; 24] = [
     [196, 180, 150], // 0 ground of no region
     [222, 140, 118], // 1 fire
     [164, 130, 196], // 2 sentenced
@@ -69,6 +70,7 @@ const PALETTE: [[u8; 3]; 23] = [
     [30, 30, 34],    // 20 page
     [220, 220, 225], // 21 page text
     [0, 255, 0],     // 22 touched
+    [0, 128, 112],   // 23 bush
 ];
 const ROCK: u8 = 6;
 const LOW: u8 = 7;
@@ -81,6 +83,7 @@ const PAGE: u8 = 20;
 const TEXT: u8 = 21;
 /// Outlines a touch-up's changed tiles; no map, mark or page uses it.
 const TOUCHED: u8 = 22;
+const BUSH: u8 = 23;
 
 /// 3x5 glyphs, one row per three bits, top row first.
 fn glyph(c: char) -> u16 {
@@ -374,7 +377,11 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64, hash: &str) -> Car
         let r = d.coliseum.rect;
         let inside = (r.x..r.x + r.w as i32).contains(&x) && (r.y..r.y + r.h as i32).contains(&y);
         let region = if inside { 0 } else { region };
+        let bush = usize::from(d.feature_grid[i])
+            .checked_sub(1)
+            .is_some_and(|k| d.features[k].kind == FeatureKind::Bush);
         let class = match (d.tiles[i], terrain) {
+            _ if bush => BUSH,
             (_, 1..=7) => 7 + terrain,
             (0, _) => region,
             (1, _) => ROCK,
@@ -552,6 +559,7 @@ fn legend(c: &mut Canvas, left: usize, top: usize) {
             (8, "LAVA"),
             (12, "BOG"),
             (13, "ICE"),
+            (BUSH, "BUSH"),
         ],
         &[
             (9, "FENCE"),
@@ -1358,7 +1366,7 @@ fn reviewed(candidates: &Path) -> Result<BTreeMap<u32, (String, bool)>, String> 
         .collect())
 }
 
-fn save(candidates: &Path, dir: &Path, seeds: &[u32]) -> Result<(), String> {
+fn save(candidates: &Path, dir: &Path, seeds: &[u32], drop: &[i64]) -> Result<(), String> {
     let commit = commit()?;
     let reviewed = reviewed(candidates)?;
     let mut maps = Vec::with_capacity(seeds.len());
@@ -1389,23 +1397,7 @@ fn save(candidates: &Path, dir: &Path, seeds: &[u32]) -> Result<(), String> {
         }
         maps.push(map);
     }
-    Atlas::save(dir, &commit, &maps)?;
-    for path in std::fs::read_dir(dir)
-        .map_err(|e| e.to_string())?
-        .filter_map(|e| Some(e.ok()?.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "touch"))
-    {
-        let seed = path
-            .file_stem()
-            .and_then(|n| n.to_str())
-            .and_then(|n| n.parse::<u32>().ok());
-        if seed.is_none_or(|s| !seeds.contains(&s)) {
-            println!(
-                "WARNING: {} was not replayed: its seed is not in the list",
-                path.display()
-            );
-        }
-    }
+    Atlas::save_dropping(dir, &commit, &maps, drop)?;
     println!(
         "saved {} maps made by {commit} to {}",
         maps.len(),
@@ -1416,7 +1408,8 @@ fn save(candidates: &Path, dir: &Path, seeds: &[u32]) -> Result<(), String> {
 
 fn check(dir: &Path) -> Result<(), String> {
     let atlas = Atlas::open(dir)?;
-    for m in &atlas.maps {
+    let lines = atlas.check_touches(dir)?;
+    for (m, (_, changes)) in atlas.maps.iter().zip(&lines) {
         let size = std::fs::metadata(dir.join(&m.file)).map_or(0, |f| f.len());
         let zones: Vec<&str> = m
             .export
@@ -1426,7 +1419,7 @@ fn check(dir: &Path) -> Result<(), String> {
             .map(|a| Zone::as_str(a.zone))
             .collect();
         println!(
-            "#{:<3} seed {:<10} hash {:08x} {size} bytes, made by {}, landmarks {}",
+            "#{:<3} seed {:<10} hash {:08x} {size} bytes, made by {}, {changes} touch-up lines, landmarks {}",
             m.number,
             m.export.map.seed,
             m.export.legacy_map_hash_u32,
@@ -1440,7 +1433,7 @@ fn check(dir: &Path) -> Result<(), String> {
 }
 
 const USAGE: &str = "usage: map_atlas candidates <first-seed> <count> <out-dir> [--threads N] [--pick N]\n       \
-map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <candidates-dir> <dir> <seed>...\n       \
+map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <candidates-dir> <dir> <seed>... [--drop-touch <seed>]\n       \
 map_atlas touch <candidates-dir> <seed> <file>\n       map_atlas check [dir]";
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
@@ -1460,6 +1453,13 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         None => std::thread::available_parallelism().map_or(1, usize::from),
     };
     let want = option("--pick")?.unwrap_or(PICK);
+    // Seeds whose earlier touch-up `save` may lose; repeatable.
+    let mut drop = Vec::new();
+    while let Some(i) = args.iter().position(|a| a == "--drop-touch") {
+        let seed = args.get(i + 1).and_then(|v| v.parse::<i64>().ok());
+        drop.push(seed.ok_or("--drop-touch needs a seed")?);
+        args.drain(i..i + 2);
+    }
     let number = |s: &String| s.parse::<u32>().map_err(|_| format!("not a number: {s}"));
     let numbers = |s: &[&String]| s.iter().map(|s| number(s)).collect::<Result<Vec<_>, _>>();
     let args: Vec<&String> = args.iter().collect();
@@ -1478,6 +1478,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             Path::new(candidates.as_str()),
             Path::new(dir.as_str()),
             &numbers(seeds)?,
+            &drop,
         ),
         [c, candidates, seed, file] if *c == "touch" => touch_up(
             Path::new(candidates.as_str()),

@@ -17,6 +17,8 @@ use std::collections::BTreeSet;
 pub const MAX_CHANGED_TILES: usize = 40;
 /// Farthest a camp, chest or spawn may move from its untouched place, in tiles (Chebyshev).
 pub const MAX_MOVE: u32 = 4;
+/// Most move lines in one file.
+pub const MAX_MOVES: usize = 12;
 /// Quest boards a touched map must take, as `map_atlas candidates` requires of an untouched one.
 const BOARDS: u64 = 64;
 /// Kept unchanged round the coliseum (the gate lanes), round a landmark's box and round its entrances, in tiles.
@@ -30,6 +32,8 @@ const MAX_PLACE: usize = 10_000;
 /// World units per tile.
 const TILE: f64 = 32.0;
 
+/// The terrain code of lava.
+const LAVA: u8 = 1;
 const LAVA_REFUSAL: &str = "only the volcano has lava and ember, and no natural map has a crevasse";
 
 /// Ground that may be grown beside itself: verb, collision class, terrain code (the generator's catalogue).
@@ -256,8 +260,15 @@ impl TouchUp {
             spots: Vec::new(),
             error: None,
         };
+        let mut moves = 0;
         for change in &self.changes {
-            match step(&draft.map, untouched, change) {
+            moves += usize::from(matches!(change.op, Op::Move(..)));
+            let next = if moves > MAX_MOVES {
+                Err(format!("at most {MAX_MOVES} moves on one map"))
+            } else {
+                step(&draft.map, untouched, change)
+            };
+            match next {
                 Ok(next) => {
                     draft.spots.push(changed_tiles(&draft.map.map, &next.map));
                     draft.map = next;
@@ -359,14 +370,20 @@ pub fn check(export: &MapExport) -> Vec<String> {
         })),
         Err(e) => failed.push(format!("certify ({e:?})")),
     }
+    // Of a frame, the guarantees read the anchor and (`crater-clear-of-lava`) the lava the volcano wrote: the LOW lava
+    // cells, which the finished map still holds. The rule itself leaves out those inside the cone's box.
+    let lava: Vec<(u32, u8, u8)> = (0u32..)
+        .zip(m.tiles.iter().zip(&m.terrain))
+        .filter(|(_, (&tile, &terrain))| tile == TILE_LOW && terrain == LAVA)
+        .map(|(i, (&tile, &terrain))| (i, tile, terrain))
+        .collect();
     for anchor in &m.anchors {
-        // The sim's checks read only the anchor of a frame.
         let frame = LandmarkFrame {
             anchor: anchor.clone(),
             landing: None,
             marks: Vec::new(),
             features: Vec::new(),
-            cells: Vec::new(),
+            cells: lava.clone(),
         };
         for g in style_zones::guarantees(anchor.zone) {
             if !(g.check)(m, &frame) {
@@ -428,6 +445,22 @@ fn sides(m: &GameMapData, i: usize) -> impl Iterator<Item = usize> {
 
 fn owner(m: &GameMapData, i: usize) -> Option<usize> {
     usize::from(m.feature_grid[i]).checked_sub(1)
+}
+
+/// The bush that owns the tile: cover to hide in, which its class and terrain do not show.
+fn bush(m: &GameMapData, i: usize) -> Option<usize> {
+    owner(m, i).filter(|&k| m.features[k].kind == FeatureKind::Bush)
+}
+
+/// Refuses a move that would put a chest, spawn or camp's ground at `at` on a bush.
+fn clear_of_bush(m: &GameMapData, at: (i32, i32)) -> Result<(), String> {
+    if index(m, at).is_ok_and(|i| bush(m, i).is_some()) {
+        return Err(format!(
+            "{},{} is in a bush, where no chest, spawn or camp may move",
+            at.0, at.1
+        ));
+    }
+    Ok(())
 }
 
 fn landmark_feature(kind: FeatureKind) -> bool {
@@ -503,6 +536,7 @@ fn step(map: &MapExport, untouched: &MapExport, change: &Change) -> Result<MapEx
             let u = &untouched.map;
             (m.tiles[i], m.terrain[i], m.region_grid[i])
                 != (u.tiles[i], u.terrain[i], u.region_grid[i])
+                || bush(m, i) != bush(u, i)
         })
         .count();
     if changed > MAX_CHANGED_TILES {
@@ -617,6 +651,7 @@ fn destination(
     if m.tiles[b] != TILE_FLOOR {
         return Err(format!("{},{} is not floor", to.0, to.1));
     }
+    clear_of_bush(m, to)?;
     Ok(centre_of(to))
 }
 
@@ -696,6 +731,16 @@ fn relocate(
                 p.x += new.x - old.x;
                 p.y += new.y - old.y;
             };
+            // The clearing round the new centre, and each mob spot, which may lie outside it.
+            for dy in -CLEARING..=CLEARING {
+                for dx in -CLEARING..=CLEARING {
+                    clear_of_bush(m, (to.0 + dx, to.1 + dy))?;
+                }
+            }
+            for mut spot in m.camps[k].spots.clone() {
+                shift(&mut spot);
+                clear_of_bush(m, centre_tile(spot))?;
+            }
             let camp = &mut m.camps[k];
             (camp.x, camp.y, camp.chest) = (new.x, new.y, new);
             camp.spots.iter_mut().for_each(shift);
