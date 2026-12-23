@@ -1,18 +1,228 @@
+using System;
 using Roguehalla.Net.Protocol;
 using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>What the wind and the plough did to open ground (P-WORLD-DRIFT-1). Not drawn yet.</summary>
+    /// <summary>What the wind and the plough did to open ground: dunes and drifts of sand, snow behind rocks, bare ground
+    /// in front of them, ash tails and old furrows. One wind per region, taken from the way its landmark faces, so
+    /// everything loose in a region leans the same way. Paint only: nothing here stops a step or a shot.</summary>
     public static class WindGround
     {
         public const int Texels = 4;
-        public static int Dir16(int front, RegionId region) => front;
+        /// <summary>Steepest slope the picture can hold (rise over run).</summary>
+        public const float Steepest = .8f;
+        const int DefaultFront = 4;
+
+        /// <summary>The DIR16 step the wind blows toward. rh-sim's wind_dir16 is the same rule.</summary>
+        public static int Dir16(int front, RegionId region)
+        {
+            int turn = region switch { RegionId.Fire => 3, RegionId.Sentenced => 14, RegionId.Plague => 1, RegionId.Frost => 15, RegionId.Holy => 2, _ => 0 };
+            return (front + turn) & 15;
+        }
+
+        public static Vector2 Way(MapBlob map, RegionId region)
+        {
+            int front = DefaultFront;
+            foreach (var anchor in map.Anchors ?? Array.Empty<MapAnchor>())
+                if (anchor.Zone == (byte)region) { front = anchor.Front; break; }
+            return Step(Dir16(front, region));
+        }
+
+        static Vector2 Step(int dir) => new Vector2(Mathf.Cos(dir * Mathf.PI / 8), Mathf.Sin(dir * Mathf.PI / 8));
+
+        /// <summary>R, G: slope east and south around 128. B: how much was laid down. A: how much was carried off.</summary>
         public static Color32[] Bake(MapBlob map, byte[] region, byte[] codes, float[] built)
         {
-            var flat = new Color32[map.W * map.H * Texels * Texels];
-            for (int i = 0; i < flat.Length; i++) flat[i] = new Color32(128, 128, 0, 0);
-            return flat;
+            int w = map.W, h = map.H, tw = w * Texels, th = h * Texels;
+            var wind = new Vector2[7];
+            for (int i = 1; i < 6; i++) wind[i] = Way(map, (RegionId)i);
+            var height = new float[tw * th]; var laid = new float[height.Length]; var bare = new float[height.Length];
+            var land = new Ground(map, region, codes, built);
+            for (int y = 0; y < th; y++)
+            for (int x = 0; x < tw; x++)
+            {
+                var p = new Vector2((x + .5f) / Texels, (y + .5f) / Texels);
+                int tile = (y / Texels) * w + x / Texels, i = y * tw + x;
+                var zone = (RegionId)region[tile];
+                if (zone == RegionId.None || zone == RegionId.Plague || zone == RegionId.Coliseum || land.Rock(p) > .5f) continue;
+                float keep = land.Within(p, (byte)zone);
+                if (keep <= 0) continue;
+                var way = wind[(int)zone];
+                var side = new Vector2(-way.y, way.x);
+                float u = Vector2.Dot(p, way), v = Vector2.Dot(p, side);
+                float lift = 0, more = 0, less = 0;
+                switch (zone)
+                {
+                    case RegionId.Holy:
+                    {
+                        float room = Mathf.Clamp01(1 - 1.25f * land.Crowd(p));
+                        lift = Dune(u, v, out more) * room;
+                        more *= room;
+                        float tail = Lee(land, p, way, side, 4.2f);
+                        lift = Mathf.Max(lift, .8f * tail); more = Mathf.Max(more, tail);
+                        less = Scour(land, p, way);
+                        break;
+                    }
+                    case RegionId.Frost:
+                    {
+                        float tail = Lee(land, p, way, side, 7.5f);
+                        // Between the rocks the wind only combs the snow into long low backs.
+                        float comb = Noise(u * .085f + 31, v * .42f) * Noise(u * .05f, v * .13f + 9);
+                        lift = 1.05f * tail + .62f * Smooth(.16f, .62f, comb);
+                        more = Mathf.Max(tail, .75f * Smooth(.20f, .55f, comb));
+                        less = Mathf.Max(Scour(land, p, way), .55f * Smooth(.62f, .86f, Noise(u * .06f + 5, v * .19f + 40)) * (1 - tail));
+                        break;
+                    }
+                    case RegionId.Fire:
+                        more = .8f * Lee(land, p, way, side, 5f);
+                        lift = .4f * more;
+                        break;
+                    case RegionId.Sentenced:
+                        lift = Furrow(p, way, out less) * Mathf.Clamp01(1 - 1.6f * land.Crowd(p));
+                        less *= Mathf.Clamp01(1 - 1.6f * land.Crowd(p));
+                        break;
+                }
+                height[i] = lift * keep; laid[i] = more * keep; bare[i] = less * keep;
+            }
+            var pixels = new Color32[height.Length];
+            for (int y = 0; y < th; y++)
+            for (int x = 0; x < tw; x++)
+            {
+                int i = y * tw + x, e = x + 1 < tw ? i + 1 : i, l = x > 0 ? i - 1 : i, s = y + 1 < th ? i + tw : i, n = y > 0 ? i - tw : i;
+                pixels[i] = new Color32(Slope(height[e] - height[l]), Slope(height[s] - height[n]), Unit(laid[i]), Unit(bare[i]));
+            }
+            return pixels;
+        }
+
+        static byte Slope(float over) => (byte)Mathf.Clamp(Mathf.RoundToInt(128 + 127 * Mathf.Clamp(over * Texels * .5f / Steepest, -1, 1)), 0, 255);
+        static byte Unit(float x) => (byte)(255 * Mathf.Clamp01(x) + .5f);
+
+        // Crescents: a long back toward the wind, a short steep face away from it. Where a dune is low its crest has
+        // travelled further, so both ends of every dune point downwind.
+        static float Dune(float u, float v, out float cover)
+        {
+            const float Apart = 11.5f, Crest = .80f;
+            float field = Smooth(.33f, .56f, Noise(u * .031f + 3, v * .031f + 71));
+            float body = Smooth(.22f, .72f, Noise(u * .045f + 17, v * .092f));
+            float at = u / Apart + .85f * (Noise(v * .062f + 11, u * .02f) - .5f) - .34f * (1 - body);
+            float s = at - Mathf.Floor(at);
+            float rise = s < Crest ? Mathf.SmoothStep(0, 1, s / Crest) * .55f + .45f * s / Crest : 1 - Mathf.SmoothStep(0, 1, (s - Crest) / (1 - Crest));
+            cover = field * body * Smooth(.05f, .6f, rise);
+            return 1.75f * field * body * rise;
+        }
+
+        // Loose stuff settles behind an obstacle in a streak that narrows downwind.
+        static float Lee(Ground land, Vector2 p, Vector2 way, Vector2 side, float reach)
+        {
+            float best = 0;
+            for (float d = .35f; d < reach; d += .45f)
+            {
+                var up = p - way * d;
+                float pinch = .13f * d;
+                float shade = Mathf.Min(land.Rock(up + side * pinch), land.Rock(up - side * pinch));
+                if (shade <= 0) continue;
+                float near = 1 - d / reach;
+                best = Mathf.Max(best, shade * near * near * (3 - 2 * near));
+            }
+            return best;
+        }
+
+        static float Scour(Ground land, Vector2 p, Vector2 way)
+        {
+            float best = 0;
+            for (float d = .3f; d < 2f; d += .35f) best = Mathf.Max(best, land.Rock(p + way * d) * (1 - d / 2f));
+            return best;
+        }
+
+        // Fields ploughed for generations: plots of long ridges bent like a drawn-out S, each plot its own way round.
+        static float Furrow(Vector2 p, Vector2 way, out float trough)
+        {
+            float u = Vector2.Dot(p, way), v = -p.x * way.y + p.y * way.x;
+            float bend = 1.7f * (Noise(u * .06f, v * .06f + 23) - .5f);
+            int across = Mathf.FloorToInt((v + 3 * bend) / 15f);
+            float head = (u + 41 * Hash(across, 7) + 2 * bend) / 23f; int along = Mathf.FloorToInt(head);
+            float edge = Mathf.Min(Mathf.Repeat((v + 3 * bend) / 15f, 1) * 15, 15 - Mathf.Repeat((v + 3 * bend) / 15f, 1) * 15);
+            float end = Mathf.Min(Mathf.Repeat(head, 1) * 23, 23 - Mathf.Repeat(head, 1) * 23);
+            float worked = Hash(across, along + 50) < .72f ? Smooth(.5f, 2.2f, Mathf.Min(edge, end)) : 0;
+            worked *= Smooth(.20f, .52f, Noise(p.x * .11f + 60, p.y * .11f));
+            float along1 = Mathf.Repeat(head, 1) - .5f, wave = v + 9f * along1 * along1 * along1 + 2.2f * bend;
+            float ridge = .5f + .5f * Mathf.Cos(wave * 2 * Mathf.PI / 1.55f);
+            trough = worked * (1 - ridge);
+            return .24f * worked * ridge;
+        }
+
+        static float Smooth(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
+
+        static float Hash(int x, int y)
+        {
+            unchecked
+            {
+                uint n = (uint)x * 374761393u + (uint)y * 668265263u; n = (n ^ (n >> 13)) * 1274126177u;
+                return ((n ^ (n >> 16)) & 0xffff) / 65535f;
+            }
+        }
+
+        static float Noise(float x, float y)
+        {
+            int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y); float fx = x - ix, fy = y - iy;
+            fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+            return Mathf.Lerp(Mathf.Lerp(Hash(ix, iy), Hash(ix + 1, iy), fx), Mathf.Lerp(Hash(ix, iy + 1), Hash(ix + 1, iy + 1), fx), fy);
+        }
+
+        sealed class Ground
+        {
+            readonly int _w, _h; readonly byte[] _region; readonly float[] _rock, _crowd;
+            internal Ground(MapBlob map, byte[] region, byte[] codes, float[] built)
+            {
+                _w = map.W; _h = map.H; _region = region; _rock = new float[_w * _h];
+                var busy = new float[_rock.Length];
+                for (int i = 0; i < _rock.Length; i++)
+                {
+                    byte code = codes != null && i < codes.Length ? codes[i] : (byte)0;
+                    // A fence lets the wind through.
+                    _rock[i] = map.Tiles[i] == 1 ? 1f : map.Tiles[i] == 2 && code != 2 ? .62f : 0f;
+                    bool paved = built != null && i < built.Length && built[i] > .5f;
+                    busy[i] = paved || _rock[i] > 0 || code != 0 ? 1f : 0f;
+                }
+                _crowd = Blur(Blur(busy));
+            }
+
+            float[] Blur(float[] from)
+            {
+                var to = new float[from.Length];
+                for (int y = 0; y < _h; y++)
+                for (int x = 0; x < _w; x++)
+                {
+                    float sum = 0; int n = 0;
+                    for (int j = Mathf.Max(0, y - 1); j <= Mathf.Min(_h - 1, y + 1); j++)
+                    for (int i = Mathf.Max(0, x - 1); i <= Mathf.Min(_w - 1, x + 1); i++) { sum += from[j * _w + i]; n++; }
+                    to[y * _w + x] = sum / n;
+                }
+                return to;
+            }
+
+            float Read(float[] map, Vector2 p)
+            {
+                float x = Mathf.Clamp(p.x - .5f, 0, _w - 1.001f), y = Mathf.Clamp(p.y - .5f, 0, _h - 1.001f);
+                int ix = (int)x, iy = (int)y; float fx = x - ix, fy = y - iy; int at = iy * _w + ix;
+                return Mathf.Lerp(Mathf.Lerp(map[at], map[at + 1], fx), Mathf.Lerp(map[at + _w], map[at + _w + 1], fx), fy);
+            }
+            internal float Rock(Vector2 p) => Read(_rock, p);
+            internal float Crowd(Vector2 p) => Read(_crowd, p);
+
+            // 1 well inside a region, 0 at its border.
+            internal float Within(Vector2 p, byte zone)
+            {
+                int own = 0;
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * Mathf.PI / 4, r = (i & 1) == 0 ? 2.2f : 1.3f;
+                    int x = Mathf.Clamp((int)(p.x + r * Mathf.Cos(a)), 0, _w - 1), y = Mathf.Clamp((int)(p.y + r * Mathf.Sin(a)), 0, _h - 1);
+                    if (_region[y * _w + x] == zone) own++;
+                }
+                return Smooth(.5f, 1f, own / 8f);
+            }
         }
     }
 }

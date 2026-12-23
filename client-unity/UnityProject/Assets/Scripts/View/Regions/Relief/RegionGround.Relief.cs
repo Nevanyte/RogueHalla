@@ -129,6 +129,12 @@ namespace Roguehalla.Client
             GroundEdges.Terrain(hasSurface ? codes : null, w, h, TerrainTexelsPerTile, built, wet, glow);
             Material.SetTexture("_TerrainA", Tex("Lava ice bog ember", tw, th, wet));
             Material.SetTexture("_TerrainB", Tex("Light and crevasse", tw, th, glow));
+            bool windy = hasZones && map.Tiles != null;
+            if (windy) Material.SetTexture("_Drift", Tex("Wind and plough", w * WindGround.Texels, h * WindGround.Texels,
+                WindGround.Bake(map, region, hasSurface ? codes : null, built)));
+            Vector2 sand = WindGround.Way(map, RegionId.Holy), snow = WindGround.Way(map, RegionId.Frost);
+            Material.SetVector("_WindWay", new Vector4(sand.x, sand.y, snow.x, snow.y));
+            Material.SetFloat("_Windy", windy ? 1 : 0);
             var flow = StormBoundCurrent.ReliefMap(map, fen ?? PlagueGround.Build(map),
                 hasSurface ? codes : null, out var liquidDomain);
             if (flow) _owned.Add(flow);
