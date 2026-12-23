@@ -24,3 +24,4 @@ docs/evidence/** linguist-documentation
 # Saved natural maps (P-MAP-ATLAS-1): checksummed, so their bytes must reach every checkout unchanged.
 crates/rh-server/maps/natural/*.rhmap binary
 crates/rh-server/maps/natural/manifest.json -text
+crates/rh-server/maps/natural/*.touch text eol=lf

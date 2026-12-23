@@ -4,12 +4,15 @@
 //! `manifest.json` lists each map with its file and SHA-256. A map file is `RHA1`, the JSON of its [`MapExport`] with the
 //! five tile grids left empty (u32 length first), then each grid as its u32 length, u32 run count and (value u8, length
 //! u16) runs, all little-endian.
-use super::{admit_made, dress_export, fresh_seed, MapPool, MapPoolOptions, NaturalMaker, Served};
+use super::{
+    admit_made, fresh_seed, into_arena, touch, MadeMap, MapPool, MapPoolOptions, NaturalMaker,
+    Served,
+};
 use crate::room::MapAssets;
 use rh_sim::{mapdata::MapExport, quests::board::map_admission, Secrets};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -41,17 +44,42 @@ pub struct SavedMap {
     pub export: MapExport,
     /// Change lines of the touch-up replayed on it; 0 when untouched.
     pub touched: u32,
+    /// The map before its touch-up, which its decoration is made from.
+    untouched: Option<Arc<MapExport>>,
 }
 
 impl SavedMap {
     /// The map as the live natural maker would serve it: dressed, admitted and encoded.
     pub fn assets(&self) -> Result<MapAssets, String> {
-        admit_made(dress_export(self.export.clone(), true)?)
+        admit_made(self.dressed(self.export.clone())?)
     }
 
     /// The decoration [`Self::assets`] sends.
     pub fn dressing(&self) -> Result<rh_mapdress::Dressing, String> {
-        Err("touch-ups are not implemented".into())
+        self.dress(&self.export)
+    }
+
+    /// The decoration of `export`: this map, or a copy repaired for a quest board.
+    fn dress(&self, export: &MapExport) -> Result<rh_mapdress::Dressing, String> {
+        let rules = crate::runtime::shipped_dress_rules().map_err(str::to_owned)?;
+        Ok(match &self.untouched {
+            Some(untouched) => touch::dressing(untouched, export, rules),
+            None => rh_mapdress::dress_natural(
+                &export.map,
+                u64::from(export.legacy_map_hash_u32),
+                rules,
+            ),
+        })
+    }
+
+    fn dressed(&self, export: MapExport) -> Result<MadeMap, String> {
+        let dressing = self.dress(&export)?;
+        let anchors = export.map.anchors.clone();
+        Ok(MadeMap {
+            arena: into_arena(export)?,
+            dressing: Some(dressing),
+            anchors,
+        })
     }
 }
 
@@ -69,6 +97,21 @@ struct Row {
     attempt: u64,
     commit: String,
     map_hash: String,
+    file: String,
+    sha256: String,
+    /// Change lines replayed on the map; this and the two below are present together, for a touched map only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    touched: Option<u32>,
+    /// The untouched map's hash, which seeds the touched map's decoration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    decoration_seed: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    untouched: Option<Stored>,
+}
+
+/// A file of the folder and its checksum.
+#[derive(Serialize, Deserialize)]
+struct Stored {
     file: String,
     sha256: String,
 }
@@ -99,8 +142,20 @@ impl Atlas {
     }
 
     /// The numbers of the maps that differ from their regenerated seed with `dir`'s touch-up replayed.
-    pub fn stale(&self, _dir: &Path) -> Result<Vec<u32>, String> {
-        Err("touch-ups are not implemented".into())
+    pub fn stale(&self, dir: &Path) -> Result<Vec<u32>, String> {
+        let mut out = Vec::new();
+        for map in &self.maps {
+            let seed = u32::try_from(map.export.map.seed).map_err(|e| e.to_string())?;
+            let touch = touch_file(dir, map.export.map.seed)?;
+            let now = NaturalMaker.export(seed)?.and_then(|fresh| match &touch {
+                Some((_, up)) => up.apply(&fresh).ok(),
+                None => Some(fresh),
+            });
+            if now.as_ref() != Some(&map.export) {
+                out.push(map.number);
+            }
+        }
+        Ok(out)
     }
 
     fn load(read: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<Self, String> {
@@ -122,14 +177,18 @@ impl Atlas {
             .map(|row| {
                 let file = row.file.clone();
                 let fail = |e: String| format!("{file}: {e}");
-                if Path::new(&row.file).file_name() != Some(row.file.as_ref()) {
-                    return Err(fail("not a plain file name".into()));
-                }
-                let bytes = read(&row.file).map_err(fail)?;
-                if sha256(&bytes) != row.sha256 {
-                    return Err(fail("checksum differs from the manifest".into()));
-                }
-                let export = decode(&bytes).map_err(fail)?;
+                let fetch = |name: &str, sum: &str| -> Result<MapExport, String> {
+                    let fail = |e: String| format!("{name}: {e}");
+                    if Path::new(name).file_name() != Some(name.as_ref()) {
+                        return Err(fail("not a plain file name".into()));
+                    }
+                    let bytes = read(name).map_err(fail)?;
+                    if sha256(&bytes) != sum {
+                        return Err(fail("checksum differs from the manifest".into()));
+                    }
+                    decode(&bytes).map_err(fail)
+                };
+                let export = fetch(&row.file, &row.sha256)?;
                 if export.map.seed != row.seed
                     || export.map.attempt != row.attempt
                     || hex_hash(&export) != row.map_hash
@@ -138,12 +197,24 @@ impl Atlas {
                         "seed, attempt or hash differs from the manifest".into(),
                     ));
                 }
+                let untouched = match (row.touched, &row.decoration_seed, &row.untouched) {
+                    (None, None, None) => None,
+                    (Some(_), Some(seed), Some(stored)) => {
+                        let untouched = fetch(&stored.file, &stored.sha256)?;
+                        if untouched.map.seed != row.seed || hex_hash(&untouched) != *seed {
+                            return Err(fail("the untouched map differs from the manifest".into()));
+                        }
+                        Some(Arc::new(untouched))
+                    }
+                    _ => return Err(fail("a touched map's row is incomplete".into())),
+                };
                 Ok(SavedMap {
                     number: row.number,
                     commit: row.commit,
                     file: row.file,
                     export,
-                    touched: 0,
+                    touched: row.touched.unwrap_or(0),
+                    untouched,
                 })
             })
             .collect::<Result<_, _>>()?;
@@ -151,30 +222,71 @@ impl Atlas {
     }
 
     /// Write the folder: one file per map, numbered from 1 in the given order, and `manifest.json`. Map files an earlier
-    /// save left in the folder are removed.
+    /// save left in the folder are removed. `maps` are untouched: each `<seed>.touch` file in the folder is replayed on
+    /// its map, all of them before anything is written, so a refusal leaves the folder as it was. A map keeps the commit
+    /// of its earlier row when its untouched map is the one that row was made from.
     pub fn save(dir: &Path, commit: &str, maps: &[MapExport]) -> Result<(), String> {
         let io = |path: &Path, e: std::io::Error| format!("{}: {e}", path.display());
-        std::fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
+        // A folder with no manifest, or one this build cannot read, gives every map the new commit.
+        let earlier = std::fs::read(dir.join(MANIFEST))
+            .ok()
+            .and_then(|text| serde_json::from_slice::<Manifest>(&text).ok())
+            .filter(|m| m.format == FORMAT)
+            .map_or_else(Vec::new, |m| m.maps);
         let mut rows = Vec::with_capacity(maps.len());
-        for (number, export) in (1u32..).zip(maps) {
-            let file = format!("{number:03}-seed-{}.{EXTENSION}", export.map.seed);
-            let bytes = encode(export)?;
-            let path = dir.join(&file);
-            std::fs::write(&path, &bytes).map_err(|e| io(&path, e))?;
-            rows.push(Row {
-                number,
-                seed: export.map.seed,
-                attempt: export.map.attempt,
-                commit: commit.to_owned(),
-                map_hash: hex_hash(export),
-                file,
-                sha256: sha256(&bytes),
+        let mut files = Vec::with_capacity(maps.len());
+        for (number, untouched) in (1u32..).zip(maps) {
+            let seed = untouched.map.seed;
+            let (touched, export) = match touch_file(dir, seed)? {
+                Some((path, up)) => {
+                    let export = up
+                        .apply(untouched)
+                        .map_err(|e| format!("{}: {e}", path.display()))?;
+                    (up.changes(), export)
+                }
+                None => (0, untouched.clone()),
+            };
+            let file = format!("{number:03}-seed-{seed}.{EXTENSION}");
+            let bytes = encode(&export)?;
+            let base = encode(untouched)?;
+            let base_sum = sha256(&base);
+            let made = earlier.iter().find(|r| {
+                r.seed == seed && r.untouched.as_ref().map_or(&r.sha256, |s| &s.sha256) == &base_sum
             });
+            let mut row = Row {
+                number,
+                seed,
+                attempt: export.map.attempt,
+                commit: made.map_or_else(|| commit.to_owned(), |r| r.commit.clone()),
+                map_hash: hex_hash(&export),
+                file: file.clone(),
+                sha256: sha256(&bytes),
+                touched: None,
+                decoration_seed: None,
+                untouched: None,
+            };
+            if touched > 0 {
+                let name = format!("{number:03}-seed-{seed}.untouched.{EXTENSION}");
+                row.touched = Some(u32::try_from(touched).map_err(|e| e.to_string())?);
+                row.decoration_seed = Some(hex_hash(untouched));
+                row.untouched = Some(Stored {
+                    file: name.clone(),
+                    sha256: base_sum,
+                });
+                files.push((name, base));
+            }
+            files.push((file, bytes));
+            rows.push(row);
+        }
+        std::fs::create_dir_all(dir).map_err(|e| io(dir, e))?;
+        for (file, bytes) in &files {
+            let path = dir.join(file);
+            std::fs::write(&path, bytes).map_err(|e| io(&path, e))?;
         }
         for entry in std::fs::read_dir(dir).map_err(|e| io(dir, e))? {
             let path = entry.map_err(|e| io(dir, e))?.path();
             let stale = path.extension().is_some_and(|x| x == EXTENSION)
-                && !rows.iter().any(|r| path.ends_with(&r.file));
+                && !files.iter().any(|(file, _)| path.ends_with(file));
             if stale {
                 std::fs::remove_file(&path).map_err(|e| io(&path, e))?;
             }
@@ -188,6 +300,19 @@ impl Atlas {
         let path = dir.join(MANIFEST);
         std::fs::write(&path, text).map_err(|e| io(&path, e))
     }
+}
+
+/// `dir/<seed>.touch`, parsed, with its path; `None` when there is none.
+fn touch_file(dir: &Path, seed: i64) -> Result<Option<(PathBuf, touch::TouchUp)>, String> {
+    let path = dir.join(format!("{seed}.touch"));
+    let fail = |e: String| format!("{}: {e}", path.display());
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(fail(e.to_string())),
+    };
+    let up = touch::TouchUp::parse(&text).map_err(fail)?;
+    Ok(Some((path, up)))
 }
 
 /// SHA-256 of everything a saved file holds for `export`, anchors included (the map hash leaves them out): what ties
@@ -349,7 +474,7 @@ pub(super) struct Saved {
 
 struct Ready {
     assets: MapAssets,
-    export: MapExport,
+    saved: SavedMap,
     seed: u32,
 }
 
@@ -359,14 +484,14 @@ impl Ready {
         Ok(Self {
             assets: saved.assets().map_err(fail)?,
             seed: u32::try_from(saved.export.map.seed).map_err(|e| fail(e.to_string()))?,
-            export: saved.export,
+            saved,
         })
     }
 
     fn served(&self) -> Served {
         Served {
             seed: Some(self.seed),
-            hash: Some(self.export.legacy_map_hash_u32),
+            hash: Some(self.saved.export.legacy_map_hash_u32),
             configured: false,
         }
     }
@@ -376,8 +501,8 @@ impl Ready {
         if !map_admission::needs_repair(&self.assets.arena, secrets)? {
             return Ok(self.assets.clone());
         }
-        let repaired = map_admission::prepare(self.export.clone(), secrets)?;
-        admit_made(dress_export(repaired, true)?)
+        let repaired = map_admission::prepare(self.saved.export.clone(), secrets)?;
+        admit_made(self.saved.dressed(repaired)?)
     }
 }
 
