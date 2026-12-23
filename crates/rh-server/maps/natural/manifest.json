@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "maps": [
+    {
+      "number": 1,
+      "seed": 4,
+      "attempt": 1,
+      "commit": "5d9f207d4",
+      "mapHash": "af2b148a",
+      "file": "001-seed-4.rhmap",
+      "sha256": "7f25dbe71e135f7fdf67f3cf0d20f88b101399bf54349ff27265d71f28402a64"
+    },
+    {
+      "number": 2,
+      "seed": 5,
+      "attempt": 0,
+      "commit": "5d9f207d4",
+      "mapHash": "5b293fa3",
+      "file": "002-seed-5.rhmap",
+      "sha256": "75e663628a3587867bdd0bd54d5aa278a65e3ea69b873a513e64e2cf5f92f1a2"
+    },
+    {
+      "number": 3,
+      "seed": 8,
+      "attempt": 0,
+      "commit": "5d9f207d4",
+      "mapHash": "8f63fe7d",
+      "file": "003-seed-8.rhmap",
+      "sha256": "36a7fad6c64277b8802f80c4ee02c75f2e4efc039f4f8a82f7f101aee8659ca4"
+    },
+    {
+      "number": 4,
+      "seed": 10,
+      "attempt": 0,
+      "commit": "5d9f207d4",
+      "mapHash": "ff17f1ae",
+      "file": "004-seed-10.rhmap",
+      "sha256": "5e98871d2d718eaa58d8319998085e9cb49e672857a6d641d61056d6c8a041d2"
+    },
+    {
+      "number": 5,
+      "seed": 11,
+      "attempt": 0,
+      "commit": "5d9f207d4",
+      "mapHash": "a1b1a806",
+      "file": "005-seed-11.rhmap",
+      "sha256": "0c32ac36e545afffd570fa0b754e9b71f98c475e3ca5bd14b8175ae7169b576d"
+    },
+    {
+      "number": 6,
+      "seed": 13,
+      "attempt": 2,
+      "commit": "5d9f207d4",
+      "mapHash": "14df9d1b",
+      "file": "006-seed-13.rhmap",
+      "sha256": "cb3f571f0b9da1bd66eec85dbd073e6e2c8d4a8d7bf5de577c658d42f4255ae0"
+    }
+  ]
+}
