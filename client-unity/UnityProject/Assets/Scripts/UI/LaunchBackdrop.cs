@@ -36,6 +36,8 @@ namespace Roguehalla.Client
         Vector2 _pos, _vel;
         float _clock, _reveal;
         Light2D[] _ownAmbient;
+        /// <summary>Test seam: called with each new backdrop arena before its map is built. Null in play.</summary>
+        internal System.Action<ArenaView> ArenaAdded = null;
 
         /// <summary>0 until the vista is built and fading in, 1 once fully shown (the launch screen fades its veil with it).</summary>
         public float Reveal { get { return _reveal; } }
@@ -154,6 +156,7 @@ namespace Roguehalla.Client
             _root = new GameObject("Launch backdrop");
             _root.transform.SetParent(transform, false);
             _arena = _root.AddComponent<ArenaView>();
+            ArenaAdded?.Invoke(_arena);
             _arena.Build(BuildMap());
             _ownAmbient = _root.GetComponentsInChildren<Light2D>(true);
             foreach (var l in _ownAmbient) if (l.lightType == Light2D.LightType.Global) l.enabled = false;

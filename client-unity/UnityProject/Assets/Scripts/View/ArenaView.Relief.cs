@@ -11,6 +11,8 @@ namespace Roguehalla.Client
     {
         bool _useRelief;
         RegionRelief _relief;
+        /// <summary>Test seam: called with "ground" and "structures" immediately before each half of the relief load. Null in play.</summary>
+        internal System.Action<string> ReliefFault = null;
 
         void BindWorldSession(Session session)
         {
@@ -31,9 +33,14 @@ namespace Roguehalla.Client
             var regional = map.Regions != null && map.Regions.Length == map.W * map.H;
             var temple = regional ? TempleLayout.For(map) : null;
             var fen = regional ? PlagueGround.Build(map) : null;
+            ReliefFault?.Invoke("ground");
             var ground = RegionGround.CreateRelief(_mapRoot, map, RegionExposure, temple, fen);
             RegionRelief scene;
-            try { scene = RegionRelief.Create(_mapRoot, map, ground, temple); }
+            try
+            {
+                ReliefFault?.Invoke("structures");
+                scene = RegionRelief.Create(_mapRoot, map, ground, temple);
+            }
             catch
             {
                 ground.Dispose();
