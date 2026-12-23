@@ -135,7 +135,9 @@ def springers(side):
 
 def church(vestry, widow):
     """vestry and widow: the shipped Gallows/Vestry and Gallows/WidowsWalk."""
-    side = lambda m: np.select([m[:, 2] > 1.3, m[:, 2] < -10.3, m[:, 0] > 0], [0, 1, 2], 3)
+    # The door jambs reach into the room, so everything near z 1 between the side walls belongs to the front.
+    front = lambda m: (m[:, 2] > 1.3) | ((m[:, 2] > .7) & (np.abs(m[:, 0]) < 9.4))
+    side = lambda m: np.select([front(m), m[:, 2] < -10.3, m[:, 0] > 0], [0, 1, 2], 3)
     low, high, boxes = split(vestry, 'Gallows', side)
     reset(711)
     part('Gallows/Vestry')
