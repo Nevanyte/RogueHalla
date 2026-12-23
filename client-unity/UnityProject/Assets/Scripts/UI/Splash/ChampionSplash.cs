@@ -71,10 +71,15 @@ namespace Roguehalla.Client
                 _sheets = new[] { _motto, _back, _front, _title };
             }
             _words = HudUi.At(Frame, "ChampionWords", 0, 0, 100, 40);
-            _house = LaunchUi.Text(_words, "ChampionHouse", 0, 0, 100, 20, "", 17f, Color.white, TextAlignmentOptions.Center, true);
-            _line = LaunchUi.Text(_words, "ChampionLine", 0, 20, 100, 18, "", 13.5f, Color.white, TextAlignmentOptions.Center);
+            _house = LaunchUi.Text(_words, "ChampionHouse", 0, 0, 100, 20, "", 17f, UiTheme.Current.TextPrimary, TextAlignmentOptions.Center, true);
+            _line = LaunchUi.Text(_words, "ChampionLine", 0, 20, 100, 18, "", 13.5f, UiTheme.Current.TextPrimary, TextAlignmentOptions.Center);
             _line.fontStyle |= FontStyles.Italic;
-            foreach (var graphic in Frame.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+            foreach (var graphic in Frame.GetComponentsInChildren<Graphic>(true))
+            {
+                graphic.raycastTarget = false;
+                // The painted layers bring their colours with them; of this one their shaders use the alpha alone.
+                if (!(graphic is TMP_Text)) graphic.color = UiTheme.Current.TextPrimary;
+            }
             Frame.gameObject.SetActive(false);
         }
 
@@ -131,9 +136,8 @@ namespace Roguehalla.Client
         void Begin(float now)
         {
             _shown = Faction; _began = now;
-            var hand = SplashHand.Of(_shown); var info = LaunchCopy.Champions[_shown];
+            var info = LaunchCopy.Champions[_shown];
             _house.text = info.House + " · " + info.Weapon; _line.text = info.Line;
-            _house.color = hand.Colours[SplashHand.Paper]; _line.color = Color.Lerp(hand.Colours[SplashHand.Paper], hand.Colours[SplashHand.Light], .55f);
             _stale = true;
         }
 
