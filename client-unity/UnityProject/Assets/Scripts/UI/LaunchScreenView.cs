@@ -445,8 +445,13 @@ namespace Roguehalla.Client
             Panel.sizeDelta = new Vector2(PanelW, height);
             // The viewport reaches the window's foot, so what is scrolled out of it is out of the window too.
             ((RectTransform)Panel.parent).sizeDelta = new Vector2(PanelW, _compact ? Mathf.Min(height, _viewport.UiHeight - PanelY) : height);
+            bool wasMasked = _mask.enabled;
             _mask.enabled = _scroll.enabled = _compact;
-            if (!_compact) Panel.anchoredPosition = Vector2.zero;
+            if (_compact) return;
+            Panel.anchoredPosition = Vector2.zero;
+            // Removing a mask leaves what it had culled undrawn (the record's text is empty, so culled, while the mask is up).
+            if (wasMasked)
+                foreach (var graphic in Panel.GetComponentsInChildren<MaskableGraphic>(true)) graphic.canvasRenderer.cull = false;
         }
 
         void ShapeHouseCard(RectTransform card)
