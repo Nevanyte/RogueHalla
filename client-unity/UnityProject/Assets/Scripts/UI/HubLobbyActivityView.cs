@@ -86,7 +86,8 @@ namespace Roguehalla.Client
         /// <summary>Places the card for the stage <paramref name="viewport"/> (HUD units) clear of the hub room's tiles, top right under the wordmark row.</summary>
         public void ApplyViewport(HudViewport viewport)
         {
-            if (_panel == null) return;
+            // Before the first layout the stage has no scale, and a height worked out from it is not a number.
+            if (_panel == null || !(viewport.Scale > 0f)) return;
             float w = Mathf.Max(viewport.UiWidth, 320f), h = Mathf.Max(viewport.UiHeight, 320f);
             bool compact = viewport.UiHeight < LaunchScreenView.CompactBelow;
             float right = compact ? StripInsetRight : InsetRight, top = compact ? StripInsetTop : InsetTop;
