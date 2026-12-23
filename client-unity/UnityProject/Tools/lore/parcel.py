@@ -39,8 +39,8 @@ def on(x, z=None, y=None, lift=.0):
     return body(q.reshape(-1, 3)).reshape(q.shape) + np.asarray(lift, float)[..., None] * (V3(0, 1, 0) if y is None else V3(0, 0, 1))
 
 
-def shapes():
-    """[(shape, crease)], the middle at the origin, the front towards +z."""
+def shapes(card=True):
+    """[(shape, crease)], the middle at the origin, the front towards +z. card: with the label that is tucked under the string."""
     raw = finer(box((1, 1, 1), BROWN, bevel=.10), .13)
     P = raw.V
     V = body(P)
@@ -70,6 +70,8 @@ def shapes():
         t = np.linspace(0, 1, 5)
         e = on(k[0] + dx * t, z=.035 + dz * t, lift=.006)
         out.append((tube(e, [.0066, .0064, .006, .0056, .003], CORD, 6), 85))
+    if not card:
+        return out
     # a card under the second string, written on once
     u, v = np.meshgrid(np.linspace(0, 1, 6), np.linspace(0, 1, 9), indexing="ij")
     cut = np.interp(v, [0, .16, 1], [.55, 1, 1])

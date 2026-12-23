@@ -116,62 +116,70 @@ def whispers_in_the_brush():
     return s, t, (-.02, .72, .17)
 
 
-def folded_coat(add, at=(0, 0, 0), k=1., tilt=-48):
-    """A heavy wool coat, folded front up: fur collar, closing edge, bone buttons, both sleeves turned in."""
-    R, at = euler(tilt, 0, 0), np.asarray(at, float)
-    put = lambda *q, crease=60: [add(x.move(R * k, at), crease=crease) for x in q]
-    n, m = 9, 13
-    v, u = np.meshgrid(np.linspace(-1, 1, m), np.linspace(0, 1, n), indexing="xy")
-    x = (.300 + .020 * smooth(.2, 0, u) - .010 * u) * np.sign(v) * np.abs(v) ** .92 + .006 * np.sin(5 * u + 1)
-    y = .27 - .54 * u - .012 * np.cos(3 * v)
-    z = .060 * (1 - np.abs(v) ** 5) * (1 - .7 * np.abs(2 * u - 1) ** 6) + .010 * np.sin(6 * u + 3 * v)
-    C = mix(NAVY, NAVY_LOW, np.clip(.25 * waves(np.stack([x, y, z], -1).reshape(-1, 3), 3, 9).reshape(n, m) + .5 * smooth(.7, 1, u) + .25 * smooth(.8, 1, np.abs(v)), 0, 1))
-    for d, c in ((-.075, NAVY_LOW), (0, None)):         # folded double: a second layer shows below
-        put(Sheet(np.stack([x * (1.03 if c else 1), y - (.035 if c else 0), z + d], -1), c or C, .075).shape)
-    face = Sheet(np.stack([x, y, z], -1), C, .078)
-    put(face.ink([(.10, .50), (.55, .52), (1, .51)], .034, INK, 2, .2), face.ink([(.18, .10), (.55, .07), (.92, .11)], .050, NAVY_LOW, 4, .5), face.ink([(.30, .90), (.62, .94), (.95, .90)], .050, NAVY_LOW, 7, .5), crease=80)
-    put(face.ink([(.62, .27), (.61, .42)], .034, INK, 8, .15), face.ink([(.62, .74), (.61, .60)], .034, INK, 9, .15), crease=80)      # pockets
-    for sx in (-1, 1):                                 # the sleeves lie straight down its sides
-        q = curve([V3(sx * .225, .20, .06), V3(sx * .285, .08, .085), V3(sx * .29, -.10, .085), V3(sx * .275, -.23, .075)], 11)
-        r = np.interp(np.linspace(0, 1, 11), [0, .2, 1], [.040, .074, .066])
-        g = tube(q, r, NAVY, 12)
-        put(Shape(q.mean(0) + (g.V - q.mean(0)) * [1, 1, .8], g.T, mix(NAVY, NAVY_LOW, np.clip(.12 + .5 * waves(g.V, 6 + sx, 10), 0, .8))))
-        put(along(q + [0, 0, .004], r, -18 * sx, .95, .35, .040, NAVY_LOW, 3 + sx), crease=80)
-        c = tube(curve([q[-1] + V3(0, .035, 0), q[-1] - V3(0, .045, 0)], 5), [.070, .086, .088, .082, .055], FUR, 12)
-        put(worn(Shape(q[-1] + (c.V - q[-1]) * [1, 1, .85], c.T, c.C), FUR_LOW, 5, .6, .3, scale=28))
-    for a_ in (.42, .60, .78):
-        P, N = face.at(a_, .585)
-        put(disc(P + N * .006, .026, "D6C6A0", N, .018, 10))
-    p = curve([V3(-.10, .04, .10), V3(-.215, .17, .09), V3(-.17, .285, .05), V3(0, .315, .03), V3(.17, .285, .05), V3(.215, .17, .09), V3(.10, .04, .10)], 25)
-    r = np.interp(np.linspace(0, 1, 25), [0, .15, .5, .85, 1], [.034, .076, .078, .076, .034]) * (1 + .07 * noise(25, 5, 3, False))
-    f = tube(p, r, FUR, 12)
-    put(Shape(f.V, f.T, mix(FUR, FUR_LOW, np.clip(.15 + .45 * waves(f.V, 5, 30), 0, .9))))
-    rng = np.random.default_rng(3)
-    for i in range(2, 24, 2):                          # tufts lie along the roll and only leave it at its edge
-        way = unit(p[i] - p[i - 1]) * rng.choice([-1, 1]) + V3(0, -.4, 0)
-        o = unit(V3(p[i, 0], p[i, 1] - .12, .0))
-        q = curve([p[i] + V3(0, 0, r[i] * 1.0), p[i] + o * r[i] * .55 + way * .03 + V3(0, 0, r[i] * .84), p[i] + o * r[i] * .98 + way * .06 + V3(0, 0, r[i] * .38)], 5)
-        put(ribbon(q, unit(V3(0, 0, 1) + o * .5), .050 * np.array([.4, 1, .9, .6, .1]), mix(FUR, FUR_LOW, .32), .008), crease=80)
+def standing_coat(add, colour="2F4569", low="0E1526", light="5B7398", fur="6B4C36", fur_low="21160F"):
+    """A long winter coat on a wooden stand, buttoned up, its sleeves hanging. add: gets the finished shapes."""
+    from ink import fluff, surface
+    rows = refine([(.19, .330, .205), (.34, .300, .190), (.60, .232, .150), (.76, .238, .150), (.92, .262, .148), (1.00, .240, .132), (1.055, .150, .105), (1.085, .105, .090)], 22)
+    n = 60
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    t = np.linspace(1, 0, 22)[:, None]
+    k = 1 + .085 * t ** 1.5 * (np.sin(7 * a + 1.1 * np.sin(2 * a)) + .3 * np.sin(15 * a + 2)) + .012 * np.sin(4 * a + 9 * t)
+    G = np.stack([rows[:, [1]] * np.sin(a) * k, rows[:, [0]] + .018 * noise(n, 5, 4) * t ** 3, rows[:, [2]] * np.cos(a) * k], -1)
+    f = np.sin(7 * a + 1.1 * np.sin(2 * a))
+    C = mix(colour, light, np.clip(.42 * np.clip(f, 0, 1) * t + .30 * smooth(.86, 1.02, G[..., 1]), 0, 1))
+    C = mix(C, low, np.clip(.70 * np.clip(-f, 0, 1) * t + .55 * smooth(.30, .17, G[..., 1]) + .35 * np.exp(-((G[..., 1] - .62) / .05) ** 2) * (.5 + .5 * np.sin(9 * a)), 0, .92))
+    add(grid(G, C, closed=True), grid((G * [.95, 1, .95])[:, ::-1], low, closed=True), crease=80)
+    at, r, c, _ = surface(G)
+    col = lambda d: d / 360 * c                         # degrees round the coat, 0 in front
+    row = lambda y: np.interp(y, G[:, 0, 1], np.arange(r))
+    def line(ys, ds, w, tone, seed, dry=.35):
+        P, N = at(row(np.asarray(ys, float)), col(np.asarray(ds, float)))
+        add(stroke(P, N, w, tone, seed, dry), crease=80)
+    q = np.linspace(0, 1, 20)
+    line(1.03 - .83 * q, 7 + 5 * q, .034, INK, 3, .12)      # where it closes
+    for d, y0, y1, w, seed in ((-34, .60, .22, .055, 4), (36, .56, .22, .050, 6), (-62, .52, .24, .045, 7), (64, .54, .25, .045, 9)):
+        line(y0 + (y1 - y0) * q, d + 4 * q, w, mix(low, INK, .4), seed)
+    for y in (.93, .80, .67, .54):
+        P, N = at(row(np.array([y])), col(np.array([-6.])))
+        add(disc(P[0] + N[0] * .008, .024, "D9CBA6", N[0], .014))
+    for s in (1, -1):                                   # pocket flaps
+        line(np.full(7, .50) - .012 * np.linspace(0, 1, 7), s * np.linspace(24, 50, 7), .030, INK, 11 + s, .1)
+    B = np.array([at(row(np.full(41, .625)), col(np.linspace(0, 360, 41)))[0] + at(row(np.full(41, .625)), col(np.linspace(0, 360, 41)))[1] * .008])[0]
+    add(tube(B[:-1], .017, mix(fur_low, "4A3222", .7), 6, closed=True))       # a belt that gives it a waist
+    for s in (1, -1):                                   # sleeves, away from the body
+        p = curve([(s * .175, .985, .0), (s * .268, .930, .01), (s * .345, .770, .03), (s * .385, .590, .06), (s * .392, .470, .085)], 14)
+        T = tube(p, np.interp(np.linspace(0, 1, 14), [0, .2, .6, 1], [.075, .092, .080, .078]), "FFFFFF", 16, caps=False).V.reshape(14, 16, 3)
+        o = unit(T - p[:, None])
+        w = np.sin(3 * np.linspace(0, 2 * np.pi, 16, endpoint=False) + 7 * np.linspace(0, 1, 14)[:, None])
+        T = T + o * (.006 * w)[..., None]
+        D = mix(mix(colour, light, np.clip(.45 * np.clip(o[..., 1], 0, 1) + .2 * np.clip(w, 0, 1), 0, 1)), low, np.clip(.55 * np.clip(-o[..., 0] * s, 0, 1) + .25 * np.clip(-w, 0, 1), 0, 1))
+        add(grid(T, D, closed=True), crease=80)
+        add(along(p, .083, 28 * s, .30, .92, .045, mix(low, INK, .4), 20 + s), crease=80)
+        way = unit(p[-1] - p[-2])
+        e = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+        u = unit(np.cross(way, [0, 0, 1]))
+        add(fluff(p[-1] + .072 * (np.cos(e)[:, None] * u + np.sin(e)[:, None] * np.cross(way, u)), .034, fur, fur_low, seed=30 + s, sides=8), crease=85)
+        add(fan(p[-1] + .070 * (np.cos(e)[:, None] * u + np.sin(e)[:, None] * np.cross(way, u)) + way * .004, INK), fan((p[-1] + .070 * (np.cos(e)[:, None] * u + np.sin(e)[:, None] * np.cross(way, u)) + way * .004)[::-1], INK))
+    e = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    add(fan(np.stack([.135 * np.sin(e), 0 * e + 1.075, .108 * np.cos(e)], -1), low), fan(np.stack([.135 * np.sin(e), 0 * e + 1.075, .108 * np.cos(e)], -1)[::-1], low))
+    e = np.linspace(0, 2 * np.pi, 30, endpoint=False)      # a thick fur collar, open in front
+    add(fluff(np.stack([.150 * np.sin(e), 1.085 - .055 * np.clip(np.cos(e), 0, 1) ** 2 + .020 * np.clip(-np.cos(e), 0, 1), .122 * np.cos(e)], -1), .060, fur, fur_low, seed=34, sides=10), crease=85)
 
 
 def even_skeletons_get_cold():
-    """A coat, folded and ready on a small sled. Its label is the moving part."""
+    """A winter coat on a stand, ready for somebody. Its label is the moving part."""
     s, t = Thing(), Thing()
-    s.add(snow(9, .54, .30))
-    for z in (-.15, .19):
-        s.add(pole([(.46, .055, z), (-.30, .055, z), (-.46, .10, z), (-.52, .24, z), (-.45, .32, z)], (.028, .028, .028, .026, .020), GREY_WOOD, seed=2, sides=7, marks=((10, .05, .5, .03),), n=16))
-        for x in (-.26, .24):
-            s.add(pole([(x, .06, z), (x, .22, z)], .024, GREY_WOOD, sides=6, marks=(), n=3))
-    for k, z in enumerate((-.13, .02, .17)):
-        s.add(worn(box((.82, .035, .13), GREY_WOOD, bevel=.012, at=(-.01, .235, z)), WOOD_LOW, k + 3, .6, .3))
-    folded_coat(s.add, (.0, .52, .02), 1.10, -40)
-    s.add(twine([(-.44, .235, .22), (-.30, .33, .345), (.0, .365, .36), (.30, .33, .345), (.44, .235, .22)], .013, n=16))       # tied to the sled
-    t.add(twine([(-.01, .02, -.02), (.0, .0, .01), (.0, -.10, .014)], .010))
-    sh, card = tag(.19, .26, seed=6)
-    t.add(card.move(None, (0, -.04, 0)))
-    for k, (a_, b_) in enumerate(((.36, .80), (.56, .72), (.76, .60))):
-        t.add(sh.ink([(a_, .20), (a_ + .02, b_)], .024, INK, k, .5).move(None, (0, -.04, 0)), crease=80)
-    return s, t, (.13, .365, .372)
+    s.add(snow(9, .50, .30))
+    s.add(pole([(0, .06, -.01), (0, .60, -.01), (0, 1.02, -.01)], (.034, .030, .027), GREY_WOOD, seed=3, sides=9, marks=(), n=6), crease=60)
+    for x, z in ((-.27, .15), (.27, .15), (.0, -.24)):
+        s.add(pole([(0, .165, -.01), (x * .55, .115, z * .55), (x, .055, z)], (.032, .030, .028), GREY_WOOD, seed=4, sides=8, marks=(), n=5), crease=60)
+    standing_coat(s.add)
+    t.add(twine([(-.02, .05, -.02), (.0, .0, .006), (.0, -.08, .012)], .009))
+    sh, card = tag(.15, .21, seed=6)
+    t.add(card.move(None, (0, -.03, 0)))
+    for k, (a_, b_) in enumerate(((.38, .80), (.58, .72), (.78, .60))):
+        t.add(sh.ink([(a_, .20), (a_ + .02, b_)], .020, INK, k, .5).move(None, (0, -.03, 0)), crease=80)
+    return s, t, (-.105, .660, .185)
 
 
 def lost_brother():
@@ -388,22 +396,18 @@ def parcel(size=(.62, .36, .38), colour="A5834F", low="5A4227", string=TWINE, se
 
 
 def smugglers_run():
-    """A parcel in brown paper. Its label says nothing."""
-    s, t = Thing(), Thing()
+    """The parcel that is carried (parcel.py), larger and with its label hanging in front. The label says nothing."""
+    from parcel import SIZE as own, shapes
+    s, t, k = Thing(), Thing(), 2.05
     s.add(earth(6, .54, .32))
-    s.add(parcel((.76, .50, .46), at=(0, .06, 0), seed=3))
-    front = Sheet(np.stack(np.broadcast_arrays(np.linspace(-.36, .36, 9)[None, :], np.linspace(.52, .10, 7)[:, None], .252), -1), PAPER, .004)
-    s.add(front.ink([(.10, .04), (.50, .20), (.92, .06)], .050, "5A4227", 2, .5), front.ink([(.12, .96), (.55, .86), (.95, .95)], .055, "5A4227", 5, .5), front.ink([(.88, .30), (.90, .55), (.86, .80)], .045, "4A3520", 8, .5), crease=80)
-    c = V3(.09, .595, .0)
-    for sx, a in ((-1, 20), (1, -14)):                 # a plain bow
-        q = [c + euler(0, a, 0) @ V3(sx * (.04 + .13 * np.sin(x)), .03 + .06 * np.sin(x * .9), .06 * np.sin(2 * x)) for x in np.linspace(0, np.pi, 10)]
-        s.add(tube(q, .014, TWINE, 6))
-    s.add(stone(c + [0, .02, 0], (.034, .026, .030), TWINE, "5A4A30", seed=2, rows=6, sides=8))
-    t.add(twine([(-.02, .04, -.04), (0, .012, .0), (.0, -.10, .014)], .012))
-    sh, card = tag(.25, .33, ASHEN, ASHEN_LOW, seed=5)
-    t.add(card.move(None, (0, -.045, 0)))
-    t.add(sh.ink([(.80, .24), (.66, .55), (.74, .80)], .030, RED, 4, .5).move(None, (0, -.045, 0)), crease=80)
-    return s, t, (.13, .565, .262)
+    for q, crease in shapes(card=False):
+        s.add(Shape(q.V * k, q.T, q.C).move(euler(0, -7, 0), (0, own[1] * k / 2 + .055, 0)), crease=crease)
+    t.add(twine([(-.02, .05, -.05), (0, .012, .0), (.0, -.09, .014)], .012))
+    sh, card = tag(.21, .28, "EBDDB8", "9C8558", seed=5)
+    t.add(card.move(None, (0, -.040, 0)))
+    for a_, b_, w, tone, seed in ((.46, .82, .040, INK, 4), (.72, .66, .040, RED, 7)):
+        t.add(sh.ink([(a_, .20), (a_ - .03, .45), (a_ + .02, b_)], w, tone, seed, .4).move(None, (0, -.040, 0)), crease=80)
+    return s, t, (.150, .430, .335)
 
 
 def banner(cloth, bars, low, seed, dark=False):
@@ -1064,54 +1068,65 @@ def light_bay():
 
 
 def gatecrasher():
-    """A fighter's helmet on a stone. Its grille is pushed up a step for each blow that lands."""
+    """A fighter's helmet on a stone. Its visor is pushed up a step for each blow that lands."""
     s, t, helm = Thing(), Thing(), Thing()
     s.add(flagstone(7))
     b = box((.66, .20, .44), IVORY, euler(0, -6, 0), (0, .17, -.02), .045)
     s.add(worn(Shape(b.V, b.T, mix(b.C, "F0E4C4", .5 * smooth(.2, .27, b.V[:, 1]))), IVORY_LOW, 4, .55, .5, scale=7))
-    M, ML, MH = "8C7348", "33241A", "C2A86C"
+    M, ML, MH, EDGE = "77694F", "1E1713", "B7A67E", "4A3A26"
     y0 = .275
-    p = [(.262, 0), (.272, .02), (.268, .16), (.272, .30), (.250, .40), (.190, .49), (.095, .54), (0, .552)]
-    h = lathe(refine(p, 15), M, 26)
+    p = [(.300, 0), (.292, .020), (.250, .085), (.246, .15), (.264, .26), (.268, .36), (.246, .46), (.180, .545), (.090, .588), (0, .60)]
+    h = lathe(refine(p, 26), M, 34)                     # a round skull, drawn in at the neck, flared at the rim
     a = np.arctan2(h.V[:, 0], h.V[:, 2])
-    C = mix(M, ML, np.clip(.50 * waves(h.V, 5, 7) + .35 * smooth(.12, 0, h.V[:, 1]), 0, 1))
-    C = mix(C, MH, .5 * smooth(.38, .52, h.V[:, 1]))
-    V = h.V - .035 * np.exp(-((a - .95) / .28) ** 2 - ((h.V[:, 1] - .40) / .06) ** 2)[:, None] * unit(h.V * [1, .4, 1])        # a dent
+    C = mix(M, ML, np.clip(.45 * np.clip(waves(h.V, 5, 7), 0, 1) + .5 * np.exp(-((h.V[:, 1] - .10) / .04) ** 2), 0, .9))
+    C = mix(C, MH, .55 * smooth(.40, .56, h.V[:, 1]))
+    V = h.V * [1, 1, 1.10] - .035 * np.exp(-((a - .95) / .28) ** 2 - ((h.V[:, 1] - .44) / .06) ** 2)[:, None] * unit(h.V * [1, .4, 1])        # a dent
     helm.add(Shape(V, h.T, C).move(None, (0, y0, 0)))
-    v, u = np.meshgrid(np.linspace(-1, 1, 11), np.linspace(0, 1, 7), indexing="xy")      # the opening
-    x = v * np.interp(u, [0, .5, 1], [.165, .188, .160])
-    F = np.stack([x, y0 + .025 + .285 * u + .02 * (1 - v ** 2) * (2 * u - 1), np.sqrt(.283 ** 2 - x ** 2)], -1)
-    f = grid(F, "0D0A0C")
-    helm.add(f if np.cross(f.V[f.T[0, 1]] - f.V[f.T[0, 0]], f.V[f.T[0, 2]] - f.V[f.T[0, 0]])[2] > 0 else Shape(f.V, f.T[:, ::-1], f.C))
-    helm.add(tube(np.concatenate([F[0, :-1], F[:-1, -1], F[-1, :0:-1], F[:0:-1, 0]]), .015, "5A4628", 7, closed=True))
-    brim = [(.262, .335), (.305, .325), (.320, .336), (.305, .350), (.262, .362)]
-    helm.add(turned(brim, M, 26, (0, y0, 0), 1., ML, 3, .5, .2).warp(lambda V: V + np.c_[0 * V[:, 0], -.075 * np.clip(V[:, 2] / .32, 0, 1) * (np.hypot(V[:, 0], V[:, 2]) > .28), 0 * V[:, 0]]))
-    helm.add(ring((0, y0 + .02, 0), .272, .016, "5A4628", (0, 1, 0), 24))
-    k = np.linspace(-1.55, .95, 15)[::-1]                    # the crest, from the brow to the neck
-    base = np.array([(0, y0 + .10 + .455 * np.cos(x), .272 * np.sin(x)) for x in k])
+    deg = lambda q, y, r, dz=0.: np.stack([r * np.sin(np.radians(q)), np.broadcast_to(y, np.shape(q)) * 1., 1.10 * r * np.cos(np.radians(q)) + dz], -1)
+    q, y = np.meshgrid(np.linspace(-56, 56, 15), np.linspace(.12, .40, 7))
+    helm.add(grid(deg(q, y0 + y, .272), "0B090B"))       # the dark inside the opening
+    ring_ = np.concatenate([deg(q, y0 + y, .274)[0, :-1], deg(q, y0 + y, .274)[:-1, -1], deg(q, y0 + y, .274)[-1, :0:-1], deg(q, y0 + y, .274)[:0:-1, 0]])
+    helm.add(tube(ring_, .012, EDGE, 6, closed=True))
+    e = np.linspace(0, 360, 30, endpoint=False)
+    helm.add(tube(deg(e, y0 + .012, .298), .015, EDGE, 6, closed=True))
+    for sx in (-1, 1):                                  # the pins the visor turns on
+        helm.add(disc(deg(np.array(sx * 74.), y0 + .335, .276), .036, MH, unit(V3(sx, 0, .3)), .030))
+    k = np.linspace(-1.60, .80, 17)[::-1]                # the crest, from the brow to the neck
+    base = np.array([(0, y0 + .20 + .405 * np.cos(x), .290 * np.sin(x)) for x in k])
     out = unit(np.array([(0, np.cos(x) * .8, .6 * np.sin(x)) for x in k]))
-    H = .215 * np.interp(np.linspace(0, 1, 15), [0, .15, .6, 1], [.45, .95, 1.05, .8]) * (1 + .09 * noise(15, 5, 2, False))
-    G = np.stack([base - out * .02, base + out * H[:, None] * .55, base + out * H[:, None]], 0)
-    G = G[:, ::-1]
+    H = .200 * np.interp(np.linspace(0, 1, 17), [0, .15, .6, 1], [.40, .95, 1.05, .75]) * (1 + .10 * noise(17, 6, 2, False))
+    G = np.stack([base - out * .02, base + out * H[:, None] * .55, base + out * H[:, None]], 0)[:, ::-1]
     cr = np.zeros(G.shape); cr[0], cr[1], cr[2] = lin(WINE_LOW), lin(WINE), mix(WINE, "9A4438", .5)
     for sx in (-1, 1):
-        g = grid(G + [sx * .034, 0, 0] * np.array([1, .9, .25])[:, None, None], cr)
+        g = grid(G + [sx * .036, 0, 0] * np.array([1, .9, .25])[:, None, None], cr)
         f = np.cross(g.V[g.T[9, 1]] - g.V[g.T[9, 0]], g.V[g.T[9, 2]] - g.V[g.T[9, 0]])
         helm.add(g if f[0] * sx > 0 else Shape(g.V, g.T[:, ::-1], g.C), crease=80)
-    helm.add(tube(G[2][::-1], .012, mix(WINE, "9A4438", .5), 6), tube(base - out * .01, .024, "5A4628", 7))
-    path = np.array([(0, y0 + yy, 0) for yy in np.linspace(.03, .5, 9)])
-    helm.add(along(path, (.27, .27, .27, .268, .24, .18), 58, .05, .55, .050, ML, 2), along(path, (.27, .27, .27, .268, .24, .18), -60, .5, .1, .050, ML, 5), crease=80)
-    turn = euler(0, -38, 0)
-    s.parts += [(q.move(turn, (.02, 0, -.02)), *how) for q, *how in helm.parts]
-    # the grille
-    middle = turn @ V3(0, 0, .29)
-    z = lambda x: np.sqrt(np.clip(.300 ** 2 - x ** 2, 0, 1))
-    for yy in (.135, -.135):
-        x = np.linspace(-.175, .175, 11)
-        t.add(tube(np.stack([x, 0 * x + yy, z(x)], -1) @ turn.T - middle, .024, "9C8250", 7))
-    for x in (-.17, -.102, -.034, .034, .102, .17):
-        t.add(tube(np.array([(x, -.135, z(x)), (x, .135, z(x))]) @ turn.T - middle, .017, "8A7246", 7))
-    return s, t, tuple(V3(.02, .445, -.02) + middle)
+        for j in (3, 7, 11, 14):                        # single brushed strands
+            P = np.linspace(G[0, j], G[2, j], 5) + [sx * .040, 0, 0] * np.linspace(1, .3, 5)[:, None]
+            helm.add(stroke(P, np.broadcast_to(V3(sx, 0, 0), P.shape).copy(), .028, WINE_LOW, j, .5), crease=80)
+    helm.add(tube(G[2][::-1], .012, mix(WINE, "9A4438", .5), 6), tube(base - out * .01, .024, EDGE, 7))
+    turn = euler(0, -30, 0)
+    s.parts += [(q_.move(turn, (.02, 0, -.02)), *how) for q_, *how in helm.parts]
+    # the visor: one bent plate with a ridge, two slits to look through and holes to breathe
+    middle = turn @ V3(0, 0, .30)
+    plate = lambda q, y: deg(q, y, .290 + .060 * np.exp(-(np.asarray(q) / 20.) ** 2) * np.interp(y, [-.16, -.02, .13], [.35, 1, .30]) - .030 * smooth(-.04, -.17, np.asarray(y, float)))
+    q, v = np.meshgrid(np.linspace(-66, 66, 25), np.linspace(1, 0, 10))
+    low_edge = -.165 + .075 * np.abs(q / 66) ** 1.6
+    y = low_edge + (.135 - .02 * (q / 66) ** 2 - low_edge) * v
+    C = mix("9A8862", "4A3B28", np.clip(.45 * np.clip(waves(plate(q, y).reshape(-1, 3), 8, 8).reshape(q.shape), 0, 1) + .55 * smooth(.35, 0, v), 0, .9))
+    C = mix(C, "CDBE96", .6 * np.exp(-(q / 7) ** 2) + .35 * smooth(.85, 1, v))
+    front = Sheet(plate(q, y), C, .014)
+    t.add(front.shape.move(turn, -middle), crease=60)
+    def mark(qs, ys, w, tone, lift=.012):
+        qs, ys = np.asarray(qs, float), np.asarray(ys, float)
+        P = plate(qs, ys); N = unit(P * [1, 0, 1])
+        t.add(stroke(P + N * lift, N, w, tone, 1, 0).move(turn, -middle), crease=80)
+    for sx in (-1, 1):
+        x = sx * np.linspace(9, 54, 10)
+        mark(x, .050 - .008 * np.abs(x / 54), .060, "0B090B"); mark(x, .018 - .008 * np.abs(x / 54), .014, "D9CBA6")
+        for d, y_ in ((14, -.060), (24, -.055), (34, -.048)):
+            mark(np.full(4, sx * d), np.linspace(y_ + .022, y_ - .030, 4), .026, "0B090B")
+    return s, t, tuple(V3(.02, y0 + .235, -.02) + middle)
 
 
 def envelope(w=.44, h=.30, seed=1, seal=True, thick=.030):
@@ -1299,7 +1314,7 @@ def award_roots():
 
 def award_coat():
     s = Thing()
-    folded_coat(s.add, (0, 0, 0), 1., -26)
+    standing_coat(s.add)
     return s
 
 
