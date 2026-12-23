@@ -165,7 +165,7 @@ namespace Roguehalla.Client
         {
             if (_launch == null) return;
             bool menu = _menu.gameObject.activeSelf;
-            _launch.Atrium.SetVisible(menu && !AnyHubPanelVisible); // hub panels get the vista to themselves
+            _launch.ShowArea(menu && !AnyHubPanelVisible); // hub panels get the vista to themselves
             _backdrop?.SetVisible(menu);
             _hubLobby?.SetHub(menu, !AnyHubPanelVisible && !_signIn.gameObject.activeSelf);
             if (!menu) return;

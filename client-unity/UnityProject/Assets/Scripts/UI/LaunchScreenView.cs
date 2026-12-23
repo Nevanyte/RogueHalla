@@ -20,6 +20,7 @@ namespace Roguehalla.Client
         public const float PanelX = 12f, PanelY = 12f, PanelW = 330f, PanelH = 640f, Pad = 14f, Inner = PanelW - 2f * Pad;
         public const float Gutter = 12f, HeroH = 104f;
         const float SplitPlayWidth = 190f;
+        const float ToggleW = 136f, ToggleShortW = 76f, ToggleH = 34f, WordmarkW = 600f, DimScrim = .60f, OpenScrim = .06f;
         // A stage too short for the full panel (with its tallest record card) rearranges it: everything a run needs comes first and
         // fits the window; the record and the links scroll below. Positions are the only change, so every control stays the same object.
         internal const float CompactBelow = PanelH + 50f + 2f * PanelY;
@@ -31,6 +32,10 @@ namespace Roguehalla.Client
         public RectTransform Panel { get; private set; }
         public HudStage StageScaler { get; private set; }
         public HubAtriumView Atrium { get; private set; }
+        /// <summary>The chosen champion's picture. It shares its place with the hall; one of the two shows.</summary>
+        public ChampionSplash Splash { get; private set; }
+        public bool HallOpen { get; private set; }
+        public Button HallToggle { get; private set; }
         public TMP_InputField Callsign { get; private set; }
         public Button Load { get; private set; }
         public Button Profile { get; private set; }
@@ -51,6 +56,9 @@ namespace Roguehalla.Client
         public Action<int> FactionChosen;
 
         Image _veil, _scrim, _playIcon;
+        RawImage _shade;
+        bool _narrow;
+        TMP_Text _toggleLabel;
         TMP_Text _recordBig, _recordSmall, _recordCaption;
         RectTransform _recordCard;
         VictoryCoin _victoryCoin;
@@ -83,7 +91,8 @@ namespace Roguehalla.Client
             var theme = UiTheme.Current;
             Root = menuRoot;
             _veil = Fill(menuRoot, "Veil", UiTheme.With(theme.SurfaceSunken, 1f));
-            _scrim = Fill(menuRoot, "Scrim", UiTheme.With(theme.Scrim, .60f));
+            _scrim = Fill(menuRoot, "Scrim", UiTheme.With(theme.Scrim, DimScrim));
+            _shade = SideShade(menuRoot, UiTheme.With(theme.OutlineDark, .80f));
             TopShade(menuRoot, "TopShade", .62f, UiTheme.With(theme.OutlineDark, .85f));
             var stage = new GameObject("LaunchStage", typeof(RectTransform), typeof(HudStage));
             stage.transform.SetParent(menuRoot, false);
@@ -95,6 +104,15 @@ namespace Roguehalla.Client
             Atrium = gameObject.AddComponent<HubAtriumView>();
             Atrium.Initialize(Stage, null);
             Atrium.SetFaction(_house);
+            Splash = gameObject.AddComponent<ChampionSplash>();
+            Splash.Initialize(Stage);
+            Splash.SetFaction(_house);
+            // The picture lies under the wordmark, the panel and the hall.
+            Splash.Frame.SetAsFirstSibling();
+            HallToggle = LaunchUi.Button(Stage, "HallToggle", 0, 0, ToggleW, ToggleH, LaunchUi.Look.Raised, () => { HallOpen = !HallOpen; ShowArea(true); });
+            HubPaint.Control(HallToggle);
+            _toggleLabel = LaunchUi.Text(HallToggle.transform, "Label", 0, 0, ToggleW, ToggleH, LaunchCopy.OpenHall, 12.5f, theme.TextPrimary, TextAlignmentOptions.Center, true);
+            ShowArea(false);
             StageScaler.ViewportChanged += ApplyViewport;
             StageScaler.Relayout();
         }
@@ -115,6 +133,18 @@ namespace Roguehalla.Client
             rect.anchorMin = new Vector2(0, fromFraction); rect.anchorMax = new Vector2(1, 1);
             rect.offsetMin = rect.offsetMax = Vector2.zero;
             var raw = rect.gameObject.AddComponent<RawImage>(); raw.texture = _ramp; raw.color = color; raw.raycastTarget = false;
+        }
+
+        /// <summary>The same gradient from the left edge, behind the panel, for the time the landscape is not dimmed.</summary>
+        static RawImage SideShade(Transform parent, Color color)
+        {
+            TopShade(parent, "SideShade", 0f, color);
+            var rect = (RectTransform)parent.GetChild(parent.childCount - 1);
+            // Turned a quarter, so its opaque edge is on the left.
+            var raw = rect.GetComponent<RawImage>(); raw.enabled = false;
+            rect.anchorMin = Vector2.zero; rect.anchorMax = new Vector2(.42f, 1);
+            raw.gameObject.AddComponent<QuarterTurn>();
+            return raw;
         }
 
         static Image Fill(Transform parent, string name, Color color)
@@ -319,6 +349,27 @@ namespace Roguehalla.Client
                 _houseCheck[i].enabled = selected;
             }
             Atrium?.SetFaction(_house);
+            if (Splash) Splash.SetFaction(_house);
+        }
+
+        void LabelToggle()
+        {
+            string label = _narrow ? HallOpen ? LaunchCopy.CloseHallShort : LaunchCopy.OpenHallShort : HallOpen ? LaunchCopy.CloseHall : LaunchCopy.OpenHall;
+            if (_toggleLabel.text != label) _toggleLabel.text = label;
+        }
+
+        /// <summary>Shows what stands right of the panel, the champion or the hall, or clears it for a hub panel.</summary>
+        public void ShowArea(bool shown)
+        {
+            bool splash = shown && !HallOpen;
+            Atrium.SetVisible(shown && HallOpen);
+            if (Splash.IsVisible != splash) Splash.SetVisible(splash);
+            if (HallToggle.gameObject.activeSelf != shown) HallToggle.gameObject.SetActive(shown);
+            LabelToggle();
+            // The landscape is part of the champion's picture. Under the hall or a hub panel it stays dim.
+            var scrim = _scrim.color; scrim.a = splash ? OpenScrim : DimScrim;
+            if (_scrim.color != scrim) _scrim.color = scrim;
+            if (_shade.enabled != splash) _shade.enabled = splash;
         }
 
         /// <summary>Shows a loaded profile in the record card.</summary>
@@ -417,17 +468,27 @@ namespace Roguehalla.Client
             float x0 = PanelX + PanelW + Gutter;
             float width = Mathf.Max(300f, viewport.UiWidth - x0 - Gutter);
             float titleScale = 1f;
+            // The hall button stands in the wordmark's row. A narrow window gives it a short word and moves the wordmark over.
+            _narrow = width < WordmarkW + 2f * (ToggleW + Gutter);
+            float toggle = _narrow ? ToggleShortW : ToggleW, hero = _narrow ? width - toggle - Gutter : width;
             _compact = viewport.UiHeight < CompactBelow;
             PlaceRows();
             if (HubPaint.Enabled)
             {
-                titleScale = Mathf.Min(1f, width / 600f);
+                titleScale = Mathf.Min(1f, hero / WordmarkW);
                 HeroBlock.localScale = new Vector3(titleScale, titleScale, 1);
             }
-            HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (width - 600f * titleScale) * .5f, 14f, 600f, HeroH);
+            HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (hero - WordmarkW * titleScale) * .5f, 14f, 600f, HeroH);
             float top = 14f + HeroH + 2f;
             if (viewport.Scale > 0f) Atrium.TextFloor = MapMarkScale.MinLabelPx / viewport.Scale;
             Atrium.ApplyArea(x0, top, width, Mathf.Max(300f, viewport.UiHeight - top - Gutter));
+            Splash.PixelsPerUnit = StageScaler.PixelsPerUnit;
+            Splash.ApplyArea(x0, 0f, width, Mathf.Max(300f, viewport.UiHeight));
+            Splash.SetBleed(Gutter);
+            Splash.SetMotto(new Vector2(hero * .5f, -(14f + 95f * titleScale)), 170f * titleScale);
+            HudUi.Place((RectTransform)HallToggle.transform, HudAnchor.TopRight, Gutter + 2f, 16f, toggle, ToggleH);
+            HudUi.Place((RectTransform)_toggleLabel.transform.parent, HudAnchor.TopLeft, 0, 0, toggle, ToggleH);
+            LabelToggle();
             FloorText(viewport.Scale);
         }
 
@@ -492,6 +553,7 @@ namespace Roguehalla.Client
         /// <summary>Keyboard focus on a control scrolled out of the compact panel brings it into view.</summary>
         void LateUpdate()
         {
+            Splash.Draw(Time.unscaledTime, UiMotion.Reduced);
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             if (selected == _followed) return;
             _followed = selected;
