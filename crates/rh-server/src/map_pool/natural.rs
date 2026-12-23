@@ -1,12 +1,22 @@
 //! Only the public layout seed can be fixed. Prepare any private board after
 //! removing the certified public candidate from the shared queue.
 use super::{
-    admit_made, dress_export, fresh_seed, into_arena, prepare_selected, Arena, MadeMap, MapAssets,
-    MapMaker, MapPool, MapPoolOptions, Served, StyledMaker, MAP_FALLBACK_SEEDS,
+    admit_made,
+    atlas::{fresh_entropy, Atlas},
+    dress_export, fresh_seed, into_arena, prepare_selected, Arena, MadeMap, MapAssets, MapMaker,
+    MapPool, MapPoolOptions, Served, StyledMaker, MAP_FALLBACK_SEEDS,
 };
+use rh_sim::mapdata::MapExport;
 use std::sync::Arc;
 
 pub struct NaturalMaker;
+
+impl NaturalMaker {
+    /// The certified natural map for `seed` as the generator writes it, anchors included: what `map_atlas` saves.
+    pub fn export(&self, seed: u32) -> Result<Option<MapExport>, String> {
+        self.quest_map_style().generate(seed, true)
+    }
+}
 
 impl MapMaker for NaturalMaker {
     fn make(&self, seed: u32) -> Result<Option<Arena>, String> {
@@ -42,6 +52,11 @@ impl MapPool {
         &self,
         secrets: rh_sim::Secrets,
     ) -> Result<(MapAssets, Served), String> {
+        if let Some(saved) = &self.saved {
+            let taken = saved.take_for_board(secrets)?;
+            self.shared.lock().stats.served += 1;
+            return Ok(taken);
+        }
         let (map, served, anchors) = self.take_selected();
         let maker = &self.shared.maker;
         let assets = prepare_selected(
@@ -54,9 +69,22 @@ impl MapPool {
         Ok((assets, served))
     }
 
+    /// The server's natural maps: a fixed public seed generated live, else the saved maps (P-MAP-ATLAS-1).
+    pub fn start_natural(review: Option<u32>) -> Result<Self, String> {
+        match review {
+            Some(_) => Self::generating(review),
+            None => Self::start_atlas(Atlas::embedded()?, Box::new(fresh_entropy)),
+        }
+    }
+
+    /// Development only (`--natural-live`): random natural maps from the live generator.
+    pub fn start_natural_live() -> Result<Self, String> {
+        Self::generating(None)
+    }
+
     /// Certify the cold-start map up front. A fixed public seed uses only this
     /// allocation, without a worker. Random games also warm the usual worker pool.
-    pub fn start_natural(review: Option<u32>) -> Result<Self, String> {
+    fn generating(review: Option<u32>) -> Result<Self, String> {
         let mut opts = MapPoolOptions::default();
         if review.is_some() {
             opts.target = 0;
