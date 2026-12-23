@@ -24,7 +24,7 @@ none (base agent/claude/WORLD-1).
 ## Findings, checked
 | Finding | Result |
 |---|---|
-| Lobby unreadable at 640x360 | Confirmed by render and measurement: the panel is drawn at 0.666 (`LaunchScreenView.ApplyViewport`), text 5.9 px, HowToPlay/Credits 15 px tall. Under 10 px also at 800x450 and, less, at 960x600 (8.8 px CALLSIGN, 8.0 px record caption) |
+| Lobby unreadable at 640x360 | Confirmed by render and measurement: the panel is drawn at 0.666 (`LaunchScreenView.ApplyViewport`), text 5.9 px, HowToPlay/Credits 15 px tall. Under 10 px also at 800x450 and, less, at 960x600 (8.8 px CALLSIGN, 8.0 px record caption). The hub room's station labels too: hints 7.4 to 9.7 px and names 8.9 px in cases up to 960x600 (`HubAtriumView.cs:333-343`, `HubAtriumView.GuildHall.cs:46-85`) |
 | Swap shown while Committed | Confirmed (`MatchHud.ActionBar.cs:134-142`; `RefreshCollections` never reads the lock). The card count (id 43, State key 5) is already delivered |
 | "Wait for gates to reopen" | Not confirmed. `quests/board/attempts/directions.rs:22` sends it only while `gates_locked`; the next death reopens the gates (`systems/coliseum.rs:119-145`) and quest timers pause meanwhile (`attempts.rs:495-505`). It is untrue only when that death also ends the run. Not pinned |
 | Permanent gains read "kill stacks" | The words are real: `modifiers/farm_text.rs:61-92` (server toast, also used by quest payouts, where nothing was killed). Not pinned: conflicts below |
@@ -75,6 +75,11 @@ Failing today: `LobbyTextIsAtLeastTheFloor` at 640x360, 640x400, 800x450, 960x60
 `LockedSwapEditModeTests.ACommittedOwnerHoldingTheFirstWeaponIsNotOfferedASwap`.
 The other cases pass today and guard the reflow.
 
+## Gate at hand-off (oracle)
+`scripts/gate.sh --quick --base agent/claude/WORLD-1`: EditMode 4326 tests, 4313 passed, 13 failed: the 12 oracle cases above and
+`RegionShaderWebCompileEditModeTests.EveryRegionShaderCompilesForTheWebWithAllShapeLights("RegionGround")`, which hit its 180 s timeout on a machine at load about 60.
+The EditMode run rewrote `Resources/StormInk/Props/Coliseum{Standard,Torch,WeaponRack}Art.asset`; restore them, do not commit them.
+
 ## 9. Validation commands
 - Unity `-batchmode -nographics -runTests -testPlatform EditMode -testFilter "Roguehalla.Client.Tests.LobbyWindowSizeEditModeTests;Roguehalla.Client.Tests.LockedSwapEditModeTests"`
 
@@ -85,6 +90,8 @@ Sonnet. The work is a compact arrangement of the launch panel below about 1000x7
 - The 10 px floor also moves 960x600, which the review called fine (8.8 px there today).
 - `UiScale` below 0.8 does not exist: at 640x360 the stage is 800x450 units, so 10 px is 12.5 units.
 - Committed picked up while holding slot 2 must still allow the swap back.
+- Station hints cannot reach 10 px inside a room scaled to about half; hiding a hint line on small stages satisfies the floor, the 13 stations must stay.
+- `NameLegibleHubCardEditModeTests` pins the activity card body at 11 units or more.
 - `Bootstrap.UseSculpture` is off in EditMode unless a test turns it on; the shipped lobby has it on.
 
 ## Notes from previous attempts
