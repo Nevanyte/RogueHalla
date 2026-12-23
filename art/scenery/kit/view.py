@@ -3,15 +3,13 @@
 The camera, the fighter, labels and grids come from art/bog-tree/kit/look.py. Grounds and rocks here are stand-ins.
 """
 import math
-import sys
-from pathlib import Path
 
 import numba as nb
 import numpy as np
 from scipy import ndimage
 
 import shape
-from shape import Clay, Piece, col, ease, mix, noise, ramp, rgb, unit
+from shape import Clay, Piece, col, ease, noise, ramp, rgb, unit
 
 import look
 from look import EYE, UP, finish, linear, srgb

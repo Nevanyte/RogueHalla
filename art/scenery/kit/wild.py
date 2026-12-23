@@ -1,8 +1,8 @@
-"""Things that grow or sit by themselves: a bare tree drawn like an ink stroke, a crow."""
+"""Things used in more than one region: a bare tree drawn like an ink stroke, a crow, a pair of boots."""
 import numpy as np
 
 from colours import INK
-from shape import col, ramp, tint, turned, unit
+from shape import Clay, col, ramp, tint, turned, unit
 
 CAMERA = np.array([0, .78, .6258])
 
@@ -62,4 +62,37 @@ def crow(p, at, yaw=0., size=1.):
         p.add([(.040, .185, s * .044), (-.02, .100, s * .062), (-.165, .030, s * .018), (-.055, .140, s * .040)], (0, .6, s), k, [(0, 1, 2), (0, 2, 3)])
         p.stroke(np.array([(.0, .07, s * .024), (.004, .02, s * .024), (.035, .004, s * .026)]), (0, .4, 1), .014, d)
     p.move(m, size=size).move(m, at, (yaw, 0, 0))
+    return p
+
+
+def boots(p, at, yaw, tone, high=.24, size=1., apart=.075, triangles=56):
+    """A pair of boots standing side by side, toes to +x."""
+    for s in (-1, 1):
+        m = p.mark()
+        c = Clay(.016, .030)
+        c.limb((-.045, .045, 0), (.085, .034, .008 * s), .044, .038).block((.02, .008, 0), (.115, .012, .042), .010, None, .008)
+        c.limb((-.050, .05, 0), (-.055, high - .03, 0), .045, .050).cut((0, high, 0), (0, 1, 0), .004)
+        c.build()
+        p.clay(c, triangles, lambda v, n: ramp(tone, .40 + .46 * p.light(n) + .12 * c.crest(v)[0] - .3 * (v[:, 1] < .012)))
+        a = np.arange(8) * np.pi / 4
+        p.add(np.column_stack([-.055 + np.cos(a) * .036, np.full(8, high + .002), np.sin(a) * .036]), (0, 1, 0), INK[p.region], [(0, j + 1, j) for j in range(1, 7)])
+        p.move(m, (0, 0, s * apart), (4 * s, 0, 0), size=size).move(m, at, (yaw, 0, 0))
+    return p
+
+
+def slippers(p, at, yaw, tone, inside='B9B18F', size=1., apart=.075):
+    """A pair of felt slippers side by side, toes to +x: a flat sole and a closed toe."""
+    for s in (-1, 1):
+        m = p.mark()
+        q = np.array([(.135, .0), (.120, .036), (.060, .050), (-.040, .036), (-.110, .040), (-.135, .014), (-.135, -.014), (-.110, -.036), (-.040, -.032), (.060, -.044), (.120, -.030)]) * [1, s]
+        p.slab(q, .024, lambda v, n: ramp(tone, .62 + 0 * v[:, 0]), .006, lambda v, n: ramp(tone, .30 + 0 * v[:, 0]))
+        p.move(m, turn=(0, -90, 0)).move(m, (0, .012, 0))
+        p.shape(q[4:9] * [.94, .78], inside, .026)
+        t, h = np.linspace(-1, 1, 7), np.array([(-.012, .040, .046), (.045, .046, .044), (.100, .037, .030), (.137, .010, .018)])
+        V = np.array([(x, .022 + y * np.sqrt(max(0., 1 - a * a)), s * .003 + w * a) for x, w, y in h for a in t])
+        N = np.array([(.25 * k, np.sqrt(max(0., 1 - a * a)) + .1, a) for k in range(4) for a in t])
+        p.add(V, N, ramp(tone, .42 + .48 * p.light(N @ turned(yaw).T)), [f for i in range(3) for j in range(6) for f in ((i * 7 + j, i * 7 + j + 1, i * 7 + 8 + j), (i * 7 + j, i * 7 + 8 + j, i * 7 + 7 + j))])
+        e = V[:7] + [.001, .001, 0]
+        p.ink(e, N[:7], .012, 3, dry=0, start=.8)
+        p.move(m, (0, 0, s * apart), (5 * s, 0, 0), size=size).move(m, at, (yaw, 0, 0))
     return p

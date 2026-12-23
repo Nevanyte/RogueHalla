@@ -1,4 +1,5 @@
-"""Desert and marble scenery: worn mats with sandals, tall water jars half in the sand, long cloths in the wind.
+"""Desert and marble scenery: worn mats with sandals, tall water jars half in the sand, long cloths in the wind, a sun of twigs,
+sandals in a row, a noon line, a well curb, walking staffs at a low wall.
 
     python3 art/scenery/holy.py
 """
@@ -10,7 +11,7 @@ sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
 from colours import *
-from shape import Clay, Piece, col, ease, mix, noise, ramp, rgb, tint, turned, unit
+from shape import Piece, col, mix, noise, ramp, turned, unit
 
 WARM = (1.10, 1.07, 1.0)
 T = lambda c, **k: tones('holy', c, **k)
@@ -99,7 +100,7 @@ def jar(p, high, wide, seed, tone=CLAY_H, broken=False):
         prof = prof[:6]
     else:          # one calm curve from foot to shoulder
         from scipy.interpolate import PchipInterpolator
-        y = np.r_[0, .08, .20, .34, .47, .58, .67, .75, .83, .90, .95, 1.]
+        y = np.r_[0, .08, .20, .34, .47, .58, .68, .78, .87, .94, 1.]
         prof = np.column_stack([PchipInterpolator(prof[:, 1], prof[:, 0])(y), y])
     rings = [(0, y * high, 0, q * wide, q * wide) for q, y in prof]
     at = p.loft(rings, 12, lambda v, n: ramp(tone, .42 + .44 * p.light(n) + .08 * noise(v, seed, 3., 1)), cap=False)
@@ -134,7 +135,7 @@ def water():
     p.ink([(.12, .185, -.036), (.45, .178, -.036), (.98, .186, -.036)], (0, 0, 1), .024, 5, dry=3)
     for i, x in enumerate((.26, .44, .62, .96)):
         q = CLAY_H if i % 2 else CLOTHS['bone']
-        p.loft([(x, .245, -.20, .066, .066), (x, .275, -.20, .058, .058), (x, .300, -.20, .036, .036), (x, .306, -.20, .026, .026)], 9, lambda v, n, q=q: ramp(q, .46 + .44 * p.light(n)))
+        p.loft([(x, .245, -.20, .066, .066), (x, .275, -.20, .058, .058), (x, .300, -.20, .036, .036), (x, .306, -.20, .026, .026)], 7, lambda v, n, q=q: ramp(q, .46 + .44 * p.light(n)))
         p.ink([(x + .034, .296, -.170), (x + .046, .272, -.155), (x + .050, .248, -.150)], (.6, .2, .8), .018, 20 + i, dry=0)
     p.drag((.10, .34), (1.15, .38), .22, '9E7C50', SAND_LOW[1], 6)          # where water ran
     p.drag((.35, .30), (1.0, .32), .10, '7E6446', '9E7C50', 7, .014)
@@ -180,7 +181,181 @@ def cloths():
     return p.done()
 
 
-PIECES = (mats, water, cloths)
+STRAW = np.stack([col('5A4330'), col('937148'), col('CBA468'), col('F0D9A0')])
+
+
+def straw_sun(p, seed, radius=.36, count=40, broken=()):
+    """A flat round of coiled straw with straight twigs standing out all round. Lies at the origin, face up."""
+    r = np.random.RandomState(seed)
+    for k in range(count):          # twigs, tucked under the coil; blunt, of nearly one length
+        if k in broken:
+            continue
+        a = 2 * np.pi * k / count + r.uniform(-.04, .04)
+        d, e = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
+        L, b = radius * (1.50 if k % 3 else 1.36) * r.uniform(.95, 1.05), r.uniform(-.018, .018)
+        w = e * r.uniform(.0085, .0125)
+        q = [d * radius * .80 + [0, .022, 0], d * (radius + L) / 2 + e * b * .6 + [0, .020, 0], d * L + e * b + [0, .012, 0]]
+        p.add([q[0] - w, q[0] + w, q[1] - w, q[1] + w, q[2] - w, q[2] + w], (0, 1, 0), ramp(STRAW, np.array([.34, .34, .60, .60, .84, .84]) + r.uniform(-.12, .10)), [(0, 3, 1), (0, 2, 3), (2, 5, 3), (2, 4, 5)])
+    n = 24
+    a = np.arange(n) * 2 * np.pi / n
+    rows = [(1., .008, .20), (1., .034, .44), (.90, .050, .80), (.80, .040, .34), (.70, .056, .84), (.58, .046, .38), (.47, .062, .90), (.34, .052, .42), (.22, .068, .96), (0, .062, .62)]
+    V = np.vstack([np.column_stack([np.cos(a) * q * radius, np.full(n, y), np.sin(a) * q * radius]) for q, y, _ in rows])
+    C = np.vstack([ramp(STRAW, np.full(n, t) + .05 * np.sin(a * 6 + i * 2)) for i, (_, _, t) in enumerate(rows)])
+    p.add(V, (0, 1, 0), C, [f for i in range(len(rows) - 1) for j in range(n) for f in ((i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n), (i * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n))])
+    for k, (a0, rr, w) in enumerate(((.5, .85, .020), (3.4, .64, .018), (5.0, .40, .016))):          # where the coil is worn open
+        t = np.linspace(a0, a0 + 1.1, 5)
+        p.ink(np.column_stack([np.cos(t) * rr * radius, np.full(5, .052), np.sin(t) * rr * radius]), (0, 1, 0), w, seed * 10 + k, dry=2)
+
+
+def sun():
+    """A round of coiled straw with twigs standing out like the rays of a sun, leaning on a marble block. An older one lies in the sand, some of its rays gone."""
+    p = Piece('holy', 'HolySun', 24, sides=WARM)
+    p.drag((-1.5, .44), (.3, .48), .22, *SAND_LOW, 1)
+    x = -.55
+    p.plank((x, .15, -.36), (.40, .165, .17), (3, 0, 0), MARBLES, .032, .25, '-y', 0)
+    p.crack((x + .30, .30, -.185), (x + .24, .02, -.185), (0, 0, 1), .036, 2)
+    m = p.mark()
+    straw_sun(p, 1, .34)
+    p.move(m, turn=(0, 35, 0)).move(m, (x - .04, .300, .02))
+    c = np.array([x + .235, .165, .235])          # two strips of cloth tied to it
+    for k, (dx, dz) in enumerate(((.24, .10), (.16, .20))):
+        p.ink([c, c + [dx * .5, -.09, dz * .5], c + [dx, -.150, dz]], (0, .8, .6), .060, 10 + k, CLOTHS['deep'][1 + k], CLOTHS['deep'][2], 3, .01, start=.6)
+    m = p.mark()
+    straw_sun(p, 2, .33, 34, (5, 6, 7, 8, 17, 18, 25, 26, 27))
+    p.move(m, (.98, .006, .16), (24, -3, 0))
+    p.calm(m, .6)
+    blown(p, ((1.05, 1.95, -.02, .22, .078), (1.12, 1.80, .16, .15, .074), (.45, 1.2, .52, .12, 0), (-1.5, -1.0, .10, .18, 0), (-.02, .50, -.34, .14, 0)))
+    return p.done()
+
+
+def row():
+    """A marble kerb with pairs of sandals in front of it, large and small, all turned the same way. One place is empty; the last pair is full of sand."""
+    p = Piece('holy', 'HolyRow', 25, sides=WARM)
+    p.drag((-1.7, .34), (1.5, .38), .34, *SAND_LOW, 1)
+    for x, w in ((-.86, .84), (.84, .82)):
+        p.plank((x, .070, -.36), (w, .085, .19), None, MARBLES, .030, .25, '-y', 0)
+    p.crack((-.30, .156, -.19), (-.42, .156, -.52), (0, 1, 0), .034, 2)
+    p.crack((-.30, .145, -.168), (-.27, .0, -.168), (0, 0, 1), .030, 3, fork=False)
+    p.crack((1.22, .145, -.168), (1.30, .02, -.168), (0, 0, 1), .034, 4)
+    for x0, x1 in ((-1.62, -.12), (.10, 1.58)):
+        p.ink([(x0, .142, -.166), ((x0 + x1) / 2, .138, -.166), (x1, .143, -.166)], (0, .3, 1), .016, int(x1 * 10), dry=4)
+    p.ink([(-1.3, .157, -.34), (-.9, .157, -.33), (-.5, .157, -.34)], (0, 1, 0), .16, 8, MARBLES[1] * .4 + MARBLES[2] * .6, MARBLES[2], 5, soft_in=True)          # hollowed by sitting
+    p.ink([(.4, .157, -.33), (.8, .157, -.32), (1.3, .157, -.33)], (0, 1, 0), .16, 9, MARBLES[1] * .4 + MARBLES[2] * .6, MARBLES[2], 5, soft_in=True)
+    r = np.random.RandomState(5)
+    for i in range(8):
+        x, z = -1.47 + i * .42, .06 + r.uniform(-.02, .03)
+        if i == 5:          # only the prints
+            for s in (-1, 1):
+                p.foot(x + s * .075, z + .02, -90, 'B98F54', .27, .020, s < 0)
+            continue
+        size = (.29, .27, .20, .28, .30, 0, .25, .28)[i]
+        for s in (-1, 1):
+            sandal(p, x + s * size * .28, z + s * .008, r.uniform(-4, 4) + 2 * s, size)
+    blown(p, ((1.22, 1.80, .02, .20, .046), (1.02, 1.70, .20, .14, .040), (-1.9, -1.2, .22, .16, 0), (.2, 1.1, .26, .12, 0), (-1.95, -1.5, -.30, .18, 0)))
+    return p.done()
+
+
+def noon():
+    """A square of marble in the sand with one straight blue line across it and a short stone post. The post's shadow is cut into the marble and lies on the line. Pebbles are laid beside it."""
+    p = Piece('holy', 'HolyNoon', 26, sides=WARM)
+    p.drag((-1.1, .66), (1.1, .70), .20, *SAND_LOW, 1)
+    y = .085
+    p.plank((0, .03, 0), (.80, .055, .56), (0, 0, 0), MARBLES, .034, .2, '-y', 0)
+    p.crack((.80, y + .001, .30), (.42, y + .001, -.10), (0, 1, 0), .036, 2)
+    p.crack((-.60, y + .001, -.56), (-.52, y + .001, -.22), (0, 1, 0), .028, 3, fork=False)
+    p.ink([(-.74, .068, .562), (0, .064, .562), (.74, .068, .562)], (0, .3, 1), .018, 4, dry=4)
+    blue = col('3E6FA8')
+    for a, b in ((-.50, .0), (.0, .51)):          # the inlaid line
+        p.add([(-.017, y + .003, a), (.017, y + .003, a), (.017, y + .003, b), (-.017, y + .003, b)], (0, 1, 0), [blue * .92, blue * .92, blue, blue], [(0, 2, 1), (0, 3, 2)])
+    zp = -.22
+    q = [(-.060, zp + .05), (.060, zp + .05), (.040, zp + .42), (-.040, zp + .42)]
+    p.shape(np.array(q), mix(col('6B5D50'), MARBLES[1], .15), y + .006)
+    tall = lambda v, n: ramp(MARBLES, .50 + .40 * p.light(n) + .25 * (v[:, 1] - y))
+    p.loft([(0, y, zp, .125, .125), (0, y + .030, zp, .125, .125), (0, y + .034, zp, .095, .095), (0, y + .300, zp, .062, .062), (0, y + .335, zp, .036, .036)], 4, tall, seam=np.pi / 4)
+    p.ink([(.042, y + .28, zp + .048), (.050, y + .15, zp + .056), (.058, y + .05, zp + .064)], (.2, 0, 1), .022, 30, dry=2)
+    r = np.random.RandomState(2)
+    for k in range(7):          # pebbles, one after another, with one gap
+        if k == 4:
+            continue
+        s, x, z = r.uniform(.034, .046), -.30 + r.uniform(-.01, .01), -.40 + k * .135
+        tone = (MARBLES, CLAY_H, CLOTHS['bone'], CLOTHS['dark'])[k % 4]
+        p.loft([(x, y, z, s, s * .9), (x, y + s * .6, z, s * 1.05, s * .95), (x, y + s * 1.1, z, s * .6, s * .5)], 7, lambda v, n, tone=tone: ramp(tone, .5 + .42 * p.light(n)), .06, 2, k)
+    x, z = .46, .24          # a shallow bowl of water
+    p.lathe([(.060, y, CLAY_H[0]), (.115, y + .034, CLAY_H[1]), (.140, y + .070, CLAY_H[2]), (.144, y + .078, CLAY_H[3]), (.128, y + .078, CLAY_H[2]), (.120, y + .060, col('1D6E70')), (.120, y + .060, col('1D6E70')), (0, y + .060, TURQ)], 13, (x, 0, z))
+    p.ink([(x - .07, y + .064, z - .02), (x + .05, y + .064, z - .03)], (0, 1, 0), .020, 20, 'BFE3DC', dry=0)
+    blown(p, ((-1.15, -.45, .44, .22, .100), (-1.2, -.60, .26, .16, .096), (.50, 1.25, -.46, .20, .098), (-.9, .1, -.62, .14, 0)))
+    return p.done()
+
+
+def well():
+    """A square well curb of four marble slabs. Ropes have worn deep grooves into its front edge. Dark water stands inside; a clay bucket and a coil of rope lie by it."""
+    p = Piece('holy', 'HolyWell', 27, sides=WARM)
+    p.pool(.10, .62, .78, .26, 'A67F4C', 'D0A766', .012, 18, .12, 1, rings=2)          # wet sand
+    W, D, h, t = .62, .52, .44, .095
+    deep = col('0D3437')
+    p.add([(-W, .20, -D), (W, .20, -D), (W, .20, D), (-W, .20, D)], (0, 1, 0), [deep, deep, col('1C6468'), col('17585C')], [(0, 2, 1), (0, 3, 2)])
+    p.ink([(-.34, .206, -.02), (.02, .206, -.04), (.30, .206, -.02)], (0, 1, 0), .035, 2, '6FB9B4', '2B7F80', 3, .002)
+    p.plank((0, h / 2, -D + .02), (W, h / 2, t), None, MARBLES, .030, .2, '-y', 0)
+    for s in (-1, 1):
+        p.plank((s * (W - .02), h / 2 - .01, 0), (t, h / 2 - .005, D - .10), None, MARBLES, .030, .2, '-y', 0)
+    p.plank((0, h / 2, D - .02), (W + .02, h / 2, t), None, MARBLES, .034, .2, '-y', 0)
+    zf = D - .02 + t
+    for k, (x, w) in enumerate(((-.26, .050), (-.13, .062), (.02, .070), (.17, .046))):          # grooves, over the edge and down the front
+        p.ink([(x, h - .030, D - .10), (x, h + .002, D - .03), (x + .003, h - .012, zf - .012), (x + .004, h - .10, zf + .002), (x + .006, h - .19 - .03 * (k % 2), zf + .002)], [(0, 1, 0), (0, 1, .1), (0, .7, .7), (0, 0, 1), (0, 0, 1)], w * .8, 10 + k, '6E6154', '8E8272', 3, .008, start=.8)
+    p.crack((.42, h - .02, zf), (.50, .05, zf), (0, 0, 1), .044, 3)
+    p.crack((-.56, .02, zf), (-.44, .22, zf), (0, 0, 1), .036, 4, fork=False)
+    p.ink([(W - .02, h + .001, -.30), (W - .03, h + .001, .05), (W - .02, h + .001, .30)], (0, 1, 0), .034, 5, dry=3)
+    # the bucket, lying where it was set down
+    m = p.mark()
+    q = lambda k: CLAY_H[k]
+    p.lathe([(.080, 0, q(1)), (.105, .06, q(2)), (.118, .17, q(2)), (.126, .20, q(3)), (.108, .20, q(2)), (.100, .10, col(INK['holy'])), (0, .10, col(INK['holy']))], 12)
+    p.ink([(.070, .18, .098), (.066, .10, .094), (.058, .02, .078)], (.5, 0, .85), .046, 21, dry=3)
+    p.rope([(-.118, .195, 0), (-.10, .27, .05), (.0, .305, .075), (.10, .27, .05), (.118, .195, 0)], .010, '3A2A20 A98C66', 4, .07, caps=False)
+    p.move(m, (-.92, 0, .30), (20, 0, 0))
+    a = np.linspace(0, 4.6 * np.pi, 34)          # the coil, flat on the sand
+    rr = .19 - .020 * a / np.pi
+    p.rope(np.column_stack([.96 + np.cos(a) * rr * 1.1, .018 + .004 * a / np.pi, .30 + np.sin(a) * rr * .85]), .017, '5A4534 C2A67C', 4, .075, caps=True)
+    p.rope([(.96 + .209, .018, .30), (1.13, .016, .46), (.90, .016, .60), (.60, .016, .66)], .016, '5A4534 C2A67C', 4, .10)
+    blown(p, ((-1.35, -.55, -.10, .24, 0), (-.75, -.30, .60, .12, 0), (.62, 1.35, -.10, .20, 0)))
+    return p.done()
+
+
+def staffs():
+    """Walking staffs leaning in a row on a low marble wall, each with something small tied to it. One place between them is empty. A straw hat lies on the wall."""
+    p = Piece('holy', 'HolyStaffs', 28, True, WARM)
+    p.drag((-1.2, .46), (1.2, .52), .22, *SAND_LOW, 1)
+    p.plank((0, .36, -.16), (1.08, .40, .14), None, MARBLES * .97, .030, .2, '-y', 0)
+    p.plank((0, .80, -.16), (1.16, .052, .19), None, MARBLES, .030, .25, '', 0)
+    p.crack((-.40, .73, -.018), (-.54, .06, -.018), (0, 0, 1), .044, 2)
+    p.crack((.66, .02, -.018), (.60, .40, -.018), (0, 0, 1), .036, 3)
+    p.crack((.30, .853, .03), (.40, .853, -.30), (0, 1, 0), .032, 4, fork=False)
+    p.ink([(-1.04, .742, -.018), (0, .738, -.018), (1.04, .743, -.018)], (0, 0, 1), .026, 5, dry=4)
+    wood = T(OAK)
+    for i, (x, L, kind) in enumerate(((-.84, 1.72, 'wine'), (-.52, 1.52, 'bone'), (-.20, 1.80, 'deep'), (.12, 0, ''), (.44, 1.60, 'dark'), (.76, 1.70, 'wine'))):
+        if not L:
+            p.pool(x, .36, .045, .035, '8A6A40', 'C49A5E', .016, 9, .05, i)          # the hole its foot has left
+            continue
+        lean = np.array([.012 * (-1) ** i, .905, -.42])
+        lean = lean / np.linalg.norm(lean)
+        o = np.array([x, .0, .385])
+        at = lambda t: o + lean * t + [.010 * np.sin(t * 4 + i), 0, 0]
+        p.rope([(*at(0), .017), (*at(L * .35), .020), (*at(L * .7), .021), (*at(L * .95), .025), (*at(L), .021)], .02, wood, 6, .3, twist=False)
+        nf = np.array([.5, .3, .8])
+        p.ink([at(L * .92) + unit(nf) * .022, at(L * .55) + unit(nf) * .021, at(L * .12) + unit(nf) * .019], nf, .020, 20 + i, dry=2)
+        c, tone = at(L * .80), CLOTHS[kind]
+        p.rope([(*(c - lean * .030), .030), (*c, .034), (*(c + lean * .030), .030)], .03, tone[1:], 7, .06, twist=False)          # a strip of cloth, tied tight
+        for k, (dx, L2) in enumerate(((.10, .20), (.05, .26))):
+            p.ink([c + [.02, 0, .026], c + [.02 + dx * .6, -L2 * .45, .050], c + [.02 + dx, -L2, .055]], (0, .3, 1), .050, 40 + 3 * i + k, tone[1 + k], tone[2 + k], 3, start=.6)
+    hx = .40
+    straw = lambda v, n: ramp(STRAW, .46 + .42 * p.light(n) + .10 * np.sin(np.hypot(v[:, 0] - hx, v[:, 2] + .17) * 150))
+    p.loft([(hx, .858, -.17, .205, .175), (hx, .866, -.17, .200, .170), (hx, .878, -.17, .115, .098), (hx + .005, .930, -.17, .094, .082), (hx + .008, .952, -.17, .055, .048)], 16, straw, .02, 3)
+    th = np.linspace(-.3, 3.4, 9)
+    p.ink(np.column_stack([hx + np.cos(th) * .112, np.full(9, .890), -.17 + np.sin(th) * .097]), np.column_stack([np.cos(th), 0 * th + .4, np.sin(th)]), .020, 60, CLOTHS['wine'][1], dry=0, start=.7)
+    blown(p, ((-1.45, -.70, .14, .24, 0), (.65, 1.45, .10, .22, 0), (-.5, .4, .30, .12, 0)))
+    return p.done()
+
+
+PIECES = (mats, water, cloths, sun, row, noon, well, staffs)
 
 if __name__ == '__main__':
     for fn in PIECES:

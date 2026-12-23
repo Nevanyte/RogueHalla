@@ -1,4 +1,5 @@
-"""Scenery of dark rock and old wood: a broken handcart with slag, a meal on a flat stone, a tally stone with a shift bell.
+"""Scenery of dark rock and old wood: a handcart with slag, a meal on a flat stone, a tally stone with a shift bell, shovels in a row,
+a slag heap, a ramp, a row of small lamps, a bench with a water barrel.
 
     python3 art/scenery/fire.py
 """
@@ -11,6 +12,7 @@ import numpy as np
 
 from colours import *
 from shape import Clay, Piece, col, ease, mix, noise, ramp, turned, unit, worn
+from wild import boots
 
 GLOW = (1.12, 1.06, 1.0)
 T = lambda c, **k: tones('fire', c, **k)
@@ -71,7 +73,7 @@ def cart():
     for k, z in enumerate((-.34, .42)):
         p.drag((.05, z), (1.75, z + .02), .11, '333843', DUST[1], k, .012, 3)
     wood = T(OAK)
-    B, m = .27, p.mark()
+    B = .27
     p.plank((0, B, 0), (.56, .022, .28), None, wood, .006, .1, '-y', 0)
     for s in (-1, 1):
         for k in range(2):
@@ -86,7 +88,7 @@ def cart():
     p.ink([(-.36, B + .045, z), (-.1, B + .055, z), (.16, B + .045, z)], (0, 0, 1), .022, 3, dry=3)
     for s in (-1, 1):
         p.rope([(.45, B - .035, s * .20, .024), (-.60, B - .04, s * .20, .024), (-1.42, .05, s * .20, .020)], .024, wood, 6, .5, caps=True, twist=False)
-    p.rope([(-1.06, .148, .20, .033), (-.98, .168, .20, .036), (-.88, .193, .20, .033)], .03, '3A2C24 8C7258', 6, .04)
+    p.rope([(-1.06, .148, .20, .033), (-.98, .168, .20, .036), (-.88, .193, .20, .033)], .03, '3A2C24 8C7258', 5, .05)
     for i, (x, y, zz, s, glow) in enumerate(((-.30, .37, -.10, .155, 0), (.03, .39, .04, .175, .016), (.34, .37, -.09, .150, 0), (-.33, .35, .14, .105, 0), (.34, .355, .14, .115, .013), (.06, .36, -.17, .12, 0))):
         rock(p, (x, y, zz), (s, s * .72, s * .9), 60 + i, 54, chisel=5, seam=glow)
     for s in (1, -1):
@@ -193,7 +195,202 @@ def tally():
     return p.done()
 
 
-PIECES = (cart, meal, tally)
+HIDE = np.stack([col('2A1C17'), col('563A29'), col('8A5A38'), col('C79264')])
+
+
+def shovel(p, x, z, L, yaw, seed):
+    """A shovel lying on its back, its blade toward the front, its grip a small closed loop of wood."""
+    m, wood = p.mark(), T('8C7460')
+    p.rope([(0, .030, -.26, .018), (.005, .026, -.26 - L * .5, .019), (0, .026, -.26 - L, .017)], .018, wood, 6, .5, caps=False, twist=False)
+    e = -.26 - L
+    p.rope([(0, .026, e + .01), (-.050, .028, e - .045), (-.048, .028, e - .105), (.048, .028, e - .105), (.050, .028, e - .045), (0, .026, e + .01)], .014, wood, 5, .06, caps=False, twist=False)
+    blade = lambda u, v: np.stack([(u - .5) * .25 * (1 - 2.0 * np.clip(v - .55, 0, 1) ** 1.7), .016 + .030 * (2 * u - 1) ** 2 + .016 * (1 - v), -.30 + v * .34], -1)
+    p.sheet(blade, 6, 5, lambda u, v, n: ramp(IRON, .44 + .20 * p.light(n) + .46 * ease(.74, 1., v)))
+    p.ink([(.0, .040, -.31), (.002, .034, -.20), (.0, .024, -.08)], (0, 1, 0), .034, seed, dry=3)
+    p.ink([(.012, .044, -.36), (.014, .042, -.26 - L * .4), (.012, .042, e + .06)], (.3, 1, 0), .013, seed + 1, dry=2)
+    p.ink([(-.006, .046, -.26 - L * .30), (-.004, .046, -.26 - L * .42), (-.006, .046, -.26 - L * .55)], (-.2, 1, 0), .020, seed + 2, wood[3], wood[2], 2)          # worn by hands
+    p.move(m, (x, 0, z), (yaw, 0, 0))
+
+
+def tools():
+    """Shovels laid side by side on the ground, blades to the front, handles worn pale. One place is free. A leather cap lies beside the last."""
+    p = Piece('fire', 'FireShovels', 44, sides=GLOW)
+    p.drag((-1.25, .60), (1.3, .66), .24, *DUST, 1)
+    p.drag((-1.0, .38), (1.25, .42), .16, '3B414D', DUST[0], 2, .010)
+    for k, (L, yaw, dz) in enumerate(((.92, 2, .0), (.86, -2, .02), (0, 0, 0), (.95, 1, -.02), (.88, 3, .01))):
+        x = -.84 + k * .42
+        if L:
+            shovel(p, x, .36 + dz, L, yaw, 50 + 5 * k)
+        else:          # the mark it has left in the dust
+            p.shape(np.array([(x - .115, .08), (x + .115, .08), (x + .112, .24), (x + .060, .36), (x, .40), (x - .060, .36), (x - .112, .24)]), '2C313B', .017)
+            for z0, z1 in ((-.10, -.34), (-.46, -.62)):
+                p.ink([(x, .017, z0), (x + .003, .017, z1)], (0, 1, 0), .036, 9, '333946', '3F4653', 2)
+    c = Clay(.020, .03)          # the cap
+    o = np.array([1.12, .030, -.34])
+    c.ball(o + [0, .03, 0], (.135, .090, .125)).block(o + [.02, -.002, .125], (.115, .014, .075), .013, (6, -6, 0), .012).cut((0, .010, 0), (0, -1, 0), .01)
+    p.clay(c, 130, lambda v, n: ramp(HIDE * .62, .42 + .46 * p.light(n) + .14 * c.crest(v)[0]))
+    p.ink_on(c, [o + [-.12, .03, .07], o + [.02, .032, .115], o + [.13, .03, .06]], .018, 40, dry=0)
+    p.ink_on(c, [o + [.0, .12, .10], o + [.0, .14, .0], o + [.0, .12, -.10]], .014, 41, dry=0)
+    for i, (x, z, s) in enumerate(((-1.24, .22, .075), (1.26, .10, .065), (.12, .66, .045))):
+        rock(p, (x, s * .45, z), (s, s * .7, s * .9), 110 + i, 32, chisel=4)
+    return p.done()
+
+
+def heap():
+    """A low heap of slag with a tipped basket on its side. A thin light still shows in two of the stones."""
+    p = Piece('fire', 'FireHeap', 45, sides=GLOW)
+    p.drag((-1.5, .72), (1.3, .78), .30, *DUST, 1)
+    p.drag((-1.1, .60), (1.6, .63), .16, '333843', DUST[0], 2, .013)
+    r = np.random.RandomState(12)
+    c = Clay(.036, .022, (.006, 5., 3))          # broken stones, piled and grown together at the foot
+    c.ball((-.18, -.22, .0), (.92, .50, .54)).ball((-.80, -.20, .14), (.50, .36, .36))
+    for k in range(34):
+        a, q = k * 2.4, np.sqrt((k + .5) / 34)
+        x, z = -.22 + np.cos(a) * q * 1.02, .02 + np.sin(a) * q * .56
+        size = r.uniform(.085, .170) * (1.15 - .35 * q)
+        y = .30 * (1 - q ** 1.7) + size * .25
+        c.block((x, y, z), np.array([1.1, .78, .95]) * size, size * .22, (r.uniform(0, 90), r.uniform(-22, 22), r.uniform(-22, 22)))
+    c.build(-.02)
+    p.clay(c, 820, lambda v, n: ramp(SLAG, .30 + .48 * p.light(n) + .26 * c.crest(v)[0] + .10 * c.crest(v)[1] + .06 * noise(v, 4, 2.2, 1)))
+    for k, (x, z, dx, dz, w) in enumerate(((-.34, .10, .15, .06, .026), (.24, .16, .12, -.06, .021))):          # a thin light in two of them
+        q = [(x + dx * t, .5, z + dz * t + .02 * np.sin(t * 4)) for t in (-1, -.3, .3, 1)]
+        q = [(a, .30, b) for a, _, b in q]
+        p.ink_on(c, q, w * 2.6, 70 + k, dry=2)
+        p.ink_on(c, q, w, 72 + k, colour=LIGHT, dry=0, lift=.018)
+    # the basket: woven splints, a rope handle, some grit still in it
+    m = p.mark()
+    weave = lambda k: ramp(HIDE, np.array([(.34, .60, .42, .66, .46, .70, .82)[k]]))[0]
+    p.lathe([(.120, 0, weave(0)), (.150, .05, weave(1)), (.165, .10, weave(2)), (.180, .15, weave(3)), (.192, .20, weave(4)), (.202, .25, weave(5)), (.212, .275, weave(6)), (.190, .275, weave(4)), (.160, .12, '241A17'), (0, .12, '2E2826')], 14, shade=.22)
+    for k in range(9):
+        a = .35 + k * .36
+        q = [(np.cos(a) * rr, y, np.sin(a) * rr) for rr, y in ((.205, .255), (.172, .12), (.128, .01))]
+        p.ink(q, (np.cos(a), 0, np.sin(a)), .020, 60 + k, dry=2)
+    for s in (-1, 1):
+        p.rope([(-.07, .262, s * .200), (-.05, .34, s * .215), (.05, .34, s * .215), (.07, .262, s * .200)], .013, HIDE, 5, .06, caps=False)
+    p.move(m, turn=(0, 0, -74)).move(m, (.96, .175, .02), (-26, 0, 0))
+    for i, (x, z, s) in enumerate(((1.42, .30, .070), (1.56, .10, .050), (1.34, .46, .045))):
+        rock(p, (x, s * .45, z), (s, s * .7, s * .9), 140 + i, 26, chisel=4)
+    return p.done()
+
+
+def slope():
+    """A plank ramp up to a low stone ledge. Wheels have worn one pale track into the boards; small slag lies along its side."""
+    p = Piece('fire', 'FireRamp', 46, sides=GLOW)
+    p.drag((-1.95, .10), (.2, .14), .40, *DUST, 1)
+    p.drag((-2.1, .0), (-.9, .02), .16, '333843', DUST[0], 2, .013)
+    p.drag((-1.3, .58), (1.3, .62), .18, '3B414D', DUST[1], 3, .012)
+    c = Clay(.045, .04, (.012, 2.2, 4))          # the ledge
+    c.block((1.16, .19, 0), (.48, .26, .52), .06, (3, 0, 0)).block((1.40, .10, .44), (.26, .20, .20), .06, (-12, 0, 0))
+    for n, d in (((.6, .8, .6), .50), ((.2, .9, .9), .56), ((1, .3, .5), .52)):
+        c.cut(np.array([1.18, .19, .0]) + unit(np.array(n)) * [d, .28, d], n, .06)
+    c.build()
+    p.clay(c, 150, lambda v, n: ramp(SLAG, .42 + .46 * p.light(n) + .16 * c.crest(v)[0] + .06 * noise(v, 3, 2., 1)))
+    p.ink_on(c, [(.86, .30, .56), (.90, .06, .58)], .050, 4, dry=3)
+    p.ink_on(c, [(1.12, .36, .54), (1.16, .18, .56)], .034, 5, dry=3)
+    wood, m = T(OAK), p.mark()
+    a = np.degrees(np.arctan2(.40, 2.12))
+    for k, z in enumerate((-.27, .0, .27)):
+        p.plank((.02 * (k - 1), 0, z), (1.12, .022, .128), (0, 0, 0), wood * (1., .94, 1.04)[k], .008, .15, '-y', 0)
+        p.ink([(-1.0 + .1 * k, .024, z - .05), (-.3, .024, z - .045), (.6, .024, z - .05)][::(-1) ** k], (0, 1, 0), .020, 10 + k, dry=4)
+        p.ink([(-1.08, .004, z + .129), (0, .002, z + .129), (1.0, .004, z + .129)], (0, 0, 1), .022, 14 + k, dry=3)
+    for x in (-.86, -.43, .0, .43, .86):          # cross strips for the feet
+        p.plank((x, .032, 0), (.022, .012, .39), (1.5, 0, 0), wood, .005, .12, '-y', 0)
+    for z in (-.13, .13):
+        for x0, x1 in ((-1.05, -.45), (-.40, .40), (.45, 1.08)):
+            p.ink([(x0, .025, z), ((x0 + x1) / 2, .025, z), (x1, .025, z)], (0, 1, 0), .070, int(20 + z * 100 + x0 * 10), wood[2] * .5 + wood[3] * .5, wood[2], 5, .002, soft_in=True)
+    p.move(m, turn=(0, 0, a)).move(m, (-.34, .225, -.02))
+    for x, h in ((.36, .325), (-.38, .185)):          # trestle under it
+        for z in (-.36, .32):
+            p.plank((x, h / 2, z), (.034, h / 2, .034), None, wood, .008, .12, '-y', 0)
+        p.plank((x, h - .02, -.02), (.034, .030, .42), None, wood, .008, .12, '-y', 0)
+        p.ink([(x + .020, h * .95, .356), (x + .018, .02, .356)], (0, 0, 1), .028, int(x * 10) + 40, dry=2)
+    for i, (x, z, s, glow) in enumerate(((-.06, .60, .085, .010), (-.24, .70, .060, 0), (.62, .66, .070, 0), (-1.08, .56, .055, 0))):
+        rock(p, (x, s * .45, z), (s, s * .7, s * .9), 150 + i, 34, chisel=4, seam=glow)
+    return p.done()
+
+
+def lamps():
+    """Places for six small lamps on a low board across two stones. One lamp is lit; one place is empty and only its ring is left."""
+    p = Piece('fire', 'FireLamps', 47, sides=GLOW)
+    p.drag((-1.2, .34), (1.3, .40), .26, *DUST, 1)
+    wood = T(OAK)
+    for i, x in enumerate((-.80, .82)):
+        rock(p, (x, .06, .0), (.20, .13, .18), 160 + i, 50, chisel=5)
+    p.plank((0, .180, 0), (1.16, .024, .185), None, wood, .010, .12, '-y', 0)
+    p.ink([(-1.12, .176, .187), (0, .172, .187), (1.1, .178, .187)], (0, 0, 1), .028, 3, dry=4)
+    p.ink([(-1.05, .205, .12), (-.2, .205, .125), (.6, .205, .12)], (0, 1, 0), .016, 4, dry=3)
+    p.ink([(1.05, .205, -.11), (.3, .205, -.105), (-.4, .205, -.11)], (0, 1, 0), .014, 5, dry=3)
+    lit, gone, y0 = 3, 1, .204
+    for k in range(6):
+        x, z = -.95 + k * .38, .010 * (-1) ** k
+        if k == gone:
+            t = np.linspace(.3, 6.0, 9)
+            p.ink(np.column_stack([x + np.cos(t) * .080, np.full(9, y0 + .002), z + np.sin(t) * .072]), (0, 1, 0), .018, 20, dry=0, steps=14)
+            continue
+        q = lambda j: IRON[j]
+        m = p.mark()
+        p.lathe([(.084, y0, q(1)), (.092, y0 + .014, q(2)), (.088, y0 + .040, q(2)), (.064, y0 + .052, q(3))], 8, (x, 0, z))
+        c = p.mark()
+        g = (col('F09A2E'), col(LIGHT), col('FBE39C')) if k == lit else (col('5C5F62'), col('8E8E88'), col('B9B2A2'))
+        p.lathe([(.058, y0 + .050, g[0]), (.074, y0 + .095, g[2]), (.074, y0 + .135, g[2]), (.056, y0 + .185, g[1])], 8, (x, 0, z), shade=.02 if k == lit else .22)
+        p.calm(c, .0 if k == lit else .4)
+        p.lathe([(.060, y0 + .182, q(1)), (.094, y0 + .186, q(3)), (.050, y0 + .238, q(2)), (.030, y0 + .244, q(3)), (.026, y0 + .266, q(1)), (0, y0 + .268, q(2))], 7, (x, 0, z))
+        for a in (.55, 1.57, 2.6):          # bars before the glass
+            c, e = np.cos(a), np.sin(a)
+            p.ink([(x + c * .080, y0 + .188, z + e * .080), (x + c * .082, y0 + .115, z + e * .082), (x + c * .078, y0 + .040, z + e * .078)], (c, .1, e), .012, 30 + k, dry=0, start=.9)
+        p.rope([(x - .082, y0 + .195, z), (x - .090, y0 + .28, z - .02), (x, y0 + .345, z - .04), (x + .090, y0 + .28, z - .02), (x + .082, y0 + .195, z)], .008, IRON, 4, .10, caps=False, twist=False)
+    x = -.95 + lit * .38
+    m = p.mark()
+    p.pool(x, .085, .25, .085, 'F0B46A', wood[2] * .8 + wood[1] * .2, y0 + .001, 16, .04, 1, rings=2)          # its light on the board and on the ground
+    p.pool(x + .02, .40, .66, .17, '74604F', '474C58', .016, 18, .05, 2, rings=2)
+    p.calm(m, .2)
+    return p.done()
+
+
+def bench():
+    """A short bench with a folded apron and a pair of gloves on it, boots under it, and a water barrel with a dipper beside it."""
+    p = Piece('fire', 'FireBench', 48, sides=GLOW)
+    p.drag((-1.3, .42), (1.3, .48), .28, *DUST, 1)
+    p.drag((-.9, .32), (.6, .34), .12, '333843', DUST[0], 2, .013)
+    wood, x0 = T(OAK), -.42
+    p.plank((x0, .345, 0), (.80, .030, .175), None, wood, .012, .12, '-y', 0)
+    for x in (x0 - .60, x0 + .60):
+        p.plank((x, .16, 0), (.034, .16, .15), None, wood, .010, .1, '-y', 0)
+        p.ink([(x + .018, .30, .152), (x + .016, .16, .152), (x + .020, .02, .152)], (0, 0, 1), .034, int(x * 10) + 20, dry=2)
+    p.ink([(x0 - .77, .338, .177), (x0, .333, .177), (x0 + .76, .340, .177)], (0, 0, 1), .026, 3, dry=4)
+    p.ink([(x0 - .10, .377, .05), (x0 + .15, .377, .055), (x0 + .40, .377, .05)], (0, 1, 0), .15, 4, wood[2] * .6 + wood[3] * .4, wood[2], 5, .002, soft_in=True)
+    c = Clay(.022, .03, (.005, 5., 2))          # the apron
+    c.block((x0 - .44, .400, .0), (.20, .026, .13), .024, (4, 0, 0)).block((x0 - .45, .442, -.01), (.175, .022, .112), .020, (0, 0, 0), .012)
+    p.clay(c, 110, lambda v, n: ramp(HIDE, .38 + .46 * p.light(n) + .18 * c.crest(v)[0]))
+    p.ink([(x0 - .62, .422, .132), (x0 - .44, .424, .134), (x0 - .27, .421, .128)], (0, .2, 1), .016, 15, dry=0)
+    p.rope([(x0 - .28, .450, .06), (x0 - .20, .428, .13), (x0 - .19, .385, .182), (x0 - .205, .27, .190)], .010, HIDE, 4, .06)          # its string
+    grey = np.stack([col('241F1E'), col('4C443E'), col('7C7064'), col('B9A690')])
+    for s in (-1, 1):          # gloves, one laid half over the other
+        g = Clay(.014, .020)
+        o = np.array([x0 + .30 + s * .055, .392 + .018 * (s > 0), .0 + .02 * s])
+        g.block(o, (.046, .016, .055), .014).block(o + [0, .002, .085], (.052, .018, .034), .016, None, .010)
+        for j in range(4):
+            g.limb(o + [-.034 + j * .0225, 0, -.045], o + [-.040 + j * .027, -.004, -.108 + .010 * abs(j - 1.4)], .0135, .011, .008)
+        g.limb(o + [-s * .040, 0, .020], o + [-s * .078, -.004, -.022], .0145, .012, .010)
+        p.clay(g, 96, lambda v, n: ramp(grey, .46 + .44 * p.light(n) + .12 * g.crest(v)[0]))
+    boots(p, (x0 + .22, .012, .20), -84, HIDE * .80, .20, 1.10, .080, 70)
+    # the barrel
+    X, Z = .82, -.02
+    stave = lambda k: wood[1] + (wood[3] - wood[1]) * k
+    p.lathe([(.205, 0, stave(.05)), (.232, .10, stave(.30)), (.246, .24, stave(.42)), (.240, .38, stave(.46)), (.216, .50, stave(.60)), (.214, .515, stave(.95)), (.186, .515, stave(.5)), (.180, .455, col('16242C')), (.180, .455, col('1F3A46')), (0, .455, col('3C6070'))], 16, (X, 0, Z), shade=.16)
+    for y, rr in ((.085, .231), (.405, .239)):
+        p.lathe([(rr + .004, y, IRON[1]), (rr + .010, y + .004, IRON[2]), (rr + .010, y + .040, IRON[2]), (rr + .002, y + .044, IRON[3])], 16, (X, 0, Z))
+    for k in range(6):
+        a = .25 + k * .52
+        p.ink([(X + np.cos(a) * rr, y, Z + np.sin(a) * rr) for rr, y in ((.222, .500), (.248, .27), (.212, .02))], (np.cos(a), 0, np.sin(a)), .016 + .012 * (k % 2), 50 + k, dry=2)
+    p.ink([(X - .10, .459, Z + .03), (X + .02, .459, Z + .04), (X + .11, .459, Z + .02)], (0, 1, 0), .020, 60, '9FC0C8', dry=0)
+    p.rope([(X + .06, .470, Z - .02), (X + .19, .530, Z + .03), (X + .33, .560, Z + .07)], .011, wood, 5, .3, twist=False)          # the dipper
+    p.lathe([(.040, .440, IRON[1]), (.046, .475, IRON[2]), (.048, .482, IRON[3]), (.038, .480, IRON[1]), (0, .465, '1A2228')], 8, (X + .03, 0, Z - .04))
+    p.pool(X + .10, .34, .26, .09, '2C313C', '474C58', .017, 14, .10, 3, rings=2)          # spilled water
+    return p.done()
+
+
+PIECES = (cart, meal, tally, tools, heap, slope, lamps, bench)
 
 if __name__ == '__main__':
     for fn in PIECES:

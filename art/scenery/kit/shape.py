@@ -13,7 +13,7 @@ from skimage import measure
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[2] / 'bog-tree' / 'kit'), str(Path(__file__).resolve().parent)]
 from colours import ANSWER, INK, SUNWARD, toward
-from paint import mix, ramp, rgb
+from paint import ramp, rgb, mix  # noqa: F401  (mix is handed on to the pieces)
 from wood import decimate, ease, noise, spline, tube_mesh, unit
 
 KNEE = .62
@@ -431,7 +431,7 @@ class Piece:
 
     def wash(self, base, v, n, foot=.22, high=None, contrast=.42, level=.52):
         """Calm paint for a large plane: lighter to the sun, darker to the ground, one slow drift."""
-        t = tones4(self.region, base)
+        t = base if np.ndim(base) == 2 else tones4(self.region, base)
         y = v[:, 1] / max(1e-6, (high or max(v[:, 1].max(), 1e-3)))
         return ramp(t, level + contrast * self.light(n) - foot * (1 - np.clip(y, 0, 1)) ** 1.6 + .05 * noise(v, self.seed + 9, 1.3, 1))
 
@@ -712,7 +712,7 @@ class Piece:
         occ = np.zeros(len(v))
         for k in range(len(v)):
             o = v[k] + n[k] * .012
-            o[1] = max(o[1], .004)
+            o[1] = max(o[1], .036 if v[k, 1] < .034 and n[k, 1] > .9 else .004)          # layers of ground paint do not shade each other
             for q in d @ np.stack([a[k], b[k], n[k]]):
                 hit = bvh.ray_cast(o.tolist(), q.tolist(), reach)
                 if hit[0] is not None:
