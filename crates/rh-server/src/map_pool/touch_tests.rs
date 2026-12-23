@@ -26,6 +26,9 @@ const ICE: u8 = 6;
 const ZONE_NAMES: [&str; 5] = ["fire", "sentenced", "plague", "frost", "holy"];
 /// Candidates tried before a kind of change counts as impossible.
 const TRIES: usize = 60;
+/// A seed whose untouched map passes every check on today's generator, with room for each kind of change. A generator
+/// change can end that; `map_atlas candidates` lists others (2, 10 and 13 do on 2026-12-23).
+const SEED: u32 = 10;
 
 fn live(seed: u32) -> MapExport {
     let style = NaturalMaker.quest_map_style();
@@ -285,7 +288,7 @@ impl Drop for Folder {
 
 #[test]
 fn a_file_without_changes_gives_the_same_bytes() {
-    let map = live(4);
+    let map = live(SEED);
     assert!(apply(&map, &[]).unwrap_or_else(|e| panic!("{e}")) == map);
     let folder = Folder::new("noop");
     folder.save("abc1234", std::slice::from_ref(&map));
@@ -352,7 +355,7 @@ fn reshuffling_wall() -> (MapExport, usize, String, MapExport) {
 #[test]
 fn one_wall_tile_changes_that_tile_and_only_the_decoration_beside_it() {
     // Accepted at all, so that a failure to apply is reported as that.
-    one_wall(&live(4));
+    one_wall(&live(SEED));
     let (map, at, change, touched) = reshuffling_wall();
     let (a, b) = (&map.map, &touched.map);
     sound(&touched);
@@ -458,7 +461,7 @@ fn ring(m: &GameMapData, c: usize) -> Option<[String; 4]> {
 
 #[test]
 fn a_change_that_seals_a_camp_is_refused_and_named() {
-    let map = live(4);
+    let map = live(SEED);
     let (_, harmless, _) = one_wall(&map);
     let sealed = (0..map.map.camps.len())
         .filter_map(|c| ring(&map.map, c))
@@ -487,7 +490,7 @@ fn a_change_that_seals_a_camp_is_refused_and_named() {
 
 #[test]
 fn a_touch_up_of_another_version_of_the_map_is_refused() {
-    let (map, other) = (live(4), live(5));
+    let (map, other) = (live(SEED), live(5));
     // The same seed, one tile different: as a generator change would leave it.
     let (_, change, changed) = one_wall(&map);
     let stale = TouchUp::parse(&file(&map, std::slice::from_ref(&change))).unwrap();
@@ -498,17 +501,17 @@ fn a_touch_up_of_another_version_of_the_map_is_refused() {
     folder.save("abc1234", std::slice::from_ref(&map));
     let before = folder.contents();
     let mut text = file(&changed, std::slice::from_ref(&change));
-    std::fs::write(folder.path().join("4.touch"), &text).unwrap();
+    std::fs::write(folder.path().join(format!("{SEED}.touch")), &text).unwrap();
     assert!(Atlas::save(&folder.0, "abc1234", std::slice::from_ref(&map)).is_err());
     assert!(folder.contents() == before, "a refused save wrote");
     text = file(&map, &[change]);
-    std::fs::write(folder.path().join("4.touch"), text).unwrap();
+    std::fs::write(folder.path().join(format!("{SEED}.touch")), text).unwrap();
     assert_eq!(folder.save("abc1234", &[map]).maps[0].touched, 1);
 }
 
 #[test]
 fn saving_again_keeps_the_touch_up_and_each_rows_commit() {
-    let maps = [live(4), live(5)];
+    let maps = [live(SEED), live(5)];
     let (_, change, touched) = one_wall(&maps[0]);
     let folder = Folder::new("again");
     let path = folder.touch(&maps[0], std::slice::from_ref(&change));
@@ -541,7 +544,7 @@ fn saving_again_keeps_the_touch_up_and_each_rows_commit() {
 
 #[test]
 fn the_server_serves_the_touched_map() {
-    let map = live(4);
+    let map = live(SEED);
     let (at, change, touched) = one_wall(&map);
     let folder = Folder::new("served");
     folder.touch(&map, &[change]);
@@ -549,7 +552,7 @@ fn the_server_serves_the_touched_map() {
     let saved = atlas.maps[0].clone();
     let pool = MapPool::start_atlas(atlas, Box::new(|| 0)).unwrap();
     let (assets, served) = pool.take_served();
-    assert_eq!(served.seed, Some(4));
+    assert_eq!(served.seed, Some(SEED));
     assert_eq!(served.hash, Some(touched.legacy_map_hash_u32));
     assert_eq!(assets.arena.map.tiles[at], TILE_WALL);
     assert!(bytes(&assets) == bytes(&saved.assets().unwrap()));
@@ -561,7 +564,7 @@ fn the_server_serves_the_touched_map() {
 
 #[test]
 fn what_a_touch_up_may_not_do_is_refused_with_its_line() {
-    let map = live(4);
+    let map = live(SEED);
     let m = &map.map;
     let r = m.coliseum.rect;
     refused(
@@ -644,7 +647,7 @@ fn moved(
 
 #[test]
 fn chests_spawns_and_camps_move_a_few_tiles() {
-    let map = live(4);
+    let map = live(SEED);
     let m = &map.map;
 
     let chests: Vec<usize> = m.crate_spots.iter().map(|&p| index(m, p)).collect();
@@ -755,7 +758,7 @@ fn patch(map: &MapExport, verb: &str, tile: u8, terrain: u8) {
 
 #[test]
 fn ground_grows_and_clears_walls_open_and_borders_move() {
-    let map = live(4);
+    let map = live(SEED);
     let m = &map.map;
 
     patch(&map, "bog", TILE_FLOOR, BOG);
