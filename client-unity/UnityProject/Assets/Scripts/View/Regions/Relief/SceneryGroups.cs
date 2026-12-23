@@ -87,6 +87,14 @@ namespace Roguehalla.Client
             return member.Grouped ? Mathf.Lerp(1.09f, .78f, member.Rank) + Mathf.Lerp(-.05f, .05f, roll) : Mathf.Lerp(.8f, .98f, roll);
         }
 
+        const float BelowCover = .86f;
+
+        /// <summary>The same for a kind of prop. Greenery that hides nobody stays smaller than the bushes that do, so it is not taken for cover.</summary>
+        public static float Size(string kind, Member member, int tx, int ty) =>
+            Greenery(kind) ? Mathf.Min(BelowCover, Size(member, tx, ty)) : Size(member, tx, ty);
+
+        static bool Greenery(string kind) => kind == "holy.shrub" || kind == "holy.hedge" || kind != null && kind.EndsWith(".bush", StringComparison.Ordinal);
+
         public static bool Grave(string kind) => kind == "sent.tomb" || kind == "sent.cross" || kind == "sent.slab" || kind == "sent.grave";
 
         /// <summary>Degrees around the upright. `way` is where the region's wind blows, in tiles east and south.</summary>

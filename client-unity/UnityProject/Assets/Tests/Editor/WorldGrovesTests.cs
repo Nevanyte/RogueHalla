@@ -67,6 +67,17 @@ namespace Roguehalla.Client.Tests
             }
         }
 
+        [TestCase("plague.bush")]
+        [TestCase("holy.shrub")]
+        [TestCase("holy.hedge")]
+        public void GreeneryThatHidesNobodyStaysSmallerThanABushThatDoes(string kind)
+        {
+            for (int count = 1; count <= 9; count += 4)
+            for (int tile = 0; tile < 200; tile++)
+                Assert.Less(SceneryGroups.Size(kind, new SceneryGroups.Member { Count = count, Rank = tile % 3 * .5f }, tile, 7 * tile), .9f, "a hiding bush is drawn at 1");
+            Assert.Greater(SceneryGroups.Size("frost.pine", new SceneryGroups.Member { Count = 9, Rank = 0 }, 3, 4), 1f, "trees keep their tall middle");
+        }
+
         [TestCase(.58f)]
         [TestCase(.81f)]
         public void ThinningLeavesPatchesNotSpeckle(float share)

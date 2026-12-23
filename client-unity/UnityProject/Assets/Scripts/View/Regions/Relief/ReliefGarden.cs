@@ -116,7 +116,7 @@ namespace Roguehalla.Client
                 if (pl.ConcealmentCell) Bushes++;
                 float scale = pl.Scale;
                 if (!marker && !pl.ConcealmentCell)
-                    scale *= SceneryGroups.Size(members[i], pl.Tx, pl.Ty);
+                    scale *= SceneryGroups.Size(KindName(pl), members[i], pl.Tx, pl.Ty);
                 float angle = marker || pl.ConcealmentCell ? 0 :
                     SceneryGroups.Turn(KindName(pl), pl.Tx, pl.Ty, WindGround.Way(_map, (RegionId)zone));
                 var size = new Vector3(pl.Flip ? -scale : scale, scale, scale);
