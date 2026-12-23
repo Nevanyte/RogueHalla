@@ -61,7 +61,7 @@ namespace Roguehalla.Editor
             typeof(Bootstrap).GetProperty("UseSculpture", Any).SetValue(null, true);
             string dir = Arg("-shotOut", ""); Directory.CreateDirectory(dir);
             bool still = Arg("-shotStill", "0") == "1", hall = Arg("-shotHall", "0") == "1"; float fps = F(Arg("-shotFps", "60"));
-            AtmosphereQuality.ApplyPreset(Arg("-shotLow", "0") == "1" ? ShowcaseQuality.Low : ShowcaseQuality.High, false);
+            AtmosphereQuality.ApplyPreset(Arg("-shotLow", "0") == "1" ? ShowcaseQuality.Low : ShowcaseQuality.High, still);
 
             // As in the game: the pre-match arena carries the one global light, the landscape's own stays off.
             var host = Arena("Arena"); Global(host, false);
