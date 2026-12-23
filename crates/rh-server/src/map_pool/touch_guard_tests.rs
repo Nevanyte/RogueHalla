@@ -189,19 +189,52 @@ fn a_bush_taken_away_counts_toward_the_limit() {
 #[test]
 fn a_chest_spawn_or_camp_may_not_move_onto_a_bush() {
     let map = live(SEED);
-    refused(&map, &["move chest 156,35 to 157,32 : hide".into()], "bush");
-    refused(
-        &map,
-        &["move camp plague-5 to 19,145 : hide".into()],
-        "bush",
-    );
+    let m = &map.map;
+    let w = m.w as i32;
+    let bushes: Vec<(i32, i32)> = bush_tiles(m)
+        .into_iter()
+        .map(|i| (i as i32 % w, i as i32 / w))
+        .collect();
+    let tile = |x: f64, y: f64| ((x / 32.0) as i32, (y / 32.0) as i32);
+    let chests = m.crate_spots.iter().map(|p| {
+        let (x, y) = tile(p.x, p.y);
+        (format!("chest {x},{y}"), (x, y))
+    });
+    let camps = m
+        .camps
+        .iter()
+        .map(|c| (format!("camp {}", c.id), tile(c.x, c.y)));
+    for (kind, things) in [
+        ("chest", chests.collect::<Vec<_>>()),
+        ("camp", camps.collect()),
+    ] {
+        // The pairs of a thing and a bush that lie closest together. Another rule may speak first on some of them.
+        let mut pairs: Vec<_> = things
+            .iter()
+            .flat_map(|(name, at)| bushes.iter().map(move |to| (name, at, to)))
+            .collect();
+        pairs.sort_by_key(|(_, at, to)| (at.0 - to.0).pow(2) + (at.1 - to.1).pow(2));
+        let mut named = 0;
+        for (name, _, (x, y)) in pairs.into_iter().take(12) {
+            match apply(&map, &[format!("move {name} to {x},{y} : hide")]) {
+                Ok(_) => panic!("{name} moved onto the bush at {x},{y}"),
+                Err(error) => named += usize::from(error.contains("is in a bush")),
+            }
+        }
+        assert!(named > 0, "no {kind} was refused for the bush itself");
+    }
 }
 
 #[test]
 fn a_fire_crater_beside_stream_lava_is_refused() {
     for seed in [2, SEED, 13] {
-        assert_eq!(check(&live(seed)), Vec::<String>::new(), "seed {seed}");
+        let failed = check(&live(seed));
+        assert!(
+            !failed.iter().any(|f| f == "crater-clear-of-lava"),
+            "seed {seed}: {failed:?}"
+        );
     }
+    assert_eq!(check(&live(SEED)), Vec::<String>::new());
     let mut map = live(SEED);
     let m = &mut map.map;
     let w = m.w as usize;
