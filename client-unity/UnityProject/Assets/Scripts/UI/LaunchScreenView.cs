@@ -22,7 +22,7 @@ namespace Roguehalla.Client
         const float SplitPlayWidth = 190f;
         // A stage too short for the full panel (with its tallest record card) rearranges it: everything a run needs comes first and
         // fits the window; the record and the links scroll below. Positions are the only change, so every control stays the same object.
-        const float CompactBelow = PanelH + 50f + 2f * PanelY, CompactH = 532f, CompactCardH = 38f;
+        const float CompactBelow = PanelH + 50f + 2f * PanelY, CompactH = 532f, CompactCardH = 38f, MaskSlack = 64f;
         internal const string FirstRunCallsignHint = "Choose a callsign.\nThen select Start Run.";
 
         public RectTransform Root { get; private set; }
@@ -147,7 +147,7 @@ namespace Roguehalla.Client
             _scroll = holder.gameObject.AddComponent<ScrollRect>();
             _scroll.viewport = holder; _scroll.content = Panel; _scroll.horizontal = false;
             _scroll.movementType = ScrollRect.MovementType.Clamped; _scroll.scrollSensitivity = 36f;
-            _mask.enabled = _scroll.enabled = false;
+            _scroll.enabled = false;
             HudUi.Surface(Panel, UiTheme.With(theme.Surface, .90f), theme.CornerRadiusLarge, theme.Border, true, true);
             HubPaint.Wash(Panel, "screen:plate.profile");
 
@@ -445,13 +445,11 @@ namespace Roguehalla.Client
             Panel.sizeDelta = new Vector2(PanelW, height);
             // The viewport reaches the window's foot, so what is scrolled out of it is out of the window too.
             ((RectTransform)Panel.parent).sizeDelta = new Vector2(PanelW, _compact ? Mathf.Min(height, _viewport.UiHeight - PanelY) : height);
-            bool wasMasked = _mask.enabled;
-            _mask.enabled = _scroll.enabled = _compact;
-            if (_compact) return;
-            Panel.anchoredPosition = Vector2.zero;
-            // Removing a mask leaves what it had culled undrawn (the record's text is empty, so culled, while the mask is up).
-            if (wasMasked)
-                foreach (var graphic in Panel.GetComponentsInChildren<MaskableGraphic>(true)) graphic.canvasRenderer.cull = false;
+            // The mask stays on: switching a RectMask2D off leaves what it had culled undrawn. A full-size panel pushes its edges out
+            // past every shadow and focus ring instead.
+            _mask.padding = _compact ? Vector4.zero : new Vector4(-MaskSlack, -MaskSlack, -MaskSlack, -MaskSlack);
+            _scroll.enabled = _compact;
+            if (!_compact) Panel.anchoredPosition = Vector2.zero;
         }
 
         void ShapeHouseCard(RectTransform card)
