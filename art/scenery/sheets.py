@@ -1,4 +1,5 @@
-"""Draws two sheets per region: the pieces with a fighter from the game camera, and each piece close up.
+"""Draws three sheets per region: the pieces with a fighter from the game camera, and each piece close up.
+The third shows pieces 9 and 10 among some of the others.
 
     python3 art/scenery/sheets.py [frost-1] [frost-2] [holy-1] ... [--draft]
 """
@@ -109,15 +110,28 @@ SCENES = dict(
 )
 MORE = dict(
     frost=dict(ground=frost_ground, rock=(-2.0, -4.0), at=((2.55, -2.35, 0), (-2.35, -.20, 0), (.75, 1.60, 0), (2.60, -.35, 0), (-2.2, -2.35, 0)), man=(-3.2, 1.5), mid=(.15, -.85), wide=2,
-               names=('Stove and bowls', 'Things left in line', 'Trodden line', 'Cleared bench', 'Number board')),
+               names=('Hearth and bowls', 'Things left in line', 'Trodden line', 'Cleared bench', 'Number board')),
     holy=dict(ground=holy_ground, rock=(2.6, -4.6), at=((-2.35, -.35, 0), (-1.3, 1.95, 0), (2.75, -.35, 0), (-2.5, -2.75, 0), (2.3, -2.75, 0)), man=(1.9, 1.9), mid=(.15, -.85), wide=1,
               names=('Straw sun', 'Row of sandals', 'Noon line', 'Well', 'Walking staffs')),
     plague=dict(ground=plague_ground, rock=None, at=((-2.45, -2.55, 0), (-2.9, .35, 0), (2.35, .15, 0), (.7, 2.45, 0), (2.5, -2.35, 0)), man=(-.75, .75), mid=(.15, -.75), wide=3,
-                names=('Gable', 'Bedside table', 'Blankets', 'Plank walk', 'Front door')),
+                names=('House on old stone', 'Bedside table', 'Blankets', 'Plank walk', 'Front door')),
     fire=dict(ground=fire_ground, rock=(-2.0, -4.0), at=((1.6, 1.55, 0), (2.7, -2.45, 0), (2.4, -.55, 0), (-2.5, -2.05, 0), (-2.5, -.10, 0)), man=(-1.7, 1.75), mid=(.15, -.75), wide=2,
-              names=('Shovels', 'Slag heap', 'Ramp', 'Lamps', 'Bench and barrel')),
+              names=('Spades', 'Slag heap', 'Ramp', 'Lanterns', 'Bench and barrel')),
     sentenced=dict(ground=sentenced_ground, rock=(-4.2, -4.4), at=((-1.9, -2.6, 0), (2.4, -2.4, 0), (.6, 1.8, 0), (2.65, -.35, 0), (-2.0, -.35, 0)), man=(-3.0, 1.75), mid=(.15, -.75), wide=2,
                    names=('Coat on a stake', 'Sheaves', 'Cart tracks', 'Tally sticks', 'Plough')),
+)
+# the third picture of a region: pieces 9 and 10 among some of the others. near: (number of the piece, x, z, yaw)
+TOGETHER = dict(
+    frost=dict(ground=frost_ground, at=((-1.75, -2.35, 0), (2.25, -.75, 0)), near=((1, 2.6, -3.3, 0), (4, -2.35, .35, 0), (6, 1.0, 1.55, 0)), man=(-.45, .55), mid=(.15, -.85),
+               names=('House under snow', 'Snow-block shelter')),
+    holy=dict(ground=holy_ground, at=((1.35, .85, 0), (-1.75, -2.35, 0)), near=((5, -2.2, .15, 0), (2, 2.7, -2.3, 0)), man=(-3.1, 1.9), mid=(.15, -.75),
+              names=('Mosaic floor', 'Marble gate')),
+    plague=dict(ground=plague_ground, at=((2.15, .55, 0), (1.55, -3.0, 0)), near=((4, -2.45, -2.45, 0), (7, -1.75, 2.35, 0), (5, -2.9, .45, 0)), man=(-.75, .55), mid=(.15, -.75),
+                names=('Three floors', 'Chimney tops')),
+    fire=dict(ground=fire_ground, at=((-1.75, -2.2, 0), (2.3, -.35, 0)), near=((5, 2.6, -2.75, 0), (4, -1.7, 1.15, 0), (2, .75, 1.55, 0)), man=(-.25, .35), mid=(.15, -.75),
+              names=('Stone hut', 'Forge and bellows')),
+    sentenced=dict(ground=sentenced_ground, at=((1.75, .75, 0), (-1.75, -2.15, 0)), near=((5, 2.0, -1.5, 0), (2, 1.6, -3.6, 0), (6, -1.9, 1.75, 0)), man=(-1.05, .30), mid=(.15, -.85),
+                   names=('Scale', 'Empty barn')),
 )
 FONT = lambda s: ImageFont.load_default(s)
 
@@ -140,27 +154,31 @@ def framed(p, x, z, yaw, wide, high, most=330):
 
 
 def sheet(region, part=1, draft=False):
-    s = (SCENES, MORE)[part - 1][region]
-    count, first = len(s['at']), 0 if part == 1 else 3
-    pieces = [fn() for fn in importlib.import_module(region).PIECES[first:first + count]]
+    s = (SCENES, MORE, TOGETHER)[part - 1][region]
+    count, first = len(s['at']), (0, 3, 8)[part - 1]
+    makers = importlib.import_module(region).PIECES
+    pieces = [fn() for fn in makers[first:first + count]]
     ground = s['ground']()
     sc = Scene(region, ground)
     if s.get('rock'):
         sc.put(back(region), *s['rock'])
     for p, (x, z, yaw) in zip(pieces, s['at']):
         sc.put(p, x, z, yaw)
+    for k, x, z, yaw in s.get('near', ()):
+        sc.put(makers[k - 1](), x, z, yaw)
     sc.fighter(*s['man'])
     ss, G = 1 if draft else 2, 10
-    P, top = (126, 1000) if part == 1 else (116, 1120)
-    rows = (count - 1) // 2
-    out = Image.new('RGB', (1200, top + G + 520 + (G + 540) * rows), (250, 247, 238))
+    P, top = ((126, 1000), (116, 1120), (126, 940))[part - 1]
+    wide = 'wide' in s          # one piece across the full width, the others in pairs
+    rows = (count - wide) // 2
+    out = Image.new('RGB', (1200, top + (G + 520) * wide + (G + 540) * rows), (250, 247, 238))
     out.paste(sc.shot(1200, top, s['mid'], P, ss), (0, 0))
     half = 0
     for i, (p, (x, z, yaw)) in enumerate(zip(pieces, s['at'])):
-        if i == s['wide']:
+        if i == s.get('wide'):
             bx, by, bw, bh = 0, top + G, 1200, 520
         else:
-            bx, by, bw, bh = 605 * (half % 2), top + 2 * G + 520 + (540 + G) * (half // 2), 595, 540
+            bx, by, bw, bh = 605 * (half % 2), top + G + (520 + G) * wide + (540 + G) * (half // 2), 595, 540
             half += 1
         c, ppu, w, u = framed(p, x, z, yaw, bw, bh)
         near = Scene(region, ground)
@@ -174,7 +192,7 @@ def sheet(region, part=1, draft=False):
 
 
 if __name__ == '__main__':
-    names = [a for a in sys.argv[1:] if a[0] != '-'] or [f'{r}-{k}' for r in SCENES for k in (1, 2)]
+    names = [a for a in sys.argv[1:] if a[0] != '-'] or [f'{r}-{k}' for r in SCENES for k in (1, 2, 3)]
     for n in names:
         region, part = n.split('-')
         im = sheet(region, int(part), '--draft' in sys.argv)

@@ -1,5 +1,5 @@
-"""Snow and ice scenery: figures under snow, a low rope with numbered stakes, a stool with a coat, a small stove with bowls,
-bundles set down in a line, a trodden way, a bench with cleared seats, a board with numbers.
+"""Snow and ice scenery: figures under snow, a low rope with numbered stakes, a stool with a coat, an open hearth with bowls,
+bundles set down in a line, a trodden way, a bench with cleared seats, a board with numbers, a house under snow, a shelter of snow blocks.
 
     python3 art/scenery/frost.py
 """
@@ -10,8 +10,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
+from built import laid
 from colours import *
-from shape import Clay, Piece, col, ease, mix, noise, ramp, turned, worn
+from shape import Clay, Piece, col, ease, mix, noise, ramp, turned
 from wild import boots
 
 COLD = (1.10, 1.06, 1.0)
@@ -37,6 +38,7 @@ def digits(p, text, at, turn, size, colour, width=.03):
             p.stroke(q @ R.T + at, R[:, 2], width, colour, .006, .7, .2)
 
 
+ROCK_F = np.stack([col('1E2A45'), col('3F5478'), col('6E86A8'), col('A9BCD2')])        # flat grey-blue stone
 SNOW_T = np.stack([col('8FACD0'), col('BFD4E8'), col('E2EAEF'), col('F3EDE4')])
 FRESH = ('EDF2F4', 'CFE1F2')        # fresh snow, and where it thins out
 
@@ -163,38 +165,37 @@ def snow_on(p, clay, triangles, where=.55, lift=.03, seed=0):
     p.skin(clay, lambda v, n: n[:, 1] - where + .16 * noise(v, seed, 5., 2), triangles, lambda v, n: ramp(SNOW_T, .48 + .45 * p.light(n)), lift, .004)
 
 
-def stove():
-    """A small iron stove with a pot on it. Beside it, on a plank, four bowls stand filled. The snow around has melted."""
-    p = Piece('frost', 'FrostStove', 14, sides=COLD)
-    p.drag((-1.35, .34), (1.25, .40), .30, *PATHS, 1)
-    p.drag((-1.05, .16), (.45, .20), .40, '6C90BE', PATHS[0], 2, .014)
-    p.pool(-.44, .36, .46, .17, 'D9BFA6', '7D9BC4', .017, 16, .05, 3, rings=2)          # the light of the fire on the ground
-    x, z = -.45, -.04
-    iron = lambda v, n: ramp(IRON, .36 + .46 * p.light(n) + .3 * (v[:, 1] > .372))
-    for a in (.8, 2.35, 3.9, 5.4):
-        p.rope([(x + .16 * np.cos(a), .10, z + .16 * np.sin(a), .020), (x + .20 * np.cos(a), 0, z + .20 * np.sin(a), .014)], .02, IRON, 5, .2, caps=False, twist=False)
-    p.loft([(x, .075, z, .150, .150), (x, .10, z, .200, .200), (x, .22, z, .212, .212), (x, .345, z, .202, .202), (x, .352, z, .228, .228), (x, .378, z, .228, .228), (x, .384, z, .15, .15)], 14, iron, cap=True)
-    p.plank((x + .01, .215, z + .212), (.112, .082, .012), None, IRON, .008, .1, '-y -z', 0)
-    k0 = p.mark()
-    q = worn([(-.078, .165), (.098, .165), (.098, .268), (-.078, .268)], 1, .2)          # its open door
-    p.add(np.column_stack([x + q[:, 0], q[:, 1], np.full(len(q), z + .226)]), (0, .6, .8), ramp(np.stack([col('E8892E'), col(LIGHT), col('FBE3A0')]), (q[:, 1] - .165) / .103), [(0, j, j + 1) for j in range(1, len(q) - 1)])
-    p.calm(k0, 0)
-    p.ink([(x - .074, .206, z + .229), (x + .01, .205, z + .229), (x + .094, .206, z + .229)], (0, 0, 1), .018, 70, dry=0, start=.8)
-    p.ink([(x - .155, .33, z + .135), (x - .162, .22, z + .140), (x - .155, .12, z + .135)], (-.7, 0, .7), .040, 1, dry=2)
-    p.lathe([(.105, .384, IRON[1]), (.148, .415, IRON[2]), (.156, .490, IRON[2]), (.168, .502, IRON[3]), (.150, .502, IRON[2]), (.146, .478, SOUP[1]), (.146, .478, SOUP[1]), (0, .482, SOUP[2])], 12, (x, 0, z))
-    for s in (-1, 1):
-        p.rope([(x + s * .150, .478, z + .03), (x + s * .195, .468, z + .02), (x + s * .150, .445, z + .03)], .010, IRON, 4, .06, caps=False, twist=False)
+def hearth():
+    """An open hearth of flat stones with a pot on it. Beside it, on a plank, four bowls stand filled. The snow around has melted."""
+    p = Piece('frost', 'FrostHearth', 14, sides=COLD)
+    p.drag((-1.45, .40), (1.25, .46), .30, *PATHS, 1)
+    p.drag((-1.15, .22), (.45, .26), .44, '6C90BE', PATHS[0], 2, .014)
+    p.pool(-.52, .50, .50, .19, 'D9BFA6', '7D9BC4', .017, 16, .05, 3, rings=2)          # the light of the fire on the ground
+    x, z = -.52, -.04
+    p.pool(x, .02, .36, .28, '10131D', '1B2336', .019, 12, .06, 4, rings=1)          # ash and soot between the stones
+    for i, (dx, dz, w, h, d, yaw) in enumerate(((-.30, .02, .10, .27, .22, 4), (.30, .0, .10, .27, .22, -5), (0, -.24, .30, .25, .08, 2), (-.42, .22, .10, .10, .09, 30), (.43, .20, .09, .09, .10, -20))):
+        for k in range(2 if h > .2 else 1):          # laid flat, one on the other, no mortar
+            hh = h / (2 if h > .2 else 1)
+            p.plank((x + dx + .012 * (-1) ** k, hh * (k + .5), z + dz), (w * (1 - .06 * k), hh / 2, d * (1 - .05 * k)), (yaw * (-1) ** k, 0, 0), ROCK_F, .028, .5, '-y', 0)
     wood = T(OAK)
-    p.rope([(x + .03, .485, z + .02), (x + .10, .55, z - .02), (x + .19, .600, z - .06)], .010, wood, 5, .3, twist=False)          # the ladle
-    for bx in (.20, 1.02):
-        p.plank((bx, .09, .02), (.045, .09, .12), None, wood, .010, .12, '-y', 0)
-    p.plank((.61, .195, .02), (.60, .018, .155), None, wood, .008, .1, '-y', 0)
-    p.ink([(.05, .194, .176), (.6, .190, .176), (1.16, .195, .176)], (0, 0, 1), .022, 5, dry=3)
-    p.ink([(.10, .214, .06), (.42, .214, .07), (.80, .214, .065)], (0, 1, 0), .016, 6, dry=3)
+    m = p.mark()          # the embers, low, and two split pieces of wood
+    p.pool(x, .11, .19, .12, 'F9D27A', 'C2622A', .030, 11, .16, 5, rings=2)
+    p.calm(m, 0)
+    for a, b in (((x - .13, .050, .27), (x - .05, .070, .02)), ((x + .07, .050, .29), (x + .06, .070, .02))):
+        p.rope([(*a, .032), (*((np.array(a) + b) / 2), .034), (*b, .026)], .03, wood * .7, 5, .3, twist=False)
+    p.lathe([(.09, .265, IRON[0]), (.17, .285, IRON[1]), (.215, .35, IRON[1]), (.222, .43, IRON[2]), (.200, .505, IRON[2]), (.214, .525, IRON[3]), (.192, .525, IRON[2]), (.186, .500, SOUP[1]), (.186, .500, SOUP[1]), (0, .505, SOUP[2])], 13, (x, 0, z))
+    for s in (-1, 1):
+        p.rope([(x + s * .200, .500, z + .03), (x + s * .245, .485, z + .02), (x + s * .205, .455, z + .03)], .011, IRON, 4, .06, caps=False, twist=False)
+    p.rope([(x + .04, .510, z + .02), (x + .12, .55, z - .02), (x + .22, .590, z - .06)], .011, wood, 5, .3, twist=False)          # the ladle
+    for bx in (.20, 1.02):          # the plank lies on two flat stones
+        p.plank((bx, .085, .02), (.075, .085, .13), (6 * (bx - .6), 0, 0), ROCK_F, .024, .4, '-y', 0)
+    p.plank((.61, .195, .02), (.62, .022, .155), None, wood, .010, .2, '-y', 0)
+    p.ink([(.03, .194, .176), (.6, .190, .176), (1.18, .195, .176)], (0, 0, 1), .022, 5, dry=3)
+    p.ink([(.10, .218, .06), (.42, .218, .07), (.80, .218, .065)], (0, 1, 0), .016, 6, dry=3)
     for i, bx in enumerate((.17, .45, .73, 1.02)):
         q = np.stack([col('4A3338'), col('7C5548'), col('B27F62'), col('DDB08E')]) if i % 2 == 0 else WOOL['pale']
-        p.lathe([(.040, .213, q[0]), (.066, .238, q[1]), (.080, .274, q[2]), (.084, .280, q[3]), (.072, .280, q[2]), (.070, .268, SOUP[1]), (.070, .268, SOUP[1]), (0, .270, SOUP[2])], 11, (bx, 0, .01 + .02 * (i % 2)))
-    swept(p, ((-1.5, -.60, -.26, .26), (.0, 1.5, -.22, .24), (.75, 1.65, .30, .16)))
+        p.lathe([(.040, .217, q[0]), (.066, .242, q[1]), (.080, .278, q[2]), (.084, .284, q[3]), (.072, .284, q[2]), (.070, .272, SOUP[1]), (.070, .272, SOUP[1]), (0, .274, SOUP[2])], 11, (bx, 0, .01 + .02 * (i % 2)))
+    swept(p, ((-1.6, -.86, -.28, .26), (.0, 1.5, -.24, .24), (.75, 1.65, .32, .16)))
     return p.done()
 
 
@@ -340,7 +341,70 @@ def board():
     return p.done()
 
 
-PIECES = (figures, lane, place, stove, bundles, tread, bench, board)
+def house():
+    """The front of a low house of stone and turf under deep snow. Its door stands open, snow has blown in, and one track leads out."""
+    p = Piece('frost', 'FrostHouse', 21, True, COLD)
+    f = .10
+    quad = lambda x0, x1, y0, y1, z, c: p.add([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (0, 0, 1), c, [(0, 1, 2), (0, 2, 3)])
+    dark, wood = col('16223C'), T('6A5F5E')
+    quad(-.34, .34, 0, .74, f - .34, dark)
+    p.add([(-.34, .012, f), (.34, .012, f), (.34, .012, f - .34), (-.34, .012, f - .34)], (0, 1, 0), [col('5F7FAC')] * 2 + [col('22345A')] * 2, [(0, 1, 2), (0, 2, 3)])
+    at = lambda x, y, o: np.array([x, y, f - .10 * y + o])
+    laid(p, at, lambda y: (-1.38 + .10 * y, 1.38 - .10 * y), (.22, .20, .20, .20), ROCK_F, 1, [(-.33, .33, 0, .70), (.74, 1.00, .42, .62)], (.26, .50), .045, .010, .44)
+    turf = np.stack([col('231F2A'), col('4B4148'), col('74645F'), col('A8947F')])
+    laid(p, lambda x, y, o: at(x, y + .82, o), (-1.33, 1.33), (.12, .11), turf, 2, None, (.40, .66), .035, .006, .46)          # two layers of turf
+    quad(.75, .99, .42, .62, f - .06, '27406B')          # a small pane of ice
+    p.ink([(.78, .56, f - .05), (.86, .60, f - .05), (.95, .61, f - .05)], (0, 0, 1), .030, 3, '8FB2DA', '5E83B4', 2)
+    for s in (-1, 1):
+        p.plank((s * .335, .33, f - .01), (.045, .34, .075), (0, 0, s * 1.5), wood, .014, .4, '-y -z', 0)
+    p.plank((.01, .735, f + .01), (.50, .060, .12), (0, 0, 1), wood, .022, .5, '-z', 0)          # a drifted log as a lintel
+    m = p.mark()          # the door: three boards, open
+    for k in range(3):
+        p.plank((.10 + k * .195, .33, 0), (.092, .32 - .012 * (k % 2), .018), None, wood, .008, .3, '-y -z', 0)
+    for y in (.16, .50):
+        p.plank((.29, y, .028), (.27, .030, .014), None, wood * .8, .006, .2, '-y -z', 0)
+    p.move(m, turn=(-24, 0, 0)).move(m, (.36, 0, f + .06))
+    c = Clay(.05, .10, (.02, 1.6, 4))          # the snow on the roof
+    c.block((0, 1.17, -.60), (1.46, .15, .76), .13).ball((-.45, 1.20, -.62), (.95, .24, .60)).ball((.75, 1.18, -.70), (.70, .20, .55))
+    p.clay(c, 230, lambda v, n: ramp(SNOW_T, .40 + .50 * p.light(n) - .30 * ease(1.12, 1.02, v[:, 1])))
+    for x, z, w, d in ((-.62, -.50, .17, .05), (-.62, -.76, .17, .05), (-.76, -.63, .045, .085), (-.48, -.63, .045, .085)):          # the smoke hole, four cold stones
+        p.plank((x, 1.47, z), (w, .085, d), None, ROCK_F, .018, .4, '-y', 0)
+    p.add([(-.73, 1.50, -.73), (-.51, 1.50, -.73), (-.51, 1.50, -.53), (-.73, 1.50, -.53)], (0, 1, 0), dark, [(0, 1, 2), (0, 2, 3)])
+    p.mound([(-.10, .20, .30, .17, .075), (.08, -.02, .22, .16, .055), (-.95, .24, .60, .20, .12), (1.18, .26, .40, .16, .09)], 110, lambda v, n: ramp(SNOW_T, .50 + .42 * p.light(n)))
+    p.drag((-.30, .72), (1.15, 1.02), .34, *PATHS, 5)
+    for k, (x, z, w) in enumerate(((-.05, .56, 88), (.10, .74, 70), (.24, .80, 48), (.46, .98, 30), (.70, .96, 18), (.96, 1.08, 8), (1.24, 1.02, 4))):          # out, never back
+        p.foot(x, z, w, '5E83B4', .24, .024 + .001 * k, bool(k % 2))
+    swept(p, ((-1.7, -.5, .44, .22), (.5, 1.7, .50, .16)))
+    return p.done()
+
+
+def blocks():
+    """A low wall of cut snow blocks, set in a bow against the wind. Behind it three hollows where people sat, a folded blanket and two cups."""
+    p = Piece('frost', 'FrostBlocks', 22, sides=COLD)
+    p.drag((-1.0, .02), (1.05, .06), .62, *PATHS, 1)
+    r = np.random.RandomState(4)
+    for row, (n, a0, a1) in enumerate(((8, 172, 368), (6, 196, 338))):
+        for k in range(n):
+            a = np.radians(a0 + (a1 - a0) * (k + .5) / n)
+            x, z = 1.28 * np.cos(a), .10 + .66 * np.sin(a)
+            yaw = np.degrees(np.arctan2(-.66 * np.cos(a), -1.28 * np.sin(a)))
+            wide = .5 * np.hypot(1.28 * np.sin(a), .66 * np.cos(a)) * np.radians(a1 - a0) / n
+            p.plank((x, .145 + .275 * row, z), (wide - .012, .138, .125), (yaw + r.uniform(-3, 3), r.uniform(-2, 2), r.uniform(-2, 2)), SNOW_T * (.97 - .05 * r.rand()), .030, .4, '-y', 0)
+    for k, x in enumerate((-.62, .0, .62)):
+        p.pool(x, .10 + .04 * (k == 1), .22, .155, '5E83B4', PATHS[0], .030, 14, .07, 5 + k, rings=2)
+    for k in range(2):          # the blanket
+        p.plank((.62, .055 + .055 * k, .10), (.19 - .008 * k, .028, .125), (8 + 3 * k, 0, 0), WOOL['warm'], .020, .5, '-y', 0)
+    p.ink([(.50, .142, .03), (.52, .142, .10), (.50, .142, .18)], (0, 1, 0), .022, 7, dry=2)
+    tin = T('8A8F9C')
+    for x, z in ((-.34, .20), (.27, .24)):
+        p.lathe([(.040, .02, tin[0]), (.052, .06, tin[1]), (.056, .125, tin[3]), (.046, .125, tin[2]), (.042, .10, '2A3A5C'), (0, .10, '3A5078')], 9, (x, 0, z))
+    for k, (x, z, w, left) in enumerate(((-.70, .50, 80, 0), (-.58, .56, 84, 1), (.06, .52, 96, 0), (.18, .58, 92, 1), (-.60, .78, 60, 0))):
+        p.foot(x, z, w, '6C90BE', .22, .022, bool(left))
+    swept(p, ((-1.75, -.7, -.42, .26), (-.6, 1.0, -.66, .20), (.8, 1.75, -.30, .24)))
+    return p.done()
+
+
+PIECES = (figures, lane, place, hearth, bundles, tread, bench, board, house, blocks)
 
 if __name__ == '__main__':
     for fn in PIECES:

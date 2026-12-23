@@ -1,5 +1,5 @@
-"""Swamp scenery with pieces of a sunken town: a roof with a boat, a bed between roots, steps that go down into the water, a gable front,
-a bedside table, blankets between roots, a plank walk, a door in its frame.
+"""Swamp scenery with pieces of a sunken town: a roof with a boat, a bed between roots, steps that go down into the water, a house of posts and clay on old stone,
+a bedside table, blankets between roots, a plank walk, a door in its frame, three floors one over the other, chimney tops.
 
     python3 art/scenery/plague.py
 """
@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
+from built import laid, panel, reed, shingles
 from colours import *
 from shape import Clay, Piece, col, mix, noise, ramp, turned, unit, worn
 from wild import slippers
@@ -23,6 +24,11 @@ MOSS = np.stack([col('1D3A2C'), col('3E6844'), col('66935C'), col('A6BE84')])
 STONE = np.stack([col('39423C'), col('6A7368'), col('98A08E'), col('CDCDAF')])
 LINEN = np.stack([col('555C50'), col('8D9280'), col('BCBDA2'), col('DEDABB')])
 POOL = ('0B4448', '2F5F50')
+CYPRESS = np.stack([col('2A2018'), col('54412F'), col('85694A'), col('BBA078')])
+SHINGLE = np.stack([col('29241D'), col('564B3C'), col('8A7B62'), col('C0AE8A')])
+CLAY_P = np.stack([col('3A2B20'), col('7A5F45'), col('B39270'), col('DEC49C')])
+REED = np.stack([col('241C11'), col('5D4C2F'), col('9F8A5F'), col('CBB688'), col('E6D7AE')])
+WET = np.stack([col('1C2F28'), col('3C5646'), col('5F7D5E'), col('93A87C')])
 
 
 def moss_run(p, x0, x1, at, count, long, width, seed, normal=(0, .5, .87), tone=MOSS):
@@ -63,25 +69,22 @@ def roof():
     H, D, L = 1.12, .82, 1.15
     slope = lambda s, t, out=0.: np.array([s, H * (1 - t) + .72 * out, D * t + .69 * out])         # s along the ridge, t from ridge to water
     up = unit(np.array([0, D, H]))
-    r = np.random.RandomState(3)
-    rows = 6
-    for i in range(rows):
-        t0, t1 = i / rows, (i + 1) / rows + .025
-        xs = np.linspace(-L, L, 9)
-        lift0, lift1 = .0, .030
-        V = np.vstack([[slope(x, t0, lift0) for x in xs], [slope(x, t1, lift1) for x in xs], [slope(x, t1, -.01) for x in xs]])
-        N = np.vstack([np.tile(up, (18, 1)), np.tile([0, -.3, 1.], (9, 1))])
-        lev = .52 + .10 * noise(V, 5, 1.6, 2) + np.r_[np.full(9, .06), np.full(9, -.04), np.full(9, -.45)]
-        p.add(V, N, ramp(TILE, lev), [q for k in (0, 9) for j in range(8) for q in ((k + j, k + 9 + j, k + 10 + j), (k + j, k + 10 + j, k + 1 + j))])
-        for k in range(4):          # the joints between tiles, only some of them
-            x = -L + .16 + (k + .5 * (i % 2) + r.uniform(-.1, .1)) * .44
-            p.ink([slope(x, t0 + .02, .012), slope(x + .004, (t0 + t1) / 2, .022), slope(x, t1 - .01, .034)], up, .022 + .014 * (k % 2), i * 10 + k, dry=2 if k % 2 else 0, steps=4)
+    down = unit(np.array([0, -H, D]))
+    reed(p, slope, up, down, -L, L, (0, .55, .98), REED, 1, 50, .11)
+    for k, (s, t0, t1) in enumerate(((-.90, .42, .66), (-.55, .72, .95), (-.20, .40, .64), (.86, .72, .94), (1.00, .40, .62))):
+        p.ink([slope(s, t0, .122), slope(s + .008, (t0 + t1) / 2, .125), slope(s, t1, .122)], up, .022, k, dry=3)
     edge = worn([(.12, .36), (.40, .30), (.62, .44), (.58, .70), (.32, .76), (.08, .60)], 1, .25)
-    p.add([slope(.36, .53, .040), *[slope(*q, .040) for q in edge]], up, INK['plague'], [(0, 1 + (j + 1) % 12, 1 + j) for j in range(12)])
+    p.add([slope(.36, .53, .128), *[slope(*q, .128) for q in edge]], up, INK['plague'], [(0, 1 + (j + 1) % 12, 1 + j) for j in range(12)])
     for s in (.24, .42):
-        p.ink([slope(s, .34, .05), slope(s, .72, .05)], up, .050, 80 + int(s * 10), T(OAK)[2], dry=0)
-    p.add([slope(-L, 0), slope(L, 0), (L, 0, -D), (-L, 0, -D)], (0, D, -H), TILE[1], [(0, 1, 2), (0, 2, 3)])
-    p.rope([(-L - .02, H + .02, .0, .045), (0, H + .02, .0, .045), (L + .02, H + .02, 0, .045)], .045, TILE[1:], 5, .9, twist=False)
+        p.ink([slope(s, .33, .136), slope(s, .73, .136)], up, .050, 80 + int(s * 10), CYPRESS[2], dry=0)
+    p.add([slope(-L, 0), slope(L, 0), (L, 0, -D), (-L, 0, -D)], (0, D, -H), REED[1], [(0, 1, 2), (0, 2, 3)])
+    a = np.linspace(-.35, np.pi * .62, 5)          # the ridge: a saddle of sedge held by rods
+    cap = lambda s, a, out=0.: np.array([s, H + .02 + (.16 + out) * np.cos(a), (.20 + out) * np.sin(a) * 1.1])
+    V = np.array([cap(s, i) for i in a for s in np.linspace(-L - .03, L + .03, 7)])
+    N = np.array([(0, np.cos(i), np.sin(i)) for i in a for _ in range(7)])
+    p.add(V, N, ramp(REED * .92, .34 + .40 * p.light(N) + .06 * np.tile([1, -1, .5, -.6, 1, -.2, .4], 5)), [q for i in range(4) for j in range(6) for k in [i * 7 + j] for q in ((k, k + 7, k + 8), (k, k + 8, k + 1))])
+    for i in (.55, 1.35):
+        p.ink([cap(-L, i, .012), cap(0, i + .03, .012), cap(L, i, .012)], (0, np.cos(i), np.sin(i)), .026, 95 + int(i * 10), dry=0)
     # gable of old boards, one small dark opening
     g = np.array([(L - .06, H - .03, 0), (L - .06, 0, D - .04), (L - .06, 0, -D + .04)])
     p.add(g, (1, .1, 0), np.stack([T(OAK)[1], T(OAK)[0], T(OAK)[0]]), [(0, 1, 2)])
@@ -90,14 +93,14 @@ def roof():
         p.ink([(L - .05, y1, z), (L - .05, y1 * .5, z + .004), (L - .05, .0, z)], (1, 0, .2), .034, 90 + int(z * 100), dry=2)
     p.add([(L - .045, .62, -.09), (L - .045, .62, .09), (L - .045, .34, .09), (L - .045, .34, -.09)], (1, 0, .2), INK['plague'], [(0, 1, 2), (0, 2, 3)])
     for s in (1, -1):
-        p.plank((L, H / 2 - .02, s * D / 2), (.022, .030, np.hypot(H, D) / 2 + .02), (0, s * np.degrees(np.arctan2(H, D)), 0), T(OAK), .006, .1, '', 0)
+        p.plank((L + .01, H / 2 + .02, s * D / 2), (.022, .045, np.hypot(H, D) / 2 + .02), (0, s * np.degrees(np.arctan2(H, D)), 0), T(OAK), .006, .1, '', 0)
     # chimney, plumb
     p.plank((-.62, 1.12, .06), (.15, .34, .13), None, STONE, .026, .2, '-y', 0)
     p.plank((-.62, 1.485, .06), (.19, .035, .17), None, STONE, .024, .2, '', 0)
     p.ink([(-.52, 1.42, .194), (-.54, 1.15, .194), (-.51, .92, .194)], (0, 0, 1), .060, 100, dry=3)
     p.ink([(-.76, 1.28, .194), (-.62, 1.27, .194), (-.50, 1.28, .194)], (0, 0, 1), .018, 101, dry=2)
-    moss_run(p, -1.15, 1.1, lambda x: slope(x, .03, .065), 11, .42, .12, 2, up)
-    moss_run(p, -1.1, 1.1, lambda x: slope(x, .80, .045), 11, .20, .26, 3, up)
+    moss_run(p, -1.15, 1.1, lambda x: slope(x, .20, .130), 6, .22, .13, 2, up)
+    moss_run(p, -1.1, 1.1, lambda x: slope(x, .88, .135), 7, .16, .20, 3, up)
     p.move(m, (-.25, -.02, -.12), (-24, 0, 0))
     # the boat: narrow, flat, dark
     m = p.mark()
@@ -118,7 +121,7 @@ def roof():
         p.plank((x, .135, 0), (.050, .010, .165), None, wood, .004, .1, '-y', 0)
     p.ink([(-.62, .10, .125), (-.05, .085, .185), (.55, .10, .140)], (0, .2, 1), .040, 1, dry=2)
     p.move(m, (1.02, -.015, .98), (12, 0, 0))
-    eave = slope(.30, .80, .03) @ turned(-24, 0, 0).T + np.array([-.25, -.02, -.12])
+    eave = slope(.30, .86, .12) @ turned(-24, 0, 0).T + np.array([-.25, -.02, -.12])
     bow = np.array([-.80, .215, .0]) @ turned(12, 0, 0).T + np.array([1.02, -.015, .98])
     p.rope([(*bow, .012), (*((bow + eave) / 2 - [0, .02, 0]), .012), (*eave, .012)], .012, '3A3228 9A8A66', 4, .5, caps=False)
     return p.done()
@@ -261,55 +264,56 @@ def slip(p, at, yaw, size=.055, tilt=0.):
 
 
 def gable():
-    """The upper front of a narrow house, sunk to its windows and tipped a little. One shutter is closed, one hangs open; the sign over them is blank."""
+    """The end of a house in deep water. Below, old stone with a doorway almost under; on it newer posts, clay, and a wide low roof of split boards."""
     p = Piece('plague', 'PlagueGable', 34, True, DIM)
-    water(p, .0, .46, 1.75, .62, 2)
-    m = p.mark()
-    f = .105
-    wall = np.stack([col('3B4439'), col('6F7561'), col('9A9B7F'), col('CFC9A2')])
-    face = lambda v, n: p.wash(col('A9A98C'), v, n, .24, 1.7, .40, .58)
-    p.slab([(-1.02, -.15), (1.02, -.15), (1.02, .92), (.20, 1.74), (.16, 1.90), (-.16, 1.90), (-.20, 1.74), (-1.02, .92)], .20, face, .022, lambda v, n: ramp(STONE, .44 + .44 * p.light(n)))
-    for s in (-1, 1):          # coping stones up both slopes
-        a, b = np.array([s * 1.07, .90]), np.array([s * .20, 1.77])
-        for k in range(3):
-            c = a + (b - a) * (k + .5) / 3
-            ang = np.degrees(np.arctan2(b[1] - a[1], b[0] - a[0]))
-            p.plank((c[0], c[1], .0), (np.hypot(*(b - a)) / 6 - .006, .042, .15), (0, 0, ang if s < 0 else ang - 180), STONE, .018, .2, '-y', 0)
-    p.plank((0, 1.93, 0), (.21, .045, .15), None, STONE, .018, .2, '-y', 0)
-    dark = col(INK['plague'])
+    water(p, .0, .30, 1.95, .85, 2)
+    f, dark = .10, col(INK['plague'])
     quad = lambda x0, x1, y0, y1, z, c: p.add([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (0, 0, 1), c, [(0, 1, 2), (0, 2, 3)])
-    wood = T(OAK)
-    paintwork = np.stack([col('1F2F2A'), col('3A544A'), col('5D7C6B'), col('9DB08E')])
-    for x in (-.48, .48):          # two windows
-        quad(x - .19, x + .19, .30, .80, f + .004, dark)
-        p.plank((x, .27, f + .03), (.25, .028, .05), None, STONE, .010, .15, '-y', 0)
-        p.plank((x, .825, f + .012), (.23, .026, .020), None, wood, .006, .1, '-y', 0)
-    quad(-.10, .10, 1.24, 1.50, f + .004, dark)          # the attic
-    p.plank((0, 1.21, f + .025), (.15, .022, .040), None, STONE, .010, .15, '-y', 0)
-    for x in (.385, .575):          # the closed shutter
-        p.plank((x, .55, f + .024), (.090, .245, .012), None, paintwork, .006, .08, '-y -z', 0)
-        for y in (.40, .55, .70):
-            p.ink([(x - .070, y, f + .038), (x + .070, y + .004, f + .038)], (0, 0, 1), .016, int(x * 100 + y * 10), dry=2)
-    for x, yaw in ((-.72, 62), (-.24, -46)):          # the open one, its leaves folded back
-        q = p.mark()
-        p.plank((0, 0, 0), (.090, .245, .012), None, paintwork, .006, .08, '-y -z', 0)
-        p.ink([(-.05, .20, .014), (-.052, -.02, .014), (-.048, -.22, .014)], (0, 0, 1), .024, int(yaw) + 100, dry=2)
-        p.move(q, turn=(-yaw, 0, 0)).move(q, (x, .55, f + .075))
-    p.plank((0, 1.02, f + .02), (.40, .075, .016), None, wood, .008, .1, '-y -z', 0)          # a sign with nothing on it
-    p.ink([(-.36, 1.05, f + .038), (0, 1.045, f + .038), (.33, 1.05, f + .038)], (0, 0, 1), .016, 40, dry=3)
-    p.crack((.86, .90, f), (.70, .30, f), (0, 0, 1), .060, 41)
-    p.crack((-.22, 1.70, f), (-.34, 1.18, f), (0, 0, 1), .050, 42)
-    p.crack((-.96, .10, f), (-.80, .42, f), (0, 0, 1), .046, 43, fork=False)
-    p.ink([(.96, .84, f + .003), (.975, .45, f + .003), (.96, .02, f + .003)], (0, 0, 1), .060, 44, dry=4)
-    for k, (x, y, w) in enumerate(((.02, .62, .13), (.10, .50, .10), (-.05, .40, .12), (-.88, .74, .09), (-.90, .62, .08))):          # bricks where the plaster is gone
-        p.plank((x, y, f - .002), (w * .8, .040, .010), None, np.stack([col('3A3027'), col('6A5240'), col('8E6F54'), col('B9A07A')]), .010, .3, '-y -z', 0)
-    for k, x in enumerate((-.62, -.36, .70)):          # water stains under the sills
-        p.ink([(x, .24, f + .002), (x + .01, .10, f + .002), (x, -.05, f + .002)], (0, 0, 1), .050, 50 + k, wall[1], wall[2], 3)
-    moss_run(p, -1.0, -.24, lambda x: (x, 1.90 + (x + .16) * 1.0, .155), 5, .16, .10, 4, (0, .6, .8))
-    moss_run(p, .55, 1.04, lambda x: (x, 1.90 - (x - .16) * 1.0, .155), 4, .22, .10, 5, (0, .6, .8))
-    moss_run(p, -.72, -.24, lambda x: (x, .29, f + .085), 4, .22, .10, 6, (0, .4, 1))
-    p.move(m, turn=(0, -5, -3)).move(m, (.0, -.02, -.05))
-    p.ink([(-1.0, .020, .11), (0, .022, .13), (1.02, .020, .11)], (0, 1, .2), .050, 60, '7FAAA0', '2F6F6C', 4)          # where the water touches it
+    wood, beam = CYPRESS, CYPRESS * .86
+    # the old stone, broad blocks, a square doorway with one stone over it
+    laid(p, lambda x, y, o: np.array([x, y - .06, f + .06 + o]), (-1.12, 1.12), (.17, .17, .20), STONE, 1, [(.02, .52, 0, .28)], (.26, .46), .036, .008, .50, lambda x, y: (.35 if y < .2 else .0, WET))
+    quad(.03, .51, -.02, .30, f + .052, dark)
+    p.plank((.27, .335, f + .08), (.36, .065, .06), None, STONE, .018, .2, '-y', 0)
+    p.plank((0, .505, .02), (1.18, .045, .20), None, STONE, .018, .2, '-y -z', 0)          # the top of the old wall
+    # new posts and clay
+    y0, y1, X = .55, 1.10, (-.98, -.40, .22, .98)
+    for i, (a, b) in enumerate(zip(X, X[1:])):
+        if i == 1:
+            quad(a, b, y0, y1, f - .03, dark)
+            quad(a + .07, b - .07, y0 + .02, y1 - .06, f - .02, dark)
+        else:
+            panel(p, a, b, y0, y1, f - .02, CLAY_P, i, [(.52, .30), (.80, .22), (.93, .45), (.82, .72), (.58, .66), (.47, .48)] if i == 2 else None)
+    for k, x in enumerate((-.13, .12)):          # a half door of boards, the upper half open
+        p.plank((x - .085, y0 + .16, f + .005), (.118, .155, .016), None, wood, .006, .1, '-y -z', 0)
+    p.plank((-.09, y0 + .26, f + .028), (.235, .022, .012), None, beam, .004, .1, '-y -z', 0)
+    for x in X:
+        p.plank((x, (y0 + y1) / 2, f + .01), (.052, (y1 - y0) / 2 + .02, .052), None, wood, .010, .15, '-y -z', 0)
+    p.plank((0, y1 + .035, f + .01), (1.12, .042, .058), None, wood, .010, .15, '-y -z', 0)
+    p.plank((0, y0 + .01, f + .02), (1.10, .030, .070), None, beam, .010, .15, '-y -z', 0)
+    # the triangle over them: upright boards
+    R, E = 1.70, 1.04          # ridge and eave
+    top = lambda x: R - .10 - abs(x) * (R - E) / 1.34
+    for k in range(9):
+        x = -.88 + k * .22
+        h = top(abs(x) + .10) - (y1 + .07)
+        if h > .03 and k != 4:
+            q = [(x - .105, y1 + .07, f - .01), (x + .105, y1 + .07, f - .01), (x + .105, top(x + .105), f - .01), (x - .105, top(x - .105), f - .01)]
+            lev = .36 + .12 * ((k * 7) % 5) / 4
+            p.add(q, (0, 0, 1), ramp(wood, np.array([lev - .10, lev - .10, lev + .06, lev + .06])), [(0, 1, 2), (0, 2, 3)])
+    quad(-.11, .11, y1 + .07, y1 + .36, f - .012, dark)
+    # the roof
+    z0, z1 = f + .20, -1.10
+    for s, gone in ((-1, {(2, 3)}), (1, {(3, 2), (4, 2)})):
+        shingles(p, (s * 1.36, E, z1 if s < 0 else z0), (s * 1.36, E, z0 if s < 0 else z1), (0, R, z0 if s < 0 else z1), (0, R, z1 if s < 0 else z0), 5, 5, SHINGLE, 5 + s, gone)
+        ang = np.degrees(np.arctan2(R - E, 1.36))
+        p.plank((s * .69, (R + E) / 2 - .02, z0 + .012), (np.hypot(1.36, R - E) / 2 + .02, .042, .020), (0, 0, -s * ang), wood, .006, .1, '', 0)
+        moss_run(p, z1 + .2, z0 - .1, lambda z, s=s: (s * 1.30, E + .065, z), 5, .16, .13, 60 + s, unit(np.array([s * (R - E), 1.36, 0])))
+    p.rope([(0, R + .03, z1), (0, R + .035, -.4), (0, R + .03, z0 + .03)], .042, wood[1:], 6, .5, twist=False)
+    # a jar chimney: clay pots, one in the other
+    for k in range(3):
+        p.lathe([(.105, 1.28 + k * .17, CLAY_P[1]), (.125, 1.42 + k * .17, CLAY_P[2]), (.130, 1.45 + k * .17, CLAY_P[3])] + ([(.092, 1.45 + k * .17, CLAY_P[2]), (.088, 1.37 + k * .17, dark), (0, 1.37 + k * .17, dark)] if k == 2 else []), 9, (.62, 0, -.62))
+    moss_run(p, -1.08, 1.05, lambda x: (x, .56, f + .13), 5, .22, .09, 6, (0, .6, .8))
+    p.ink([(-1.15, .020, f + .16), (0, .022, f + .19), (1.15, .020, f + .16)], (0, 1, .2), .050, 60, '7FAAA0', '2F6F6C', 4)          # where the water touches it
     for k, (x0, x1, z) in enumerate(((-1.9, -1.0, .95), (.7, 1.9, 1.02))):
         p.drag((x0, z), (x1, z + .02), .14, '35583C', '557A4C', 70 + k, .018)
     return p.done()
@@ -475,7 +479,107 @@ def door():
     return p.done()
 
 
-PIECES = (roof, bed, steps, gable, table, blankets, walk, door)
+def floors():
+    """The corner of an old stone house, cut open: three floors, one laid over the other as the ground came up. The doorway behind is now low; a chair stands on the newest floor."""
+    p = Piece('plague', 'PlagueFloors', 39, True, DIM)
+    water(p, .05, .92, 1.75, .42, 2)
+    zb, wood = -.86, CYPRESS
+    face = lambda x0, x1, y0, y1, z, c: p.add([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (0, 0, 1), c, [(0, 1, 2), (0, 2, 3)])
+    moor = [ramp(np.stack([col('1B1F1A'), col('2F342A'), col('474A38')]), np.array([k]))[0] for k in (.1, .1, .6, .6)]
+    # the wall, only the part above the newest floor
+    laid(p, lambda x, y, o: np.array([x, y + .60, zb + o]), lambda y: (-1.34, 1.34 - max(0, y - .35) * .9), (.20, .20, .20, .18, .16), STONE, 1, [(.02, .66, 0, .50)], (.40, .66), .040, .009, .52, lambda x, y: (.18, WET))
+    face(.0, .68, .60, 1.12, zb - .03, INK['plague'])
+    p.plank((.34, 1.155, zb + .03), (.46, .065, .07), None, STONE, .020, .2, '-z', 0)
+    # floors from old to new: height, front edge, back edge
+    for x, w in ((-.97, .35), (-.26, .35), (.45, .35), (1.05, .25)):          # the first: broad stone tiles, half under water
+        p.plank((x, .030, .74), (w - .010, .032, .20), (0, 0, (x * 7) % 2 - 1), STONE, .012, .3, '-y -z', 0)
+    face(-1.30, 1.30, .03, .32, .53, moor)          # what came up in between
+    face(-1.30, 1.30, .30, .61, .07, moor)
+    for i, (y, z0, z1, tone) in enumerate(((.305, .02, .56, wood * .84), (.600, zb - .02, .10, wood * 1.06))):
+        n = 2 if i == 0 else 4
+        for k in range(n):
+            z = z1 - (z1 - z0) * (k + .5) / n
+            a, b = -1.30 + .06 * ((k * 3) % 4) / 3, 1.28 - .10 * ((k * 5) % 3) / 2 - (.34 if i == 0 and k == 0 else 0)
+            p.plank(((a + b) / 2, y + .024, z), ((b - a) / 2, .024, (z1 - z0) / n / 2 - .008), None, tone, .010, .3, '-y -z', 0)
+        for x in (-.85, .80):          # beam ends under it
+            p.plank((x, y - .045, z1 - .06), (.055, .045, .07), None, tone * .8, .012, .3, '-z +y', 0)
+    for h, half, z, d in ((.82, .16, -.38, .50), (.47, .24, .34, .26), (.13, .13, .76, .20)):          # what is left of the side wall
+        p.plank((-1.43, h - half, z), (.115, half, d), None, STONE * .94, .026, .4, '-y -z', 0)
+    for y, z0, z1 in ((.604, zb - .04, .08), (.309, .0, .54)):          # the dark under the boards
+        p.add([(-1.34, y, z0), (1.27, y, z0), (1.27, y, z1), (-1.34, y, z1)], (0, 1, 0), INK['plague'], [(0, 2, 1), (0, 3, 2)])
+    p.ink([(-1.1, .632, -.10), (-.2, .632, -.10), (.4, .632, -.10)], (0, 1, 0), .022, 3, dry=3)
+    # on the first floor a jar left behind, on the second a low stool on its side
+    m = p.mark()
+    p.lathe([(.060, 0, CLAY_P[1]), (.115, .10, CLAY_P[2]), (.120, .18, CLAY_P[2]), (.070, .27, CLAY_P[2]), (.078, .30, CLAY_P[3]), (.050, .30, CLAY_P[1]), (0, .26, INK['plague'])], 8)
+    p.move(m, turn=(0, 0, 82)).move(m, (-.42, .165, .76), (24, 0, 0))
+    m = p.mark()
+    p.plank((0, .17, 0), (.15, .018, .11), None, wood, .008, .3, '', 0)
+    for x in (-.11, .11):
+        p.plank((x, .085, 0), (.018, .085, .09), None, wood * .85, .006, .2, '-y +y', 0)
+    p.move(m, turn=(0, 90, 0)).move(m, (.74, .44, .22), (-16, 0, 0))
+    # on the newest a chair with a folded blanket
+    m = p.mark()
+    for x in (-.15, .15):
+        p.plank((x, .13, .13), (.020, .13, .020), None, wood, .006, .1, '-y -z', 0)
+        p.plank((x, .30, -.14), (.020, .30, .020), (0, -5, 0), wood, .006, .1, '-y -z', 0)
+    p.plank((0, .27, 0), (.18, .018, .165), None, wood * 1.08, .008, .2, '-y', 0)
+    for y in (.44, .55):
+        p.plank((0, y, -.155), (.15, .028, .012), None, wood * 1.08, .006, .2, '-y -z', 0)
+    p.plank((.0, .315, .01), (.145, .030, .12), (4, 0, 0), QUILT['green'], .018, .5, '-y', 0)
+    p.move(m, (-.72, .645, -.42), (22, 0, 0))
+    moss_run(p, -1.3, .9, lambda x: (x, .335, .575), 6, .20, .10, 5)
+    moss_run(p, -1.30, -.4, lambda x: (x, 1.555, zb + .03), 4, .26, .12, 7)
+    return p.done()
+
+
+def chimneys():
+    """Three chimney tops in still water, each built in another way. A plank lies from one to the next; on one a bird has begun a nest."""
+    p = Piece('plague', 'PlagueChimneys', 40, True, DIM)
+    water(p, .0, .05, 1.75, .95, 4)
+    dark = col(INK['plague'])
+    hole = lambda x, z, w, d, y: p.add([(x - w, y, z - d), (x + w, y, z - d), (x + w, y, z + d), (x - w, y, z + d)], (0, 1, 0), dark, [(0, 2, 1), (0, 3, 2)])
+    # laid stone, square
+    x, z = -1.02, -.10
+    for k, (h, w) in enumerate(((.20, .24), (.18, .235), (.17, .23))):
+        y = (0, .20, .38)[k]
+        p.plank((x - .115 * (-1) ** k, y + h / 2 - .02, z), (w / 2 + .012 * k, h / 2 - .004, .20), (0, 0, 0), STONE if k else WET, .018, .4, '-y', 0)
+        p.plank((x + .120 * (-1) ** k, y + h / 2 - .02, z), (w / 2 - .012 * k, h / 2 - .004, .20), (0, 0, 0), STONE * (.93 + .05 * k), .018, .4, '-y', 0)
+    for s in (-1, 1):
+        p.plank((x + s * .20, .565, z), (.075, .035, .25), None, STONE, .018, .3, '-y', 0)
+        p.plank((x, .565, z + s * .195), (.14, .035, .055), None, STONE, .018, .3, '-y', 0)
+    hole(x, z, .13, .14, .56)
+    # clay pots, one in the other, a little out of plumb
+    m = p.mark()
+    for k in range(4):
+        y = -.03 + k * .20
+        rows = [(.150, y, CLAY_P[1]), (.175, y + .16, CLAY_P[2]), (.188, y + .20, CLAY_P[3])]
+        if k == 3:
+            rows += [(.150, y + .20, CLAY_P[2]), (.140, y + .10, dark), (0, y + .10, dark)]
+        p.lathe(rows, 11, (0, 0, 0))
+    p.ink([(.05, .70, .182), (.08, .52, .175), (.05, .36, .178)], (.2, 0, 1), .034, 11, dry=2)
+    p.move(m, turn=(0, 3, -6)).move(m, (.06, 0, -.46))
+    # posts and clay, broad, with the plaster half gone
+    x, z = 1.04, .12
+    for a in (-1, 1):
+        for b in (-1, 1):
+            p.plank((x + a * .25, .27, z + b * .19), (.035, .30, .035), None, CYPRESS, .010, .3, '-y', 0)
+    panel(p, x - .22, x + .22, -.02, .50, z + .20, CLAY_P, 3, [(.30, .40), (.62, .32), (.80, .58), (.60, .80), (.34, .72)])
+    p.plank((x, .52, z), (.31, .030, .25), None, CLAY_P, .016, .4, '-y', 0)
+    hole(x, z, .15, .11, .553)
+    a = np.linspace(0, 2 * np.pi, 12)          # the nest on its rim
+    for k in range(3):
+        p.rope(np.column_stack([x - .10 + np.cos(a + k) * (.135 - .02 * k), np.full(12, .575 + .022 * k), z + .02 + np.sin(a + k) * (.115 - .02 * k)]), .018, CYPRESS * (.8 + .15 * k), 4, .12, .012, caps=False, twist=False)
+    # the plank between them
+    p.plank((-.02, .615, .02), (1.02, .020, .085), (-2, 0, -1), CYPRESS * 1.08, .010, .3, '-y', 0)
+    p.ink([(-.85, .640, .0), (-.1, .637, .01), (.7, .633, .03)], (0, 1, 0), .020, 12, dry=3)
+    moss_run(p, -1.27, -.78, lambda q: (q, .610, .155), 3, .26, .12, 8)
+    moss_run(p, .80, 1.30, lambda q: (q, .10, .345), 3, .10, .12, 9)
+    for k, (cx, cz, w) in enumerate(((-1.02, .14, .34), (.06, -.26, .26), (1.04, .36, .36))):
+        p.ink([(cx - w, .019, cz), (cx, .019, cz + .035), (cx + w, .019, cz)], (0, 1, 0), .036, 20 + k, '7FAAA0', '2F6F6C', 3)
+    return p.done()
+
+
+PIECES = (roof, bed, steps, gable, table, blankets, walk, door, floors, chimneys)
 
 if __name__ == '__main__':
     for fn in PIECES:

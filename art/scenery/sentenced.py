@@ -1,5 +1,5 @@
 """Farmland scenery at dusk: a low iron rail, wheat in the wind over stubble, headstones under a bare tree, a coat on a stake,
-sheaves, cart tracks, tally sticks, a plough.
+sheaves, cart tracks, tally sticks, a plough, a scale, an empty barn.
 
     python3 art/scenery/sentenced.py
 """
@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
+from built import laid, shingles
 from colours import *
 from shape import Clay, Piece, noise, ramp, rgb, unit
 from wild import bare_tree, crow
@@ -383,7 +384,98 @@ def plough():
     return p.done()
 
 
-PIECES = (rail, wheat, stones, coat, sheaves, tracks, sticks, plough)
+def scale():
+    """A plain beam laid over a stone, with a board at each end. Three full sacks lie on one side, a small iron weight on the other. The weight is heavier."""
+    p = Piece('sentenced', 'SentencedScale', 59, sides=EVE)
+    p.drag((-1.35, .34), (1.35, .40), .26, '3F3324', '54452F', 1)
+    m = p.mark()
+    p.slab(np.array([(-.24, 0), (.24, 0), (.15, .16), (.045, .205), (-.045, .205), (-.15, .16)]), .34, lambda v, n: p.wash(STONE, v, n, .30, .28, .40, .62), .020)
+    for k in range(4):
+        x = (k - 1.5) * .055
+        p.stroke(np.array([(x, .15, .172), (x, .10, .172), (x, .05, .172)]), (0, 0, 1), .018, STONE[0], .002, .004, .35)
+    p.move(m, turn=(0, 0, 0))
+    m = p.mark()
+    p.plank((0, .0, 0), (1.16, .026, .062), None, WOOD, .010, .25, '-y', 0)
+    p.ink([(-.80, .028, .02), (-.1, .028, .025), (.62, .028, .02)], (0, 1, 0), .020, 3, dry=3)
+    p.ink([(-.055, .029, .0), (.0, .031, .0), (.055, .029, .0)], (0, 1, 0), .13, 4, dry=0)
+    for s in (-1, 1):
+        for k in (-1, 0, 1):
+            p.plank((s * .96 + k * .165, .045, 0), (.078, .018, .235), None, WOOD, .008, .3, '-y', 0)
+    cloth = S_('2A2118 57472F 8C7750 BFA878')
+    for i, (x, z, s, yaw) in enumerate(((-1.08, .06, 1., 10), (-.80, .05, .95, -14), (-.95, -.12, .92, 40))):          # the sacks
+        q = p.mark()
+        p.loft([(0, 0, 0, .110, .095), (0, .05, 0, .135, .115), (0, .115, 0, .118, .100), (0, .150, 0, .050, .044), (0, .166, 0, .036, .032), (.008, .190, 0, .066, .048)], 10, lambda v, n: ramp(cloth, .34 + .46 * p.light(n) + .05 * noise(v, i, 7., 1)), .06, 5, i, cap=True)
+        p.rope(np.column_stack([np.cos(np.arange(7) * np.pi / 3) * .044, np.full(7, .160), np.sin(np.arange(7) * np.pi / 3) * .039]), .009, WOOD, 4, .06, caps=False)
+        p.ink([(.02, .15, .055), (.045, .10, .108), (.040, .03, .110)], (.2, .2, 1), .022, 20 + i, cloth[0], cloth[1], 2)
+        p.move(q, (x, .062, z), (yaw, 0, 0))
+    iron = S_('0A0908 151312 26221F 5E564C')
+    p.lathe([(.092, .062, iron[0]), (.100, .080, iron[1]), (.088, .165, iron[2]), (.078, .176, iron[3]), (.070, .178, iron[1]), (0, .180, iron[1])], 8, (.96, 0, .02))
+    t = np.linspace(0, np.pi, 6)
+    p.rope(np.column_stack([.96 + np.cos(t) * .034, .172 + np.sin(t) * .042, np.full(6, .02)]), .009, iron, 4, .05, caps=False, twist=False)
+    p.move(m, turn=(0, 0, -6.6)).move(m, (0, .226, 0))
+    p.grass(-1.32, -.55, .30, 9, .16, DRY, 5, .8, .026, .04)
+    for k, (x, z) in enumerate(((-.62, .34), (-.50, .30), (-.55, .40), (-.40, .36), (-.70, .42), (-.34, .29))):          # a few grains beside it
+        p.stroke(np.array([(x - .020, .020, z), (x, .024, z + .004), (x + .020, .020, z + .006)]), (0, 1, 0), .022, PALE[3 + k % 2])
+    return p.done()
+
+
+def store():
+    """The front of a narrow stone barn with a pointed doorway and a steep slate roof. The door stands open; inside, a swept floor, an empty bin and a few grains."""
+    p = Piece('sentenced', 'SentencedStore', 60, True, EVE)
+    f = .12
+    quad = lambda x0, x1, y0, y1, z, c: p.add([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (0, 0, 1), c, [(0, 1, 2), (0, 2, 3)])
+    E, R, B = 1.08, 2.16, 1.02          # eave, ridge, half width
+    ink = INK['sentenced']
+    quad(-.46, .46, 0, 1.26, -.86, ink)
+    for q in ([(-B, 0), (-.46, 0), (-.46, 1.30), (-B, E)], [(.46, 0), (B, 0), (B, E), (.46, 1.30)], [(-.46, 1.24), (.46, 1.24), (.46, R - .46 * (R - E) / B), (0, R), (-.46, R - .46 * (R - E) / B)]):          # behind the stones
+        p.add([(x, y, f - .035) for x, y in q], (0, 0, 1), ink, [(0, j, j + 1) for j in range(1, len(q) - 1)])
+    p.add([(-.46, .014, f), (.46, .014, f), (.46, .014, -.86), (-.46, .014, -.86)], (0, 1, 0), ramp(STONE, np.array([.52, .52, .10, .10])), [(0, 1, 2), (0, 2, 3)])
+    span = lambda y: (-B, B) if y < E else (-B * (R - y) / (R - E) - .02, B * (R - y) / (R - E) + .02)
+    laid(p, lambda x, y, o: np.array([x, y, f + o]), span, (.26, .24, .24, .22, .22, .22, .22, .20, .16), STONE * 1.10, 1, [(-.40, .40, 0, .74), (-.36, .36, .74, .96), (-.22, .22, .96, 1.18), (-.075, .075, 1.40, 1.82)], (.30, .54), .032, .009, .50)
+    quad(-.08, .08, 1.38, 1.80, f - .02, ink)
+    a, b = lancet(.50, 1.46, .46), lancet(.36, 1.22, .50)          # the stones round the doorway
+    n = len(a)
+    order = list(range(2, n)) + [0]
+    order = [1] + order          # from the right foot over the point to the left foot
+    for k, l in zip(order, order[1:]):
+        P = np.array([[*a[k], f + .055], [*a[l], f + .055], [*b[l], f + .055], [*b[k], f + .055]])
+        lev = .52 + .10 * ((k * 5) % 3 - 1)
+        p.add(P, (0, 0, 1), ramp(STONE, np.array([lev + .16, lev + .16, lev, lev])), [(0, 1, 2), (0, 2, 3)])
+        p.add(np.array([[*b[k], f + .055], [*b[l], f + .055], [*b[l], -.20], [*b[k], -.20]]), unit(np.array([-(b[k] + b[l])[0], -.5, .4])), ramp(STONE, np.array([.34, .34, .02, .02])), [(0, 1, 2), (0, 2, 3)])
+    for s in (-1, 1):          # a buttress at each corner
+        p.plank((s * (B + .02), .30, f + .10), (.13, .32, .17), None, STONE, .022, .3, '-y -z', 0)
+        p.plank((s * (B + .02), .66, f + .055), (.135, .035, .19), (0, 26, 0), STONE, .016, .2, '-y -z', 0)
+        q = np.degrees(np.arctan2(R - E, B))
+        for k in range(3):          # coping
+            t = (k + .5) / 3
+            p.plank((s * (B + .08) * (1 - t), E + .03 + (R - E) * t, f - .03), (np.hypot(B, R - E) / 6 - .006, .045, .12), (0, 0, -s * q), STONE, .016, .2, '-z', 0)
+        z0, z1 = f - .10, -1.30
+        shingles(p, (s * (B + .16), E - .10, z1 if s < 0 else z0), (s * (B + .16), E - .10, z0 if s < 0 else z1), (0, R - .02, z0 if s < 0 else z1), (0, R - .02, z1 if s < 0 else z0), 6, 4, SLATE, 5 + s, {(4, 2)} if s > 0 else ())
+    p.rope([(0, R + .02, z1), (0, R + .02, f - .1)], .045, SLATE, 5, .9, twist=False)
+    # the bin: four boards round nothing
+    for x, z, w, d in ((0, -.30, .30, .016), (0, -.62, .30, .016), (-.29, -.46, .016, .16), (.29, -.46, .016, .16)):
+        p.plank((x, .13, z), (w, .12, d), None, WOOD, .008, .2, '-y', 0)
+    r = np.random.RandomState(3)
+    for k in range(7):
+        x, z = r.uniform(-.24, .26), r.uniform(-.12, .22)
+        p.stroke(np.array([(x - .020, .026, z), (x, .030, z + .004), (x + .020, .026, z + .006)]), (0, 1, 0), .022, PALE[3 + k % 2])
+    m = p.mark()          # the door, a pointed leaf of boards, folded back against the wall
+    O = np.array([(0, 0), (.36, 0), (.36, .70), (.31, .88), (.20, 1.02), (.0, 1.13)])
+    p.slab(O[:, :] * [1, 1], .035, lambda v, n: ramp(WOOD, .36 + .30 * p.light(n) + .10 * np.sin(v[:, 0] * 30)), .008)
+    for y in (.22, .68):
+        p.plank((.17, y, .026), (.165, .028, .010), None, S_('0F0D0C 24211F 45403C 857C70'), .006, .2, '-y -z', 0)
+    for x in (.12, .24):
+        p.ink([(x, .06, .020), (x + .004, .45, .020), (x, .86, .020)], (0, 0, 1), .018, 40 + int(x * 100), dry=2)
+    p.move(m, turn=(0, 0, 0)).move(m, turn=(-28, 0, 0)).move(m, (.42, .015, f + .08))
+    for k in range(2):          # empty sacks, folded, by the door
+        p.plank((-.72, .030 + .045 * k, f + .30), (.17 - .01 * k, .022, .11), (12 - 9 * k, 0, 0), S_('2A2118 57472F 8C7750 BFA878'), .014, .5, '-y', 0)
+    p.drag((-.42, .52), (.50, .56), .34, '4A3A2A', '54452F', 1)
+    p.grass(-1.30, -.90, f + .36, 6, .22, DRY, 7, .8, .028, .05)
+    p.grass(.90, 1.35, f + .34, 6, .20, DRY, 8, .8, .028, .05)
+    return p.done()
+
+
+PIECES = (rail, wheat, stones, coat, sheaves, tracks, sticks, plough, scale, store)
 
 if __name__ == '__main__':
     for fn in PIECES:

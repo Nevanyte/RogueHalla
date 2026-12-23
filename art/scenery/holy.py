@@ -1,5 +1,5 @@
 """Desert and marble scenery: worn mats with sandals, tall water jars half in the sand, long cloths in the wind, a sun of twigs,
-sandals in a row, a noon line, a well curb, walking staffs at a low wall.
+sandals in a row, a noon line, a well curb, walking staffs at a low wall, a floor of small stones, a gate of two piers.
 
     python3 art/scenery/holy.py
 """
@@ -11,7 +11,7 @@ sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
 from colours import *
-from shape import Piece, col, mix, noise, ramp, turned, unit
+from shape import Piece, col, mix, noise, ramp, turned, unit, worn
 
 WARM = (1.10, 1.07, 1.0)
 T = lambda c, **k: tones('holy', c, **k)
@@ -355,7 +355,90 @@ def staffs():
     return p.done()
 
 
-PIECES = (mats, water, cloths, sun, row, noon, well, staffs)
+def floor():
+    """A floor of small coloured stones, half under sand. Someone has begun to sweep it: a broom lies at the edge, with a little heap beside it."""
+    p = Piece('holy', 'HolyFloor', 31, sides=WARM)
+    W, D, s = 25, 15, .112
+    p.shape(np.array([(-1.44, -.88), (.42, -.88), (.60, -.55), (.42, -.20), (.66, .10), (.80, .40), (.52, .66), (.60, .88), (-1.44, .88)]), '9C8767', .014)
+    r = np.random.RandomState(5)
+    pale, turq, wine, gold = col('E8DCC4'), col('2B8C88'), col('7A3B3C'), col(LIGHT)
+    V, C, F = [], [], []
+    for i in range(W):
+        for j in range(D):
+            x, z = (i - W // 2) * s, (j - D // 2) * s
+            sand = .62 + .16 * np.sin(z * 4.2 + 1) + .10 * np.sin(z * 9)
+            if x > sand or r.rand() < .035 or (x < -1.2 and z > .55 and r.rand() < .7):
+                continue
+            a, b = abs(i - W // 2), abs(j - D // 2)
+            edge = min(W // 2 - a, D // 2 - b)
+            c = wine if edge == 0 else turq if edge == 2 or (edge == 1 and (i + j) % 2) else pale
+            if a + b < 5:
+                c = gold if a + b < 4 else wine
+            elif edge > 2 and a + b in (6, 7):
+                c = turq * .5 + pale * .5
+            c = c * r.uniform(.84, 1.06)
+            h = s * .44
+            k = len(V)
+            V += [(x + u * h + r.uniform(-.005, .005), .020, z + v * h + r.uniform(-.005, .005)) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            C += [c] * 4
+            F += [(k, k + 2, k + 1), (k, k + 3, k + 2)]
+    p.add(V, (0, 1, 0), np.clip(C, 0, 1), F)
+    for k, (z, x) in enumerate(((-.74, .70), (-.40, .50), (-.05, .66), (.30, .82), (.66, .60))):          # sand that still lies on it
+        p.drag((1.85, z), (x - .10, z + .04), .40, SAND_LOW[1], 'DDB473', 20 + k, .025 + .001 * k, 4)
+    for k, z in enumerate((-.52, -.18, .20)):          # strokes of the broom
+        p.ink([(1.20, .034, z - .10), (.98, .034, z + .04), (.72, .034, z + .06), (.52, .034, z - .02)], (0, 1, 0), .070, 30 + k, 'B98F55', 'D0A766', 5)
+    p.mound([(1.12, .62, .24, .15, .12), (.96, .70, .16, .10, .07)], 60, lambda v, n: ramp(np.stack([col('A67F4C'), col('CDA468'), col('E6C88E'), col('F3DFB4')]), .30 + .55 * p.light(n)))
+    m = p.mark()          # the broom
+    wood = T(OAK)
+    p.rope([(0, .045, 0, .016), (.5, .050, .005, .017), (1.02, .055, 0, .017)], .017, wood, 6, .4, twist=False)
+    h = p.mark()
+    p.loft([(0, 0, 0, .030, .035), (0, .06, 0, .034, .050), (0, .20, 0, .038, .105), (0, .34, 0, .034, .150)], 10, lambda v, n: ramp(STRAW, .44 + .30 * p.light(n) + .16 * np.sin(v[:, 2] * 90)), cap=True)
+    p.move(h, turn=(0, 0, 90)).move(h, (.02, .045, 0))
+    for k in range(3):
+        p.ink([(-.04, .078, (k - 1) * .02), (-.18, .084, (k - 1) * .055), (-.31, .080, (k - 1) * .095)], (0, 1, 0), .020, 60 + k, dry=2)
+    p.rope([(-.05, .050, -.052), (-.05, .092, .0), (-.05, .050, .052)], .010, '5A4534 C2A67C', 4, .05, caps=False)
+    p.move(m, (.10, 0, .56), (-62, 0, 0))
+    return p.done()
+
+
+def gate():
+    """Two square piers of pale marble with a beam across, open to the sky. The step between them is worn hollow, and one pier is rubbed smooth at the height of a hand."""
+    p = Piece('holy', 'HolyGate', 32, True, WARM)
+    p.drag((-.42, .98), (.50, 1.02), .30, SAND_LOW[0], 'D8B177', 1)
+    for s in (-1, 1):
+        p.plank((s * .98, .09, 0), (.31, .09, .30), None, MARBLES, .026, .2, '-y', 0)
+        p.plank((s * .98, .62, 0), (.225, .450, .215), None, MARBLES, .028, .15, '-y +y', 0)          # each pier of two stones
+        p.plank((s * .98, 1.46, 0), (.220, .465, .210), None, MARBLES * .985, .028, .15, '-y +y', 0)
+        p.plank((s * .98, 1.945, 0), (.29, .045, .27), None, MARBLES, .022, .15, '', 0)
+        p.ink([(s * .98 - .21, 1.068, .222), (s * .98, 1.066, .224), (s * .98 + .21, 1.068, .222)], (0, 0, 1), .026, 16 + s, dry=0)
+        p.crack((s * .98 - .16, 1.86, .222), (s * .98 - .05, 1.30, .222), (0, 0, 1), .034, 3 + s, fork=s > 0)
+        p.ink([(s * .98 + .18, 1.70, .222), (s * .98 + .185, 1.0, .226), (s * .98 + .18, .24, .226)], (0, 0, 1), .050, 6 + s, '8E8272', 'B8AC98', 3)
+    p.plank((0, 2.14, 0), (1.36, .150, .25), None, MARBLES, .030, .12, '', 0)
+    r = np.random.RandomState(2)
+    turq, gold, wine = col('2B8C88'), col(LIGHT), col('7A3B3C')
+    for i in range(24):          # a band of small stones on the beam, some lost
+        for j in range(2):
+            if r.rand() < .10 or (i > 19 and r.rand() < .5):
+                continue
+            x, y = -1.20 + i * .1045, 2.105 + j * .085
+            c = (gold if i % 4 == 1 and j == 0 else wine if i % 4 == 3 and j == 0 else turq) * r.uniform(.80, 1.05)
+            p.add([(x - .042, y - .036, .256), (x + .042, y - .036, .256), (x + .042, y + .036, .256), (x - .042, y + .036, .256)], (0, .2, 1), np.clip(c, 0, 1), [(0, 1, 2), (0, 2, 3)])
+    dip = lambda x: .165 - .085 * np.exp(-(x / .24) ** 4)
+    xs = np.linspace(-.70, .70, 13)          # the step
+    top = np.array([[(x, dip(x), z) for z in (-.22, .06, .28)] for x in xs]).reshape(-1, 3)
+    lev = np.array([[.58 + .36 * np.exp(-(x / .22) ** 2) - .30 * np.exp(-((abs(x) - .25) / .06) ** 2) * (x < 0) + .03 * np.sin(x * 9 + z * 3) for z in (-.22, .06, .28)] for x in xs]).ravel()
+    p.add(top, (0, 1, 0), ramp(MARBLES, lev), [f for i in range(12) for j in range(2) for k in [i * 3 + j] for f in ((k, k + 1, k + 4), (k, k + 4, k + 3))])
+    front = np.array([[(x, dip(x), .28), (x, 0, .30)] for x in xs]).reshape(-1, 3)
+    p.add(front, (0, .1, 1), ramp(MARBLES, np.tile([.42, .16], 13)), [f for i in range(12) for k in [2 * i] for f in ((k, k + 1, k + 3), (k, k + 3, k + 2))])
+    p.crack((-.56, .166, .27), (-.46, .166, -.20), (0, 1, 0), .034, 12, fork=False)
+    # where hands have touched it
+    q = worn([(-.12, -.10), (-.02, -.26), (.09, -.20), (.13, .04), (.05, .24), (-.08, .18)], 2, .22)
+    p.add([(.98, .92, .2215), *[(.96 + u, .92 + v, .2215) for u, v in q]], (0, .3, 1), np.vstack([[col('FFF6E2')], np.repeat([col('A2968A')], len(q), 0)]), [(0, 1 + j, 1 + (j + 1) % len(q)) for j in range(len(q))])
+    blown(p, ((-1.7, -.75, .44, .22, 0), (.70, 1.7, .42, .18, 0), (-1.5, -.8, -.36, .2, 0)))
+    return p.done()
+
+
+PIECES = (mats, water, cloths, sun, row, noon, well, staffs, floor, gate)
 
 if __name__ == '__main__':
     for fn in PIECES:

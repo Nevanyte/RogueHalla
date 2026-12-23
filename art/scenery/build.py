@@ -67,7 +67,7 @@ if __name__ == '__main__':
             wrong, size = faults(tall, v, n, c, f), v.max(0) - v.min(0)
             bad += bool(wrong)
             print(f'  {name:<18}{len(f):>5} triangles  {size[0]:.2f} x {size[2]:.2f}, {v[:, 1].max():.2f} high{"  at walls only" if tall else ""}{"  WRONG: " + ", ".join(wrong) if wrong else ""}')
-        if len({p[0] for p in pieces}) != 8:
+        if len({p[0] for p in pieces}) != 10:
             bad += 1
-            print('  WRONG: not eight different names')
+            print('  WRONG: not ten different names')
     sys.exit(bad > 0)

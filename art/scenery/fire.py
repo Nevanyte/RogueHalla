@@ -1,5 +1,5 @@
-"""Scenery of dark rock and old wood: a handcart with slag, a meal on a flat stone, a tally stone with a shift bell, shovels in a row,
-a slag heap, a ramp, a row of small lamps, a bench with a water barrel.
+"""Scenery of dark rock and old wood: a handcart with slag, a meal on a flat stone, a tally stone with a shift bell, spades in a row,
+a slag heap, a ramp, a row of small lanterns, a bench with a water barrel, a stone hut, a forge with bellows.
 
     python3 art/scenery/fire.py
 """
@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
+from built import laid
 from colours import *
 from shape import Clay, Piece, col, ease, mix, noise, ramp, turned, unit, worn
 from wild import boots
@@ -19,6 +20,7 @@ T = lambda c, **k: tones('fire', c, **k)
 BONE_E, DARK_E, HOT = THINGS['fire']
 OAK = '75604F'
 IRON = np.stack([col('15141A'), col('2A2B33'), col('454852'), col('8A8580')])
+TIN = np.stack([col('23242C'), col('4A4B52'), col('77757A'), col('ABA39A')])
 SLAG = np.stack([col('1A191F'), col('33343D'), col('555560'), col('A08474')])
 TOP = np.stack([col('4B4E59'), col('6E7079'), col('8F8D8E'), col('B7A999')])
 DUST = ('474C58', '58606C')
@@ -98,6 +100,27 @@ def cart():
     return p.done()
 
 
+def shovel(p, x, z, L, yaw, seed):
+    """A wooden spade lying on its back: blade and handle from one piece of ash, an iron edge nailed round the blade, a short bar as a grip."""
+    m, wood = p.mark(), T('8C7460')
+    e = -.26 - L
+    p.rope([(0, .034, -.24, .022), (.005, .028, -.26 - L * .5, .019), (0, .028, e, .018)], .018, wood, 6, .5, caps=False, twist=False)
+    p.rope([(-.075, .028, e - .008, .017), (0, .030, e - .004, .019), (.075, .028, e - .008, .017)], .017, wood, 5, .08, twist=False)
+    w = lambda v: .118 - .018 * v
+    blade = lambda u, v: np.stack([(2 * u - 1) * w(v), .018 + .022 * (2 * u - 1) ** 2 + .010 * (1 - v), -.27 + v * .25], -1)
+    p.sheet(blade, 4, 3, lambda u, v, n: ramp(wood, .40 + .22 * p.light(n) + .05 * noise(np.column_stack([u * 3, v, v]), seed, 3., 1)))
+    # the iron: a band down both sides and across the front, thin and bright where it cuts
+    q = [(-1.0, .42), (-1.04, 1.02), (-.86, 1.34), (0, 1.42), (.86, 1.34), (1.04, 1.02), (1.0, .42)]
+    r = [(-.80, .42), (-.78, .90), (-.55, 1.02), (0, 1.06), (.55, 1.02), (.78, .90), (.80, .42)]
+    at = lambda k: np.array([k[0] * w(min(k[1], 1)), .024 + .022 * k[0] ** 2, -.27 + k[1] * .25])
+    V = np.array([at(k) for k in q] + [at(k) + [0, .006, 0] for k in r])
+    p.add(V, (0, 1, .15), ramp(IRON, np.r_[np.array([.5, .7, .98, 1., .98, .7, .5]), np.full(7, .40)]), [f for j in range(6) for f in ((j, j + 1, j + 8), (j, j + 8, j + 7))])
+    p.ink([(.0, .044, -.26), (.002, .038, -.16), (.0, .030, -.06)], (0, 1, 0), .030, seed, dry=3)
+    p.ink([(.014, .048, -.34), (.014, .044, -.26 - L * .4), (.012, .044, e + .06)], (.3, 1, 0), .013, seed + 1, dry=2)
+    p.ink([(-.006, .048, -.26 - L * .30), (-.004, .048, -.26 - L * .42), (-.006, .048, -.26 - L * .55)], (-.2, 1, 0), .020, seed + 2, wood[3], wood[2], 2)          # worn by hands
+    p.move(m, (x, 0, z), (yaw, 0, 0))
+
+
 def meal():
     """A flat stone with a grey cloth, the end of a loaf and a tin cup. A shovel lies in front of it, its handle worn pale."""
     p = Piece('fire', 'FireMeal', 42, sides=GLOW)
@@ -130,13 +153,7 @@ def meal():
     p.ink_on(b, [(-.10, top + .11, -.10), (-.06, top + .12, -.05), (-.05, top + .08, .02)], .020, 14, dry=2, lift=.006)
     p.lathe([(.040, 0, IRON[1]), (.042, .012, IRON[2]), (.042, .085, IRON[2]), (.045, .092, IRON[3]), (.038, .093, IRON[2]), (.036, .06, IRON[0]), (0, .06, '241A18')], 10, (.24, top + .008, -.12))
     p.rope([(.280, top + .075, -.115), (.312, top + .062, -.108), (.310, top + .035, -.108), (.280, top + .026, -.115)], .007, IRON, 4, .03, caps=False, twist=False)
-    # the shovel
-    wood = T('8C7460')
-    p.rope([(-.78, .036, .44, .018), (-.1, .042, .44, .018), (.34, .046, .44, .019)], .018, wood, 6, .5, twist=False)
-    p.plank((-.80, .036, .44), (.014, .014, .062), None, wood, .004, .1, '-y', 0)
-    p.sheet(lambda u, v: np.stack([.34 + v * .30, .048 + .022 * (2 * u - 1) ** 2 - .034 * v, .44 + (u - .5) * .22 * (1 - .75 * np.clip(v - .55, 0, 1) ** 1.5 * 3.3)], -1), 4, 5, lambda u, v, n: ramp(IRON, .40 + .40 * p.light(n) + .30 * ease(.75, 1., v)))
-    p.ink([(.36, .056, .44), (.46, .052, .442), (.56, .040, .44)], (0, 1, 0), .026, 20, dry=2)
-    p.ink([(-.60, .055, .452), (-.30, .058, .452), (.05, .060, .452)], (0, 1, .4), .011, 21, dry=2)
+    shovel(p, .62, .46, .78, 88, 20)
     return p.done()
 
 
@@ -198,22 +215,8 @@ def tally():
 HIDE = np.stack([col('2A1C17'), col('563A29'), col('8A5A38'), col('C79264')])
 
 
-def shovel(p, x, z, L, yaw, seed):
-    """A shovel lying on its back, its blade toward the front, its grip a small closed loop of wood."""
-    m, wood = p.mark(), T('8C7460')
-    p.rope([(0, .030, -.26, .018), (.005, .026, -.26 - L * .5, .019), (0, .026, -.26 - L, .017)], .018, wood, 6, .5, caps=False, twist=False)
-    e = -.26 - L
-    p.rope([(0, .026, e + .01), (-.050, .028, e - .045), (-.048, .028, e - .105), (.048, .028, e - .105), (.050, .028, e - .045), (0, .026, e + .01)], .014, wood, 5, .06, caps=False, twist=False)
-    blade = lambda u, v: np.stack([(u - .5) * .25 * (1 - 2.0 * np.clip(v - .55, 0, 1) ** 1.7), .016 + .030 * (2 * u - 1) ** 2 + .016 * (1 - v), -.30 + v * .34], -1)
-    p.sheet(blade, 6, 5, lambda u, v, n: ramp(IRON, .44 + .20 * p.light(n) + .46 * ease(.74, 1., v)))
-    p.ink([(.0, .040, -.31), (.002, .034, -.20), (.0, .024, -.08)], (0, 1, 0), .034, seed, dry=3)
-    p.ink([(.012, .044, -.36), (.014, .042, -.26 - L * .4), (.012, .042, e + .06)], (.3, 1, 0), .013, seed + 1, dry=2)
-    p.ink([(-.006, .046, -.26 - L * .30), (-.004, .046, -.26 - L * .42), (-.006, .046, -.26 - L * .55)], (-.2, 1, 0), .020, seed + 2, wood[3], wood[2], 2)          # worn by hands
-    p.move(m, (x, 0, z), (yaw, 0, 0))
-
-
 def tools():
-    """Shovels laid side by side on the ground, blades to the front, handles worn pale. One place is free. A leather cap lies beside the last."""
+    """Wooden spades with iron edges, laid side by side on the ground, handles worn pale. One place is free. A leather cap lies beside the last."""
     p = Piece('fire', 'FireShovels', 44, sides=GLOW)
     p.drag((-1.25, .60), (1.3, .66), .24, *DUST, 1)
     p.drag((-1.0, .38), (1.25, .42), .16, '3B414D', DUST[0], 2, .010)
@@ -222,7 +225,7 @@ def tools():
         if L:
             shovel(p, x, .36 + dz, L, yaw, 50 + 5 * k)
         else:          # the mark it has left in the dust
-            p.shape(np.array([(x - .115, .08), (x + .115, .08), (x + .112, .24), (x + .060, .36), (x, .40), (x - .060, .36), (x - .112, .24)]), '2C313B', .017)
+            p.shape(np.array([(x - .112, .09), (x + .112, .09), (x + .108, .34), (x + .085, .42), (x, .44), (x - .085, .42), (x - .108, .34)]), '2C313B', .017)
             for z0, z1 in ((-.10, -.34), (-.46, -.62)):
                 p.ink([(x, .017, z0), (x + .003, .017, z1)], (0, 1, 0), .036, 9, '333946', '3F4653', 2)
     c = Clay(.020, .03)          # the cap
@@ -310,7 +313,7 @@ def slope():
 
 
 def lamps():
-    """Places for six small lamps on a low board across two stones. One lamp is lit; one place is empty and only its ring is left."""
+    """Places for six small lanterns of tin and horn on a low board across two stones. One lamp is lit; one place is empty and only its ring is left."""
     p = Piece('fire', 'FireLamps', 47, sides=GLOW)
     p.drag((-1.2, .34), (1.3, .40), .26, *DUST, 1)
     wood = T(OAK)
@@ -327,18 +330,22 @@ def lamps():
             t = np.linspace(.3, 6.0, 9)
             p.ink(np.column_stack([x + np.cos(t) * .080, np.full(9, y0 + .002), z + np.sin(t) * .072]), (0, 1, 0), .018, 20, dry=0, steps=14)
             continue
-        q = lambda j: IRON[j]
+        t = lambda j: TIN[j]
         m = p.mark()
-        p.lathe([(.084, y0, q(1)), (.092, y0 + .014, q(2)), (.088, y0 + .040, q(2)), (.064, y0 + .052, q(3))], 8, (x, 0, z))
-        c = p.mark()
-        g = (col('F09A2E'), col(LIGHT), col('FBE39C')) if k == lit else (col('5C5F62'), col('8E8E88'), col('B9B2A2'))
-        p.lathe([(.058, y0 + .050, g[0]), (.074, y0 + .095, g[2]), (.074, y0 + .135, g[2]), (.056, y0 + .185, g[1])], 8, (x, 0, z), shade=.02 if k == lit else .22)
+        p.lathe([(.088, y0, t(1)), (.094, y0 + .012, t(2)), (.090, y0 + .030, t(3)), (.080, y0 + .034, t(1))], 8, (x, 0, z))
+        c = p.mark()          # a sheet of horn, bent round, the candle behind it
+        g = (col('D9842B'), col(LIGHT), col('FBE39C')) if k == lit else (col('6B5340'), col('A08462'), col('CDB48C'))
+        p.lathe([(.076, y0 + .032, g[0]), (.077, y0 + .10, g[2]), (.076, y0 + .175, g[1])], 8, (x, 0, z), shade=.02 if k == lit else .24)
         p.calm(c, .0 if k == lit else .4)
-        p.lathe([(.060, y0 + .182, q(1)), (.094, y0 + .186, q(3)), (.050, y0 + .238, q(2)), (.030, y0 + .244, q(3)), (.026, y0 + .266, q(1)), (0, y0 + .268, q(2))], 7, (x, 0, z))
-        for a in (.55, 1.57, 2.6):          # bars before the glass
-            c, e = np.cos(a), np.sin(a)
-            p.ink([(x + c * .080, y0 + .188, z + e * .080), (x + c * .082, y0 + .115, z + e * .082), (x + c * .078, y0 + .040, z + e * .078)], (c, .1, e), .012, 30 + k, dry=0, start=.9)
-        p.rope([(x - .082, y0 + .195, z), (x - .090, y0 + .28, z - .02), (x, y0 + .345, z - .04), (x + .090, y0 + .28, z - .02), (x + .082, y0 + .195, z)], .008, IRON, 4, .10, caps=False, twist=False)
+        p.lathe([(.084, y0 + .172, t(1)), (.092, y0 + .178, t(3)), (.088, y0 + .192, t(2)), (.022, y0 + .268, t(3)), (.0, y0 + .274, t(2))], 8, (x, 0, z))          # the cone, open at the top
+        for a in (.35, 1.57, 2.8):          # three tin ribs hold the horn
+            cc, e = np.cos(a), np.sin(a)
+            p.ink([(x + cc * .082, y0 + .178, z + e * .082), (x + cc * .083, y0 + .10, z + e * .083), (x + cc * .082, y0 + .026, z + e * .082)], (cc, .1, e), .016, 30 + k, TIN[1], dry=0, start=.9)
+        for a in (.9, 2.1):          # holes for the smoke
+            cc, e = np.cos(a), np.sin(a)
+            p.ink([(x + cc * .064, y0 + .222, z + e * .064), (x + cc * .052, y0 + .238, z + e * .052), (x + cc * .042, y0 + .250, z + e * .042)], (cc * .7, .7, e * .7), .016, 40 + k, dry=0)
+        t_ = np.linspace(-.6, np.pi + .6, 6)          # a ring to carry it by
+        p.rope(np.column_stack([x + np.cos(t_) * .038, y0 + .298 + np.sin(t_) * .038, np.full(6, z)]), .007, TIN, 4, .05, caps=False, twist=False)
     x = -.95 + lit * .38
     m = p.mark()
     p.pool(x, .085, .25, .085, 'F0B46A', wood[2] * .8 + wood[1] * .2, y0 + .001, 16, .04, 1, rings=2)          # its light on the board and on the ground
@@ -390,7 +397,96 @@ def bench():
     return p.done()
 
 
-PIECES = (cart, meal, tally, tools, heap, slope, lamps, bench)
+def hut():
+    """A low shelter of dark stones laid without mortar, its walls thick and sloping. Through the square opening a bed can be seen, made, with dust on the folded blanket."""
+    p = Piece('fire', 'FireHut', 49, True, GLOW)
+    f = .34
+    at = lambda x, y, o: np.array([x, y, f - .20 * y + o])
+    quad = lambda x0, x1, y0, y1, z, c: p.add([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (0, 0, 1), c, [(0, 1, 2), (0, 2, 3)])
+    a, b = -.42, .46
+    quad(a - .02, b + .02, 0, .92, -.72, '15141A')
+    p.add([(a, .012, f), (b, .012, f), (b, .012, -.72), (a, .012, -.72)], (0, 1, 0), [col('4A4C57')] * 2 + [col('1E1D24')] * 2, [(0, 1, 2), (0, 2, 3)])
+    for s, x in ((1, a), (-1, b)):          # the thickness of the wall beside the opening
+        p.add([(x, 0, f), (x, .88, f - .17), (x, .88, -.40), (x, 0, -.40)], (s, 0, .3), [col('3B3B45'), col('33333C'), col('17161B'), col('17161B')], [(0, 1, 2), (0, 2, 3)])
+    laid(p, at, lambda y: (-1.42 + .16 * y, 1.42 - .16 * y), (.25, .22, .21, .20, .17), SLAG, 1, [(a, b, 0, .86)], (.24, .46), .050, .011, .50)
+    wood = T(OAK)
+    for x in (a + .05, b - .05):
+        p.plank((x, .42, f - .10), (.050, .43, .055), (0, 0, 1 if x < 0 else -1), wood, .012, .3, '-y -z', 0)
+    p.plank((.02, .925, f - .15), (.64, .080, .13), (0, 0, -.8), TOP, .030, .4, '-z', 0)          # one long stone over it
+    # the bed: boards, straw, a folded blanket
+    p.plank((.03, .105, -.16), (.34, .030, .40), None, wood, .010, .2, '-y -z', 0)
+    for x in (-.27, .33):
+        p.plank((x, .045, .20), (.030, .045, .030), None, wood * .8, .006, .1, '-y -z', 0)
+    straw = np.stack([col('3A2C20'), col('6E5638'), col('A08254'), col('CDB282')])
+    p.plank((.03, .165, -.16), (.31, .040, .37), None, straw, .030, .5, '-y -z', 0)
+    grey = np.stack([col('3A3536'), col('655C5A'), col('958A80'), col('C6B8A6')])
+    p.plank((.03, .225, .06), (.27, .026, .11), (2, 0, 0), grey, .018, .4, '-y -z', 0)
+    p.ink([(-.18, .254, .04), (.05, .254, .05), (.22, .254, .04)], (0, 1, 0), .040, 3, 'C6B8A6', '958A80', 3)
+    # the roof: flat slabs, weighed down with stones
+    slabs = ((-1.02, -.18, .36, .40, 1.10, 5), (-.36, -.14, .34, .35, 1.12, -3), (.30, -.18, .35, .38, 1.105, 2), (.98, -.22, .37, .42, 1.095, -5), (-.80, -.80, .44, .36, 1.16, -4), (.04, -.76, .42, .33, 1.17, 3), (.84, -.82, .42, .37, 1.155, -2))
+    for k, (x, z, w, d, y, yaw) in enumerate(slabs):
+        p.plank((x, y, z), (w, .036 + .008 * (k % 2), d), (yaw, 2, (-1) ** k), TOP * (.72, .86, .78, .90, .82, .70, .88)[k], .022, .6, '-y -z', 0)
+    for k, (a_, b_) in enumerate((((-.26, .20), (-.42, -.34)), ((1.14, .18), (.98, -.28)), ((-1.0, -.47), (-.74, -1.02)))):
+        p.crack((a_[0], 1.166 + .05 * (k == 2), a_[1]), (b_[0], 1.166 + .05 * (k == 2), b_[1]), (0, 1, 0), .030, 60 + k, fork=False)
+    for i, (x, z, s) in enumerate(((-1.05, -.10, .11), (-.30, -.42, .10), (.52, -.24, .12), (1.10, -.50, .10))):
+        rock(p, (x, 1.17 + s * .5, z), (s, s * .7, s * .9), 170 + i, 26, chisel=4)
+    p.drag((-1.2, .72), (1.3, .78), .28, *DUST, 1)
+    p.drag((-.45, .50), (.62, .54), .22, '3B414D', DUST[0], 2, .012)
+    for i, (x, z, s) in enumerate(((-1.42, .52, .10), (1.36, .50, .085), (.86, .62, .05))):
+        rock(p, (x, s * .45, z), (s, s * .7, s * .9), 180 + i, 28, chisel=4)
+    return p.done()
+
+
+def hearth():
+    """A low forge of dark stones with a few dull coals, leather bellows beside it, a pile of worn spade irons and one new spade."""
+    p = Piece('fire', 'FireForge', 50, sides=GLOW)
+    p.drag((-1.3, .62), (1.4, .68), .30, *DUST, 1)
+    X0, X1, f, h = -.28, .92, .22, .36
+    laid(p, lambda x, y, o: np.array([x, y, f + o]), (X0, X1), (.18, .16), SLAG, 1, None, (.20, .36), .040, .009, .50)
+    for s, x in ((-1, X0), (1, X1)):
+        p.add([(x, 0, f), (x, h, f), (x, h, -.50), (x, 0, -.50)], (s, 0, 0), ramp(SLAG, np.array([.10, .5, .5, .10]) + (.2 if s < 0 else 0)), [(0, 1, 2), (0, 2, 3)])
+    m_ = (X0 + X1) / 2
+    for x, z, w, d in ((m_ - .02, f - .055, .61, .085), (m_ + .02, -.44, .60, .085), (X0 + .075, -.16, .085, .20), (X1 - .075, -.16, .085, .20)):          # the rim
+        p.plank((x, h + .025, z), (w, .040, d), None, TOP, .020, .5, '-y', 0)
+    p.add([(X0, h, -.46), (X1, h, -.46), (X1, h, f), (X0, h, f)], (0, 1, 0), '15141A', [(0, 2, 1), (0, 3, 2)])
+    p.pool(m_, -.15, .46, .20, '8A3E22', '15141A', h + .012, 14, .05, 3, rings=2)
+    r = np.random.RandomState(7)
+    for k in range(9):
+        x, z, s = m_ + r.uniform(-.34, .34), -.15 + r.uniform(-.12, .12), r.uniform(.045, .075)
+        rock(p, (x, h + .035, z), (s, s * .7, s), 200 + k, 16, chisel=3, seam=.020 if k in (2, 5) else 0)
+    # the bellows, on a block
+    wood = T(OAK)
+    p.plank((-.86, .10, -.12), (.17, .10, .13), None, wood * .8, .016, .3, '-y', 0)
+    t = np.linspace(0, 2 * np.pi, 15)[:-1]
+    pear = np.column_stack([np.cos(t) * .30, np.sin(t) * (.185 - .085 * np.cos(t))])          # narrow at +x, the nozzle
+    ring = lambda y, tilt, k: np.column_stack([pear[:, 0] * k, y - pear[:, 0] * tilt, pear[:, 1] * k])
+    m = p.mark()
+    rows = [ring(.225, .0, 1.), ring(.265, .06, .88), ring(.300, .12, 1.), ring(.335, .18, .88), ring(.375, .24, 1.)]
+    V = np.vstack(rows)
+    N = np.tile(np.column_stack([np.cos(t), np.full(14, .25), np.sin(t)]), (5, 1))
+    p.add(V, N, ramp(HIDE, .30 + .44 * p.light(N) + np.repeat([.0, -.22, .14, -.22, .10], 14)), [q for i in range(4) for j in range(14) for k in [(j + 1) % 14] for q in ((i * 14 + j, (i + 1) * 14 + j, (i + 1) * 14 + k), (i * 14 + j, (i + 1) * 14 + k, i * 14 + k))])
+    top = ring(.392, .24, 1.06)
+    p.add(np.vstack([top.mean(0), top]), (.2, 1, 0), ramp(wood, np.r_[.62, np.full(14, .74)]), [(0, 1 + (j + 1) % 14, 1 + j) for j in range(14)])
+    p.ink([(-.24, .456, .02), (-.05, .412, .02), (.18, .356, .01)], (.2, 1, 0), .022, 5, dry=3)
+    p.rope([(-.30, .47, 0, .020), (-.40, .495, 0, .018), (-.50, .505, 0, .020)], .02, wood, 5, .3, twist=False)
+    p.rope([(.28, .27, 0, .030), (.42, .285, 0, .022), (.56, .300, 0, .018)], .02, IRON, 6, .3, twist=False)
+    p.move(m, (-.86, 0, -.12), (3, 0, 0))
+    # worn irons, thrown on a pile, and one new spade
+    for k, (x, z, yaw, L) in enumerate(((-1.02, .44, 6, 1.), (-.72, .46, -5, .74), (-.44, .45, 8, .50), (-.20, .47, -12, .28))):
+        m = p.mark()          # spade irons side by side, each worn shorter than the last
+        w, e = .118, .24 * L
+        q = np.array([(-w, 0), (0, .012), (w, 0), (w * .98, e * .70), (w * .70, e * .95), (0, e), (-w * .70, e * .95), (-w * .98, e * .70)])
+        V = np.column_stack([q[:, 0], .030 - .016 * (q[:, 1] / .24) + .012 * np.abs(q[:, 0]) / w, q[:, 1]])
+        p.add(np.vstack([[0, .026, e * .42], V]), (0, 1, .2), ramp(IRON, np.array([.52, .40, .44, .40, .92, 1., 1., 1., .92])), [(0, 1 + (j + 1) % 8, 1 + j) for j in range(8)])
+        p.ink([(-w * .7, .044, .030), (0, .040, .042), (w * .7, .044, .030)], (0, 1, 0), .016, 70 + k, dry=0)
+        for s in (-1, 1):
+            p.rope([(s * w * .86, .036, .01), (s * w * .84, .040, -.045), (s * w * .80, .036, -.090)], .013, IRON, 4, .2, twist=False)          # the straps that held the wood
+        p.move(m, (x, .006, z), (yaw, 0, 0))
+    shovel(p, 1.02, .52, .80, 80, 60)
+    return p.done()
+
+
+PIECES = (cart, meal, tally, tools, heap, slope, lamps, bench, hut, hearth)
 
 if __name__ == '__main__':
     for fn in PIECES:
