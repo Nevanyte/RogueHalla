@@ -145,13 +145,15 @@ def moth(rng, h, w):
     return np.maximum(c, dark), np.where(dark > .05, 1, p)
 
 
-def rat(rng, h, w, step):
-    """One running rat: hunched back, long head, ear, legs at full stretch or gathered under it, and a whip of a tail."""
-    body = shape(h, w, [(.36, .02), (.40, -.07), (.52, -.125), (.66, -.095), (.76, -.075), (.86, -.030), (.955, .025), (.93, .048), (.80, .052), (.68, .062), (.52, .075), (.40, .070)])
-    parts = [body, shape(h, w, [(.735, -.07), (.715, -.135), (.765, -.150), (.795, -.075)]), shape(h, w, [(.39, .01), (.28, .055), (.16, .02), (.03, -.09)], False, .017)]
-    legs = [[(.44, .04), (.35, .10), (.25, .125)], [(.50, .05), (.42, .12), (.33, .165)], [(.70, .04), (.80, .10), (.90, .115)], [(.66, .05), (.74, .125), (.83, .165)]] if step == 0 else \
-           [[(.44, .04), (.47, .12), (.57, .150)], [(.50, .05), (.45, .13), (.51, .180)], [(.70, .04), (.67, .11), (.58, .130)], [(.66, .05), (.72, .12), (.67, .180)]]
-    parts += [shape(h, w, leg, False, .021) for leg in legs]
+def rat(rng, h, w, kind):
+    """The body of a running rat, a large one or a lean one: hunched back, long head, ear. The game paints its legs and its tail, so that
+    they can move."""
+    if kind == 0:
+        body = shape(h, w, [(.36, .02), (.40, -.07), (.52, -.125), (.66, -.095), (.76, -.075), (.86, -.030), (.955, .025), (.93, .048), (.80, .052), (.68, .062), (.52, .075), (.40, .070)])
+        parts = [body, shape(h, w, [(.735, -.07), (.715, -.135), (.765, -.150), (.795, -.075)])]
+    else:
+        body = shape(h, w, [(.36, .02), (.41, -.055), (.53, -.095), (.66, -.078), (.77, -.070), (.87, -.035), (.965, .012), (.94, .034), (.81, .042), (.68, .048), (.52, .060), (.40, .056)])
+        parts = [body, shape(h, w, [(.745, -.06), (.735, -.118), (.780, -.128), (.800, -.066)])]
     c = np.max(parts, 0)
     y, x = np.mgrid[0:h, 0:w].astype(np.float32); y = (y - h / 2.) / w; x = x / w
     hair = hairs(rng, h, w, 5, 26)
@@ -162,7 +164,7 @@ def rat(rng, h, w, step):
 
 
 def splats(rng):
-    """Four sheets of 512: a burst thrown to the right, scattered drops, a moth and two rats, eight dabs."""
+    """Four sheets of 512: a burst thrown to the right, scattered drops, a moth and the bodies of two rats, eight dabs."""
     N, k = 512, 2
     S = N * k
     out = np.zeros((N * 2, N * 2, 3), np.float32)
@@ -204,7 +206,7 @@ def splats(rng):
         c = np.maximum(c, blob(rng, S, S / 2 + np.sin(a) * far, S / 2 + np.cos(a) * far, r, .16, 1 + rng.random() * .5, rng.random() * 3))
     put(1, c)
 
-    # The swarm: a moth (256 by 256) and two rats at a run (256 by 128 each), all heading to the right.
+    # The swarm: a moth (256 by 256) and two rats (256 by 128 each), all heading to the right.
     c, p = np.zeros((S, S), np.float32), np.zeros((S, S), np.float32)
     for drawn, yy, xx, h, w in ((moth, 0, 0, 256, 256), (lambda r, h, w: rat(r, h, w, 0), 0, 256, 128, 256), (lambda r, h, w: rat(r, h, w, 1), 128, 256, 128, 256)):
         a, b = drawn(np.random.default_rng(411), h * k, w * k)

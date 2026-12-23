@@ -26,8 +26,19 @@ namespace Roguehalla.Client
         // A mark with one point travels instead, by Travel, and comes again as many times.
         internal int Passes;
         internal float Loads = 1f, Start, Bare;
-        internal bool Closed;           // a full ring: it has no dry end, and Loads is a whole number
+        internal bool Loose;            // each load is a ribbon of its own with open air behind it; on a full ring Loads is a whole number
         internal Vector2 Travel;
+        internal bool Print;            // left on the ground once in a loop, from Start on, and dries
+        internal InkLimb Limb;          // part of a running animal; Pivot is its joint
+    }
+
+    /// <summary>How a part of a running animal moves. The animal crosses the picture at an even pace; its parts swing on the beat of its
+    /// stride, and what lies further along a part follows a little later, so legs fold and the tail and the back bend.</summary>
+    internal sealed class InkLimb
+    {
+        internal float Crossings, Start, Far;   // crossings in one loop (or a part of one), the share it begins with, and the width it crosses
+        internal int Strides;                   // whole strides in a loop
+        internal float Beat, Swing, Lag, Lift;  // its place in the stride, how far it swings, how late its end follows (radians), its rise in the middle
     }
 
     /// <summary>Draws ink marks as one mesh from the shared ink sheet. The material moves them, so a frame of the slow motion costs no
@@ -75,17 +86,28 @@ namespace Roguehalla.Client
 
         static Vector2 Sheet(float x, float y) => new Vector2(x / SheetSize, 1f - y / SheetSize);
 
-        void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, Vector2 fold = default)
+        void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, Vector2 fold = default, float along = 0)
         {
             var v = UIVertex.simpleVert;
             Vector2 pivot = rectTransform.rect.min + _origin + mark.Pivot * _unit, arm = at - pivot;
             v.position = pivot + new Vector2(arm.x, arm.y * mark.Squash); v.color = new Color(1, 1, 1, mark.Alpha);
             bool runs = mark.Passes != 0 && mark.Path.Length > 1, travels = mark.Passes != 0 && !runs;
-            if (runs) fold = new Vector2(mark.Loads, mark.Bare + (mark.Closed ? 2 : 0)); else if (travels) fold = mark.Travel;
-            v.uv0 = new Vector4(uv.x, uv.y, mark.Fixed ? 0 : runs ? 3 : travels ? 2 : 1, mark.Passes);
+            if (mark.Limb != null) { Limb(mesh, mark, v, arm, uv, along); return; }
+            if (runs) fold = new Vector2(mark.Loads, mark.Bare + (mark.Loose ? 2 : 0)); else if (travels) fold = mark.Travel;
+            v.uv0 = new Vector4(uv.x, uv.y, mark.Fixed ? 0 : mark.Print ? 5 : runs ? 3 : travels ? 2 : 1, mark.Passes);
             v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, runs || travels ? mark.Start : mark.Drift);
             v.uv2 = new Vector4(arm.x, arm.y, mark.Turned, mark.Swaying + 1000 * mark.Turns);
             v.uv3 = new Vector4(mark.Squash, mark.Half, fold.x, fold.y);
+            mesh.AddVert(v);
+        }
+
+        static void Limb(VertexHelper mesh, InkMark mark, UIVertex v, Vector2 arm, Vector2 uv, float along)
+        {
+            var limb = mark.Limb; float middle = 2 * along - 1;
+            v.uv0 = new Vector4(uv.x, uv.y, 4, limb.Crossings);
+            v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, limb.Start);
+            v.uv2 = new Vector4(arm.x, arm.y, limb.Far, limb.Strides);
+            v.uv3 = new Vector4(1, limb.Beat - limb.Lag * along, limb.Swing, limb.Lift * (1 - 1.5f * middle * middle));
             mesh.AddVert(v);
         }
 
@@ -126,8 +148,8 @@ namespace Roguehalla.Client
                 Vector2 side = new Vector2(-way.y, way.x) * (.5f * mark.Width * _unit * (mark.Flip ? -1 : 1));
                 float s = gone / Mathf.Max(1e-4f, length); side *= Mathf.Lerp(1f, mark.End, Mathf.SmoothStep(0, 1, s));
                 float x = mark.Cut.x + 1 + s * (mark.Cut.width - 2);
-                Vertex(mesh, mark, corner + at * _unit + side, Sheet(x, mark.Cut.y + 2));
-                Vertex(mesh, mark, corner + at * _unit - side, Sheet(x, mark.Cut.yMax - 2));
+                Vertex(mesh, mark, corner + at * _unit + side, Sheet(x, mark.Cut.y + 2), default, s);
+                Vertex(mesh, mark, corner + at * _unit - side, Sheet(x, mark.Cut.yMax - 2), default, s);
                 if (i == 0) continue;
                 int k = n + 2 * i;
                 mesh.AddTriangle(k - 2, k - 1, k); mesh.AddTriangle(k, k - 1, k + 1);

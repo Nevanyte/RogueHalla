@@ -2,11 +2,13 @@
 // Red of the sheet is the ink, green its thickness.
 // Everything moves with _Loop, the share of one slow loop that has passed, and with nothing else: each motion goes round a whole number of
 // times, so the end joins the beginning and any moment can be drawn at any time.
-// texcoord0: sheet position, how the mark moves (0 not at all, 1 it swells in place, 2 it travels and comes again, 3 paint runs along it),
-// and how many times in a loop. texcoord1: thin colour, thick colour, hardness, drift or the share of a round it begins with.
+// texcoord0: sheet position, how the mark moves (0 not at all, 1 it swells in place, 2 it travels and comes again, 3 paint runs along it,
+// 4 a limb of an animal that runs across the picture, 5 a print that is left and dries), and how many times in a loop. texcoord1: thin colour, thick colour, hardness, drift or the share of a round it begins with.
 // texcoord2: arm from the point it turns about, degrees it is turned, degrees it sways plus 1000 for each full turn in a loop.
 // texcoord3: squash of its circle, half to keep, then by the kind of motion: how far this corner folds in at a beat of the wings; how far
-// the mark travels; or how many brush loads lie on the stroke at once and how bare it runs between them (2 more for a closed ring).
+// the mark travels; or how many brush loads lie on the stroke at once and how bare it runs between them (2 more for loose ribbons).
+// For a limb: texcoord2 is the arm from its joint, the width it crosses and its strides in a loop; texcoord3 the beat of the stride it moves
+// on, how far it swings, and how far it is lifted.
 Shader "RogueHalla/Splash/Brush"
 {
     Properties
@@ -39,13 +41,19 @@ Shader "RogueHalla/Splash/Brush"
             {
                 v2f o; float turn=6.2831853*_Loop;
                 float2 lie=float2(v.arm.x,v.arm.y*v.lay.x);
-                float3 kind=step(float3(.5,1.5,2.5),v.uv.z); bool travels=kind.y>kind.z, runs=kind.z>0.;
+                float3 kind=step(float3(.5,1.5,2.5),v.uv.z); bool travels=kind.y>kind.z, limb=v.uv.z>3.5&&v.uv.z<4.5, print=v.uv.z>4.5, runs=kind.z>0.&&!limb&&!print;
                 float seen=1.; float2 gone=0.;
                 if (travels)
                 {
                     // It is thrown, drifts with the ink and dries; it goes back while it cannot be seen.
                     float p=frac(v.uv.w*_Loop+v.ink.w); seen=smoothstep(0.,.22,p)*smoothstep(1.,.7,p);
                     v.arm.xy*=.45+.55*seen; gone=v.lay.zw*(p-.5);
+                }
+                else if (print) { float p=frac(v.uv.w*_Loop+v.ink.w); seen=smoothstep(0.,.012,p)*smoothstep(.26,.03,p); }
+                else if (limb)
+                {
+                    float beat=turn*v.arm.w+v.lay.y; gone=float2(v.arm.z*(frac(v.uv.w*_Loop+v.ink.w)-.5),v.lay.w*sin(beat));
+                    v.arm.zw=float2(degrees(v.lay.z*sin(beat)),0.); v.lay.y=0.;
                 }
                 else if (!runs)
                 {
@@ -63,9 +71,9 @@ Shader "RogueHalla/Splash/Brush"
                 if (runs) swell+=.017*v.uv.x*sin(6.2831853*(1.3*v.uv.x-2.*_Loop)+5.*v.ink.w)*float2(.35,1.);
                 float t=v.ink.w*17.;
                 if (kind.y<.5) swell+=_Drift*(v.ink.w>0. ? 1. : 0.)*float2(sin(turn+t),.7*cos(turn+t*.83)+.3*sin(2.*turn+t*2.1));
-                v.vertex.xy+=_Size*(kind.x*swell+gone);
+                v.vertex.xy+=_Size*(limb||print ? gone : kind.x*swell+gone);
                 o.pos=UnityObjectToClipPos(v.vertex);
-                o.uv=v.uv.xyz; o.ink=v.ink.xyz; o.alpha=float2(v.color.a*seen,v.lay.y==0. ? 1. : v.lay.y*now.y);
+                o.uv=float3(v.uv.xy,runs ? 3. : limb||print ? 0. : v.uv.z); o.ink=v.ink.xyz; o.alpha=float2(v.color.a*seen,v.lay.y==0. ? 1. : v.lay.y*now.y);
                 o.flow=runs ? float4(v.uv.w,v.ink.w,v.lay.zw) : 0.;
                 return o;
             }
@@ -82,23 +90,23 @@ Shader "RogueHalla/Splash/Brush"
             float4 Running(v2f i)
             {
                 float2 dx=ddx(i.uv.xy), dy=ddy(i.uv.xy);
-                float rounds=abs(i.flow.x), loads=i.flow.z; bool ring=i.flow.w>1.5; float bare=ring ? i.flow.w-2. : i.flow.w;
+                float rounds=abs(i.flow.x), loads=i.flow.z; bool loose=i.flow.w>1.5; float bare=loose ? i.flow.w-2. : i.flow.w;
                 float along=i.flow.x>0. ? i.uv.x : 1.-i.uv.x, sheet=(1.-i.uv.y)*8., row=floor(sheet), across=sheet-row;
                 float on=rounds*_Loop+i.flow.y-loads*along, behind=frac(on);
                 dx.x*=loads*.7; dy.x*=loads*.7;
-                // On a ring each load is one slender ribbon with open air behind it: the half of the thin line that runs out to a point.
+                // A loose load is one ribbon with open air behind it: it runs out to a point and fades there as thin paint, all hairs together.
                 float2 young, old=0.;
-                if (ring)
+                if (loose)
                 {
-                    float x=saturate(behind/.62), tip=sqrt(smoothstep(0.,.10,x))*(1.-.5*x);
-                    young=Load(.56+.44*x,row,(across-.5)/max(.05,tip)+.5,dx,dy)*float2(smoothstep(1.,.8,x),1.);
+                    bool line_=row>2.5; float x=saturate(behind/(line_ ? .62 : .88)), tip=sqrt(smoothstep(0.,line_ ? .10 : .04,x))*(1.-(line_ ? .5 : .72)*x);
+                    young=Load(line_ ? .56+.44*x : .02+.55*x,row,(across-.5)/max(.05,tip)+.5,dx,dy)*float2(smoothstep(1.,line_ ? .8 : .45,x),1.);
                 }
                 else { young=Load(behind/1.2,row,across,dx,dy); old=Load((behind+1.)/1.2,row,across,dx,dy); }
                 float wet=smoothstep(.30,.0,behind)*young.r;
                 float2 paint=float2(max(young.r,old.r),lerp(old.g,young.g,young.r)+.22*wet-.10);
                 // The stroke's own shape stays: beyond its edges and past its dry end there is no paint.
-                float2 shape=ring ? 1. : tex2D(_MainTex,i.uv.xy).rg;
-                return float4(shape.r*lerp(1.,paint.r,bare),lerp(shape.g,paint.g,ring ? 1. : .75),0.,0.);
+                float2 shape=loose ? 1. : tex2D(_MainTex,i.uv.xy).rg;
+                return float4(shape.r*lerp(1.,paint.r,bare),lerp(shape.g,paint.g,loose ? 1. : .75),0.,0.);
             }
             float4 frag(v2f i) : SV_Target
             {

@@ -126,7 +126,7 @@ namespace Roguehalla.Client
                 var xy = new float[26];
                 for (int i = 0; i < 13; i++) { float a = (90 + 30 * i) * Mathf.Deg2Rad; xy[2 * i] = x + wide * Mathf.Cos(a); xy[2 * i + 1] = y + high * Mathf.Sin(a); }
                 var mark = Run(passes, 1, start, 1, Stroke(row, thin, thick, width, 1, xy))[0];
-                mark.Closed = true; mark.Pivot = new Vector2(x, y); mark.Turned = tilt; mark.Half = half;
+                mark.Loose = true; mark.Pivot = new Vector2(x, y); mark.Turned = tilt; mark.Half = half;
                 (half > 0 ? Back : Front).Add(mark);
             }
         }
@@ -141,8 +141,35 @@ namespace Roguehalla.Client
         static InkMark Moth(float x, float y, float size, float angle, int wing, float own) =>
             new InkMark { Cut = MothCut, Path = new[] { new Vector2(x, y) }, Width = size, Turn = angle, Thin = wing, Thick = Ink, Hard = .3f, Drift = own, Winged = true };
 
-        static InkMark Rat(int step, float x, float y, float size, float angle) =>
-            new InkMark { Cut = RatCut[step], Path = new[] { new Vector2(x, y) }, Width = size, Turn = angle, Thin = Light, Thick = Ink, Hard = .2f };
+        /// <summary>A rat that runs from the left edge to the right one and, out of sight, begins again. A slow one needs several loops to
+        /// cross; as many of its kind then follow each other, so that every loop ends as it began. At its start one of them is at x.</summary>
+        void Rat(List<InkMark> to, int kind, float x, float y, float size, float far, int loops, int strides, float beat, bool prints)
+        {
+            const float middle = -.05f; float p = (x - middle) / far + .5f;
+            if (prints)
+                for (int i = 0; i * size * .21f < 2.3f; i++)
+                {
+                    float at = -1.3f + i * size * .21f; var print = Dab(i % 8, Ink, Ink, at, y - size * (i % 2 == 0 ? .215f : .185f), size * .055f, 8 - 16 * (i % 2));
+                    print.Print = true; print.Passes = 1; print.Start = Mathf.Repeat(loops * (p - ((at + size * .2f - middle) / far + .5f)), 1); to.Add(print);
+                }
+            for (int copy = 0; copy < loops; copy++)
+            {
+                InkMark Part(Rect cut, int thin, float width, float end, float turn, float swing, float lag, float lift, float jx, float jy, params float[] xy)
+                {
+                    // Lengths are in shares of the rat, from its joint; the joint from the middle of its cell.
+                    Vector2 joint = new Vector2(middle + jx * size, y + jy * size); var path = new Vector2[xy.Length / 2];
+                    for (int i = 0; i < path.Length; i++) path[i] = joint + new Vector2(xy[2 * i], xy[2 * i + 1]) * size;
+                    return new InkMark { Cut = cut, Path = path, Width = width * size, End = end, Thin = thin, Thick = Ink, Hard = .2f, Pivot = joint,
+                        Limb = new InkLimb { Crossings = 1f / loops, Start = Mathf.Repeat(p + copy / (float)loops, 1), Far = far, Strides = strides, Beat = beat + turn, Swing = swing, Lag = lag, Lift = lift * size } };
+                }
+                InkMark Hind(float turn, int thin) => Part(Row(Point), thin, .36f, .5f, turn, .58f, 1.3f, 0, -.055f, -.020f, 0, .03f, .035f, -.055f, -.035f, -.125f, .035f, -.185f);
+                InkMark Fore(float turn, int thin) => Part(Row(Point), thin, .27f, .55f, turn, .56f, 1.1f, 0, .190f, -.020f, 0, .03f, -.024f, -.060f, .006f, -.125f, .045f, -.180f);
+                to.Add(Hind(.55f, Deep)); to.Add(Fore(3.05f, Deep));
+                to.Add(Part(Row(Point), Ink, .16f, .5f, 1.2f, .16f, 2.6f, 0, -.115f, -.010f, .02f, 0, -.10f, -.045f, -.22f, -.010f, -.36f, .095f));
+                to.Add(Part(RatCut[kind], Light, .5f, 1, 2.0f, .040f, 0, .016f, 0, 0, -.5f, 0, 0, 0, .5f, 0));
+                to.Add(Hind(0, Ink)); to.Add(Fore(2.5f, Ink));
+            }
+        }
 
         /// <summary>A crack in ice: short straight breaks that change direction at each knot and throw off smaller cracks.</summary>
         static void Crack(List<InkMark> to, float x, float y, float angle, float length, float width, int seed, int ink = Paper)
@@ -223,8 +250,8 @@ namespace Roguehalla.Client
             // A lash of fire leaves her back, winds round before her knees and streams away under the axe.
             for (int half = 1; half >= -1; half -= 2)
             {
-                var lash = Run(2, 1.2f, .62f, 1, Stroke(Dry, Light, Body, .066f, .6f, .02f, -.15f, .27f, -.13f, .43f, -.19f, .36f, -.27f, .10f, -.315f, -.22f, -.30f, -.58f, -.24f, -.95f, -.16f))[0];
-                lash.Pivot = new Vector2(0, -.215f); lash.Half = half; (half > 0 ? h.Back : h.Front).Add(lash);
+                var lash = Run(2, 1.2f, .62f, 1, Stroke(Sweep, Light, Body, .066f, .7f, .02f, -.15f, .27f, -.13f, .43f, -.19f, .36f, -.27f, .10f, -.315f, -.22f, -.30f, -.58f, -.24f, -.95f, -.16f))[0];
+                lash.Loose = true; lash.Pivot = new Vector2(0, -.215f); lash.Half = half; (half > 0 ? h.Back : h.Front).Add(lash);
             }
             // Two of the sparks pass behind her, clear of the axe and the face.
             for (int i = 0; i < 12; i++)
@@ -301,29 +328,49 @@ namespace Roguehalla.Client
                 Wash = new Rect(-.04f, .03f, 1.40f, .86f), Form = new Vector4(1.6f, 1.1f, 5.7f, -.06f), Bare = .6f
             };
             const float cx = -.08f, cy = -.06f;
-            h.Back.AddRange(Sway(.5f, -.6f, 1.1f, Stroke(Line, Deep, Ink, .16f, .9f, .50f, -.60f, .52f, .0f, .57f, .62f)));
-            h.Back.AddRange(Sway(.62f, -.6f, -1.3f, Stroke(Line, Body, Deep, .11f, .9f, .64f, -.60f, .63f, .0f, .64f, .62f)));
-            h.Back.AddRange(Sway(-.6f, -.6f, 1.2f, Stroke(Line, Deep, Ink, .12f, .9f, -.60f, -.60f, -.59f, .0f, -.53f, .62f)));
-            h.Back.AddRange(Sway(-.45f, -.6f, -1.4f, Stroke(Line, Light, Body, .08f, .9f, -.46f, -.60f, -.46f, .0f, -.42f, .62f)));
+            // Sap climbs the bamboo.
+            h.Back.AddRange(Run(2, 1.1f, .10f, .5f, Stroke(Line, Deep, Ink, .16f, .9f, .50f, -.60f, .52f, .0f, .57f, .62f)));
+            h.Back.AddRange(Run(3, 1.4f, .50f, .9f, Stroke(Line, Body, Deep, .11f, .9f, .64f, -.60f, .63f, .0f, .64f, .62f)));
+            h.Back.AddRange(Run(2, 1.1f, .70f, .5f, Stroke(Line, Deep, Ink, .12f, .9f, -.60f, -.60f, -.59f, .0f, -.53f, .62f)));
+            h.Back.AddRange(Run(3, 1.4f, .25f, .9f, Stroke(Line, Light, Body, .08f, .9f, -.46f, -.60f, -.46f, .0f, -.42f, .62f)));
             for (int i = 0; i < 8; i++)
                 h.Back.AddRange(Sway(i < 4 ? -.6f : .5f, -.6f, i % 2 == 0 ? 1.4f : -1.4f, Dab(i, Body, i % 3 == 0 ? Ink : Deep, i < 4 ? -.57f + .05f * i : .44f + .06f * (i - 4), .40f - .05f * (i % 4), .06f, i < 4 ? -28 - 14 * i : -150 + 16 * i)));
-            Round(h.Back, cx, cy, -20, 2, .60f, 0, Ring(Sweep, Deep, Ink, .24f, .4f, cx, cy, .47f, 215, 55), Ring(Sweep, Body, Deep, .19f, .4f, cx, cy, .43f, 60, -110), Ring(Dry, Light, Body, .10f, .4f, cx, cy, .36f, 150, -20));
+            // The coils go round him once in a loop, their loaded ends first, and everything that flies or falls rides on them.
+            Round(h.Back, cx, cy, -20, 0, .60f, 0, Turning(1, cx, cy, Ring(Sweep, Deep, Ink, .24f, .4f, cx, cy, .47f, 215, 55), Ring(Sweep, Body, Deep, .19f, .4f, cx, cy, .43f, 60, -110), Ring(Dry, Light, Body, .10f, .4f, cx, cy, .36f, 150, -20)));
             // The outer coils are whole circles: behind him above, before him below.
             InkMark[] Coil() => new[] { Ring(Dry, Deep, Ink, .13f, .4f, cx, cy, .60f, 215, 55), Ring(Dry, Body, Deep, .11f, .4f, cx, cy, .59f, 40, -110), Ring(Dry, Light, Body, .08f, .4f, cx, cy, .61f, -120, -230) };
-            Round(h.Back, cx, cy, -20, 2, .60f, 1, Coil()); Round(h.Front, cx, cy, -20, 2, .60f, -1, Coil());
-            for (int i = 0; i < 13; i++)
+            Round(h.Back, cx, cy, -20, 0, .60f, 1, Turning(1, cx, cy, Coil())); Round(h.Front, cx, cy, -20, 0, .60f, -1, Turning(1, cx, cy, Coil()));
+            // A young vine winds round his legs, faster than the coils.
+            h.Wisp(Sweep, Light, Body, .050f, -.06f, -.25f, .37f, .085f, -7, 2, .30f);
+            void Ride(float turn, float sway, float squash, System.Func<InkMark> mark)
             {
-                // The moths hang in the air round him, the near ones large and before him.
-                float a = i * 137.5f, r = .30f + .32f * ((i * 5) % 13) / 13f, size = .045f + .035f * ((i * 7) % 5) / 4f; bool near = i % 3 == 0;
-                Vector2 at = On(cx, cy, a, near ? .57f + .03f * (i % 2) : r, 0);
-                Round(near ? h.Front : h.Back, cx, cy, new[] { -84, 75, -126 }[i % 3], 2 + i % 3, .66f, 0, Moth(at.x, at.y, (near ? 1.9f : 1.7f) * size, a + 96, i % 3 == 1 ? Paper : i % 2 == 0 ? Light : Body, .1f + i * .37f));
+                Round(h.Back, cx, cy, turn, sway, squash, 1, Turning(1, cx, cy, mark())); Round(h.Front, cx, cy, turn, sway, squash, -1, Turning(1, cx, cy, mark()));
             }
-            for (int i = 0; i < 5; i++)
-                h.Front.Add(Rat(i % 2, new[] { -.57f, -.36f, .02f, -.19f, -.47f }[i], new[] { -.36f, -.43f, -.45f, -.46f, -.47f }[i], new[] { .085f, .115f, .10f, .08f, .10f }[i], new[] { 7f, 2, -3, 4, 0 }[i]));
+            for (int i = 0; i < 9; i++)
+            {
+                float a = i * 137.5f + 40, r = .34f + .28f * ((i * 7) % 9) / 9f; Vector2 at = On(cx, cy, a, r, 0); int leaf = i;
+                Ride(0, 5 + i % 4, .60f, () => Dab(leaf % 8, Light, leaf % 3 == 0 ? Deep : Body, at.x, at.y, .022f + .010f * (leaf % 3), a + 70 + 13 * (leaf % 5)));
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                // The moths fly round him on the coils, the outer ones large. Above the middle they pass behind him, below it before him.
+                float a = i * 137.5f, r = .30f + .32f * ((i * 3) % 10) / 10f, size = .045f + .035f * ((i * 7) % 5) / 4f; bool near = i % 3 == 0; int k = i;
+                Vector2 at = On(cx, cy, a, near ? .57f + .03f * (i % 2) : r, 0);
+                Ride(new[] { -84, 75, -126 }[i % 3], 3 + 2 * (i % 3), .66f, () => Moth(at.x, at.y, (near ? 1.9f : 1.7f) * size, a + 96, k % 3 == 1 ? Paper : k % 2 == 0 ? Light : Body, .1f + k * .37f));
+            }
+            // Rats run over the ground in slow motion, two kinds behind his boots and two before them.
+            // Where they start keeps them apart: three to five are in the open at any moment.
+            h.Rat(h.Back, 1, -1.496f, -.350f, .21f, 3.6f, 3, 7, 1.1f, false);
+            h.Rat(h.Back, 0, -1.315f, -.385f, .24f, 3.9f, 3, 6, 3.9f, true);
+            h.Rat(h.Front, 0, -1.202f, -.415f, .31f, 3.6f, 2, 6, .4f, true);
+            h.Rat(h.Front, 1, -.857f, -.450f, .22f, 4.2f, 2, 10, 2.5f, false);
             // The bow and its arm stand before a dark sweep, not before the green coils.
-            h.Back.Add(Stroke(Sweep, Ink, Ink, .27f, .7f, .02f, -.06f, .24f, .04f, .62f, .18f));
-            h.Back.Add(Splash(Drops, Light, Body, .46f, -.16f, .38f, 40));
-            h.Back.Add(Splash(Spray, Light, Body, .44f, .21f, .28f, 24));
+            h.Back.AddRange(Run(2, 1, .8f, .35f, Stroke(Sweep, Ink, Ink, .27f, .7f, .02f, -.06f, .24f, .04f, .62f, .18f)));
+            for (int i = 0; i < 2; i++)
+            {
+                h.Back.Add(Adrift(3, .5f + .5f * i, -.08f, .34f, Splash(Drops, Light, Body, .46f, -.12f, .38f, 40 + 150 * i)));
+                h.Back.Add(Adrift(3, .55f + .5f * i, .22f, .10f, Splash(Spray, Light, Body, .44f, .21f, .28f - .05f * i, 24)));
+            }
             return h;
         }
 
@@ -343,30 +390,47 @@ namespace Roguehalla.Client
             for (int i = 0; i < slabs.GetLength(0); i++)
             {
                 float x = slabs[i, 0], y = slabs[i, 1], lean = slabs[i, 2], tall = slabs[i, 3], w = slabs[i, 4], at = .02f + .045f * i; int kind = i % 3;
-                h.Back.Add(Stroke(Sweep, Deep, Ink, w * 1.28f, .62f, x, y - .10f, x + lean, y + tall));
-                h.Back.Add(Stroke(kind == 1 ? Dry : Sweep, kind == 0 ? Body : Light, kind == 0 ? Deep : Body, w, .5f, x + .02f, y - .08f, x + .02f + lean * .9f, y + tall * .86f));
-                h.Back.Add(Stroke(Dry, Paper, Light, w * .42f, .4f, x - w * .28f, y, x - w * .22f + lean * .9f, y + tall * .80f));
+                // The ink climbs each slab from its foot, black first, then blue over it, then the white edge.
+                h.Back.AddRange(Run(3, 1.1f, .60f + .31f * i, .45f, Stroke(Sweep, Deep, Ink, w * 1.28f, .62f, x, y - .10f, x + lean, y + tall)));
+                h.Back.AddRange(Run(3, 1.05f, .80f + .31f * i, .95f, Stroke(kind == 1 ? Dry : Sweep, kind == 0 ? Body : Light, kind == 0 ? Deep : Body, w, .5f, x + .02f, y - .08f, x + .02f + lean * .9f, y + tall * .86f)));
+                h.Back.AddRange(Run(4, 1.2f, .15f + .31f * i, 1, Stroke(Dry, Paper, Light, w * .42f, .4f, x - w * .28f, y, x - w * .22f + lean * .9f, y + tall * .80f)));
                 Crack(h.Back, x + lean * .75f - w * .12f, y + tall * .74f, -100 + 24 * (i % 2), tall * .42f, .034f, i);
             }
-            h.Front.Add(Stroke(Sweep, Deep, Ink, .10f, .7f, -.60f, -.375f, -.10f, -.405f, .46f, -.395f));
-            // Cracks run over the ground from under the fist.
+            // One great stroke sets off from the fist, runs along the foot of the wall and climbs it.
+            h.Back.AddRange(Run(3, 1.25f, .55f, .35f, Stroke(Sweep, Deep, Ink, .22f, .55f, -.40f, -.34f, -.05f, -.36f, .26f, -.31f, .46f, -.12f, .47f, .12f, .40f, .32f, .47f, .56f)));
+            var climb = Run(3, 1.25f, .72f, 1, Stroke(Sweep, Light, Body, .165f, .5f, -.40f, -.33f, -.05f, -.35f, .26f, -.30f, .455f, -.115f, .465f, .12f, .395f, .32f, .465f, .54f))[0];
+            climb.Loose = true; h.Back.Add(climb);
+            // Ink runs out over the ground from under the fist: behind him along the foot of the wall, before him in short streams.
             const float fx = -.41f, fy = -.315f;
+            h.Back.AddRange(Run(3, 1.2f, .65f, .6f, Stroke(Sweep, Deep, Ink, .13f, .8f, fx, -.36f, -.10f, -.395f, .30f, -.40f, .74f, -.375f)));
+            h.Back.AddRange(Run(3, 1.1f, .90f, 1, Stroke(Sweep, Light, Body, .075f, .7f, fx, -.345f, -.10f, -.365f, .30f, -.365f, .74f, -.335f)));
+            for (int i = 0; i < 6; i++)
+            {
+                float a = 186 + 25 * i, far = new[] { .19f, .23f, .30f, .36f, .40f, .37f }[i]; Vector2 mid = On(fx, fy, a + 9, far * .5f, 0), end = On(fx, fy, a - 4, far, 0);
+                Round(h.Front, fx, fy, 0, 0, .40f, 0, Run(4, .9f, .55f + .38f * i, i % 2 == 0 ? .7f : 1, Stroke(Sweep, i % 2 == 0 ? Deep : Light, i % 2 == 0 ? Ink : Body, i % 2 == 0 ? .15f : .10f, .45f, fx, fy, mid.x, mid.y, end.x, end.y)));
+            }
+            // A cold ribbon goes round him on the ground, behind him and before his boots, under the rim of the shield.
+            h.Wisp(Line, Light, Body, .095f, -.10f, -.25f, .55f, .225f, 0, -1, .30f);
+            // The cracks in the ground stay.
             for (int i = 0; i < 9; i++)
             {
                 var ground = new List<InkMark>(); Crack(ground, fx, fy, 8 + 40 * i + 9 * (i % 2), .17f + .05f * (i % 3), .046f, 20 + i, i % 3 == 2 ? Light : Paper);
                 Round(h.Front, fx, fy, 0, 0, .36f, 0, ground.ToArray());
             }
-            h.Back.Add(Splash(Spray, Paper, Light, -.56f, -.22f, .40f, 112)); h.Back.Add(Splash(Spray, Paper, Light, .22f, -.20f, .34f, 58));
-            h.Back.Add(Splash(Drops, Paper, Light, -.36f, .02f, .50f, 90)); h.Back.Add(Splash(Drops, Paper, Light, .46f, .06f, .44f, 20));
+            for (int i = 0; i < 2; i++)
+            {
+                h.Back.Add(Adrift(3, .5f + .5f * i, -.05f, .16f, Splash(Spray, Paper, Light, -.56f, -.22f, .40f - .08f * i, 112))); h.Back.Add(Adrift(3, .3f + .5f * i, .08f, .20f, Splash(Spray, Paper, Light, .22f, -.20f, .34f, 58)));
+                h.Back.Add(Adrift(3, .45f + .5f * i, -.04f, .40f, Splash(Drops, Paper, Light, -.36f, .02f, .50f, 90 + 140 * i))); h.Back.Add(Adrift(3, .65f + .5f * i, .08f, .44f, Splash(Drops, Paper, Light, .46f, .06f, .44f, 20 + 140 * i)));
+            }
             for (int i = 0; i < 11; i++)
-                h.Front.Add(Dab((i * 3) % 8, Paper, Light, -.60f + .115f * i, -.26f + .56f * ((i * 4) % 11) / 11f, .013f + .007f * (i % 3), 20 + 63 * i, .15f + i * .39f));
+                h.Back.Add(Adrift(2 + i % 2, .45f + i * .382f, .05f, .44f, Dab((i * 3) % 8, Paper, Light, -.60f + .115f * i, -.22f + .52f * ((i * 4) % 11) / 11f, .016f + .008f * (i % 3), 60 + 9 * i)));
             return h;
         }
 
         // Solvi, Last Stand: a ring of sun drawn in one breath behind her head, light standing up from the ground, sand rising round her.
         static SplashHand Holy()
         {
-            var h = new SplashHand(0x1d1018, 0x8c4e0c, 0xf5b01e, 0xffe07a, 0xfff8e0, 0x12b5a8)
+            var h = new SplashHand(0x1d1018, 0x86570b, 0xf6bd1c, 0xffe684, 0xfff8e0, 0x1fcabb)
             {
                 Clip = "LastStand", Gear = "Wand", Frame = 13, View = 80, Tilt = -5, Lens = 44, Span = 2.84f, Middle = new Vector2(.05f, 1.13f),
                 Bends = new[] { ("Head", new Vector3(19, 0, 9)), ("Arm.L", new Vector3(0, 0, 47)) },
@@ -378,18 +442,25 @@ namespace Roguehalla.Client
             for (int i = 0; i < 5; i++)
             {
                 float x = new[] { -.52f, -.38f, .28f, .42f, .56f }[i], top = new[] { .42f, .50f, .34f, .52f, .40f }[i];
-                h.Back.Add(Stroke(Dry, Paper, Light, .10f, .5f, x, -.34f, x + (x - gx) * .10f, top));
+                h.Back.AddRange(Run(3, 1, .7f + .37f * i, .8f, Stroke(Dry, Paper, Light, .10f, .5f, x, -.34f, x + (x - gx) * .10f, top)));
             }
             // The ring stays open at the top, where the wordmark stands.
-            h.Back.AddRange(Sway(cx, cy, 3, Ring(Sweep, Ink, Ink, .19f, .5f, cx, cy, .41f, 141, 392), Ring(Sweep, Light, Body, .125f, .6f, cx, cy, .305f, 146, 390)));
-            InkMark[] Sand() => new[] { Ring(Dry, Body, Deep, .26f, .4f, gx, gy, .52f, 200, 40), Ring(Sweep, Body, Deep, .20f, .4f, gx, gy, .46f, 20, -140), Ring(Dry, Light, Body, .14f, .4f, gx, gy, .60f, -100, -230), Ring(Line, Accent, Accent, .06f, .5f, gx, gy, .66f, 60, -100) };
-            Round(h.Back, gx, gy, 234, 4, .26f, 1, Sand()); Round(h.Front, gx, gy, 234, 4, .26f, -1, Sand());
+            // So it does not turn: the gold runs round the arc, and the whole arc swings a little with it.
+            h.Back.AddRange(Sway(cx, cy, 6, Run(3, 1.25f, .55f, .5f, Ring(Sweep, Ink, Ink, .19f, .5f, cx, cy, .41f, 141, 392))));
+            h.Back.AddRange(Sway(cx, cy, 6, Run(3, 1.15f, .75f, .97f, Ring(Sweep, Light, Body, .135f, .6f, cx, cy, .305f, 146, 390))));
+            InkMark[] Sand() => new[] { Ring(Dry, Body, Deep, .26f, .4f, gx, gy, .52f, 200, 40), Ring(Sweep, Body, Deep, .20f, .4f, gx, gy, .46f, 20, -140), Ring(Dry, Light, Body, .14f, .4f, gx, gy, .57f, -100, -230), Ring(Line, Accent, Accent, .09f, .5f, gx, gy, .60f, 60, -100) };
+            Round(h.Back, gx, gy, 234, 0, .26f, 1, Turning(1, gx, gy, Sand())); Round(h.Front, gx, gy, 234, 0, .26f, -1, Turning(1, gx, gy, Sand()));
+            // The teal ribbon runs round her skirt, against the sand.
+            h.Wisp(Line, Paper, Accent, .125f, -.06f, -.17f, .37f, .080f, 7, -2, .60f);
             // The curl leaves the ground on the right and climbs behind her.
-            h.Back.AddRange(Sway(.2f, -.2f, 2, Stroke(Dry, Light, Body, .15f, .3f, .30f, -.38f, .52f, -.22f, .56f, .04f, .44f, .20f, .33f, .12f, .38f, .02f),
-                Stroke(Line, Accent, Accent, .035f, .5f, .28f, -.33f, .46f, -.20f, .50f, .03f, .42f, .13f, .37f, .08f)));
-            h.Back.Add(Splash(Drops, Light, Body, -.46f, .20f, .36f, 40)); h.Front.Add(Splash(Drops, Paper, Light, .22f, .02f, .44f, 90));
+            h.Back.AddRange(Run(3, 1.1f, .65f, .9f, Stroke(Dry, Light, Body, .15f, .3f, .30f, -.38f, .52f, -.22f, .56f, .04f, .44f, .20f, .33f, .12f, .38f, .02f)));
+            h.Back.AddRange(Run(3, 1, .35f, .95f, Stroke(Line, Accent, Accent, .06f, .5f, .28f, -.33f, .46f, -.20f, .50f, .03f, .42f, .13f, .37f, .08f)));
+            for (int i = 0; i < 2; i++)
+            {
+                h.Back.Add(Adrift(3, .5f + .5f * i, -.06f, .34f, Splash(Drops, Light, Body, -.46f, .16f, .36f, 40 + 140 * i))); h.Back.Add(Adrift(3, .7f + .5f * i, .08f, .36f, Splash(Drops, Paper, Light, .30f, .02f, .44f, 90 + 140 * i)));
+            }
             for (int i = 0; i < 11; i++)
-                h.Front.Add(Dab((i * 3) % 8, Light, i % 4 == 3 ? Accent : Body, -.60f + .11f * i, -.30f + .58f * ((i * 4) % 11) / 11f, .011f + .005f * (i % 3), 60 + 9 * i, .15f + i * .39f));
+                h.Back.Add(Adrift(2 + i % 2, .45f + i * .382f, .05f, .42f, Dab((i * 3) % 8, Light, i % 4 == 3 ? Accent : Body, -.60f + .11f * i, -.26f + .54f * ((i * 4) % 11) / 11f, .014f + .006f * (i % 3), 70 + 5 * i)));
             return h;
         }
     }

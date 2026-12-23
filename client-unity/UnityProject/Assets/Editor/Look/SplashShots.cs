@@ -114,7 +114,7 @@ namespace Roguehalla.Editor
                 {
                     now += 1f / fps; view.Splash.Draw(now, still);
                     var goal = LaunchBackdrop.DriftTile(who, now - 100, !still);
-                    at = still ? goal : Vector2.SmoothDamp(at, goal, ref speed, 1.1f, 60, 1f / fps);
+                    at = still ? goal : LaunchBackdrop.Glide(at, goal, ref speed, 1f / fps);
                 }
             }
             if (from >= 0) { Play(3.5f, from); view.SetFaction(faction); }
