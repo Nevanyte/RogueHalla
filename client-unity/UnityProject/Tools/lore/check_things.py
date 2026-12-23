@@ -13,11 +13,8 @@ import fieldform as F
 import things as T
 
 REV = "100993e415ac7c24b0bcb293f658e2383b3de7c2"
-GROUND = dict(Sentenced="the_warden palisade hold_the_fort bounty_hunter smugglers_run gallows_standard rival_standard two_banners",
-              Fire="ember_walk the_burning_crown let_him_cook apple berries stew elite_slayer tuber_eats",
-              Plague="barrow_run tunnel the_bargain a_cruel_joke a_bone_to_pick feed_or_hunt forager waystone",
-              Frost="rime_hunt watchtowers whispers_in_the_brush even_skeletons_get_cold lost_brother",
-              Holy="pilgrims_path light_bay gatecrasher letters stay_a_while trade_up")
+GROUND = T.GROUND
+
 
 
 def before(name):
@@ -41,12 +38,18 @@ def limits(name, award=False):
     return not bad
 
 
+def free(stand, token):
+    """Without the piece of ground below, which may well look like the ground."""
+    stand.T = stand.T[(stand.P[stand.T, 1] > .10).any(1)]
+    return stand, token
+
+
 def measure(region):
     """The share of each thing, its drawn contour left out, that differs clearly from the worse of the two ground tones."""
     names, jobs = GROUND[region].split(), []
     for n in names:
-        for data in (before(n + ".bytes"), T.pack(n)):
-            j = F.job(F.placed(*F.read(data).values(), T.MOTION[n], .25), region, 130, 130, scale=F.GAME, flat=True, ss=2)
+        for k, data in enumerate((before(n + ".bytes"), (F.ART / (n + ".bytes")).read_bytes())):
+            j = F.job(F.placed(*free(*F.read(data).values()), T.MOTION[n], .25, before=k == 0), region, 130, 130, scale=F.GAME, flat=True, ss=2)
             jobs += [j, dict(j, ga=j["gb"])]
     res = []
     for a in map(contrast._lab, F.shots(jobs)):

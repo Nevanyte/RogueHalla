@@ -6,9 +6,10 @@ Every builder returns the resting part, the moving part and the pivot of the mov
 import sys
 from leftovers import *
 import fieldform
+import light
 
 # ---------------------------------------------------------------- Frost: dark blue wool, brown fur, pale rime
-SNOW, SNOW_LOW, NAVY, NAVY_LOW, NAVY_HIGH, FUR, FUR_LOW, GREY_WOOD, DEEP, DEEP_LOW = "DCE7EC", "33506E", "264873", "0F1A2E", "4F78A6", "64422C", "22140D", "6A625A", "15346A", "0A1430"
+SNOW, SNOW_LOW, NAVY, NAVY_LOW, NAVY_HIGH, FUR, FUR_LOW, GREY_WOOD, DEEP, DEEP_LOW = "DCE7EC", "33506E", "2E4A70", "141F33", "4F78A6", "5F4736", "281A12", "6A625A", "2B466E", "15223C"
 
 
 def snow(seed=1, rx=.50, rz=.27):
@@ -214,13 +215,13 @@ def lost_brother():
 
 
 # ---------------------------------------------------------------- Sentenced: greyed bone, black, worn red
-SLATE, SLATE_LOW, SLATE_HIGH = "3A2F26", "120D0B", "B3A286"
-OLD, OLD_LOW, OLD_HIGH, BLACK_IRON, IRON_HIGH = "2A1D14", "0F0A08", "8E7658", "17151A", "7E766C"
-RED, RED_LOW, RED_HIGH, ASHEN, ASHEN_LOW = "78060D", "2C0408", "9A4438", "D8CBAE", "8E7F64"
+SLATE, SLATE_LOW, SLATE_HIGH = "75654F", "2A2119", "A4926F"
+OLD, OLD_LOW, OLD_HIGH, BLACK_IRON, IRON_HIGH = "4F3B2B", "1D140F", "8E7658", "2B2829", "7E766C"
+RED, RED_LOW, RED_HIGH, ASHEN, ASHEN_LOW = "8A1D1F", "430F12", "9A4438", "D8CBAE", "8E7F64"
 
 
 def earth(seed=1, rx=.50, rz=.27, dry=True):
-    g = ground(rx, rz, "241A13", "0E0908", "4A3B2A", seed, .075)
+    g = ground(rx, rz, "54422F", "35281C", "6B573E", seed, .075)
     if not dry:
         return g
     r = np.random.default_rng(seed)
@@ -230,9 +231,9 @@ def earth(seed=1, rx=.50, rz=.27, dry=True):
 
 def key(L=.36, colour=BLACK_IRON, bit=1, seed=1):
     """An old key that hangs from the origin."""
-    out = [ring((0, -.045, 0), .046, .017, colour, (0, 0, 1), 12), pole([(0, -.09, 0), (0, -L, 0)], (.022, .020), colour, INK, IRON_HIGH, seed, 8, marks=(), rough=.02)]
+    out = [ring((0, -.045, 0), .046, .011, colour, (0, 0, 1), 12), pole([(0, -.09, 0), (0, -L, 0)], (.015, .014), colour, INK, IRON_HIGH, seed, 8, marks=(), rough=.02)]
     for k, y in enumerate((-L + .025, -L + .085)):
-        out.append(box((.085 - .02 * k, .034, .030), colour, bevel=.008, at=(bit * .045, y, 0)))
+        out.append(box((.075 - .02 * k, .026, .018), colour, bevel=.008, at=(bit * .045, y, 0)))
     out.append(turned([(.0, -.012), (.034, -.012), (.036, .0), (.034, .012), (0, .012)], colour, 10, (0, -.105, 0)))
     return join(*out)
 
@@ -246,8 +247,8 @@ def the_warden():
     s.add(pole([(-.03, .27, -.05), (-.34, .22, -.06), (-.50, .20, -.02)], (.054, .050, .032), OLD, OLD_LOW, OLD_HIGH, 7, 7, ((0, .1, .8, .045),)))
     s.add(ring((0, .93, 0), .104, .024, BLACK_IRON, (0, 1, 0), 14))
     s.add(tube(curve([(0, .80, .05), (0, .80, .16), (.0, .835, .19)], 7), [.024, .022, .022, .02, .02, .02, .016], BLACK_IRON, 8))
-    t.add(ring((0, -.125, .0), .125, .019, "6E675F", (.1, 0, 1), 18))
-    for x, a, L, c, b in ((-.055, -22, .37, "8C857B", -1), (.050, 15, .33, "B08C4C", 1), (.0, -2, .43, "6E675F", 1)):
+    t.add(ring((0, -.125, .0), .125, .013, "A29B90", (.1, 0, 1), 18))
+    for x, a, L, c, b in ((-.055, -22, .37, "C2BBAE", -1), (.050, 15, .33, "D8AE62", 1), (.0, -2, .43, "A29B90", 1)):
         t.add(key(L, c, b).move(euler(0, 0, a), (x, -.215, .02 + .02 * (b > 0))))
     return s, t, (0, .815, .165)
 
@@ -291,8 +292,8 @@ def wall_piece(add, x=0, seed=1):
     for y, xs in ((.05, (-.26, .02, .29)), (.21, (-.17, .13)), (.36, (-.22,))):
         for q in xs:
             w = r.uniform(.24, .29)
-            b = box((w, .155, r.uniform(.24, .29)), "261D16", euler(0, r.uniform(-7, 7), r.uniform(-3, 3)), (x + q, y + .075, r.uniform(-.02, .02)), .030)
-            c = Shape(b.V, b.T, mix(b.C, "CBBB9B", .95 * smooth(y + .095, y + .14, b.V[:, 1])))
+            b = box((w, .155, r.uniform(.24, .29)), "7B6C57", euler(0, r.uniform(-7, 7), r.uniform(-3, 3)), (x + q, y + .075, r.uniform(-.02, .02)), .030)
+            c = Shape(b.V, b.T, mix(b.C, "AC9C7F", .8 * smooth(y + .095, y + .14, b.V[:, 1])))
             add(worn(c, SLATE_LOW, int(100 * abs(q)) + seed, .55, .5, scale=8))
 
 
@@ -416,7 +417,7 @@ def two_banners():
 
 # ---------------------------------------------------------------- Fire: bone, black, leather; orange only where it burns
 def crust(seed=1, rx=.50, rz=.27, cracks=0):
-    g = ground(rx, rz, "A3978F", "0C0A0F", "D3C8BC", seed, .085)
+    g = ground(rx, rz, "7D746F", "3F3A40", "9A908A", seed, .085)
     return g
 
 
@@ -486,7 +487,7 @@ def the_burning_crown():
     """An iron crown full of embers."""
     s, t = Thing(), Thing()
     s.add(crust(6, .52, .31))
-    b = box((.80, .26, .50), "2B252B", euler(0, 8, 0), (0, .175, -.02), .06)
+    b = box((.80, .26, .50), "6A6062", euler(0, 8, 0), (0, .175, -.02), .06)
     s.add(worn(Shape(b.V, b.T, mix(b.C, "C6BAAF", .8 * smooth(.26, .30, b.V[:, 1]))), "17131A", 4, .6, .6, scale=6))
     crown_ring(s.add, (0, .305, .0))
     r = np.random.default_rng(3)
@@ -541,9 +542,9 @@ def berries_(seed=1, n=10, k=1.):
     out = [pole([(0, 0, 0), (-.02, .20, .02), (-.10, .40, .04)], (.018, .014, .008), "5A4630", INK, "7A6448", 2, 6, marks=()), pole([(-.01, .14, .01), (.10, .27, .05), (.20, .33, .06)], (.012, .010, .007), "5A4630", INK, "7A6448", 3, 6, marks=())]
     spots = [(-.10, .43), (-.17, .36), (-.05, .35), (-.13, .27), (-.02, .26), (.20, .36), (.25, .27), (.14, .25), (.19, .17), (-.08, .17), (.07, .15)][:n]
     for i, (x, y) in enumerate(spots):
-        b = blob((x, y, .06 + .03 * np.sin(3 * i)), (.058, .056, .056), "3A2433", 7, 10)
-        out.append(Shape(b.V, b.T, mix("4C2C40", "140C14", smooth(y + .03, y - .05, b.V[:, 1]))))
-        out.append(disc((x - .018, y + .024, .114 + .03 * np.sin(3 * i)), .009, "C9B9B6", (-.3, .4, 1), .004, 6))
+        b = blob((x, y, .06 + .03 * np.sin(3 * i)), (.046, .045, .045), "3A2433", 7, 10)
+        out.append(Shape(b.V, b.T, mix("7C5468", "2C1A28", smooth(y + .03, y - .05, b.V[:, 1]))))
+        out.append(disc((x - .014, y + .019, .103 + .03 * np.sin(3 * i)), .006, "C9B9B6", (-.3, .4, 1), .004, 6))
     out += [leaf((-.02, .22, .0), (-.28, .22, .06), .12, "6F7A35", "2C3214"), leaf((-.03, .30, -.01), (.10, .50, -.02), .12, "7F8A42", "2C3214"), leaf((-.10, .40, 0), (-.27, .52, .02), .10, "7F8A42", "2C3214")]
     return join(*out).move(np.eye(3) * k)
 
@@ -615,18 +616,18 @@ def stew():
     s, t = Thing(), Thing()
     s.add(crust(2, .52, .31))
     for k, (x, z) in enumerate(((-.27, .10), (.27, .09), (.0, -.16))):
-        s.add(stone((x, .13, z), (.12, .10, .11), "B0A59C", "2A2428", "D6CBC0", k + 3, .12))
+        s.add(stone((x, .13, z), (.12, .10, .11), "7C736D", "2A2428", "A0968F", k + 3, .12))
     for k, (x, z) in enumerate(((-.08, .17), (.06, .20), (.0, .10), (.14, .12))):
         s.add(stone((x, .11, z), (.062, .04, .055), FLAME, "7A2412", seed=k, rows=6, sides=8), glow=.85)
     p = [(0, .0), (.22, .02), (.34, .12), (.385, .26), (.36, .38), (.33, .42), (.36, .455), (.34, .47), (.30, .44), (.29, .38)]
-    s.add(turned(p, "2A2528", 22, (0, .17, 0), .84, "100D12", 6, .6, .6))
+    s.add(turned(p, "26222A", 22, (0, .17, 0), .84, "100D12", 6, .6, .6))
     path = np.array([(0, .17 + y, 0) for y in np.linspace(.04, .42, 8)])
     s.add(along(path * [1, 1, 1], (.24, .33, .378, .365, .33), -34, .9, .15, .075, "100D12", 3), along(path, (.24, .33, .378, .365, .33), 30, .15, .8, .055, "A79C98", 5), crease=80)
     for x in (-1, 1):
         s.add(ring((x * .385, .50, 0), .065, .020, "3A3438", (0, 0, 1), 12))
     s.add(disc((0, .60, 0), .30, "8A4A1E", (0, 1, 0), .02, 18, .84))
     d = [(0, -.0), (.33, .0), (.345, .02), (.30, .075), (.20, .125), (.10, .150), (0, .155)]
-    t.add(turned(d, "A39450", 22, (0, 0, 0), .84, "332C14", 3, .35, .3))
+    t.add(turned(d, "756B45", 22, (0, 0, 0), .84, "332C14", 3, .35, .3))
     top = lambda x, z: np.interp(np.hypot(x, z), [0, .10, .20, .30, .345], [.155, .150, .125, .075, .02])
     def seam(P2):
         q = curve(np.array(P2, float), 7)
@@ -655,6 +656,7 @@ def elite_slayer():
     C = mix("C89A60", "5A3C24", np.clip(.5 * np.sin(18 * x + 1) ** 8 + .4 * waves(G.reshape(-1, 3) * [2, .5, 1], 3, 7).reshape(7, 32), 0, 1))
     C = mix(C, "140F12", np.clip(1.1 * smooth(.62, 1.15, r[:, None] + .28 * np.cos(a - 2.4)), 0, 1))         # charred on one side
     front = grid(G[::-1], C[::-1], closed=True)
+    front = front if np.cross(front.V[front.T[40, 1]] - front.V[front.T[40, 0]], front.V[front.T[40, 2]] - front.V[front.T[40, 0]])[2] > 0 else Shape(front.V, front.T[:, ::-1], front.C)
     back = grid(G * [1, 1, 0] - [0, 0, .02], "33241A", closed=True)
     for q in (front, back, tube([(.365 * np.sin(b), .365 * np.cos(b), .0) for b in a], .030, "3A3438", 8, closed=True)):
         s.add(q.move(R, at))
@@ -714,11 +716,11 @@ def tuber_eats():
 
 
 # ---------------------------------------------------------------- Plague: linen, peat brown, honey; mint only as a ribbon or steam
-MOSS, MOSS_LOW, PEAT, PEAT_LOW, HONEY, HONEY_LOW, MINT, MINT_LOW = "66703A", "1A1E10", "33231A", "120C09", "D09A3C", "7A4E1A", "A9D9C2", "4F8A78"
+MOSS, MOSS_LOW, PEAT, PEAT_LOW, HONEY, HONEY_LOW, MINT, MINT_LOW = "66703A", "1A1E10", "523C2A", "1F1610", "D09A3C", "7A4E1A", "A9D9C2", "4F8A78"
 
 
 def moss(seed=1, rx=.50, rz=.28, tufts=3):
-    g = ground(rx, rz, "26300F", "0C1108", "4C5A22", seed, .085)
+    g = ground(rx, rz, "4A5428", "2A3118", "67723A", seed, .085)
     r = np.random.default_rng(seed)
     spots = [((-1) ** k * rx * r.uniform(.62, .84), .055, rz * r.uniform(-.5, .4)) for k in range(tufts)]
     return join(g, blades(spots, "C3C46A", "2A3414", (.10, .20), .024, seed, .6, 5)) if tufts else g
@@ -729,7 +731,7 @@ def shoe(at, turn=0, k=1., seed=1, tilt=0):
     n, m = 9, 14
     a = np.linspace(0, 2 * np.pi, m, endpoint=False)
     t = np.linspace(0, 1, n)
-    wide, high = np.interp(t, [0, .10, .3, .6, .85, 1], [.02, .070, .092, .072, .072, .05]), np.interp(t, [0, .10, .3, .55, .75, 1], [.03, .062, .085, .125, .150, .14])
+    wide, high = np.interp(t, [0, .10, .3, .6, .85, 1], [.02, .058, .076, .060, .062, .045]), np.interp(t, [0, .10, .3, .55, .75, 1], [.03, .062, .085, .125, .150, .14])
     z = .22 - .44 * t
     G = np.array([np.stack([wide[i] * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .8, high[i] * np.clip(.5 + .62 * np.cos(a), 0, 1), np.full(m, z[i])], -1) for i in range(n)])
     C = mix("7A5638", "2A1A12", np.clip(.45 * waves(G.reshape(-1, 3), seed, 14).reshape(n, m) + .5 * smooth(.35, 0, .5 + .5 * np.cos(a)), 0, 1))
@@ -740,7 +742,7 @@ def shoe(at, turn=0, k=1., seed=1, tilt=0):
     collar = turned([(.066, -.05), (.070, .0), (.074, .05), (.066, .055), (.055, .02)], "8A6644", 14, (0, .135, -.115), 1.25, "2A1A12", seed, .5, .3)
     sole = box((1, 1, 1), "2A1C15", bevel=.25)
     V = sole.V * [.18, .034, .46]
-    V[:, 0] *= np.interp(V[:, 2], [-.23, -.05, .08, .23], [.78, .80, 1.05, .62])
+    V[:, 0] *= .86 * np.interp(V[:, 2], [-.23, -.05, .08, .23], [.78, .80, 1.05, .62])
     sole = Shape(V, sole.T, sole.C).move(None, (0, .012, 0))
     hole = disc((0, .158, -.115), .058, INK, (0, 1, .1), .01, 12, 1.2)
     laces = [stroke(np.array([(x0 * .045, y + .012, zz), (0, y + .024, zz + .004), (-x0 * .045, y + .012, zz)]), np.tile(unit(V3(0, 1, .5)), (3, 1)), .017, LINEN, 1, 0) for x0, y, zz in ((1, .108, .02), (1, .126, -.02))]
@@ -763,23 +765,23 @@ def tunnel():
     """A timbered hole in a mound, with a lamp."""
     s, t = Thing(), Thing()
     s.add(moss(8, .56, .33, 2))
-    h = blob((0, 0, 0), (1, 1, 1), "2C3614", 12, 26, bump=.10, seed=4)
+    h = blob((0, 0, 0), (1, 1, 1), "5B6433", 12, 26, bump=.10, seed=4)
     V = h.V * [.54, .86, .30]
     V[:, 1] = np.maximum(V[:, 1], 0)
-    C = mix("2C3614", PEAT, np.clip(smooth(.55, .15, V[:, 1]) + .3 * waves(V, 3, 6), 0, 1))
+    C = mix("5B6433", PEAT, np.clip(smooth(.55, .15, V[:, 1]) + .3 * waves(V, 3, 6), 0, 1))
     C = mix(C, MOSS_LOW, .55 * np.clip(waves(V, 7, 9), 0, 1))
     s.add(Shape(V, h.T, C).move(None, (0, .06, -.10)))
-    s.add(fan([(x * .27, y, .165) for x, y in ((-1, .07), (1, .07), (1, .50), (.72, .66), (0, .72), (-.72, .66), (-1, .50))], "0D0A0C"))
+    s.add(fan([(x * .27, y, .165) for x, y in ((-1, .07), (1, .07), (1, .50), (.72, .66), (0, .72), (-.72, .66), (-1, .50))], "221A14"))
     s.add(pole([(-.30, .05, .20), (-.285, .36, .19), (-.27, .66, .17)], (.060, .054, .052), "7A6044", PEAT_LOW, "A98B62", 2, 8, ((-20, .05, .7, .045), (25, .95, .5, .035))))
     s.add(pole([(.30, .05, .20), (.285, .36, .19), (.27, .66, .17)], (.062, .054, .050), "7A6044", PEAT_LOW, "A98B62", 5, 8, ((-20, .95, .3, .045), (25, .05, .5, .035))))
     s.add(pole([(-.42, .69, .19), (0, .735, .20), (.42, .68, .19)], (.056, .064, .054), "7A6044", PEAT_LOW, "A98B62", 7, 8, ((0, .05, .5, .045), (25, .95, .6, .04))))
     s.add(blades([(-.30, .80, .02), (.05, .90, -.02), (.32, .76, .02)], "9AA050", MOSS_LOW, (.10, .18), .024, 5, .7, 5))
-    t.add(twine([(0, .04, -.03), (.0, .0, .01), (0, -.10, .0)], .011, "3A2E28"))
-    t.add(ring((0, -.125, 0), .034, .010, "2B2422", (0, 0, 1), 10))
-    t.add(turned([(0, -.13), (.03, -.14), (.085, -.175), (.092, -.19), (0, -.195)], "4A3C30", 12, low=INK))
-    t.add(turned([(0, -.40), (.095, -.40), (.10, -.38), (.085, -.365), (0, -.36)], "4A3C30", 12, low=INK))
+    t.add(twine([(0, .04, -.03), (.0, .0, .01), (0, -.10, .0)], .011, "6E5C40"))
+    t.add(ring((0, -.125, 0), .034, .010, "7A6A50", (0, 0, 1), 10))
+    t.add(turned([(0, -.13), (.03, -.14), (.085, -.175), (.092, -.19), (0, -.195)], "8A744E", 12, low=INK))
+    t.add(turned([(0, -.40), (.095, -.40), (.10, -.38), (.085, -.365), (0, -.36)], "8A744E", 12, low=INK))
     for a in np.radians((20, 92, 164, 236, 308)):
-        t.add(tube([(.080 * np.sin(a), -.185, .080 * np.cos(a)), (.082 * np.sin(a), -.37, .082 * np.cos(a))], .010, "2B2422", 5))
+        t.add(tube([(.080 * np.sin(a), -.185, .080 * np.cos(a)), (.082 * np.sin(a), -.37, .082 * np.cos(a))], .010, "7A6A50", 5))
     t.add(turned([(0, -.36), (.055, -.36), (.066, -.32), (.066, -.24), (.05, -.20), (0, -.195)], LIGHT, 12), glow=.95)
     t.add(blob((0, -.29, .035), (.030, .055, .030), "FFF0BE", 8, 8), glow=1.)
     return s, t, (.02, .70, .235)
@@ -809,8 +811,8 @@ def a_cruel_joke():
     """A mask of sacking and twigs on a stick."""
     s, t = Thing(), Thing()
     s.add(moss(7, .46, .28))
-    s.add(pole([(.02, .03, -.03), (-.01, .24, -.03), (.0, .44, -.02)], (.036, .034, .034), PEAT, PEAT_LOW, "93734E", 3, 8, ((-15, .1, .9, .03),)))
-    s.add(stone((-.16, .11, .07), (.12, .07, .10), "7C7A66", MOSS_LOW, "A5A287", 4, .12), stone((.18, .10, .04), (.10, .06, .09), "7C7A66", MOSS_LOW, "A5A287", 7, .12))
+    s.add(pole([(.02, .03, -.03), (-.01, .28, -.03), (.0, .54, -.02)], (.036, .034, .034), PEAT, PEAT_LOW, "93734E", 3, 8, ((-15, .1, .9, .03),)))
+    s.add(stone((.25, .09, -.06), (.085, .05, .07), "7C7A66", MOSS_LOW, "A5A287", 7, .12))
     n, m = 14, 22
     y = np.linspace(0, 1, n)
     wide, deep = np.interp(y, [0, .04, .12, .35, .60, .82, .94, 1], [.10, .150, .180, .205, .222, .205, .130, .03]), np.interp(y, [0, .3, .6, 1], [.07, .12, .13, .04])
@@ -838,7 +840,7 @@ def a_cruel_joke():
         t.add(tube([(w * 1.03 * np.sin(b), y0 + .010 * np.cos(2 * b), d * 1.05 * np.cos(b)) for b in np.linspace(0, 2 * np.pi, 21)[:-1]], .014, "5C4430", 6, closed=True))
     beard = blades([(x, .06 + .3 * abs(x), .055) for x in np.linspace(-.145, .145, 8)], "B79A5A", "5A4222", (.12, .19), .036, 3, .35, 3)
     t.add(Shape(beard.V * [1, -1, 1] + [0, -.07, 0], beard.T[:, ::-1], beard.C), crease=80)
-    return s, t, (.0, .47, .03)
+    return s, t, (.0, .56, .03)
 
 
 def a_bone_to_pick():
@@ -849,7 +851,7 @@ def a_bone_to_pick():
     u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, m), indexing="ij")
     wide = np.interp(u, [0, .06, .16, .35, 1], [.12, .19, .235, .255, .27])
     G = np.stack([v * wide * (1 + .03 * np.sin(6 * u)), .80 - .78 * u - .05 * (np.abs(v) ** 2.2) * (u < .15), .02 * np.cos(2 * v) + .010 * np.sin(5 * u + 3 * v)], -1)
-    C = mix("AFA98F", "45452F", np.clip(.55 * waves(G.reshape(-1, 3), 3, 7).reshape(n, m) + .5 * smooth(.7, 1, u), 0, 1))
+    C = mix("B9B092", "4E4E38", np.clip(.55 * waves(G.reshape(-1, 3), 3, 7).reshape(n, m) + .5 * smooth(.7, 1, u), 0, 1))
     C = mix(C, "3C481E", .80 * np.clip(smooth(.62, .85, u + .22 * v) + smooth(.12, .0, u), 0, 1))
     slab = Sheet(G, C, .15)
     R, at = euler(-7, 8, 5), V3(-.17, .05, -.02)
@@ -958,10 +960,10 @@ def forager():
 def waystone():
     """A few flat stones piled up, with a strip of linen."""
     s, t = Thing(), Thing()
-    s.add(ground(.44, .26, "26300F", "0C1108", "4C5A22", 4, .07))
+    s.add(ground(.44, .26, "4A5428", "2A3118", "67723A", 4, .07))
     y = .06
     for k, (r, h, x) in enumerate(((.31, .105, .0), (.25, .095, .03), (.19, .085, -.02), (.125, .075, .015))):
-        s.add(stone((x, y + h * .85, 0), (r, h, r * .78), ("9C967D", "ACA68D", "938D74", "B8B298")[k], "1E1C1A", "B5AF95", k + 2, .08, rows=9, sides=14, flat=.12))
+        s.add(stone((x, y + h * .85, 0), (r, h, r * .78), ("A09678", "AEA384", "948A6C", "B9AE8E")[k], "1E1C1A", "B5AF95", k + 2, .08, rows=9, sides=14, flat=.12))
         y += h * 1.62
     P = np.array([(-.02 + .20 * np.sin(b), .455, .155 * np.cos(b)) for b in np.linspace(-1.2, 1.2, 9)])
     s.add(ring((-.02, .455, 0), .196, .017, LINEN, (.05, 1, 0), 20, .80))
@@ -974,7 +976,7 @@ IVORY, IVORY_LOW, SAND_STONE, TEAL, TEAL_LOW, WAX = "DDCDA6", "7A5C38", "8A6A44"
 
 
 def flagstone(seed=1, rx=.52, rz=.29):
-    return ground(rx, rz, SAND_STONE, "24150C", "B08C5C", seed, .080, rough=.07)
+    return ground(rx, rz, SAND_STONE, "5C452C", "B99B6C", seed, .080, rough=.07)
 
 
 def pilgrims_path():
@@ -1305,7 +1307,10 @@ def award(name):
     """Fitted into the hand: centred, its longer side as long as before."""
     f = AWARD[name][1]().form()
     lo, hi = f.P.min(0), f.P.max(0)
-    f.P = (f.P - (lo + hi) / 2) * min(.645 / (hi - lo)[:2].max(), 1.04 / np.linalg.norm(hi - lo))
+    k = min(.645 / (hi - lo)[:2].max(), 1.04 / np.linalg.norm(hi - lo))
+    f.P = f.P - (lo + hi) / 2
+    f = light.finish(f, R=fieldform.READING @ euler(14, 0, 0), sheen=1.17)
+    f.P = f.P * k
     return f
 
 
@@ -1318,6 +1323,12 @@ MOTION = dict(the_warden="Rock", palisade="Bell", hold_the_fort="Wave", bounty_h
 BUILD = {k: v for k, v in list(globals().items()) if callable(v) and v.__module__ == __name__ and k in MOTION}
 
 
+GROUND = dict(Sentenced="the_warden palisade hold_the_fort bounty_hunter smugglers_run gallows_standard rival_standard two_banners",
+              Fire="ember_walk the_burning_crown let_him_cook apple berries stew elite_slayer tuber_eats",
+              Plague="barrow_run tunnel the_bargain a_cruel_joke a_bone_to_pick feed_or_hunt forager waystone",
+              Frost="rime_hunt watchtowers whispers_in_the_brush even_skeletons_get_cold lost_brother",
+              Holy="pilgrims_path light_bay gatecrasher letters stay_a_while trade_up")
+SOIL = dict(Sentenced="92794F", Fire="44546A", Plague="7F7552", Frost="BCDAEE", Holy="EBD3A6")     # between the two tones of each ground
 BOARD = """the_warden hold_the_fort bounty_hunter smugglers_run two_banners ember_walk the_burning_crown let_him_cook elite_slayer tuber_eats
 barrow_run the_bargain a_cruel_joke a_bone_to_pick feed_or_hunt rime_hunt watchtowers whispers_in_the_brush even_skeletons_get_cold lost_brother
 pilgrims_path gatecrasher letters stay_a_while trade_up""".split()         # the order of QuestEnamel.Illustration, then the awards
@@ -1325,7 +1336,9 @@ pilgrims_path gatecrasher letters stay_a_while trade_up""".split()         # the
 
 def build(name):
     s, t, pivot = BUILD[name]()
-    return s.form(), t.form(pivot)
+    region = next(r for r, names in GROUND.items() if name in names.split())
+    gain, edge = light.REGIONS[region]
+    return light.finish(s.form(ground=SOIL[region]), t.form(pivot), gain=gain, edge=edge)
 
 
 def pack(name):
@@ -1339,7 +1352,8 @@ def icons():
     """The sheet of small marks for the offer and the journal: the same objects, 64 pixels each."""
     jobs = []
     for n in BOARD + list(AWARD):
-        parts = fieldform.placed(award(n)) if n in AWARD else fieldform.placed(*build(n), MOTION[n], .12)
+        made = fieldform.read((fieldform.ART / (n + ".bytes")).read_bytes()).values()
+        parts = fieldform.placed(*made) if n in AWARD else fieldform.placed(*made, MOTION[n], .12)
         jobs.append(fieldform.job(parts, w=64, h=64, clear=True, line=1.5, ss=6))
     sheet = fieldform.Image.new("RGBA", (512, 256))
     for i, im in enumerate(fieldform.shots(jobs)):
@@ -1347,7 +1361,12 @@ def icons():
     return sheet
 
 
+def save(name):
+    (fieldform.ART / (name + ".bytes")).write_bytes(pack(name))
+
+
 if __name__ == "__main__":
-    for n in sys.argv[1:] or [*BUILD, *AWARD]:
-        (fieldform.ART / (n + ".bytes")).write_bytes(pack(n))
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor() as pool:
+        list(pool.map(save, sys.argv[1:] or [*BUILD, *AWARD]))
     icons().save(fieldform.ART / "Illustrations.png", optimize=True)

@@ -64,11 +64,18 @@ def write(forms):
 
 
 # ---------------------------------------------------------------- the motions of FieldObjects.Carve
-def motion(kind, t=0., progress=0., dwell=0.):
-    """roll, yaw, lift, growth at a time in seconds. progress: steps of the gate. dwell: 0..1 of a hold."""
+def motion(kind, t=0., progress=0., before=False):
+    """roll, yaw, lift, growth at a time in seconds. progress: steps of the gate. before: as wide as it was in the base commit."""
     s = np.sin(3.2 * t)
     roll = yaw = lift = 0.
     grow = 1.
+    if not before:
+        if kind == "Rock": return 6 * s, 4 * s, 0., 1.
+        if kind == "Wave": return 3 * s, 12 * s, 0., 1.
+        if kind == "Balance": return 7 * np.sin(2.4 * t), 0., 0., 1.
+        if kind == "Bell": return 9 * s, 0., 0., 1.
+        if kind == "Flame": return 5 * np.sin(4 * t) + 3 * np.sin(9 * t), 0., 0., 1 + .06 * np.sin(6 * t)
+        if kind == "Breathe": return 0., 0., .02 * s, 1 + .03 * s
     if kind == "Rock": roll, yaw = 16 * s, 8 * s
     elif kind == "Turn": yaw = 94 * t
     elif kind == "Orbit": roll = 63 * t
@@ -82,13 +89,13 @@ def motion(kind, t=0., progress=0., dwell=0.):
     return roll, yaw, lift, grow
 
 
-def placed(stand, token=None, kind="Rock", t=0., progress=0., rise=0., root=READING, size=1.):
+def placed(stand, token=None, kind="Rock", t=0., progress=0., rise=0., root=READING, size=1., before=False):
     """Lists of (form, rotation, scale, offset, light, glow) as the game places them."""
     out = [(stand, root, size, np.zeros(3), 1.06, .10)]
     if token is not None:
-        roll, yaw, lift, grow = motion(kind, t, progress)
+        roll, yaw, lift, grow = motion(kind, t, progress, before)
         at = root @ (token.pivot + [0, lift + rise, 0]) * size
-        out.append((token, root @ euler(0, yaw, roll), size * grow, at, 1.12, .31 + .07 * np.sin(3.2 * t)))
+        out.append((token, root @ euler(0, yaw, roll), size * grow, at, *((1.12, .31 + .07 * np.sin(3.2 * t)) if before else (1.06, .12))))
     return out
 
 

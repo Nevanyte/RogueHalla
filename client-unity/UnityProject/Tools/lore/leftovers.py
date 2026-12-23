@@ -36,9 +36,10 @@ class Thing:
             self.parts.append((s, crease, glow))
         return shapes[-1]
 
-    def form(self, pivot=(0, 0, 0)):
-        P, N, S, C, T, base = [], [], [], [], [], 0
-        for s, crease, glow in self.parts:
+    def form(self, pivot=(0, 0, 0), ground=None):
+        """ground: the colour it lies on. The first part, its spot, gets no contour and runs out into that colour."""
+        P, N, S, C, K, T, base = [], [], [], [], [], [], 0
+        for i, (s, crease, glow) in enumerate(self.parts):
             at, nrm, tri = facets(s, crease)
             pos = s.V[at]
             _, weld = np.unique(np.round(pos * 5000).astype(int), axis=0, return_inverse=True)
@@ -47,10 +48,17 @@ class Thing:
             for k in range(3):
                 np.add.at(join_, weld[tri[:, k]], unit(f))
             P.append(pos); N.append(nrm); S.append(unit(join_)[weld])
-            C.append(np.c_[np.round(sb.linear_to_srgb(s.C[at])), np.full(len(at), round(glow * 245))])
+            here, keep = s.C[at], np.zeros(len(at))
+            if ground is not None and i == 0:
+                keep = smooth(.040, .004, pos[:, 1])
+                here = here * (1 - keep[:, None]) + lin(ground) * keep[:, None]
+            C.append(np.c_[np.round(sb.linear_to_srgb(here)), np.full(len(at), round(glow * 245))])
+            K.append(np.c_[np.full(len(at), glow), np.full(len(at), 0. if ground is not None and i == 0 else 1.), keep])
             T.append(tri + base); base += len(at)
         flip = np.array([1, 1, -1.])
-        return Form(np.vstack(P) * flip, np.vstack(N) * flip, np.vstack(S) * flip, np.clip(np.vstack(C), 0, 255), np.vstack(T)[:, ::-1], np.asarray(pivot, float) * flip)
+        f = Form(np.vstack(P) * flip, np.vstack(N) * flip, np.vstack(S) * flip, np.clip(np.vstack(C), 0, 255), np.vstack(T)[:, ::-1], np.asarray(pivot, float) * flip)
+        f.K = np.vstack(K)
+        return f
 
 
 # ---------------------------------------------------------------- sheets of cloth, paper and leather
@@ -98,7 +106,8 @@ def stroke(P, N, width, colour=INK, seed=1, dry=.45, lift=.004):
     """A heavy brush stroke on a surface: full at the start, split into a few hairs at the end. dry 0 keeps it whole."""
     r = np.random.default_rng(seed)
     n, S = len(P), unit(np.cross(unit(np.gradient(P, axis=0)), N))
-    m = max(2, int(round(width / .02))) if dry else 1
+    width = width * .72
+    m = max(2, int(round(width / .014))) if dry else 1
     at, out = np.linspace(0, 1, n), []
     ends = lambda t: (np.stack([np.interp(t, at, P[:, k]) for k in range(3)], -1), unit(np.stack([np.interp(t, at, N[:, k]) for k in range(3)], -1)), unit(np.stack([np.interp(t, at, S[:, k]) for k in range(3)], -1)))
     for k in range(m):
@@ -153,11 +162,11 @@ def along(path, r, angle, a, b, width, colour=INK, seed=1, dry=.45, n=None):
     return stroke(P + N * R[:, None], N, width, colour, seed, dry)
 
 
-def pole(path, r, colour=WOOD, low=WOOD_LOW, high=WOOD_HIGH, seed=1, sides=9, marks=((-25, .05, .75, .040), (35, .95, .35, .034)), n=None, rough=.10, cut=True, tip=None):
+def pole(path, r, colour=WOOD, low=WOOD_LOW, high=WOOD_HIGH, seed=1, sides=11, marks=((-25, .05, .75, .040), (35, .95, .35, .034)), n=None, rough=.10, cut=True, tip=None):
     """A length of old wood with a grain of ink. marks: angle, start, end, width, as in `along`. tip: a colour for its end."""
     p = curve(np.asarray(path, float), n or max(7, 4 * len(path)))
     t = np.linspace(0, 1, len(p))
-    rad = np.interp(t, np.linspace(0, 1, np.size(r)), np.atleast_1d(r)) * (1 + rough * noise(len(p), 2, seed, False))
+    rad = .86 * np.interp(t, np.linspace(0, 1, np.size(r)), np.atleast_1d(r)) * (1 + rough * noise(len(p), 2, seed, False))
     G = tube(p, rad, "FFFFFF", sides, caps=False).V.reshape(len(p), sides, 3)
     a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
     G = G + unit(G - p[:, None]) * (rough * .5 * rad[:, None] * np.sin(3 * a + seed))[..., None]
@@ -174,10 +183,10 @@ def pole(path, r, colour=WOOD, low=WOOD_LOW, high=WOOD_HIGH, seed=1, sides=9, ma
 
 def twine(path, r=.012, colour=TWINE, n=None, sides=6, closed=False):
     p = curve(np.asarray(path, float), n or max(6, 4 * len(path)))
-    return tube(p, r, colour, sides, closed=closed)
+    return tube(p, .8 * np.asarray(r, float), colour, sides, closed=closed)
 
 
-def stone(at, radii, colour, low=INK, high=None, seed=1, bump=.10, R=None, rows=8, sides=12, flat=.0):
+def stone(at, radii, colour, low=INK, high=None, seed=1, bump=.10, R=None, rows=10, sides=15, flat=.0):
     """A field stone, broad planes rather than a ball. flat: how much the top and the foot are levelled."""
     s = blob((0, 0, 0), (1, 1, 1), colour, rows, sides, bump=bump, seed=seed)
     V = np.sign(s.V) * np.abs(s.V) ** .82
@@ -192,7 +201,7 @@ def ground(rx=.50, rz=.27, colour="6E5A42", edge=INK, high=None, seed=1, height=
     """The spot where the thing lies: a low piece of the ground that ends like a wet brush blot."""
     a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
     rim = 1 + rough * noise(sides, 2, seed) + .22 * rough * noise(sides, 7, seed + 1)
-    rings = [(1.04, -.012), (1.0, .010), (.92, .55), (.74, .85), (.45, 1.), (.2, 1.02)]
+    rings = [(1.10, -.012), (1.04, .010), (.95, .28), (.80, .64), (.52, .97), (.2, 1.02)]
     G = np.array([np.stack([rx * k * rim ** k * np.sin(a), np.full(sides, h if h < .02 else h * height), rz * k * rim ** k * np.cos(a)], -1) for k, h in rings])
     G[2:, :, 1] += .16 * height * waves(G[2:].reshape(-1, 3), seed, 11).reshape(4, sides)
     shade = np.array([1, .92, .55, .18, 0, 0])[:, None] + .28 * waves(G.reshape(-1, 3) * [1, 0, 1], seed + 5, 10).reshape(6, sides) * np.array([0, .2, 1, 1, .8, .5])[:, None]
@@ -261,7 +270,7 @@ def disc(at, r, colour, normal=(0, 0, 1), h=.02, n=16, squash=1.):
 
 def knot(at, colour, low, tails=((-.07, -.16), (.06, -.13)), w=.045, size=.030, seed=1):
     """A knot in a ribbon with two soft tails. tails: where each one ends."""
-    at = np.asarray(at, float)
+    at, size, w = np.asarray(at, float), size * .78, w * .85
     out = [stone(at, (size * 1.25, size, size), colour, low, seed=seed, rows=6, sides=9)]
     for k, (x, y) in enumerate(tails):
         t = np.linspace(0, 1, 7)

@@ -219,17 +219,16 @@ namespace Roguehalla.Client
             var joint = form.Joint;
             switch (form.Movement)
             {
-                case Motion.Rock: roll = 16 * swing; yaw = 8 * swing; break;
+                case Motion.Rock: roll = 6 * swing; yaw = 4 * swing; break;
                 case Motion.Turn: yaw = 94 * t; break;
                 case Motion.Orbit: roll = 63 * t; break;
-                case Motion.Wave: yaw = 22 * swing; roll = 4 * swing; break;
-                case Motion.Balance: roll = 15 * Mathf.Sin(2.4f * t); break;
-                case Motion.Bell: roll = 18 * swing; lift = .028f * swing; break;
-                case Motion.Breathe: growth = 1 + .11f * swing; lift = .075f * swing; break;
+                case Motion.Wave: yaw = 12 * swing; roll = 3 * swing; break;
+                case Motion.Balance: roll = 7 * Mathf.Sin(2.4f * t); break;
+                case Motion.Bell: roll = 9 * swing; break;
+                case Motion.Breathe: growth = 1 + .03f * swing; lift = .02f * swing; break;
                 case Motion.Flame:
-                    growth = 1 + .1f * Mathf.Sin(6 * t);
-                    roll = 11 * Mathf.Sin(4 * t) + 4 * Mathf.Sin(9 * t);
-                    yaw = 19 * swing;
+                    growth = 1 + .06f * Mathf.Sin(6 * t);
+                    roll = 5 * Mathf.Sin(4 * t) + 3 * Mathf.Sin(9 * t);
                     break;
                 case Motion.Gate:
                     float raised = Mathf.Min(row.OwnerProgress, 2);
@@ -249,7 +248,7 @@ namespace Roguehalla.Client
             var offset = root * (joint + Vector3.up * lift) * size;
             Place(form.Stand, at, root, size, order, 1.06f, .1f, cover, layer: Air);
             Place(form.Token, at + offset, root * Quaternion.Euler(0, yaw, roll), size * growth, order + 1,
-                1.12f, .31f + .32f * held + .07f * swing, cover, layer: Air, pivotY: offset.y);
+                1.06f, .12f + .2f * held, cover, layer: Air, pivotY: offset.y);
         }
 
         void Gesture(float age, out Vector3 offset, out Quaternion rotation, out float cover)
@@ -310,7 +309,7 @@ namespace Roguehalla.Client
             // The original seals lie flat. The new freestanding grants face
             // the camera and need only a slight tilt to reveal their depth.
             rotation *= Quaternion.Euler(grant == null ? -46 : 14, 0, 0);
-            Place(grant ?? Rewards[reward], at, rotation, size, 28121, 1.17f, .3f, cover, layer: Air);
+            Place(grant ?? Rewards[reward], at, rotation, size, 28121, 1.17f, grant == null ? .3f : .12f, cover, layer: Air);
         }
     }
 }
