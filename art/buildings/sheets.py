@@ -1,6 +1,6 @@
 """Draws the choice sheets from the finished .glb files.
 
-    python3 art/buildings/sheets.py [guardhouse] [quick]
+    python3 art/buildings/sheets.py [guardhouse] [forge] [quick]
 """
 import sys
 from pathlib import Path
@@ -10,7 +10,8 @@ sys.path.insert(0, str(HERE / 'kit'))
 from sheet import sheet
 
 DESIGNS = dict(
-    guardhouse=([('The new guard house', 'nave')], dict(lift=2.45, ppu=68, size=(1000, 1060))))
+    guardhouse=([('Guard house 1', 'nave'), ('Guard house 2', 'tower')], dict(lift=2.95, ppu=62, size=(1000, 1060))),
+    forge=([('Forge 1', 'hall'), ('Forge 2', 'kiln')], dict(lift=3.25, ppu=62, size=(1000, 1060))))
 
 if __name__ == '__main__':
     names = [a for a in sys.argv[1:] if a in DESIGNS] or list(DESIGNS)

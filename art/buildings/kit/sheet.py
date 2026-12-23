@@ -49,6 +49,8 @@ def sheet(site, designs, path, ppu=72, size=(1000, 960), lift=1.2, small=(1000, 
     im = many(jobs)
     names = [t for title, _ in designs for t in (title, 'Roof at 20%')] + ['Today', 'Today, roof at 20%']
     im = [label(i, t, 34 if '20%' in t else 46) for i, t in zip(im, names)]
+    if len(designs) == 2:                                   # siblings next to each other, first with the roof on
+        im[1], im[2] = im[2], im[1]
     rows = list(zip(im[::2], im[1::2]))
     w = 2 * size[0] + 3 * gap
     out = Image.new('RGB', (w, sum(r[0].height for r in rows) + gap * (len(rows) + 1)), BACK)

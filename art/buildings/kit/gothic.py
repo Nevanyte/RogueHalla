@@ -337,12 +337,12 @@ def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3,
         u = (i + r.uniform(.2, .8)) / strokes
         near = abs(2 * u - 1)
         L = H * r.uniform(.22, .46) * (1. + .5 * near)
-        brush(m, P(u, .985), n, down + side * r.uniform(-.05, .05), min(L, H * .8), heavy * r.uniform(.65, 1.1), line, lift + .02)
+        brush(m, P(u, 1.0), n, down + side * r.uniform(-.05, .05), min(L, H * .8), heavy * r.uniform(.65, 1.1), line, lift + .02)
     for i in range(max(2, strokes // 2)):                   # along the rows, low on the slope
         u0, w = r.uniform(0, .6), r.uniform(.25, .4)
         vv = r.randint(1, max(2, rows // 2)) / rows
         s = 1 if r.rand() < .5 else -1
-        brush(m, P(u0 if s > 0 else u0 + w, vv), n, side * s, w * W, heavy * r.uniform(.45, .7), line, lift + .02)
+        brush(m, P(u0 if s > 0 else u0 + w, vv), n, side * s, w * W, heavy * r.uniform(.45, .7), line, lift + .02, start=.06)
 
 
 def ridge(m, a, b, col, edge, w=.20):
@@ -389,3 +389,138 @@ def mist(m, plan, col, count=24, y=.12):
             w = min(L, m.r.uniform(.9, 1.9))
             s = m.r.uniform(0, L - w)
             m.stroke([a + t * s + Y * y, a + t * (s + w / 2) + Y * (y + .02), a + t * (s + w) + Y * y], n, [.06, .24, .05], col, None, .03, 4)
+
+
+# ---- parts that every region builds with its own materials --------------------------------------------------------
+class Look:
+    """The materials of one region: five-step ramps for stone, roof, wood, iron and light, and the two line colours."""
+
+    def __init__(self, stone, roof, oak, iron, light, ink, edge):
+        self.stone, self.roof, self.oak, self.iron, self.light, self.ink, self.edge = stone, roof, oak, iron, light, ink, edge
+
+
+def openings(x, spans, spring=UP, k=1.15):
+    """The lower edge of a wall with arches: (middle, half width, extra height of the springing)."""
+    y = np.full(len(x), UP)
+    for c, a, e in spans:
+        i = np.abs(x - c) <= a + 1e-9
+        y[i] = spring + e + arch_y(x[i] - c, a, k)
+    return y
+
+
+def cuts(x0, x1, spans, extra=()):
+    """Where to cut a wall so that arches and outline come out clean."""
+    q = [x0, x1, *extra]
+    for c, a, _ in spans:
+        q += list(c + np.linspace(-a, a, 9))
+    q = np.unique(np.round(q, 6))
+    gap = [np.linspace(a, b, int((b - a) / .7) + 2)[1:-1] for a, b in zip(q[:-1], q[1:]) if b - a > .8]
+    return np.unique(np.round(np.concatenate([q] + gap), 6))
+
+
+def facade(m, L, n, at, x0, x1, high, spans=(), holes=(), cut=(), k=1.15, seed=1, size=(.36, .82), lo=.32, hi=.56, thick=.34, lip=.10, rows=5, tone=.0, trim=.14):
+    """An upright wall over head height with everything that belongs to it: arches cut from below, any outline on top,
+    coping and cut stone. high(x): its upper edge. holes: (x0, x1, y0, y1), left free of stones for windows."""
+    spans = list(spans)
+    x = cuts(x0, x1, spans, cut)
+    top = high(x)
+    big = top.max()
+    paint = lambda v: ramp(L.stone, lo + (hi - lo) * ((v[:, 1] - UP) / max(.5, big - UP)).clip(0, 1) + .20 * (noise(v, seed, .8, 2) - .5))
+    wall(m, n, at, x, np.minimum(openings(x, spans, k=k), top - .05), top, paint, thick, rows, (L.stone, L.edge), lip)
+
+    def inside(u, v):
+        hole = v < UP + .02
+        for c, h, e in spans:
+            hole |= (np.abs(u - c) < h + .10) & (v < UP + e + arch_y(np.minimum(np.abs(u - c), h + .09), h + .10, k) + .03)
+        for a, b, c, d in holes:
+            hole |= (u > a) & (u < b) & (v > c) & (v < d)
+        return (v < high(u) - trim) & ~hole
+    s = np.asarray(at, float) + seed
+    courses(m, n, at, x0, x1, UP, big, inside, L.stone, lambda u, v: lo + .20 + tone + .30 * (hi - lo) * (v - UP) / max(1., big - UP) + .20 * (noise(np.array([[u + s[0], v, s[2]]]), 5, .8, 2)[0] - .5), *size, seed=seed)
+
+
+def porch(m, L, x, z, a=1.0, spring=UP, high=4.9, wide=.46, lo=.36, hi=.60):
+    """The door: a deep pointed arch in two rows of wedge stones, under a steep gable of its own."""
+    b = a + wide
+    k = (high - spring - .16) / b                           # the gable ends a little over head height
+    tri = lambda q: high - np.abs(q) * k
+    at = (x, 0, z + .26)
+    facade(m, L, Z, at, -b, b, lambda q: tri(np.asarray(q, float)), [(0, a + .20, 0)], cut=(0,), k=1.1, seed=7, size=(.30, .55), lo=lo, hi=hi, thick=.26, lip=.07, rows=3, trim=.16)
+    wedges(m, (x, spring, z + .26), Z, a + .20, L.stone, 1.1, 0., .20, .03, 9, tone=.10)
+    wedges(m, (x, spring, z + .10), Z, a, L.stone, 1.15, 0., .22, .03, 9, tone=-.06, hood=False)
+    bud(m, (x, high + .08, z + .16), .13, L.stone)
+    for s in (-1, 1):                                       # ink gathers under the gable
+        brush(m, (x + s * .10, high - .34, z + .30), Z, (s * b, -(high - spring), 0), 1.6, .20, L.ink, .03)
+
+
+def pitched(m, L, c, half, eave, top, z0, z1, rows=11, cols=12, seed=1, lo=.32, hi=.76, gone=2, strokes=6, heavy=.48, over=.26, sides=(-1, 1), rim=True):
+    """A straight steep roof with its ridge from back to front over x = c."""
+    k = (top - eave) / half
+    for s in sides:
+        a, b = np.array([c + s * (half + over), eave - over * k, 0.]), np.array([c, top, 0.])
+        n = unit(np.array([s * (b[1] - a[1]), abs(a[0] - b[0]), 0]))
+        S = lambda u, v, a=a, b=b: a + np.multiply.outer(np.asarray(v, float), b - a) + np.multiply.outer(z0 + (z1 - z0) * np.asarray(u, float), Z)
+        slates(m, S, n, L.roof, L.ink, rows, cols, seed + s, lo, hi, gone, strokes, heavy)
+        if rim:                                             # the eave catches the sky
+            q = [a + (b - a) * .015 + Z * z + n * .055 for z in (z0 + .05, (z0 + z1) / 2, z1 - .05)]
+            ink(m, q, unit(n + X * s * .5), [.03, .075, .03], L.edge, .012, 7)
+
+
+def lean(m, L, a, b, z0, z1, n, rows=5, cols=12, seed=1, lo=.30, hi=.60, gone=1, strokes=4, heavy=.36):
+    """A plain roof slope from its eave a to its upper edge b (x, y), running from back to front."""
+    a, b = np.array([*a, 0.]), np.array([*b, 0.])
+    n = unit(np.asarray(n, float))
+    S = lambda u, v: a + np.multiply.outer(np.asarray(v, float), b - a) + np.multiply.outer(z0 + (z1 - z0) * np.asarray(u, float), Z)
+    slates(m, S, n, L.roof, L.ink, rows, cols, seed, lo, hi, gone, strokes, heavy)
+    q = [a + (b - a) * .015 + Z * z + n * .055 for z in (z0 + .05, (z0 + z1) / 2, z1 - .05)]
+    ink(m, q, unit(n + [np.sign(n[0]) * .5, 0, 0]), [.03, .075, .03], L.edge, .012, 7)
+
+
+def shaft(m, L, c, stages, seed=1, size=(.40, .80), tone=.0, faces=(Z, -Z, X, -X)):
+    """A square stack or tower in stages: (from, to, half width, half depth). Every step back is a sloping stone."""
+    c = np.asarray(c, float)
+    for i, (y0, y1, wx, wz) in enumerate(stages):
+        for n in faces:
+            w, d = (wx, wz) if abs(n[2]) else (wz, wx)
+            at = c + n * d
+            with m.at(at, basis(n)):
+                g = [np.array([(-w, y, 0), (0, y, 0), (w, y, 0)]) for y in np.linspace(y0, y1, 4)]
+                for a, b in zip(g[:-1], g[1:]):
+                    lum = lambda y: .30 + tone + .22 * (y - stages[0][0]) / (stages[-1][1] - stages[0][0])
+                    strip(m, a, b, Z, ramp(L.stone, lum(a[0, 1])), ramp(L.stone, lum(b[0, 1])), crease=20)
+                if i + 1 < len(stages):
+                    nx, nz = stages[i + 1][2:]
+                    w2, d2 = (nx, nz) if abs(n[2]) else (nz, nx)
+                    h = max(d - d2, w - w2) * 1.3
+                    strip(m, [(-w - .05, y1, .05), (w + .05, y1, .05)], [(-w2, y1 + h, d2 - d), (w2, y1 + h, d2 - d)], [0, .6, 1], ramp(L.stone, .44 + tone), ramp(L.stone, .60 + tone), crease=20)
+                    strip(m, [(-w - .05, y1 - .10, .05), (w + .05, y1 - .10, .05)], [(-w - .05, y1, .05), (w + .05, y1, .05)], Z, ramp(L.stone, .40 + tone), ramp(L.stone, .66 + tone), crease=20)
+            courses(m, n, at, -w, w, y0, y1 - .1, lambda u, v: np.ones(np.shape(u), bool), L.stone, lambda u, v: .46 + tone + .24 * (v - stages[0][0]) / (stages[-1][1] - stages[0][0]), *size, seed=seed * 10 + i * 4 + int(n[0] + 2 * n[2]) + 3)
+
+
+def base(m, plan, L, joint, floor, top=1.45, tone=.0, skip=lambda r, c: False):
+    """Everything low that all buildings share: cut walls, plinth, coping, mist at the foot and a quiet floor."""
+    from bits import flags
+    for f in plan.faces():
+        out = f[5] == 'out'
+        ashlar(m, f, top, L.stone, .26 if out else .05, tone=(.02 if out else .08) + tone)
+        if out:
+            foot(m, f, L.stone)
+    m.caps(plan, lambda q: np.full(len(np.atleast_2d(q)), top + .06), L.stone, .16, 2.2, 0., .004, batter=.10, bevel=.03, tone=lambda q: .10 + tone, skip=skip)
+    flags(m, plan, floor, joint, wob=.01, tone=lambda q: .04)
+
+
+def posts(m, L, spots, tone=.08):
+    """Piers below head height, on the wall tiles: (x, z, wide, deep)."""
+    for x, z, w, d in spots:
+        m.chunk((x, UP / 2, z), (w, UP, d), L.stone, .03, .004, skip='d', tone=tone)
+
+
+def doors(m, L, x, a, z0, z1):
+    """Oak door leaves with iron straps, folded back against the jambs."""
+    k = max(2, int(round((z1 - z0) / .27)))
+    for s in (-1, 1):
+        for i in range(k):
+            z = z0 + (z1 - z0) * i / k
+            box(m, (x + s * (a - .045) - .035, .04, z), (x + s * (a - .045) + .035, 2.10, z + (z1 - z0) / k - .02), L.oak, .04 * (i % 2))
+        for y in (.45, 1.65):
+            box(m, (x + s * (a - .08) - .02, y, z0 + .02), (x + s * (a - .08) + .02, y + .09, z1 - .05), L.iron, .25, '')

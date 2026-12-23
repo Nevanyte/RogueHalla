@@ -762,7 +762,8 @@ class Model:
                 dim = ease(.95, .12, sky)[:, None] * ao
                 big = noise(q, self.seed + 1, .7, 2)[:, None]
                 cc = cc * (1 + wash * big + wash * .5 * noise(q, self.seed + 2, 2.1, 2)[:, None])
-                cc = cc + np.array([.018, .0, -.022]) * noise(q, self.seed + 3, .5, 2)[:, None]          # warm here, cool there
+                drift = (cc.max(1) / .35).clip(0, 1)[:, None]                                             # near black it would read as blue
+                cc = cc + np.array([.018, .0, -.022]) * drift * noise(q, self.seed + 3, .5, 2)[:, None]  # warm here, cool there
                 if p == 'Walls':
                     dim = np.maximum(dim, foot * ease(.55, .0, q[:, 1:2]))
                 deep = cc * .42 + self.shade * .20

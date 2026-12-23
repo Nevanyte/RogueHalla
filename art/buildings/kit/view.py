@@ -202,13 +202,13 @@ def ground(region, path):
         c = lay('B98E68', way * .85)
         c = lay('8f6d52', way * ease(.05, .6, small) * .6)
     elif region == 'fire':
-        c[:] = rgb('566472')[0]
-        c = lay('69788a', ease(-.1, .7, big + .4 * mid) * .7)
-        c = lay('3d4c60', ease(.0, .7, -big + .4 * mid) * .85)
+        c[:] = rgb('50585a')[0]
+        c = lay('656b6b', ease(-.1, .7, big + .4 * mid) * .7)
+        c = lay('394143', ease(.0, .7, -big + .4 * mid) * .85)
         c = lay('7d7468', way * .75)
         c = lay('655e5a', way * ease(.05, .6, small) * .6)
-        w = np.abs(N(8, .30) + .25 * N(9, 1.1)) + .5 * ease(8.4, 6.6, far) + way
-        c = lay('2F4058', ease(.17, .05, w))
+        w = np.abs(N(8, .30) + .25 * N(9, 1.1)) + .5 * ease(11.5, 8.6, far) + way
+        c = lay('2a2e34', ease(.17, .05, w))
         c = lay('d9632b', ease(.055, .02, w))
         c = lay('FFB45C', ease(.022, .006, w))
     else:

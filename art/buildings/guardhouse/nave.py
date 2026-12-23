@@ -8,13 +8,13 @@ import numpy as np
 
 from bits import books, flags, key, lantern
 from clay import BRUSH, GRAIN, WASH, Model, Plan, X, Y, Z, bend, ease, noise, ramp, rgb, rot, unit
-from gothic import UP, arch, arch_y, ashlar, basis, box, brush, bud, courses, foot, ink, lancet, mist, pier, pinnacle, ridge, slates, spire, strip, wall, wedges
+from gothic import UP, arch, arch_y, ashlar, basis, box, brush, bud, courses, foot, ink, cuts, lancet, mist, openings, pier, pinnacle, ridge, slates, spire, strip, wall, wedges
 from palette import SENTENCED as P
 
 SLATE = '0c0a08 19140f 2c241c 43382c 65563f'
 OAK = '0f0b08 1d150f 30231a 493627 6b533f'
 STONE = '1e1811 392e22 5b4b39 83715a b5a486'
-IRON = '0f0f0f 1b1b1b 2f2e2d 504e4b'
+IRON = '100e0c 1d1a17 332e29 575048'
 RED = '22090a 420f12 751E1f 9a4438'
 LIGHT = '1e1409 4a3014 96682a d9ae62'
 INK, EDGE = '0a0a0a', 'c9bea6'
@@ -62,7 +62,7 @@ def stains(m):
     for x in (-3.10, -1.84, 1.84, 3.10):
         brush(m, (x - .36, 1.34, 3.26), Z, (1, 0, 0), .78, .30, INK, .02)
     for s in (-1, 1):
-        for i, z in enumerate(SIDE):
+        for i, z in enumerate(SIDE if s > 0 else (3.22, 1.05, -.36, -2.90)):       # nothing across the side door
             brush(m, (s * 3.985, 2.2, z + .10), X * s, (0, -1, 0), 1.7, .26, INK, .012, cell=i % 4)
 
 
@@ -106,29 +106,10 @@ def cloth(m, x, y, z, w, h, n=Z):
         ink(m, [o + r * s * w + n * .05 - Y * .1, o + r * s * w + n * .05 - Y * h * .85], n, [.02, .09, .03], '18060a', .02, 4)
 
 
-def openings(x, spans, spring=UP, k=1.15):
-    """The lower edge of a wall with arches: (middle, half width, extra height of the springing)."""
-    y = np.full(len(x), UP)
-    for c, a, e in spans:
-        i = np.abs(x - c) <= a + 1e-9
-        y[i] = spring + e + arch_y(x[i] - c, a, k)
-    return y
-
-
-def cuts(x0, x1, spans, extra=()):
-    """Where to cut a wall so that arches and outline come out clean."""
-    q = [x0, x1, *extra]
-    for c, a, _ in spans:
-        q += list(c + np.linspace(-a, a, 9))
-    q = np.unique(np.round(q, 6))
-    gap = [np.linspace(a, b, int((b - a) / .7) + 2)[1:-1] for a, b in zip(q[:-1], q[1:]) if b - a > .8]
-    return np.unique(np.round(np.concatenate([q] + gap), 6))
-
-
 def portal(m, z, a=1.0, spring=UP, high=4.9):
     """The door: a deep pointed arch in two rows of wedge stones, under a steep gable of its own."""
     b = a + .46
-    k = (high - spring) / b
+    k = (high - spring - .16) / b
     tri = lambda x: high - np.abs(x) * k
     x = cuts(-b, b, [(0, a + .20, 0)], (0,))
     low = np.minimum(openings(x, [(0, a + .20, 0)], k=1.1), tri(x) - .02)
@@ -163,9 +144,11 @@ def build():
         scales(m, (-2.25, 1.53, -3.05), 8)
         keyboard(m, (1.84, 1.05, 3.25), Z)
         for x in (-1.22, 1.22):
-            lantern(m, (x, 1.62, 3.58), .13, 'd9c48e', IRON, reach=1.9, hang=0, light='D8C49A')
+            lantern(m, (x, 1.62, 3.53), .13, 'd9c48e', IRON, reach=1.9, hang=0, light='D8C49A')
         m.lamp((0, 2.2, 0), 'ead9b4', 3.6)
-        m.lamp((0, 1.5, 3.8), 'a8895a', 2.0)
+        m.lamp((0, 1.5, 3.9), 'c79f62', 2.6)
+        m.lamp((0, 6.3, 4.5), 'b98a4a', 2.3)
+        m.lamp((0, 5.2, -4.4), 'b98a4a', 1.9)
         m.part = 'Roof'
         roof(m)
     m.finish(HERE / 'nave.glb')
@@ -230,8 +213,22 @@ def roof(m):
         inner[i if x[i] < 0 else i - 1] = True
     high = np.where(inner, TOP + .22 - np.abs(x) * (TOP - EAVE) / NAVE, 4.32 - (np.abs(x) - step) * .92)
     wall(m, -Z, (0, 0, z0), x, openings(x, spans, k=.8), high, paint(.30, .58), .34, 5, (STONE, EDGE))
+    def behind(u, v):
+        a = np.abs(u)
+        top = np.where(a < step, TOP + .22 - a * (TOP - EAVE) / NAVE, 4.32 - (a - step) * .92) - .14
+        hole = v < UP + .02
+        for c, h, _ in spans:
+            hole |= (np.abs(u - c) < h + .06) & (v < UP + arch_y(np.minimum(np.abs(u - c), h + .05), h + .06, .8) + .04)
+        for c in (-.62, .62):
+            hole |= (np.abs(u - c) < .42) & (v > 4.05) & (v < 6.5)
+        return (v < top) & ~hole
+    courses(m, -Z, (0, 0, z0), -3.98, 3.98, UP, 8.9, behind, STONE, lambda u, v: .46 + .035 * (v - 2.2) + .20 * (noise(np.array([[u, v, 3.]]), 5, .8, 2)[0] - .5), .44, 1.02, seed=9)
     for c, a, h, y in ((-.62, .26, 1.5, 5.7), (.62, .26, 1.5, 5.7)):
-        lancet(m, (c, y, z0 - .01), -Z, a, h, STONE, LIGHT)
+        lancet(m, (c, y, z0 - .01), -Z, a, h, STONE, LIGHT, glow=.66)
+    for s in (-1, 1):
+        d = np.array([s * NAVE, EAVE - TOP, 0.])
+        brush(m, (s * .16, TOP - .30, z0 - .02), -Z, d, 2.6, .34, INK, .02)
+        brush(m, (s * .62, 3.98, z0 - .02), -Z, (0, -1, 0), .8, .30, INK, .02)
     for s in (-1, 1):
         pinnacle(m, (s * 3.80, 3.02, z0 + .10), .30, 1.35, STONE, SLATE, INK, EDGE, False)
         pinnacle(m, (s * step, 4.75, z0 + .05), .32, 1.75, STONE, SLATE, INK, EDGE, False)
@@ -253,7 +250,8 @@ def sides(m, s, z0, z1):
     a, b = np.array([s * 4.22, 2.98, 0]), np.array([s * (NAVE + .02), 4.35, 0])
     n = unit(np.array([s * (b[1] - a[1]), abs(a[0] - b[0]), 0]))
     S = lambda u, v: a + np.multiply.outer(np.asarray(v, float), b - a) + np.multiply.outer(z0 + .3 + (z1 - z0 - .62) * np.asarray(u, float), Z)
-    slates(m, S, n, SLATE, INK, 6, 15, 11 + s, .26, .50, 2, 5, .38)
+    slates(m, S, n, SLATE, INK, 5, 12, 11 + s, .30, .58, 2, 4, .38)
+    ink(m, [a + Z * (z0 + .35) + n * .09, a + Z * z1 * .0 + n * .09, a + Z * (z1 - .35) + n * .09], unit(n + out * .5), [.03, .075, .03], EDGE, .012, 7)
     # the high wall with its windows
     x = np.linspace(z0 + .3, z1 - .3, 9)
     v = np.vstack([np.column_stack((np.full(9, s * NAVE), np.full(9, y), x)) for y in (4.1, EAVE + .15)])
@@ -271,7 +269,7 @@ def sides(m, s, z0, z1):
     # the high roof
     a, b = np.array([s * (NAVE + .30), EAVE - .28, 0]), np.array([0, TOP, 0])
     n = unit(np.array([s * (b[1] - a[1]), abs(a[0]), 0]))
-    slates(m, S_plane(a, b, z0 + .22, z1 - .22), n, SLATE, INK, 13, 15, 21 + s, .30, .72, 4, 8, .52)
+    slates(m, S_plane(a, b, z0 + .22, z1 - .22), n, SLATE, INK, 11, 12, 21 + s, .32, .76, 4, 7, .52)
 
 
 def S_plane(a, b, z0, z1):
