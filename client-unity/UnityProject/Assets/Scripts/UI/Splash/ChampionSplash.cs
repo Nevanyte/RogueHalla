@@ -53,7 +53,7 @@ namespace Roguehalla.Client
         SplashStudio _studio;
         int _shown = -1, _acts;
         bool _still, _landed, _failed, _leaving, _stale, _plain;
-        float _picked, _left, _act, _landedAt, _drawn = float.NegativeInfinity, _above, _over, _mottoWide, _unit;
+        float _picked, _left, _act, _landedAt, _drawn = float.NegativeInfinity, _over, _room = 1, _mottoWide, _unit;
         Vector2 _mottoAt;
         readonly List<Vector3> _path = new List<Vector3>();
         readonly InkMark[] _swing = { SplashHand.Stroke(SplashHand.Sweep, SplashHand.Light, SplashHand.Body, .10f, -9, .1f, .25f, 0, 0, 0, 0) };
@@ -100,8 +100,8 @@ namespace Roguehalla.Client
             _stale = true;
         }
 
-        /// <summary>How far the picture may reach past the area: up to the window's upper edge and to its right edge, in HUD units.</summary>
-        internal void SetBleed(float above, float right) { _above = above; _over = right; _stale = true; }
+        /// <summary>How far the picture may reach past the area to the window's right edge, in HUD units.</summary>
+        internal void SetBleed(float right) { _over = right; _stale = true; }
 
         /// <summary>Where the wordmark's motto stands, from the area's upper left (y up), and its width.</summary>
         internal void SetMotto(Vector2 centre, float width) { _mottoAt = centre; _mottoWide = width; _stale = true; }
@@ -151,9 +151,12 @@ namespace Roguehalla.Client
         {
             var hand = SplashHand.Of(_shown);
             bool low = Quality.Preset == ShowcaseQuality.Low;
-            float high = Frame.rect.height + _above, wide = Frame.rect.width + _over;
+            float high = Frame.rect.height, wide = Frame.rect.width + _over;
             float pixels = Mathf.Clamp(high * PixelsPerUnit * (low ? .7f : 1f), 240, 1280); int across = Mathf.RoundToInt(pixels * wide / high), down = Mathf.RoundToInt(pixels);
+            // In a low window the wordmark takes a larger share, and the champion stands a little smaller under it.
+            _room = Mathf.Clamp((1 + (_mottoAt.y - 12) / high) / .85f, .7f, 1);
             if (_studio == null) _studio = new SplashStudio();
+            _studio.Room = _room;
             if (!_ink) _ink = Resources.Load<Texture2D>("Splash/Ink");
             if (!_ink) throw new InvalidOperationException("Missing splash ink");
             bool seat = _studio.Name != Names[_shown];
@@ -198,12 +201,13 @@ namespace Roguehalla.Client
         /// window makes the champion smaller, so that ink and figure stay together.</summary>
         void Lay(SplashHand hand, float wide, float high)
         {
-            _unit = high / Mathf.Max(1, SplashHand.Wide * high / wide);
-            var middle = new Vector2(wide, high) * .5f;
+            _unit = high * _room / Mathf.Max(1, SplashHand.Wide * high / wide);
+            var middle = new Vector2(wide, high * _room) * .5f;
             void Put(RawImage image, Vector2 at, float w, float h) =>
                 HudUi.Place(image.rectTransform, HudAnchor.BottomLeft, middle.x + at.x * _unit - w * .5f, middle.y + at.y * _unit - h * .5f, w, h);
-            Put(_figure, Vector2.zero, wide, high);
-            Put(_echo, hand.Echo, wide * hand.EchoSize, high * hand.EchoSize);
+            Vector2 rest = new Vector2(0, high * (1 - _room) * .5f / _unit);
+            Put(_figure, rest, wide, high);
+            Put(_echo, rest + hand.Echo, wide * hand.EchoSize, high * hand.EchoSize);
             Put(_wash, hand.Wash.position, hand.Wash.width * _unit, hand.Wash.height * _unit);
             foreach (var sheet in new[] { _back, _burstBack, _trail, _front, _burst }) sheet.Fit(middle, _unit);
             _motto.Fit(new Vector2(_mottoAt.x, Frame.rect.height + _mottoAt.y), _mottoWide);
@@ -268,10 +272,10 @@ namespace Roguehalla.Client
         void Trail(float now, Vector2 tip)
         {
             _path.RemoveAll(p => now - p.z > TrailTime);
-            if (Acting) _path.Insert(0, new Vector3((tip.x - .5f) * Figure.width / Figure.height, tip.y - .5f, now));
+            if (Acting && now - _act > _studio.Gathers) _path.Insert(0, new Vector3((tip.x - .5f) * Figure.width / Figure.height, tip.y - .5f * _room, now));
             float length = 0; for (int i = 1; i < _path.Count; i++) length += Vector2.Distance(_path[i - 1], _path[i]);
             if (_path.Count < 3 || length < .07f) { _trail.Show(null, null); return; }
-            float scale = (Frame.rect.height + _above) / _unit;
+            float scale = Frame.rect.height / _unit;
             var line = new Vector2[Mathf.Min(6, _path.Count)];
             for (int i = 0; i < line.Length; i++) line[i] = (Vector2)_path[i * (_path.Count - 1) / (line.Length - 1)] * scale;
             _swing[0].Path = line; _swing[0].Width = Mathf.Min(.13f, length * .3f);

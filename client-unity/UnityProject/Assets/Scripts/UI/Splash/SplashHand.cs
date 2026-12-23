@@ -18,12 +18,21 @@ namespace Roguehalla.Client
         internal string Clip, Gear; internal float Frame, Swing = .45f;
         /// <summary>How slowly the move gathers from the held pose (1 is even), and how much longer than the clip that part takes.</summary>
         internal float Ease = 1.35f, Pace = 1;
+        /// <summary>For a move whose end is the held pose: seconds to gather, then seconds to rush from the clip's start into the pose.
+        /// Without a gathering the clip runs on from the pose to its end and comes round to it again.</summary>
+        internal float Gather, Rush = .7f;
+        /// <summary>How much of the splash's own bends stays during the move: a crouch that is kept holds the head under the wordmark.</summary>
+        internal float Keep;
+        /// <summary>How far the idle clip turns the head. A mask with a long beak has to stay near the viewer.</summary>
+        internal float Gaze = 1.3f;
         /// <summary>What the splash adds to the clip's pose: turns of single joints in degrees, and a shift of the hips in metres.
         /// With <see cref="Stride"/> the feet follow these; otherwise they stay where the clip has them.</summary>
         internal (string joint, Vector3 turn)[] Bends = new (string, Vector3)[0]; internal Vector3 Sink; internal bool Stride;
         /// <summary>The weapon's handle: its half thickness, where along it the first hand closes, where the second one does (none below
         /// -9), and the weapon's turn in the hand.</summary>
         internal float Handle = .027f, First, Second = -10, Roll;
+        /// <summary>How much longer the fingers grow to get round a thick handle.</summary>
+        internal float Fingers = 1;
         /// <summary>Where the splash carries the weapon: the first is the held pose; more of them lead through the move, the last at its end.</summary>
         internal Carry[] Carries = new Carry[0];
         internal struct Carry
@@ -166,6 +175,9 @@ namespace Roguehalla.Client
             return _title;
         }
 
+        static Carry Hold(float when, float x, float y, float z, float toX, float toY, float toZ, float elbowX, float elbowY, float elbowZ, bool strike = false) => new Carry
+        { At = new Vector3(x, y, z), Along = new Vector3(toX, toY, toZ), Elbow = new Vector3(elbowX, elbowY, elbowZ), When = when, Strike = strike };
+
         // Eldra, Blaze: she dashes through the picture and the paint cannot keep up. Every streak lies along her line of travel.
         static SplashHand Fire()
         {
@@ -173,7 +185,7 @@ namespace Roguehalla.Client
             {
                 Clip = "Blaze", Gear = "Axe", Frame = 11, View = 52, Tilt = -10, Lean = -10, Lens = 50, Span = 2.26f, Middle = new Vector2(.29f, .77f),
                 Bends = new[] { ("Spine", new Vector3(27, 0, 0)), ("Chest", new Vector3(9, 0, 0)), ("Head", new Vector3(-23, 12, 0)), ("Thigh.R", new Vector3(28, 0, 0)), ("Shin.R", new Vector3(-16, 0, 0)), },
-                Handle = .031f, First = -.09f, Carries = new[] { new Carry { At = new Vector3(-.48f, -.10f, -.10f), Along = new Vector3(-.75f, .55f, .35f), Elbow = new Vector3(-.4f, .3f, .6f) } },
+                Handle = .031f, First = -.09f, Fingers = 1.4f, Carries = new[] { Hold(0, -.48f, -.10f, -.10f, -.75f, .55f, .35f, -.4f, .3f, .6f) },
                 Sink = new Vector3(0, -.12f, 0), Stride = true, Gale = 1.35f, Wind = new Vector2(-.97f, .24f),
                 Flow = new Vector2(.95f, -.3f), Drag = .22f, Tones = new Vector4(.66f, .80f, .93f, .72f), Echo = new Vector2(-.055f, .018f),
                 Wash = new Rect(-.10f, .02f, 1.5f, .86f), Form = new Vector4(1.6f, 1.1f, 3.1f, .10f), Bare = .6f
@@ -197,8 +209,8 @@ namespace Roguehalla.Client
             return h;
         }
 
-        static Carry Varr(float when, float x, float y, float z, float toX, float toY, float toZ, bool strike = false) => new Carry
-        { At = new Vector3(x, y, z), Along = new Vector3(toX, toY, toZ), Elbow = new Vector3(-.9f, -.35f, -.1f), Other = new Vector3(.5f, -.9f, -.3f), When = when, Strike = strike };
+        static Carry Varr(float when, float x, float y, float z, float toX, float toY, float toZ, bool strike = false)
+        { var key = Hold(when, x, y, z, toX, toY, toZ, -.9f, -.35f, -.1f, strike); key.Other = new Vector3(.5f, -.9f, -.3f); return key; }
 
         // Varr, Trial: he stands in his own sentence, the sword raised. A circle turns on the ground round him; behind him hangs his mark
         // as the game draws it: a broken ring in two hooks, one long stroke down and one short across.
@@ -206,13 +218,13 @@ namespace Roguehalla.Client
         {
             var h = new SplashHand(0x0b0815, 0x3a1680, 0x8b45f2, 0xd6b4ff, 0xefe8ff, 0xe0244a)
             {
-                Clip = "Trial", Gear = "Sword", Frame = 11, View = 68, Tilt = -12, Lens = 46, Span = 2.76f, Middle = new Vector2(.0f, .94f), Ease = 2.6f, Pace = 1.5f,
+                Clip = "Trial", Gear = "Sword", Frame = 11, View = 68, Tilt = -12, Lens = 46, Span = 2.66f, Middle = new Vector2(.0f, 1.035f), Ease = 2.6f, Pace = 1.5f,
                 Bends = new[] { ("Thigh.L", new Vector3(-34, 0, -8)), ("Shin.L", new Vector3(34, 0, 0)), ("Thigh.R", new Vector3(16, 0, 14)), ("Shin.R", new Vector3(10, 0, 0)), ("Spine", new Vector3(12, -5, 0)), ("Head", new Vector3(2, 6, 0)) },
                 // Both hands on the hilt: a high guard beside his head, back over it, down into the circle, and up to the guard again.
                 Handle = .026f, First = .024f, Second = -.092f, Carries = new[]
                 {
-                    Varr(0, -.26f, .19f, -.42f, -.64f, .57f, -.46f), Varr(.10f, -.16f, .38f, -.24f, -.15f, .90f, .36f), Varr(.15f, -.08f, .24f, -.44f, -.05f, .40f, -.90f), Varr(.195f, .0f, -.12f, -.46f, .06f, -.70f, -.70f, true),
-                    Varr(.36f, .0f, -.15f, -.45f, .08f, -.73f, -.67f), Varr(.56f, -.22f, .0f, -.42f, -.72f, .05f, -.68f), Varr(.86f, -.26f, .19f, -.42f, -.64f, .57f, -.46f), Varr(1, -.26f, .19f, -.42f, -.64f, .57f, -.46f)
+                    Varr(0, -.25f, .24f, -.42f, -.50f, .80f, -.34f), Varr(.10f, -.16f, .38f, -.24f, -.15f, .90f, .36f), Varr(.15f, -.08f, .24f, -.44f, -.05f, .40f, -.90f), Varr(.195f, .0f, -.12f, -.46f, .06f, -.70f, -.70f, true),
+                    Varr(.36f, .0f, -.15f, -.45f, .08f, -.73f, -.67f), Varr(.56f, -.22f, .0f, -.42f, -.72f, .05f, -.68f), Varr(.86f, -.25f, .24f, -.42f, -.50f, .80f, -.34f), Varr(1, -.25f, .24f, -.42f, -.50f, .80f, -.34f)
                 },
                 Sink = new Vector3(0, -.18f, 0), Stride = true, Wind = new Vector2(-.95f, -.3f), Gale = 1.2f,
                 Flow = new Vector2(.95f, .3f), Drag = .26f, Tones = new Vector4(.50f, .64f, .82f, .85f), EchoShow = 0,
@@ -261,7 +273,7 @@ namespace Roguehalla.Client
             {
                 Clip = "Swarm", Gear = "Bow", Frame = 13, View = 78, Tilt = -11, Lens = 46, Span = 2.14f, Middle = new Vector2(.16f, .84f),
                 Bends = new[] { ("Spine", new Vector3(9, 0, -5)), ("Head", new Vector3(10, 0, 6)), ("Thigh.R", new Vector3(-10, 0, 15)), ("Thigh.L", new Vector3(-14, 0, -15)), ("Shin.R", new Vector3(22, 0, 0)), ("Shin.L", new Vector3(26, 0, 0)), ("Arm.R", new Vector3(0, 0, -12)) }, Sink = new Vector3(0, -.10f, 0), Stride = true,
-                Handle = .024f, Carries = new[] { new Carry { At = new Vector3(.44f, -.02f, -.16f), Along = new Vector3(.95f, .2f, -.1f), Elbow = new Vector3(.3f, -1, .2f) } }, FreeArms = new[] { "Arm.R" },
+                Handle = .024f, Gaze = .45f, Carries = new[] { Hold(0, .44f, -.02f, -.16f, .95f, .20f, -.10f, .3f, -1, .2f) }, FreeArms = new[] { "Arm.R" },
                 Wind = new Vector2(-.95f, -.2f), Gale = 1.15f,
                 Flow = new Vector2(.95f, .3f), Drag = .22f, Tones = new Vector4(.66f, .80f, .93f, .75f), EchoShow = 0,
                 Wash = new Rect(-.04f, .03f, 1.40f, .86f), Form = new Vector4(1.6f, 1.1f, 5.7f, -.06f), Bare = .6f
@@ -286,8 +298,10 @@ Round(near ? h.Front : h.Back, cx, cy, 6 + 1.5f * (i % 3), .66f, 0, Moth(at.x, a
             }
             for (int i = 0; i < 5; i++)
                 h.Front.Add(Rat(i % 2, new[] { -.57f, -.36f, .02f, -.19f, -.47f }[i], new[] { -.36f, -.43f, -.45f, -.46f, -.47f }[i], new[] { .085f, .115f, .10f, .08f, .10f }[i], new[] { 7f, 2, -3, 4, 0 }[i], .40f + .04f * i));
-            h.Burst.Add(Splash(Drops, Light, Body, .24f, .02f, .44f, 40, .02f));
-            h.BurstBack.Add(Splash(Spray, Light, Body, .30f, .04f, .42f, 12, .02f));
+            // The bow and its arm stand before a dark sweep, not before the green coils.
+            h.Back.Add(Stroke(Sweep, Ink, Ink, .27f, .20f, .16f, .7f, .02f, -.10f, .24f, .0f, .62f, .13f));
+            h.BurstBack.Add(Splash(Drops, Light, Body, .46f, -.16f, .38f, 40, .02f));
+            h.BurstBack.Add(Splash(Spray, Light, Body, .44f, .16f, .30f, 24, .02f));
             return h;
         }
 
@@ -297,7 +311,7 @@ Round(near ? h.Front : h.Back, cx, cy, 6 + 1.5f * (i % 3), .66f, 0, Moth(at.x, a
             var h = new SplashHand(0x0a1026, 0x143c9e, 0x1f7ff5, 0x9cebff, 0xffffff, 0xe9fbff)
             {
                 Clip = "IceWall", Gear = "Shield", Frame = 10, View = 66, Tilt = -8, Lens = 48, Span = 2.80f, Middle = new Vector2(.74f, .57f),
-                Bends = new[] { ("Spine", new Vector3(22, 0, 0)), ("Chest", new Vector3(9, 0, 0)), ("Head", new Vector3(-20, 0, 0)) }, Sink = new Vector3(0, -.32f, .08f), Breath = 1.7f,
+                Bends = new[] { ("Spine", new Vector3(22, 0, 0)), ("Chest", new Vector3(9, 0, 0)), ("Head", new Vector3(-20, 0, 0)) }, Sink = new Vector3(0, -.32f, .08f), Breath = 1.7f, Gather = .5f, Rush = .62f, Keep = .8f, Ease = 1.8f,
                 Flow = new Vector2(.3f, .95f), Drag = .16f, Tones = new Vector4(.66f, .80f, .93f, .72f), EchoShow = 0,
                 Wash = new Rect(-.12f, .06f, .88f, .62f), Form = new Vector4(1.5f, 1.1f, 7.7f, -.06f), Bare = .5f
             };
@@ -334,7 +348,7 @@ Round(near ? h.Front : h.Back, cx, cy, 6 + 1.5f * (i % 3), .66f, 0, Moth(at.x, a
             {
                 Clip = "LastStand", Gear = "Wand", Frame = 13, View = 80, Tilt = -5, Lens = 44, Span = 2.84f, Middle = new Vector2(.05f, 1.13f),
                 Bends = new[] { ("Head", new Vector3(19, 0, 9)), ("Arm.L", new Vector3(0, 0, 47)) },
-                Handle = .027f, First = -.02f, Carries = new[] { new Carry { At = new Vector3(-.50f, .28f, -.22f), Along = new Vector3(-.70f, .70f, -.16f), Elbow = new Vector3(-.5f, -1, .1f) } }, FreeArms = new[] { "Arm.L" }, Wind = new Vector2(.3f, .95f),
+                Handle = .027f, First = -.02f, Carries = new[] { Hold(0, -.50f, .28f, -.22f, -.70f, .70f, -.16f, -.5f, -1, .1f) }, FreeArms = new[] { "Arm.L" }, Wind = new Vector2(.3f, .95f),
                 Flow = new Vector2(.95f, .3f), Drag = .24f, Tones = new Vector4(.54f, .68f, .84f, .78f), EchoShow = 0,
                 Wash = new Rect(-.04f, .02f, 1.4f, .92f), Form = new Vector4(1.4f, 1.1f, 12.7f, -.04f), Bare = .5f
             };

@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Roguehalla.Client
 {
     /// <summary>The champion of the splash: the game's own model and clips, held in one frame of the signature ability. Breath, a shift of
-    /// weight on planted feet and moving hair and cloth lie over the held frame. The move runs on from that frame, through the clip and
-    /// back to it.</summary>
+    /// weight on planted feet and moving hair and cloth lie over the held frame. The move either runs on from
+    /// that frame through the clip and back to it, or gathers and rushes from the clip's start into it.</summary>
     internal sealed class SplashSitter : IDisposable
     {
         const float Blend = .16f, Rate = 1 / 30f, Leave = .20f, Settle = .42f;
@@ -59,7 +59,7 @@ namespace Roguehalla.Client
             // The echo and the figure can be drawn in one frame, in two poses.
             foreach (var skin in Root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { skin.forceMatrixRecalculationPerRender = true; skin.updateWhenOffscreen = true; }
             bool bow = _hand.Gear == "Bow";
-            _grasp = new SplashGrasp(bytes, _hero.joints, _hand.Handle, !bow, bow || _hand.Second > -9);
+            _grasp = new SplashGrasp(bytes, _hero.joints, _hand.Handle, _hand.Fingers, !bow, bow || _hand.Second > -9);
             _hero.body.sharedMesh = _grasp.Body;
             _main = Reach(bow ? "L" : "R", bow ? _grasp.Left : _grasp.Right); _second = Reach("L", _grasp.Left); _grip = bow ? _hero.left : _hero.right;
             _clip = _hero.Find(_hand.Clip); _idle = _hero.Find("Idle");
@@ -77,10 +77,13 @@ namespace Roguehalla.Client
             // Feet are planted where the held pose has them.
             Show(_hand.Frame); if (_hand.Stride) Bend(1);
             foreach (var leg in new[] { _right, _left }) { leg.At = Root.InverseTransformPoint(leg.Foot.position); leg.Turn = Quaternion.Inverse(Root.rotation) * leg.Foot.rotation; }
-            _follow = Mathf.Max(.3f, (_clip.n - _hand.Frame) * Rate * _hand.Pace); _return = Mathf.Max(.45f, _hand.Frame * Rate * (_hand.Frame > _clip.mark ? 1.3f : 1.6f));
-            Lands = _follow;
-            for (float s = 0; s < ActTime; s += .01f)
-                if (Tick(s) <= _clip.mark && Tick(s + .01f) >= _clip.mark && Tick(s + .01f) > Tick(s)) { Lands = s; break; }
+            bool gathers = _hand.Gather > 0;
+            _follow = gathers ? _hand.Gather : Mathf.Max(.3f, (_clip.n - _hand.Frame) * Rate * _hand.Pace);
+            _return = gathers ? _hand.Rush : Mathf.Max(.45f, _hand.Frame * Rate * (_hand.Frame > _clip.mark ? 1.3f : 1.6f));
+            Lands = gathers ? ActTime - .05f : _follow;
+            if (!gathers)
+                for (float s = 0; s < ActTime; s += .01f)
+                    if (Tick(s) <= _clip.mark && Tick(s + .01f) >= _clip.mark && Tick(s + .01f) > Tick(s)) { Lands = s; break; }
             foreach (var key in _hand.Carries) if (key.Strike) Lands = key.When * ActTime;
         }
 
@@ -96,6 +99,7 @@ namespace Roguehalla.Client
         {
             if (s < _follow) return Mathf.Lerp(_hand.Frame, _clip.n, Mathf.Pow(s / _follow, _hand.Ease));
             float y = Mathf.Clamp01((s - _follow) / _return);
+            if (_hand.Gather > 0) return _hand.Frame * Mathf.Pow(y, _hand.Ease);
             return _hand.Frame * (_hand.Frame > _clip.mark ? Mathf.SmoothStep(0, 1, y) : 1 - Mathf.Pow(1 - y, 1.9f));
         }
 
@@ -136,12 +140,20 @@ namespace Roguehalla.Client
             foreach (var piece in _rig.Drapes) piece.Unfold(_hero.joints);
             if (plain) { _hero.Show(_idle, still ? 0 : Mathf.Repeat(now, _idle.Duration)); return; }
             float hold = !acting ? 1 : Mathf.Max(1 - Mathf.SmoothStep(0, 1, act / Leave), Mathf.SmoothStep(0, 1, (act - ActTime + Settle) / Settle));
-            if (acting)
+            hold = Mathf.Lerp(_hand.Keep, 1, hold);
+            float swing = still ? 0 : _hand.Swing * Mathf.Sin(now * 1.13f);
+            if (acting && _hand.Gather > 0)
+            {
+                float near = Mathf.SmoothStep(0, 1, (act - ActTime + Settle) / Settle);
+                Show(act < _follow ? _hand.Frame + swing : Tick(act) + swing * near);
+                if (act < _follow) _hero.BlendPose(_clip, 0, Mathf.SmoothStep(0, 1, act / _follow));
+            }
+            else if (acting)
             {
                 Show(Tick(act));
                 if (act < _follow && act > _follow - Blend) _hero.BlendPose(_clip, 0, Mathf.SmoothStep(0, 1, (act - _follow + Blend) / Blend));
             }
-            else Show(_hand.Frame + (still ? 0 : _hand.Swing * Mathf.Sin(now * 1.13f)));
+            else Show(_hand.Frame + swing);
             Bend(hold);
             if (!still) Live(now, hold);
             if (hold > 0) { Plant(_right, hold); Plant(_left, hold); }
@@ -197,7 +209,7 @@ namespace Roguehalla.Client
             foreach (int j in _living)
             {
                 _hero.BoneKey(_idle, 0, j, out _, out var first); _hero.BoneKey(_idle, key, j, out _, out var a); _hero.BoneKey(_idle, next, j, out _, out var b);
-                joints[j].localRotation *= Quaternion.SlerpUnclamped(Quaternion.identity, Quaternion.Inverse(first) * Quaternion.Slerp(a, b, idle - key), 1.3f);
+                joints[j].localRotation *= Quaternion.SlerpUnclamped(Quaternion.identity, Quaternion.Inverse(first) * Quaternion.Slerp(a, b, idle - key), j == _head || j == _neck ? _hand.Gaze : 1.3f);
             }
             float breath = Mathf.Sin(now * 1.75f) * _hand.Breath, shift = Mathf.Sin(now * .92f);
             joints[0].position += Root.TransformVector(new Vector3(.026f * shift, -.014f + .012f * breath, .014f * Mathf.Sin(now * .71f + 1))) * hold;

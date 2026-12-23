@@ -483,9 +483,9 @@ namespace Roguehalla.Client
             if (viewport.Scale > 0f) Atrium.TextFloor = MapMarkScale.MinLabelPx / viewport.Scale;
             Atrium.ApplyArea(x0, top, width, Mathf.Max(300f, viewport.UiHeight - top - Gutter));
             Splash.PixelsPerUnit = StageScaler.PixelsPerUnit;
-            Splash.ApplyArea(x0, top - 6f, width, Mathf.Max(300f, viewport.UiHeight - top + 6f));
-            Splash.SetBleed(top - 6f, Gutter);
-            Splash.SetMotto(new Vector2(hero * .5f, top - 6f - (14f + 95f * titleScale)), 170f * titleScale);
+            Splash.ApplyArea(x0, 0f, width, Mathf.Max(300f, viewport.UiHeight));
+            Splash.SetBleed(Gutter);
+            Splash.SetMotto(new Vector2(hero * .5f, -(14f + 95f * titleScale)), 170f * titleScale);
             HudUi.Place((RectTransform)HallToggle.transform, HudAnchor.TopRight, Gutter + 2f, 16f, toggle, ToggleH);
             HudUi.Place((RectTransform)_toggleLabel.transform.parent, HudAnchor.TopLeft, 0, 0, toggle, ToggleH);
             LabelToggle();

@@ -1,7 +1,7 @@
 // Pictures of the real launch screen over the real sliding landscape, for judging the champion splash.
 //   -shots "name:champion:width:height:seconds[:from[:length:rate]];..." -shotOut dir [-shotFps 60] [-shotStill 1] [-shotLow 1] [-shotHall 1] [-shotVeil 1] [-shotCard 1] [-shotLand 1]
 //   champion and from: Eldra, Varr, Moss, Torven, Solvi. seconds: time after the pick. from: the champion shown before it.
-//   With a length and a rate it saves a film from that moment on as name-000.png and so on.
+//   With a length and a rate it saves a film from that moment on as name-000.jpg and so on.
 //   still, low: reduced motion, low quality. hall: the hall is open. veil: no landscape, as while a join is pending. card: with the
 //   online-players card. land: also save the bare landscape as <name>-land.png.
 using System;
@@ -135,7 +135,7 @@ namespace Roguehalla.Editor
             void Save(string file, RenderTexture from_)
             {
                 RenderTexture.active = from_; picture.ReadPixels(new Rect(0, 0, width, height), 0, 0); picture.Apply(); RenderTexture.active = null;
-                File.WriteAllBytes(Path.Combine(dir, file + ".png"), picture.EncodeToPNG());
+                if (length > 0) File.WriteAllBytes(Path.Combine(dir, file + ".jpg"), picture.EncodeToJPG(96)); else File.WriteAllBytes(Path.Combine(dir, file + ".png"), picture.EncodeToPNG());
             }
             int frames = length > 0 ? Mathf.RoundToInt(length * rate) : 1;
             for (int f = 0; f < frames; f++)

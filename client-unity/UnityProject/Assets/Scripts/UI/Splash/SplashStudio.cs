@@ -22,6 +22,10 @@ namespace Roguehalla.Client
         internal string Name => _sitter?.Name ?? "";
         internal float ActTime => _sitter.ActTime;
         internal float Lands => _sitter.Lands;
+        /// <summary>Seconds of gathering at the start of the move, in which the weapon paints nothing.</summary>
+        internal float Gathers => _hand.Gather;
+        /// <summary>Share of the picture's height, from below, that the pose may fill.</summary>
+        internal float Room = 1;
 
         internal SplashStudio()
         {
@@ -50,11 +54,11 @@ namespace Roguehalla.Client
         // The view keeps the hand's height, and steps back where the picture is narrower than the pose needs.
         void Look(RenderTexture target)
         {
-            float aspect = target.width / (float)target.height, metres = _hand.Span * Mathf.Max(1, SplashHand.Wide / aspect);
+            float aspect = target.width / (float)target.height, metres = _hand.Span * Mathf.Max(1, SplashHand.Wide / aspect) / Room;
             _camera.fieldOfView = _hand.Lens; _camera.aspect = aspect;
             var turn = Quaternion.Euler(_hand.Tilt, 0, 0);
             _camera.transform.localRotation = turn * Quaternion.Euler(0, 0, _hand.Lean);
-            _camera.transform.localPosition = new Vector3(_hand.Middle.x, _hand.Middle.y, 0) - turn * Vector3.forward * (metres * .5f / Mathf.Tan(_hand.Lens * .5f * Mathf.Deg2Rad));
+            _camera.transform.localPosition = new Vector3(_hand.Middle.x, _hand.Middle.y, 0) + _camera.transform.localRotation * Vector3.up * (metres * (1 - Room) * .5f) - turn * Vector3.forward * (metres * .5f / Mathf.Tan(_hand.Lens * .5f * Mathf.Deg2Rad));
         }
 
         void Shoot(RenderTexture target)

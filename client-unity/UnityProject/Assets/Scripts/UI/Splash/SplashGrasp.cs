@@ -19,10 +19,12 @@ namespace Roguehalla.Client
         internal readonly Texture2D Loose;
         internal Hold Right, Left;
 
+        readonly float _stretch;
         Vector3[] _at, _facing; BoneWeight[] _weights; int[] _triangles; Matrix4x4[] _bind;
 
-        internal SplashGrasp(byte[] bytes, Transform[] joints, float handle, bool right, bool left)
+        internal SplashGrasp(byte[] bytes, Transform[] joints, float handle, float stretch, bool right, bool left)
         {
+            _stretch = stretch;
             using var input = new BinaryReader(new MemoryStream(bytes, false));
             input.ReadUInt32(); input.ReadBytes(input.ReadInt32());
             while (true)
@@ -166,7 +168,7 @@ namespace Roguehalla.Client
                 float s = (i - Rooted) / (float)(Steps - Rooted), r = Mathf.Lerp(far, near, Mathf.SmoothStep(0, 1, s / .36f));
                 outward[i] = -up * Mathf.Cos(angle) + forward * Mathf.Sin(angle);
                 line[i] = centre + across * Mathf.Lerp(from, beside, Mathf.SmoothStep(0, 1, s / .55f)) + outward[i] * r;
-                if (i < Rooted) line[i] = finger.Centre(i / (float)Steps); else angle += finger.Length / Steps / r;
+                if (i < Rooted) line[i] = finger.Centre(i / (float)Steps); else angle += finger.Length * _stretch / Steps / r;
             }
             var home = _bind[hand].inverse;
             foreach (int v in finger.Points)
