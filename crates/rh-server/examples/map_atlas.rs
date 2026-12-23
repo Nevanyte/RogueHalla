@@ -470,7 +470,7 @@ fn draw_map(c: &mut Canvas, card: &Card, left: usize, top: usize, s: usize) {
         let p = at(x, y);
         match mark {
             // Chests: small yellow squares. Camps: red discs ringed white. Spawns: magenta diamonds.
-            Mark::Chest => square(c, p, s + 1, CHEST, BLACK),
+            Mark::Chest => square(c, p, 2 * s, CHEST, BLACK),
             Mark::Camp => {
                 for (r, colour) in [(2 * s + 1, BLACK), (2 * s, WHITE), (s + s / 2, CAMP)] {
                     for dy in -r..=r {
