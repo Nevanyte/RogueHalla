@@ -41,13 +41,14 @@ namespace Roguehalla.Client
         /// <summary>The champion of each house, in the same order.</summary>
         public static readonly ChampionInfo[] Champions =
         {
-            new ChampionInfo("Eldra", Houses[0].Name, "Axe", "She burns the path, then walks it."),
-            new ChampionInfo("Varr", Houses[1].Name, "Sword", "Every debt is cut in full."),
-            new ChampionInfo("Moss", Houses[2].Name, "Bow", "Patience grows on everything."),
-            new ChampionInfo("Torven", Houses[3].Name, "Shield", "The mountain does not step aside."),
-            new ChampionInfo("Solvi", Houses[4].Name, "Wand", "Even the sand remembers the sun."),
+            new ChampionInfo("Eldra", Houses[0].Name, "Axe", "Eldra walks the path she burns."),
+            new ChampionInfo("Varr", Houses[1].Name, "Sword", "Varr cuts every debt in full."),
+            new ChampionInfo("Moss", Houses[2].Name, "Bow", "Moss grows on everything."),
+            new ChampionInfo("Torven", Houses[3].Name, "Shield", "Torven does not step aside."),
+            new ChampionInfo("Solvi", Houses[4].Name, "Wand", "Solvi remembers the sun."),
         };
-        public const string OpenHall = "ENTER THE HALL", CloseHall = "CHAMPION";
+        /// <summary>The button between the champion and the hall; the short words are for narrow windows.</summary>
+        public const string OpenHall = "ENTER THE HALL", CloseHall = "CHAMPION", OpenHallShort = "HALL", CloseHallShort = "BACK";
 
         public const string Tagline = "Last one standing wins.";
 

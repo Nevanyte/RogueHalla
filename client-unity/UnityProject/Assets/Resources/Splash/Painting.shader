@@ -35,9 +35,9 @@ Shader "Hidden/RogueHalla/Splash/Painting"
                 float2 back=d*k; float across=dot(p,float2(-d.y,d.x)), along=dot(p,d);
                 float tuft=Cloud(float2(along*.9+2.,across*8.5)), fine=Cloud(float2(along*1.6,across*150.));
                 float run=_Flow.z*smoothstep(.50,.92,tuft)*(.35+.65*fine), trail=0.;
-                for (int n=1;n<=20;n++)
+                for (int n=1;n<=48;n++)
                 {
-                    float f=n/20.;
+                    float f=n/48.;
                     trail=max(trail,tex2D(_MainTex,i.uv+back*f*run).a*(1.-f*(1.05-1.0*fine)));
                 }
                 float drag=smoothstep(.50,.62,trail)*step(.012,run)*(1.-cover);
@@ -52,10 +52,14 @@ Shader "Hidden/RogueHalla/Splash/Painting"
                 mass/=max(.05,full);
                 // Three tones, cut hard. The champion's own light and dark decide where the colour goes.
                 float light=_Tones.w*mass.r+(1.-_Tones.w)*mass.b+(hair-.5)*.22-.42*v.g*v.a;
+                // Small things that matter, eyes above all, keep their own light and dark.
+                float3 own=tex2D(_MainTex,i.uv+stray*k*.3).rgb; float detail=clamp(own.b-mass.b,-.35,.35);
+                light+=1.2*detail*smoothstep(.05,.13,abs(detail));
                 float cut=.012;
                 float3 ink=lerp(_Pal[0].rgb,_Pal[1].rgb,smoothstep(_Tones.x-cut,_Tones.x+cut,light));
                 ink=lerp(ink,_Pal[2].rgb,smoothstep(_Tones.y-cut,_Tones.y+cut,light));
                 ink=lerp(ink,_Pal[3].rgb,smoothstep(_Tones.z-cut,_Tones.z+cut,light));
+                ink=lerp(ink,_Pal[4].rgb,smoothstep(.95,.98,own.b));
                 float3 left=lerp(_Pal[0].rgb,_Pal[1].rgb,smoothstep(.56,.6,clump));
                 float a=max(cover,drag);
                 return float4(lerp(left,ink,cover)*a,a);

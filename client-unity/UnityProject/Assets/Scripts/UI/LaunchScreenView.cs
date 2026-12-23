@@ -20,7 +20,7 @@ namespace Roguehalla.Client
         public const float PanelX = 12f, PanelY = 12f, PanelW = 330f, PanelH = 640f, Pad = 14f, Inner = PanelW - 2f * Pad;
         public const float Gutter = 12f, HeroH = 104f;
         const float SplitPlayWidth = 190f;
-        const float ToggleW = 136f, ToggleH = 34f, DimScrim = .60f, OpenScrim = .06f;
+        const float ToggleW = 136f, ToggleShortW = 76f, ToggleH = 34f, WordmarkW = 600f, DimScrim = .60f, OpenScrim = .06f;
         // A stage too short for the full panel (with its tallest record card) rearranges it: everything a run needs comes first and
         // fits the window; the record and the links scroll below. Positions are the only change, so every control stays the same object.
         internal const float CompactBelow = PanelH + 50f + 2f * PanelY;
@@ -57,6 +57,7 @@ namespace Roguehalla.Client
 
         Image _veil, _scrim, _playIcon;
         RawImage _shade;
+        bool _narrow;
         TMP_Text _toggleLabel;
         TMP_Text _recordBig, _recordSmall, _recordCaption;
         RectTransform _recordCard;
@@ -351,6 +352,12 @@ namespace Roguehalla.Client
             if (Splash) Splash.SetFaction(_house);
         }
 
+        void LabelToggle()
+        {
+            string label = _narrow ? HallOpen ? LaunchCopy.CloseHallShort : LaunchCopy.OpenHallShort : HallOpen ? LaunchCopy.CloseHall : LaunchCopy.OpenHall;
+            if (_toggleLabel.text != label) _toggleLabel.text = label;
+        }
+
         /// <summary>Shows what stands right of the panel, the champion or the hall, or clears it for a hub panel.</summary>
         public void ShowArea(bool shown)
         {
@@ -358,8 +365,7 @@ namespace Roguehalla.Client
             Atrium.SetVisible(shown && HallOpen);
             if (Splash.IsVisible != splash) Splash.SetVisible(splash);
             if (HallToggle.gameObject.activeSelf != shown) HallToggle.gameObject.SetActive(shown);
-            string label = HallOpen ? LaunchCopy.CloseHall : LaunchCopy.OpenHall;
-            if (_toggleLabel.text != label) _toggleLabel.text = label;
+            LabelToggle();
             // The landscape is part of the champion's picture. Under the hall or a hub panel it stays dim.
             var scrim = _scrim.color; scrim.a = splash ? OpenScrim : DimScrim;
             if (_scrim.color != scrim) _scrim.color = scrim;
@@ -462,20 +468,27 @@ namespace Roguehalla.Client
             float x0 = PanelX + PanelW + Gutter;
             float width = Mathf.Max(300f, viewport.UiWidth - x0 - Gutter);
             float titleScale = 1f;
+            // The hall button stands in the wordmark's row. A narrow window gives it a short word and moves the wordmark over.
+            _narrow = width < WordmarkW + 2f * (ToggleW + Gutter);
+            float toggle = _narrow ? ToggleShortW : ToggleW, hero = _narrow ? width - toggle - Gutter : width;
             _compact = viewport.UiHeight < CompactBelow;
             PlaceRows();
             if (HubPaint.Enabled)
             {
-                titleScale = Mathf.Min(1f, width / 600f);
+                titleScale = Mathf.Min(1f, hero / WordmarkW);
                 HeroBlock.localScale = new Vector3(titleScale, titleScale, 1);
             }
-            HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (width - 600f * titleScale) * .5f, 14f, 600f, HeroH);
+            HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (hero - WordmarkW * titleScale) * .5f, 14f, 600f, HeroH);
             float top = 14f + HeroH + 2f;
             if (viewport.Scale > 0f) Atrium.TextFloor = MapMarkScale.MinLabelPx / viewport.Scale;
             Atrium.ApplyArea(x0, top, width, Mathf.Max(300f, viewport.UiHeight - top - Gutter));
             Splash.PixelsPerUnit = StageScaler.PixelsPerUnit;
             Splash.ApplyArea(x0, top - 6f, width, Mathf.Max(300f, viewport.UiHeight - top + 6f));
-            HudUi.Place((RectTransform)HallToggle.transform, HudAnchor.TopRight, Gutter + 2f, 16f, ToggleW, ToggleH);
+            Splash.SetBleed(top - 6f, Gutter);
+            Splash.SetMotto(new Vector2(hero * .5f, top - 6f - (14f + 95f * titleScale)), 170f * titleScale);
+            HudUi.Place((RectTransform)HallToggle.transform, HudAnchor.TopRight, Gutter + 2f, 16f, toggle, ToggleH);
+            HudUi.Place((RectTransform)_toggleLabel.transform.parent, HudAnchor.TopLeft, 0, 0, toggle, ToggleH);
+            LabelToggle();
             FloorText(viewport.Scale);
         }
 

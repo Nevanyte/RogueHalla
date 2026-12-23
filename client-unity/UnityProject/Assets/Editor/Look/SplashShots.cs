@@ -1,6 +1,8 @@
 // Pictures of the real launch screen over the real sliding landscape, for judging the champion splash.
-//   -shots "name:champion:width:height:seconds[:from];..." -shotOut dir [-shotFps 60] [-shotStill 1] [-shotLow 1] [-shotHall 1]
+//   -shots "name:champion:width:height:seconds[:from];..." -shotOut dir [-shotFps 60] [-shotStill 1] [-shotLow 1] [-shotHall 1] [-shotVeil 1] [-shotCard 1] [-shotLand 1]
 //   champion and from: Eldra, Varr, Moss, Torven, Solvi. seconds: time after the pick. from: the champion shown before it.
+//   still, low: reduced motion, low quality. hall: the hall is open. veil: no landscape, as while a join is pending. card: with the
+//   online-players card. land: also save the bare landscape as <name>-land.png.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -73,9 +75,7 @@ namespace Roguehalla.Editor
             foreach (var shot in Arg("-shots", "").Split(';'))
             {
                 var p = shot.Split(':');
-                if (p[0]=="P"){ TempExplorer.Paintings(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],int.Parse(p[4]),int.Parse(p[5])); continue; } // TEMP
-                if (p[0]=="X"){ float[] L(string q)=>Array.ConvertAll(q.Split(','),F); // TEMP X:name:champ:weapon:clip:frames:heads:tilt:fov:cell
-                    TempExplorer.Sheet(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],p[4],L(p[5]),L(p[6]),F(p[7]),F(p[8]),int.Parse(p[9])); continue; }
+                if (p[0]=="P"){ TempExplorer.Poses(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],int.Parse(p[4]),int.Parse(p[5]),int.Parse(p[6])); continue; } // TEMP
                 if (p.Length < 5) continue;
                 Take(dir, p[0], Who(p[1]), int.Parse(p[2]), int.Parse(p[3]), F(p[4]), p.Length > 5 ? Who(p[5]) : -1, still, hall, fps, game, land);
             }
@@ -93,8 +93,16 @@ namespace Roguehalla.Editor
             float factor = HudLayout.CanvasScalerFactor(width, height);
             root.sizeDelta = new Vector2(width / factor, height / factor);
             view.StageScaler.Apply(width, height, factor);
-            view.SetVeil(0); view.SetPlay("START RUN", true, false); view.SetRecordEmpty("Choose a callsign.\nThen select Start Run.");
+            view.SetVeil(Arg("-shotVeil", "0") == "1" ? 1 : 0); view.SetPlay("START RUN", true, false); view.SetRecordEmpty("Choose a callsign.\nThen select Start Run.");
             view.SetMessages("", "Training is a private practice room. Nothing is recorded.");
+
+            if (Arg("-shotCard", "0") == "1")
+            {
+                var card = owner.AddComponent<HubLobbyActivityView>(); card.Initialize(menu, null); card.ApplyViewport(view.StageScaler.Viewport);
+                typeof(HubLobbyActivityView).GetField("_model", Any).SetValue(card, Roguehalla.Net.Ui.LobbyActivity.Parse("{\"serverNow\":1,\"rooms\":[],\"waiting\":[],\"onlineCount\":3,\"arenaLimit\":16,\"arenaRoomCount\":1,\"arenaAvailable\":true}"));
+                typeof(HubLobbyActivityView).GetField("_receivedAt", Any).SetValue(card, Time.realtimeSinceStartup);
+                card.SetHub(true, true); typeof(HubLobbyActivityView).GetMethod("LateUpdate", Any).Invoke(card, null);
+            }
 
             float now = 100; int before = from < 0 ? faction : from; Vector2 at = LaunchBackdrop.FocusTile(before), speed = Vector2.zero;
             view.SetFaction(before); view.ShowArea(true);

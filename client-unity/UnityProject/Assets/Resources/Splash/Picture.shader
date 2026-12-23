@@ -11,6 +11,7 @@ Shader "RogueHalla/Splash/Picture"
         _Soak ("Still wet and black, 1 to 0", Float) = 0
         _Wet ("Wet colour", Color) = (0,0,0,1)
         _Paper ("Bare paper round the figure", Color) = (1,1,1,0)
+        _Bleed ("Cycles of colour creeping outward; negative for none", Float) = -1
         _Reach ("Width of the bare paper", Float) = 0
     }
     SubShader
@@ -28,7 +29,7 @@ Shader "RogueHalla/Splash/Picture"
             #include "Bristle.cginc"
             sampler2D _MainTex;
             float4 _MainTex_TexelSize, _Way, _Wet, _Paper;
-            float _Show, _Wipe, _Soak, _Reach;
+            float _Show, _Wipe, _Soak, _Reach, _Bleed;
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
             struct v2f { float4 pos : SV_POSITION; float alpha : TEXCOORD2; float2 uv : TEXCOORD0; float4 screen : TEXCOORD1; };
             v2f vert(appdata v)
@@ -37,7 +38,15 @@ Shader "RogueHalla/Splash/Picture"
             }
             float4 frag(v2f i) : SV_Target
             {
-                float4 c=tex2D(_MainTex,i.uv);
+                float4 c;
+                if (_Bleed>=0.)
+                {
+                    // Two copies grow in turn, each strongest half way, so the paint creeps outward without an end.
+                    float2 one=frac(float2(_Bleed,_Bleed+.5)), full=1.-abs(2.*one-1.);
+                    float2 bend=.05*(float2(Cloud(i.uv*4.+_Bleed*1.7),Cloud(i.uv*4.+20.-_Bleed*1.3))-.5);
+                    c=tex2D(_MainTex,.5+(i.uv-.5)/(.88+.24*one.x)+bend)*full.x+tex2D(_MainTex,.5+(i.uv-.5)*float2(-1,1)/(.88+.24*one.y)+bend)*full.y;
+                }
+                else c=tex2D(_MainTex,i.uv);
                 float2 p=i.uv*float2(_MainTex_TexelSize.z*_MainTex_TexelSize.y,1.);
                 if (_Soak>0.)
                 {

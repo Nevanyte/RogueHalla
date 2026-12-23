@@ -16,6 +16,10 @@ namespace Roguehalla.Client
         internal float Hard = .10f, Drift, Alpha = 1f;
         internal float End = 1f;        // the ribbon's width where it ends, as a share of its width where it begins
         internal bool Flip, Written;
+        // Slow motion: the mark turns about a point, in degrees a second or to and fro by some degrees. A squash lays its circle on
+        // the ground; then Half 1 keeps only what lies behind the point, and -1 what lies before it.
+        internal Vector2 Pivot;
+        internal float Turning, Swaying, Squash = 1f, Half;
     }
 
     /// <summary>Draws ink marks as one mesh from the shared ink sheet. The material's clock paints them along their paths, so a frame of
@@ -50,7 +54,7 @@ namespace Roguehalla.Client
         protected override void OnEnable()
         {
             base.OnEnable();
-            if (canvas) canvas.additionalShaderChannels |= AdditionalCanvasShaderChannels.TexCoord1;
+            if (canvas) canvas.additionalShaderChannels |= AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.TexCoord2 | AdditionalCanvasShaderChannels.TexCoord3;
         }
 
         protected override void OnPopulateMesh(VertexHelper mesh)
@@ -63,12 +67,15 @@ namespace Roguehalla.Client
 
         static Vector2 Sheet(float x, float y) => new Vector2(x / SheetSize, 1f - y / SheetSize);
 
-        static void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, float order)
+        void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, float order)
         {
             var v = UIVertex.simpleVert;
-            v.position = at; v.color = new Color(1, 1, 1, mark.Alpha);
+            Vector2 pivot = rectTransform.rect.min + _origin + mark.Pivot * _unit, arm = at - pivot;
+            v.position = pivot + new Vector2(arm.x, arm.y * mark.Squash); v.color = new Color(1, 1, 1, mark.Alpha);
             v.uv0 = new Vector4(uv.x, uv.y, order, mark.Written ? 1 : 0);
             v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, mark.Drift);
+            v.uv2 = new Vector4(arm.x, arm.y, mark.Turning, mark.Swaying);
+            v.uv3 = new Vector4(mark.Squash, mark.Half, 0, 0);
             mesh.AddVert(v);
         }
 
