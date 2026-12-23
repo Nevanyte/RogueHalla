@@ -97,7 +97,7 @@ namespace Roguehalla.Net.Ui
             }
             foreach (var row in summary.MobRows)
             {
-                string name = row.MobType < MobNames.Length ? MobNames[row.MobType] : "Mob " + row.MobType;
+                string name = MobName(row.MobType);
                 if (row.Stat >= 9) continue; // a newer server's stat code: no legacy text for it
                 int stat = row.Stat;
                 string amount = MobIsPercent[stat]
@@ -109,11 +109,13 @@ namespace Roguehalla.Net.Ui
             return lines;
         }
 
+        internal static string MobName(byte mob) => mob < MobNames.Length ? MobNames[mob] : "Mob " + mob;
+
         static long FloorDiv(long a, long b) { long q = a / b; return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q; }
 
         /// <summary>raw / divisor with at most <paramref name="decimals"/> decimals, trailing zeros dropped, optional
         /// en-US thousands separators; integer arithmetic so nothing rounds.</summary>
-        static string Scaled(long raw, long divisor, int decimals, bool group)
+        internal static string Scaled(long raw, long divisor, int decimals, bool group)
         {
             bool neg = raw < 0;
             long a = neg ? -raw : raw;
