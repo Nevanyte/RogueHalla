@@ -169,7 +169,7 @@ namespace Roguehalla.Client
         // Eldra, Blaze: she dashes through the picture and the paint cannot keep up. Every streak lies along her line of travel.
         static SplashHand Fire()
         {
-            var h = new SplashHand(0x160a10, 0x7d0d1c, 0xf23a17, 0xffb41f, 0xfdf0d2, 0xffe58a)
+            var h = new SplashHand(0x160a10, 0x7d0d1c, 0xf23616, 0xffaa1c, 0xfdf0d2, 0xffe58a)
             {
                 Clip = "Blaze", Gear = "Axe", Frame = 11, View = 52, Tilt = -10, Lean = -10, Lens = 50, Span = 2.26f, Middle = new Vector2(.29f, .77f),
                 Bends = new[] { ("Spine", new Vector3(27, 0, 0)), ("Chest", new Vector3(9, 0, 0)), ("Head", new Vector3(-23, 12, 0)), ("Thigh.R", new Vector3(28, 0, 0)), ("Shin.R", new Vector3(-16, 0, 0)), },
@@ -189,9 +189,9 @@ namespace Roguehalla.Client
                 Stroke(Dry, Accent, Light, .09f, .16f, .20f, .6f, .16f, .05f, -.16f, .07f, -.50f, .15f, -.90f, .27f),
                 Stroke(Dry, Light, Body, .09f, .20f, .20f, .6f, .08f, -.25f, -.26f, -.27f, -.60f, -.23f, -.98f, -.15f)));
             h.Back.Add(Stroke(Sweep, Ink, Ink, .13f, .12f, .20f, .6f, .34f, -.405f, -.05f, -.40f, -.45f, -.37f, -.98f, -.31f));
-            h.Front.Add(Stroke(Dry, Accent, Body, .05f, .22f, .16f, .5f, .20f, -.33f, -.16f, -.345f, -.52f, -.31f, -.95f, -.24f));
+            h.Back.Add(Stroke(Dry, Accent, Body, .05f, .22f, .16f, .5f, .04f, -.335f, -.16f, -.345f, -.52f, -.31f, -.95f, -.24f));
             h.BurstBack.Add(Splash(Spray, Light, Body, -.40f, -.30f, .34f, 168, .02f, true));
-            h.Burst.Add(Splash(Drops, Light, Body, -.36f, .12f, .44f, 170, .04f));
+            h.BurstBack.Add(Splash(Drops, Light, Body, -.30f, .20f, .44f, 170, .04f));
             for (int i = 0; i < 12; i++)
                 h.Front.Add(Dab(i % 8, Light, Body, -.62f + .098f * i, -.30f + .52f * ((i * 5) % 12) / 12f, .013f + .007f * (i % 3), 160 + 9 * (i % 4), .4f + .02f * i, .1f + i * .37f));
             return h;
@@ -206,13 +206,13 @@ namespace Roguehalla.Client
         {
             var h = new SplashHand(0x0b0815, 0x3a1680, 0x8b45f2, 0xd6b4ff, 0xefe8ff, 0xe0244a)
             {
-                Clip = "Trial", Gear = "Sword", Frame = 11, View = 68, Tilt = -12, Lens = 46, Span = 2.66f, Middle = new Vector2(.0f, 1.035f), Ease = 2.6f, Pace = 1.5f,
+                Clip = "Trial", Gear = "Sword", Frame = 11, View = 68, Tilt = -12, Lens = 46, Span = 2.76f, Middle = new Vector2(.0f, .94f), Ease = 2.6f, Pace = 1.5f,
                 Bends = new[] { ("Thigh.L", new Vector3(-34, 0, -8)), ("Shin.L", new Vector3(34, 0, 0)), ("Thigh.R", new Vector3(16, 0, 14)), ("Shin.R", new Vector3(10, 0, 0)), ("Spine", new Vector3(12, -5, 0)), ("Head", new Vector3(2, 6, 0)) },
                 // Both hands on the hilt: a high guard beside his head, back over it, down into the circle, and up to the guard again.
                 Handle = .026f, First = .024f, Second = -.092f, Carries = new[]
                 {
-                    Varr(0, -.25f, .24f, -.42f, -.50f, .80f, -.34f), Varr(.10f, -.16f, .38f, -.24f, -.15f, .90f, .36f), Varr(.15f, -.08f, .24f, -.44f, -.05f, .40f, -.90f), Varr(.195f, .0f, -.12f, -.46f, .06f, -.70f, -.70f, true),
-                    Varr(.36f, .0f, -.15f, -.45f, .08f, -.73f, -.67f), Varr(.56f, -.22f, .0f, -.42f, -.72f, .05f, -.68f), Varr(.86f, -.25f, .24f, -.42f, -.50f, .80f, -.34f), Varr(1, -.25f, .24f, -.42f, -.50f, .80f, -.34f)
+                    Varr(0, -.26f, .19f, -.42f, -.64f, .57f, -.46f), Varr(.10f, -.16f, .38f, -.24f, -.15f, .90f, .36f), Varr(.15f, -.08f, .24f, -.44f, -.05f, .40f, -.90f), Varr(.195f, .0f, -.12f, -.46f, .06f, -.70f, -.70f, true),
+                    Varr(.36f, .0f, -.15f, -.45f, .08f, -.73f, -.67f), Varr(.56f, -.22f, .0f, -.42f, -.72f, .05f, -.68f), Varr(.86f, -.26f, .19f, -.42f, -.64f, .57f, -.46f), Varr(1, -.26f, .19f, -.42f, -.64f, .57f, -.46f)
                 },
                 Sink = new Vector3(0, -.18f, 0), Stride = true, Wind = new Vector2(-.95f, -.3f), Gale = 1.2f,
                 Flow = new Vector2(.95f, .3f), Drag = .26f, Tones = new Vector4(.50f, .64f, .82f, .85f), EchoShow = 0,
@@ -260,11 +260,11 @@ namespace Roguehalla.Client
             var h = new SplashHand(0x0a1511, 0x0b5a3f, 0x2fb857, 0xc0ee42, 0xf1f5d3, 0xe6d34a)
             {
                 Clip = "Swarm", Gear = "Bow", Frame = 13, View = 78, Tilt = -11, Lens = 46, Span = 2.14f, Middle = new Vector2(.16f, .84f),
-                Bends = new[] { ("Head", new Vector3(17, 0, 0)) },
+                Bends = new[] { ("Spine", new Vector3(9, 0, -5)), ("Head", new Vector3(10, 0, 6)), ("Thigh.R", new Vector3(-10, 0, 15)), ("Thigh.L", new Vector3(-14, 0, -15)), ("Shin.R", new Vector3(22, 0, 0)), ("Shin.L", new Vector3(26, 0, 0)), ("Arm.R", new Vector3(0, 0, -12)) }, Sink = new Vector3(0, -.10f, 0), Stride = true,
                 Handle = .024f, Carries = new[] { new Carry { At = new Vector3(.44f, -.02f, -.16f), Along = new Vector3(.95f, .2f, -.1f), Elbow = new Vector3(.3f, -1, .2f) } }, FreeArms = new[] { "Arm.R" },
                 Wind = new Vector2(-.95f, -.2f), Gale = 1.15f,
                 Flow = new Vector2(.95f, .3f), Drag = .22f, Tones = new Vector4(.66f, .80f, .93f, .75f), EchoShow = 0,
-                Wash = new Rect(-.04f, .03f, 1.55f, .94f), Form = new Vector4(1.6f, 1.1f, 5.7f, -.06f), Bare = .6f
+                Wash = new Rect(-.04f, .03f, 1.40f, .86f), Form = new Vector4(1.6f, 1.1f, 5.7f, -.06f), Bare = .6f
             };
             const float cx = -.08f, cy = -.06f;
             h.Back.AddRange(Sway(.5f, -.6f, 1.1f, Stroke(Line, Deep, Ink, .16f, .02f, .20f, .9f, .50f, -.60f, .52f, .0f, .57f, .62f)));
@@ -282,7 +282,7 @@ namespace Roguehalla.Client
                 // The moths circle at their own pace, the near ones large and before him.
                 float a = i * 137.5f, r = .30f + .32f * ((i * 5) % 13) / 13f, size = .045f + .035f * ((i * 7) % 5) / 4f; bool near = i % 3 == 0;
                 Vector2 at = On(cx, cy, a, near ? .57f + .03f * (i % 2) : r, 0);
-Round(near ? h.Front : h.Back, cx, cy, 10 + 2 * (i % 3), .66f, 0, Moth(at.x, at.y, (near ? 1.9f : 1.7f) * size, a + 96, .34f + .02f * i, i % 3 == 1 ? Paper : i % 2 == 0 ? Light : Body, .1f + i * .37f));
+Round(near ? h.Front : h.Back, cx, cy, 6 + 1.5f * (i % 3), .66f, 0, Moth(at.x, at.y, (near ? 1.9f : 1.7f) * size, a + 96, .34f + .02f * i, i % 3 == 1 ? Paper : i % 2 == 0 ? Light : Body, .1f + i * .37f));
             }
             for (int i = 0; i < 5; i++)
                 h.Front.Add(Rat(i % 2, new[] { -.57f, -.36f, .02f, -.19f, -.47f }[i], new[] { -.36f, -.43f, -.45f, -.46f, -.47f }[i], new[] { .085f, .115f, .10f, .08f, .10f }[i], new[] { 7f, 2, -3, 4, 0 }[i], .40f + .04f * i));
@@ -296,25 +296,25 @@ Round(near ? h.Front : h.Back, cx, cy, 10 + 2 * (i % 3), .66f, 0, Moth(at.x, at.
         {
             var h = new SplashHand(0x0a1026, 0x143c9e, 0x1f7ff5, 0x9cebff, 0xffffff, 0xe9fbff)
             {
-                Clip = "IceWall", Gear = "Shield", Frame = 10, View = 66, Tilt = -8, Lens = 48, Span = 2.46f, Middle = new Vector2(.70f, .67f),
+                Clip = "IceWall", Gear = "Shield", Frame = 10, View = 66, Tilt = -8, Lens = 48, Span = 2.80f, Middle = new Vector2(.74f, .57f),
                 Bends = new[] { ("Spine", new Vector3(22, 0, 0)), ("Chest", new Vector3(9, 0, 0)), ("Head", new Vector3(-20, 0, 0)) }, Sink = new Vector3(0, -.32f, .08f), Breath = 1.7f,
                 Flow = new Vector2(.3f, .95f), Drag = .16f, Tones = new Vector4(.66f, .80f, .93f, .72f), EchoShow = 0,
-                Wash = new Rect(.02f, .0f, 1.55f, .92f), Form = new Vector4(1.5f, 1.1f, 7.7f, -.06f), Bare = .5f
+                Wash = new Rect(-.12f, .06f, .88f, .62f), Form = new Vector4(1.5f, 1.1f, 7.7f, -.06f), Bare = .5f
             };
             // foot x, foot y, lean, height, width: the wall runs off to the right and grows; a few low slabs answer on the left.
-            float[,] slabs = { { -.42f, -.28f, -.09f, .42f, .16f }, { -.58f, -.30f, -.10f, .34f, .14f }, { -.26f, -.26f, -.05f, .52f, .17f }, { .10f, -.26f, .02f, .55f, .20f }, { .25f, -.27f, .06f, .66f, .20f },
-                { .40f, -.28f, .09f, .74f, .22f }, { .55f, -.30f, .12f, .84f, .23f }, { .69f, -.32f, .10f, .72f, .20f }, { -.06f, -.25f, 0, .54f, .19f } };
+            float[,] slabs = { { -.47f, -.27f, -.09f, .36f, .12f }, { -.30f, -.25f, -.05f, .48f, .13f }, { .06f, -.25f, .01f, .50f, .15f }, { .24f, -.26f, .05f, .64f, .15f },
+                { .41f, -.28f, .08f, .76f, .17f }, { .60f, -.30f, .11f, .86f, .18f } };
             for (int i = 0; i < slabs.GetLength(0); i++)
             {
                 float x = slabs[i, 0], y = slabs[i, 1], lean = slabs[i, 2], tall = slabs[i, 3], w = slabs[i, 4], at = .02f + .045f * i; int kind = i % 3;
-                h.BurstBack.Add(Stroke(Sweep, Deep, Ink, w * 1.55f, at, .13f, .62f, x, y - .10f, x + lean, y + tall));
+                h.BurstBack.Add(Stroke(Sweep, Deep, Ink, w * 1.28f, at, .13f, .62f, x, y - .10f, x + lean, y + tall));
                 h.BurstBack.Add(Stroke(kind == 1 ? Dry : Sweep, kind == 0 ? Body : Light, kind == 0 ? Deep : Body, w, at + .04f, .13f, .5f, x + .02f, y - .08f, x + .02f + lean * .9f, y + tall * .86f));
                 h.BurstBack.Add(Stroke(Dry, Paper, Light, w * .42f, at + .09f, .10f, .4f, x - w * .28f, y, x - w * .22f + lean * .9f, y + tall * .80f));
                 Crack(h.BurstBack, x + lean * .75f - w * .12f, y + tall * .74f, -100 + 24 * (i % 2), tall * .42f, .034f, at + .15f, i);
             }
-            h.Front.Add(Stroke(Sweep, Deep, Ink, .12f, .10f, .20f, .7f, -.66f, -.395f, -.10f, -.425f, .62f, -.41f));
+            h.Front.Add(Stroke(Sweep, Deep, Ink, .10f, .10f, .20f, .7f, -.60f, -.375f, -.10f, -.405f, .46f, -.395f));
             // Cracks run over the ground from under the fist.
-            const float fx = -.465f, fy = -.385f;
+            const float fx = -.41f, fy = -.315f;
             for (int i = 0; i < 9; i++)
             {
                 var ground = new List<InkMark>(); Crack(ground, fx, fy, 8 + 40 * i + 9 * (i % 2), .17f + .05f * (i % 3), .046f, .02f, 20 + i, i % 3 == 2 ? Light : Paper);
@@ -330,9 +330,9 @@ Round(near ? h.Front : h.Back, cx, cy, 10 + 2 * (i % 3), .66f, 0, Moth(at.x, at.
         // Solvi, Last Stand: a ring of sun drawn in one breath behind her head, light standing up from the ground, sand rising round her.
         static SplashHand Holy()
         {
-            var h = new SplashHand(0x1d1018, 0x8c4a0c, 0xf4a81b, 0xffe07a, 0xfff8e0, 0x12b5a8)
+            var h = new SplashHand(0x1d1018, 0x8c4e0c, 0xf5b01e, 0xffe07a, 0xfff8e0, 0x12b5a8)
             {
-                Clip = "LastStand", Gear = "Wand", Frame = 13, View = 80, Tilt = -5, Lens = 44, Span = 2.76f, Middle = new Vector2(.05f, 1.14f),
+                Clip = "LastStand", Gear = "Wand", Frame = 13, View = 80, Tilt = -5, Lens = 44, Span = 2.84f, Middle = new Vector2(.05f, 1.13f),
                 Bends = new[] { ("Head", new Vector3(19, 0, 9)), ("Arm.L", new Vector3(0, 0, 47)) },
                 Handle = .027f, First = -.02f, Carries = new[] { new Carry { At = new Vector3(-.50f, .28f, -.22f), Along = new Vector3(-.70f, .70f, -.16f), Elbow = new Vector3(-.5f, -1, .1f) } }, FreeArms = new[] { "Arm.L" }, Wind = new Vector2(.3f, .95f),
                 Flow = new Vector2(.95f, .3f), Drag = .24f, Tones = new Vector4(.54f, .68f, .84f, .78f), EchoShow = 0,
