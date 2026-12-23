@@ -347,6 +347,11 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64) -> Card {
         let region = d.region_grid[i].min(5);
         // Terrain codes: none, lava, fence, crevasse, ember, bog, ice, light.
         let terrain = d.terrain[i];
+        // The coliseum is its own ground, not the region the grid gives it.
+        let (x, y) = ((i % d.w as usize) as i32, (i / d.w as usize) as i32);
+        let r = d.coliseum.rect;
+        let inside = (r.x..r.x + r.w as i32).contains(&x) && (r.y..r.y + r.h as i32).contains(&y);
+        let region = if inside { 0 } else { region };
         let class = match (d.tiles[i], terrain) {
             (_, 1..=7) => 7 + terrain,
             (0, _) => region,
@@ -380,11 +385,11 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64) -> Card {
     let lines = vec![
         format!("SEED {seed}  SCORE {score:.3}"),
         format!(
-            "WALK SPREAD CAMP {:.0} CHEST {:.0} MID {:.0}",
+            "SPREAD CAMP {:.0} CHEST {:.0} MID {:.0}",
             m.camp_walk_spread, m.chest_walk_spread, m.centre_walk_spread
         ),
         format!(
-            "BORDER {}  ROCKS {}  FLOOR {:.0}%",
+            "BORDER {} ROCK {} FLR {:.0}%",
             m.longest_border,
             rocks.join("/"),
             m.floor_share * 100.0
