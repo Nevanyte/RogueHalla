@@ -14,7 +14,7 @@ namespace Roguehalla.Client
     public sealed class ChampionSplash : MonoBehaviour
     {
         /// <summary>Seconds after which the ink is back where it began.</summary>
-        public const float LoopSeconds = 16f;
+        public const float LoopSeconds = 24f;
         const float FadeOut = .20f, FadeIn = .38f;
 
         /// <summary>The part of the stage the picture may use, right of the panel.</summary>

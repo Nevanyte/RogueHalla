@@ -91,10 +91,44 @@ namespace Roguehalla.Client
             foreach (var mark in marks) { mark.Pivot = new Vector2(x, y); mark.Turned = turn; mark.Swaying = swaying; mark.Squash = squash; mark.Half = half; to.Add(mark); }
         }
 
+        static InkMark[] Turning(int turns, float x, float y, params InkMark[] marks)
+        {
+            foreach (var mark in marks) { mark.Pivot = new Vector2(x, y); mark.Turns = turns; }
+            return marks;
+        }
+
         static InkMark[] Sway(float x, float y, float degrees, params InkMark[] marks)
         {
             foreach (var mark in marks) { mark.Pivot = new Vector2(x, y); mark.Swaying = degrees; }
             return marks;
+        }
+
+        /// <summary>Lets paint run along strokes: brush loads in one loop, loads on the stroke at once, where the first one stands, and how
+        /// bare the stroke gets between them.</summary>
+        static InkMark[] Run(int passes, float loads, float start, float bare, params InkMark[] marks)
+        {
+            foreach (var mark in marks) { mark.Passes = passes; mark.Loads = loads; mark.Start = Mathf.Repeat(start, 1); mark.Bare = bare; }
+            return marks;
+        }
+
+        /// <summary>Lets a splash or a fleck drift by a distance, dry up, and come again.</summary>
+        static InkMark Adrift(int passes, float start, float x, float y, InkMark mark)
+        {
+            mark.Pivot = mark.Path[0]; mark.Passes = passes; mark.Start = Mathf.Repeat(start, 1); mark.Travel = new Vector2(x, y);
+            return mark;
+        }
+
+        /// <summary>A thin ribbon that runs round the body on a tilted ring: behind it above the ring's middle, before it below.</summary>
+        void Wisp(int row, int thin, int thick, float width, float x, float y, float wide, float high, float tilt, int passes, float start)
+        {
+            for (int half = 1; half >= -1; half -= 2)
+            {
+                var xy = new float[26];
+                for (int i = 0; i < 13; i++) { float a = (90 + 30 * i) * Mathf.Deg2Rad; xy[2 * i] = x + wide * Mathf.Cos(a); xy[2 * i + 1] = y + high * Mathf.Sin(a); }
+                var mark = Run(passes, 1, start, 1, Stroke(row, thin, thick, width, 1, xy))[0];
+                mark.Closed = true; mark.Pivot = new Vector2(x, y); mark.Turned = tilt; mark.Half = half;
+                (half > 0 ? Back : Front).Add(mark);
+            }
         }
 
         static Vector2 On(float x, float y, float angle, float along, float aside)
@@ -171,21 +205,30 @@ namespace Roguehalla.Client
             };
             // Feathers of the firebird rise out of the streaks behind her shoulder.
             for (int i = 0; i < 5; i++)
-                h.Back.AddRange(Sway(-.1f, .1f, 1.4f, Stroke(i % 2 == 0 ? Written : Sweep, i % 2 == 0 ? Light : Deep, i % 2 == 0 ? Body : Ink, .13f - .012f * i, .3f,
+                h.Back.AddRange(Run(3, 1.05f, .15f + .37f * i, .95f, Stroke(i % 2 == 0 ? Written : Sweep, i % 2 == 0 ? Light : Deep, i % 2 == 0 ? Body : Ink, .13f - .012f * i, .3f,
                     -.04f, .10f, -.22f - .02f * i, .24f - .03f * i, -.42f - .02f * i, .37f - .055f * i, -.62f - .05f * i, .53f - .085f * i)));
-            h.Back.AddRange(Sway(.1f, 0, .7f,
-                Stroke(Sweep, Deep, Ink, .33f, .75f, .08f, -.02f, -.12f, .01f, -.48f, .10f, -.98f, .26f),
-                Stroke(Sweep, Light, Body, .24f, .7f, .06f, .01f, -.12f, .03f, -.48f, .11f, -.96f, .25f),
-                Stroke(Sweep, Body, Deep, .17f, .6f, .12f, -.17f, -.20f, -.19f, -.55f, -.14f, -.98f, -.04f),
-                Stroke(Dry, Accent, Light, .09f, .6f, .16f, .05f, -.16f, .07f, -.50f, .15f, -.90f, .27f),
-                Stroke(Dry, Light, Body, .09f, .6f, .08f, -.25f, -.26f, -.27f, -.60f, -.23f, -.98f, -.15f)));
-            h.Back.Add(Stroke(Sweep, Ink, Ink, .13f, .6f, .34f, -.405f, -.05f, -.40f, -.45f, -.37f, -.98f, -.31f));
-            h.Back.Add(Stroke(Dry, Accent, Body, .05f, .5f, .04f, -.335f, -.16f, -.345f, -.52f, -.31f, -.95f, -.24f));
-            h.Back.Add(Splash(Spray, Light, Body, -.40f, -.30f, .34f, 168, true));
-            h.Back.Add(Splash(Drops, Light, Body, -.30f, .20f, .44f, 170));
+            // The dark strokes keep most of their paint, so the bright ones always have a ground to run on.
+            h.Back.AddRange(Run(3, 1.2f, .55f, .55f, Stroke(Sweep, Deep, Ink, .33f, .75f, .08f, -.02f, -.12f, .01f, -.48f, .10f, -.98f, .26f)));
+            h.Back.AddRange(Run(3, 1.3f, .80f, .95f, Stroke(Sweep, Light, Body, .24f, .7f, .06f, .01f, -.12f, .03f, -.48f, .11f, -.96f, .25f)));
+            h.Back.AddRange(Run(3, 1.25f, .30f, .85f, Stroke(Sweep, Body, Deep, .17f, .6f, .12f, -.17f, -.20f, -.19f, -.55f, -.14f, -.98f, -.04f)));
+            h.Back.AddRange(Run(4, 1.5f, .05f, 1f, Stroke(Dry, Accent, Light, .09f, .6f, .16f, .05f, -.16f, .07f, -.50f, .15f, -.90f, .27f)));
+            h.Back.AddRange(Run(4, 1.4f, .60f, 1f, Stroke(Dry, Light, Body, .09f, .6f, .08f, -.25f, -.26f, -.27f, -.60f, -.23f, -.98f, -.15f)));
+            h.Back.AddRange(Run(3, 1.3f, .90f, .7f, Stroke(Sweep, Ink, Ink, .13f, .6f, .34f, -.405f, -.05f, -.40f, -.45f, -.37f, -.98f, -.31f)));
+            h.Back.AddRange(Run(4, 1.4f, .35f, 1f, Stroke(Dry, Accent, Body, .05f, .5f, .04f, -.335f, -.16f, -.345f, -.52f, -.31f, -.95f, -.24f)));
+            for (int i = 0; i < 2; i++)
+            {
+                h.Back.Add(Adrift(3, .5f + .5f * i, -.42f, .03f, Splash(Spray, Light, Body, -.40f, -.30f + .03f * i, .34f - .06f * i, 168, i == 0)));
+                h.Back.Add(Adrift(3, .45f + .5f * i, -.44f, .16f, Splash(Drops, Light, Body, -.32f, .20f, .44f, 170 + 160 * i)));
+            }
+            // A lash of fire leaves her back, winds round before her knees and streams away under the axe.
+            for (int half = 1; half >= -1; half -= 2)
+            {
+                var lash = Run(3, .8f, .62f, 1, Stroke(Dry, Light, Body, .066f, .6f, .02f, -.15f, .27f, -.13f, .43f, -.19f, .36f, -.27f, .10f, -.315f, -.22f, -.30f, -.58f, -.24f, -.95f, -.16f))[0];
+                lash.Pivot = new Vector2(0, -.215f); lash.Half = half; (half > 0 ? h.Back : h.Front).Add(lash);
+            }
             // Two of the sparks pass behind her, clear of the axe and the face.
             for (int i = 0; i < 12; i++)
-                (i == 2 || i == 7 ? h.Back : h.Front).Add(Dab(i % 8, Light, Body, -.62f + .098f * i, -.30f + .52f * ((i * 5) % 12) / 12f, .013f + .007f * (i % 3), 160 + 9 * (i % 4), .1f + i * .37f));
+                (i == 2 || i == 7 ? h.Back : h.Front).Add(Adrift(2 + i % 2, .45f + i * .382f, -.62f, .13f + .02f * (i % 4), Dab(i % 8, Light, Body, -.62f + .098f * i, -.30f + .52f * ((i * 5) % 12) / 12f, .015f + .008f * (i % 3), 160 + 5 * (i % 4))));
             return h;
         }
 
@@ -204,17 +247,18 @@ namespace Roguehalla.Client
                 Wash = new Rect(.0f, .02f, 1.45f, .90f), Form = new Vector4(1.3f, 1.1f, 9.4f, -.04f), Bare = .9f
             };
             const float mx = .13f, my = -.03f, r = .345f, cx = -.02f, cy = -.355f, flat = .25f;
-            h.Back.Add(Stroke(Dry, Ink, Ink, .34f, .8f, .60f, .52f, .63f, .10f, .58f, -.36f));
+            h.Back.AddRange(Run(3, 1.2f, .75f, .75f, Stroke(Dry, Ink, Ink, .34f, .8f, .60f, .52f, .63f, .10f, .58f, -.36f)));
+            // The black under the ring stays; the violet goes round on it, its loaded end first.
             Round(h.Back, mx, my, 0, 0, 1, 0, Ring(Sweep, Ink, Ink, .19f, .6f, mx, my, r + .005f, 68, 282), Ring(Sweep, Ink, Ink, .17f, .6f, mx, my, r + .005f, 296, 392));
-            h.Back.AddRange(Sway(mx, my, 2.5f, Ring(Sweep, Body, Deep, .115f, .55f, mx, my, r, 70, 278), Ring(Sweep, Light, Body, .085f, .55f, mx, my, r * 1.03f, 299, 388),
+            h.Back.AddRange(Turning(-1, mx, my, Ring(Sweep, Body, Deep, .115f, .55f, mx, my, r, 70, 278), Ring(Sweep, Light, Body, .085f, .55f, mx, my, r * 1.03f, 299, 388),
                 Ring(Line, Light, Light, .040f, .6f, mx, my, r * .82f, 96, 262)));
-            h.Back.Add(Stroke(Sweep, Ink, Ink, .17f, .7f, mx + .062f, .345f, mx + .055f, .0f, mx + .06f, -.46f));
-            h.Back.Add(Stroke(Written, Light, Body, .105f, .6f, mx + .065f, .325f, mx + .055f, .02f, mx + .063f, -.40f));
-            h.Back.Add(Stroke(Written, Light, Body, .070f, .7f, mx - .15f, .045f, mx + .06f, .055f, mx + .28f, .035f));
+            h.Back.AddRange(Run(3, 1.2f, .60f, .45f, Stroke(Sweep, Ink, Ink, .17f, .7f, mx + .062f, .345f, mx + .055f, .0f, mx + .06f, -.46f)));
+            h.Back.AddRange(Run(3, 1.15f, .85f, 1f, Stroke(Sweep, Light, Body, .105f, .45f, mx + .065f, .325f, mx + .055f, .02f, mx + .063f, -.42f)));
+            h.Back.AddRange(Run(4, 1.1f, .80f, .9f, Stroke(Written, Light, Body, .070f, .7f, mx - .15f, .045f, mx + .06f, .055f, mx + .28f, .035f)));
             for (int i = 0; i < 6; i++)
             {
-                float a = (205 + 24 * i) * Mathf.Deg2Rad, x = mx + r * Mathf.Cos(a), y = my + r * Mathf.Sin(a), run = .10f + .07f * ((i * 2) % 3);
-                h.Back.Add(Stroke(Written, i % 2 == 0 ? Deep : Body, i % 2 == 0 ? Ink : Deep, .018f + .007f * (i % 3), .4f, x, y, x + .003f, y - run * .5f, x, y - run));
+                float a = (205 + 24 * i) * Mathf.Deg2Rad, x = mx + r * Mathf.Cos(a), y = my + r * Mathf.Sin(a), run = .16f + .08f * ((i * 2) % 3);
+                h.Back.AddRange(Run(4, .7f, .3f + .43f * i, 1f, Stroke(Written, i % 2 == 0 ? Deep : Body, i % 2 == 0 ? Ink : Deep, .018f + .007f * (i % 3), .4f, x, y, x + .003f, y - run * .5f, x, y - run)));
             }
             InkMark[] Circle()
             {
@@ -231,12 +275,17 @@ namespace Roguehalla.Client
                 }
                 return marks.ToArray();
             }
-            Round(h.Back, cx, cy, 234, 4, flat, 1, Circle()); Round(h.Front, cx, cy, 234, 4, flat, -1, Circle());
-            h.Front.Add(Splash(Drops, Body, Deep, -.46f, .06f, .34f, 100));
-            h.Back.Add(Splash(Spray, Light, Body, -.36f, -.30f, .30f, 160, true));
+            Round(h.Back, cx, cy, 234, 0, flat, 1, Turning(1, cx, cy, Circle())); Round(h.Front, cx, cy, 234, 0, flat, -1, Turning(1, cx, cy, Circle()));
+            // A thin ribbon runs round his thighs, against the circle on the ground.
+            h.Wisp(Line, Light, Body, .085f, -.01f, -.20f, .36f, .075f, 6, -2, .65f);
+            for (int i = 0; i < 2; i++)
+            {
+                h.Back.Add(Adrift(3, .5f + .5f * i, -.10f, .36f, Splash(Drops, Body, Deep, -.46f, .04f, .34f, 100 + 150 * i)));
+                h.Back.Add(Adrift(3, .55f + .5f * i, -.22f, .05f, Splash(Spray, Light, Body, -.38f, -.30f, .30f - .06f * i, 160, i == 0)));
+            }
             // One of the flecks passes behind him, clear of the hilt.
             for (int i = 0; i < 9; i++)
-                (i == 4 ? h.Back : h.Front).Add(Dab((i * 3) % 8, Light, Body, -.60f + .125f * i, -.24f + .52f * ((i * 4) % 9) / 9f, .012f + .005f * (i % 3), 80 + 12 * i, .2f + i * .41f));
+                (i > 1 && i < 7 ? h.Back : h.Front).Add(Adrift(2 + i % 2, .45f + i * .382f, .06f - .015f * i, .42f, Dab((i * 3) % 8, Light, Body, -.60f + .125f * i, -.24f + .52f * ((i * 4) % 9) / 9f, .014f + .006f * (i % 3), 80 + 4 * i)));
             return h;
         }
 

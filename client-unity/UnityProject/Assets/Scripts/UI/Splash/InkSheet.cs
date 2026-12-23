@@ -20,6 +20,14 @@ namespace Roguehalla.Client
         // then Half 1 keeps only what lies behind the point, and -1 what lies before it.
         internal Vector2 Pivot;
         internal float Turned, Swaying, Squash = 1f, Half;
+        internal int Turns;             // full turns about that point in one loop
+        // Paint that runs along a stroke, in brush loads that follow each other: how many pass in a loop (below zero from the end to the
+        // beginning), how many lie on it at once, the share of a round it begins with, and how bare the stroke gets between two loads.
+        // A mark with one point travels instead, by Travel, and comes again as many times.
+        internal int Passes;
+        internal float Loads = 1f, Start, Bare;
+        internal bool Closed;           // a full ring: it has no dry end, and Loads is a whole number
+        internal Vector2 Travel;
     }
 
     /// <summary>Draws ink marks as one mesh from the shared ink sheet. The material moves them, so a frame of the slow motion costs no
@@ -72,9 +80,11 @@ namespace Roguehalla.Client
             var v = UIVertex.simpleVert;
             Vector2 pivot = rectTransform.rect.min + _origin + mark.Pivot * _unit, arm = at - pivot;
             v.position = pivot + new Vector2(arm.x, arm.y * mark.Squash); v.color = new Color(1, 1, 1, mark.Alpha);
-            v.uv0 = new Vector4(uv.x, uv.y, mark.Fixed ? 0 : 1, 0);
-            v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, mark.Drift);
-            v.uv2 = new Vector4(arm.x, arm.y, mark.Turned, mark.Swaying);
+            bool runs = mark.Passes != 0 && mark.Path.Length > 1, travels = mark.Passes != 0 && !runs;
+            if (runs) fold = new Vector2(mark.Loads, mark.Bare + (mark.Closed ? 2 : 0)); else if (travels) fold = mark.Travel;
+            v.uv0 = new Vector4(uv.x, uv.y, mark.Fixed ? 0 : runs ? 3 : travels ? 2 : 1, mark.Passes);
+            v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, runs || travels ? mark.Start : mark.Drift);
+            v.uv2 = new Vector4(arm.x, arm.y, mark.Turned, mark.Swaying + 1000 * mark.Turns);
             v.uv3 = new Vector4(mark.Squash, mark.Half, fold.x, fold.y);
             mesh.AddVert(v);
         }
