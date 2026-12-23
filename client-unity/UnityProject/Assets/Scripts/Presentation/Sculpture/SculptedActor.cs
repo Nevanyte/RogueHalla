@@ -63,6 +63,8 @@ namespace Roguehalla.Client
                 FindFittings();
                 _stride = new WeaponPose(_hero);
                 _props = Fit(art);
+                // Moss carries a woven pack. As a renderer under the chest joint it shares every fade, tint and sorting order below.
+                if (id == "Moss" && _torso) art.Ornament(_torso, "MossPack");
             }
             else
             {

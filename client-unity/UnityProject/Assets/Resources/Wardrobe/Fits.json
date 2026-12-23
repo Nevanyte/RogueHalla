@@ -172,8 +172,8 @@
    "name": "Moss",
    "role": 2,
    "faction": "plague",
-   "runtimeSha256": "fd8152982678bee27947f2a1d578e4a632b7acaffe3f864d7d163aecb4f8ba64",
-   "maskSha256": "886355dc36e68f3368e1dbc48067c5c757cafc2e60ed74d7183dc6bdef40202a",
+   "runtimeSha256": "4b76a858f77ce54ab7d729ffb32823def526570951f5714d2902945fd0a63d1d",
+   "maskSha256": "739dce73fba56248a29d14a419732a7faf6347eed635c2dda30e9bb3db8be561",
    "mask": "Masks/Moss.u8",
    "sections": [
     {

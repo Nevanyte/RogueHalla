@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the Varr and Moss hero banks with a twisted rope, from the base commit of lore_redesign_check.py.
+"""Rebuild the Varr hero bank with a twisted rope, from the base commit of lore_redesign_check.py.
 
     python3 client-unity/UnityProject/Tools/lore/heroes.py
 
@@ -516,38 +516,5 @@ def front(fig, points, lift, reach=.0):
     return out
 
 
-def moss():
-    f = Figure("Moss")
-    cape = f.of(4167)
-
-    def smooth(points, lift):
-        q = np.array(front(f, points, lift, .012))
-        z = q[:, 2].copy()
-        q[1:-1, 2] = np.maximum(z[1:-1], (z[:-2] + 2 * z[1:-1] + z[2:]) / 4)
-        return Path3(q)
-
-    # a short length running from the clasp to a knot on the cloak, and one end hanging from the knot
-    lead = smooth([(.028, 1.094), (.062, 1.128), (.098, 1.158), (.130, 1.176)], .020)
-    rope(f, lead, .028, .042, [-100, 0, 100], cape, twist=.8)
-    drop = smooth([(.138, 1.172), (.150, 1.140), (.158, 1.106), (.162, 1.074)], .024)
-    rope(f, drop, .030, .042, [-110, -38, 38, 110], cape, twist=.8)
-
-    knot = smooth([(.106, 1.188), (.130, 1.174), (.152, 1.166), (.174, 1.168)], .032)
-    rope(f, knot, .043, .037, [-110, -38, 38, 110], cape, twist=-.8,
-         taper=lambda s: .55 + .45 * np.sin(np.pi * np.clip(s / knot.L, .08, .92)))
-
-    band(f, drop, drop.L - .022, drop.L, .030, [-110, -38, 38, 110], "4A3318", 1.0, cape, flat=.8)
-    ex, ey, ez = drop.p[-1]
-    for dx, dy, tip_x, tip_y, w in ((-.014, 0, -.044, -.076, .013), (.0, .002, .002, -.098, .014),
-                                    (.014, 0, .046, -.066, .012)):
-        start = [ex + dx, ey + .006, ez + .006]
-        xy = [(ex + (dx + tip_x) / 2, ey + tip_y * .45), (ex + tip_x, ey + tip_y)]
-        middle, tip = front(f, xy, .022, .008)
-        middle[2], tip[2] = max(middle[2], ez), max(tip[2], ez - .004)
-        tongue(f, start, middle, tip, w, cape)
-    build(f, ())
-
-
 if __name__ == "__main__":
     varr()
-    moss()

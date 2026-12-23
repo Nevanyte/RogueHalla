@@ -79,7 +79,30 @@ def varr():
 
 
 def moss():
-    hero("Moss", 60)
+    old, new = pair("Moss")
+    check(old.tobytes() == new.tobytes(), "Moss: the hero's own bank is the original")
+    fit = next(f for f in json.loads((WARDROBE / "Fits.json").read_text())["figures"] if f["name"] == "Moss")
+    mask = (WARDROBE / "Masks/Moss.bytes").read_bytes()
+    check(fit["runtimeSha256"] == hashlib.sha256(new.tobytes()).hexdigest() and fit["maskSha256"] == hashlib.sha256(mask).hexdigest(),
+          "Moss: Fits.json digests match the files")
+    path = sb.SCULPT / "Details/MossPack.bytes"
+    check(path.exists() and path.with_suffix(".bytes.meta").exists(), "MossPack: the piece and its meta file exist")
+    if not path.exists():
+        return
+    bank = sb.load(path)
+    p = bank.body()
+    check(bank.info["id"] == "MossPack" and bank.info["parents"] == [-1] and len(bank.keys) == 40, "MossPack: one joint, one pose, like the other details")
+    check(len(p.pos) <= 9000 and p.tri.max() < len(p.pos) and not p.bone.any(), f"MossPack: geometry budget ({len(p.pos)} vertices)")
+    chest = sb.joints(new)[new.info["names"].index("Chest")]
+    P = p.pos @ chest[:3, :3].T + chest[:3, 3]
+    body = sb.posed(new)[0]
+    check(P[:, 1].min() > .55 and P[:, 1].max() < body[:, 1].max(), f"MossPack: sits on the back, lower than the hood ({P[:, 1].min():.2f} to {P[:, 1].max():.2f})")
+    check(np.abs(P[:, 0]).max() < .32 and P[:, 2].min() > -.58, "MossPack: stays within the cloak's width and close to the back")
+    near = P[(P[:, 1] > 1.0) & (P[:, 2] > -.18)]      # in front of the pack: straps only
+    check(len(near) and np.abs(near[:, 0]).min() > .17, "MossPack: the straps keep clear of the neck")
+    check(rope(p).sum() > 300, "MossPack: rope straps and rim in the shared rope colour")
+    code = (sb.UNITY / "Assets/Scripts/Presentation/Sculpture/SculptedActor.cs").read_text()
+    check('id == "Moss"' in code and '"MossPack"' in code, "SculptedActor attaches the pack to Moss's chest joint")
 
 
 def creature(name):

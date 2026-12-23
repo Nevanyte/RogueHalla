@@ -17,7 +17,8 @@ Looks only: figures separate better from their ground and carry one clear detail
   gold and teal `279FA4` accent each, warm grey in place of lilac. BloodSaint: only its half ring turns gold and teal.
 - **C stone:** IceGolem: a large dark relief in the torso ice. MagmaBrute: an old pickaxe stuck in the shoulder rock.
   Both must read from the game camera.
-- **D moss:** a short scrap of rope, coloured as in part A (`B18B4C`, twisted, frayed end) tied on the front of the cloak near the collar.
+- **D moss:** a woven pack on the back, as its own piece on the chest joint: rope straps and rim, four bottles, mushrooms on moss,
+  a rolled map, a small lantern and a bedroll. The hero's own bank and dye mask stay the original. No rope at the neck.
 - **E light:** the healing ground light in `RegionGround.shader` (terrain kind 7) gets a dark gold ring `C98A12` along
   its edge, so it stays visible on white marble. Pale gold inside, calm, never orange like lava.
 
@@ -36,7 +37,8 @@ Under `client-unity/UnityProject/Assets/Resources/`:
 - A: `Sculpture/Varr.bytes`, `Wardrobe/Masks/Varr.bytes`, Varr's two digests in `Wardrobe/Fits.json`
 - B: `Sculpture/{Acolyte,Penitent,SeraphShard,Zealot,Archon}.bytes`, and BloodSaint's half ring only (owner, 2026-12-23)
 - C: `Sculpture/{IceGolem,MagmaBrute}.bytes`
-- D: `Sculpture/Moss.bytes`, `Wardrobe/Masks/Moss.bytes`, Moss's two digests in `Wardrobe/Fits.json`
+- D: new `Sculpture/Details/MossPack.bytes` with its meta file, and two lines in
+  `Scripts/Presentation/Sculpture/SculptedActor.cs` that attach it
 - E: `Regions/RegionGround.shader` (classic ground) and, added by the coordinator, the healing light block
   (`if(wB.r>.001)`) of `Relief/Landscape.shader`, which draws the default 3D ground. Its teal middle stays unless the owner decides otherwise.
 
