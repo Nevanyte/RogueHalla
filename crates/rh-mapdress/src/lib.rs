@@ -717,13 +717,7 @@ fn edges(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut Ve
 }
 
 /// Stage 6 for one zone: sparse clutter on what is left.
-fn fillers(
-    g: &mut Grid,
-    z: &ZoneRules,
-    rules: &Rules,
-    map_hash: u64,
-    out: &mut Vec<DressProp>,
-) {
+fn fillers(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut Vec<DressProp>) {
     for rule in &z.fillers {
         let seed = hash::stage_seed(map_hash, &rule.name);
         let thr = hash::threshold(rule.density);
@@ -767,15 +761,7 @@ fn dress_mode(map: &GameMapData, map_hash: u64, rules: &Rules, natural: bool) ->
     }
     for z in &rules.zones {
         if landmark_anchor(map, z).is_some() {
-            landmark_rings(
-                &mut g,
-                z,
-                rules,
-                map_hash,
-                &mut ground,
-                &mut props,
-                natural,
-            );
+            landmark_rings(&mut g, z, rules, map_hash, &mut ground, &mut props, natural);
         } else {
             rings(&mut g, z, rules, map_hash, &mut ground, &mut props);
         }

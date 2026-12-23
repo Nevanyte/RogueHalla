@@ -214,17 +214,35 @@ fn disc(g: &Grid, i: usize, r: i64) -> Vec<usize> {
     out
 }
 
+/// Whether rock stands within [`LEE`] tiles of tile `i`, within 45 degrees of straight upwind.
+fn lee_of(g: &Grid, is_rock: &[bool], wind: [i64; 2], i: usize) -> bool {
+    let (x, y) = xy(g, i);
+    let [wx, wy] = wind;
+    (-LEE..=LEE).any(|dy| {
+        (-LEE..=LEE).any(|dx| {
+            let d2 = dx * dx + dy * dy;
+            let dot = -(dx * wx + dy * wy);
+            (1..=LEE * LEE).contains(&d2)
+                && dot > 0
+                && 2 * dot * dot >= d2 * 1024 * 1024
+                && at(g, x + dx, y + dy).is_some_and(|j| is_rock[j])
+        })
+    })
+}
+
 /// One zone's scatter.
 struct Field<'a, 'm> {
     g: &'a mut Grid<'m>,
     f: &'a Fields,
     tall_off: &'a [bool],
     rules: &'a Rules,
+    /// By kind code: may lie beside a hazard.
+    flat: [bool; 256],
+    /// By tile of the zone: rock stands upwind (see [`lee_of`]).
+    lee: Vec<bool>,
     natural: &'a Natural,
     zone: Zone,
     anchor: Option<&'m ZoneAnchor>,
-    /// Upwind to downwind, DIR16 scaled by 1024.
-    wind: [i64; 2],
     map_hash: u64,
     centres: Vec<usize>,
     out: &'a mut Vec<DressProp>,
@@ -249,22 +267,6 @@ impl Field<'_, '_> {
             .map_or(Band::Far, |a| signature::band(a, x as i32, y as i32))
     }
 
-    /// Rock within [`LEE`] tiles, within 45 degrees of straight upwind.
-    fn lee(&self, i: usize) -> bool {
-        let (x, y) = xy(self.g, i);
-        let [wx, wy] = self.wind;
-        (-LEE..=LEE).any(|dy| {
-            (-LEE..=LEE).any(|dx| {
-                let d2 = dx * dx + dy * dy;
-                let dot = -(dx * wx + dy * wy);
-                (1..=LEE * LEE).contains(&d2)
-                    && dot > 0
-                    && 2 * dot * dot >= d2 * 1024 * 1024
-                    && at(self.g, x + dx, y + dy).is_some_and(|j| self.f.is_rock[j])
-            })
-        })
-    }
-
     /// Rock within 2 tiles stands between the tile and the landmark.
     fn behind(&self, i: usize) -> bool {
         let Some(a) = self.anchor else { return false };
@@ -287,7 +289,7 @@ impl Field<'_, '_> {
                 Fact::Ice => self.f.ice[i],
                 Fact::Lava => self.f.lava[i],
                 Fact::Rim => x.min(y).min(self.g.w as i64 - 1 - x.max(y)) as u32,
-                Fact::Lee => u32::from(self.lee(i)),
+                Fact::Lee => u32::from(self.lee[i]),
                 Fact::Behind => u32::from(self.behind(i)),
             };
             (*min..=*max).contains(&v)
@@ -297,11 +299,7 @@ impl Field<'_, '_> {
     /// Whether a prop of `kind` from `rule` may stand on tile `i`.
     fn fits(&self, i: usize, kind: u8, rule: &Group) -> bool {
         let tall = self.rules.is_tall(kind);
-        let flat = self
-            .natural
-            .flat
-            .iter()
-            .any(|n| self.code(n) == Some(kind));
+        let flat = self.flat[usize::from(kind)];
         self.g.open(i, self.zone, &rule.on, tall)
             && !(tall && self.tall_off[i])
             && !(!flat && class_of(self.g.map, i) == TileClass::Floor && self.f.hazard[i] <= 1)
@@ -471,42 +469,34 @@ impl Field<'_, '_> {
         out
     }
 
-    /// The best free centre for `rule` among `tiles`: preferred facts first, then hash order.
-    fn site(&self, rule: &Group, tiles: &[usize], seed: u64, taken: &[usize]) -> Option<usize> {
-        let lead = self.code(rule.kinds.first()?)?;
+    /// Lays `rule` at its best centre among `tiles` (preferred facts first, then hash order), trying further centres
+    /// when one cannot hold a group.
+    fn lay_among(&mut self, rule: &Group, tiles: &[usize], key: u64) -> bool {
+        let Some(lead) = rule.kinds.first().and_then(|n| self.code(n)) else {
+            return false;
+        };
+        let seed = self.seed(&rule.name) ^ key;
         let spacing = self.natural.spacing;
-        tiles
+        let mut sites: Vec<(bool, u64, usize)> = tiles
             .iter()
             .copied()
             .filter(|&i| {
-                self.fits(i, lead, rule)
+                self.centres
+                    .iter()
+                    .all(|&c| d2(self.g, i, c) >= spacing * spacing)
+                    && self.fits(i, lead, rule)
                     && self.holds(i, &rule.site)
-                    && self
-                        .centres
-                        .iter()
-                        .all(|&c| d2(self.g, i, c) >= spacing * spacing)
-                    && !taken.contains(&i)
             })
-            .max_by_key(|&i| {
+            .map(|i| {
                 let preferred = !rule.prefer.is_empty() && self.holds(i, &rule.prefer);
                 (preferred, hash::at(seed, i as u64, 0, 17), i)
             })
-    }
-
-    /// Lays `rule` at its best centre among `tiles`, trying further centres when one cannot hold a group.
-    fn lay_among(&mut self, rule: &Group, tiles: &[usize], key: u64) -> bool {
-        let seed = self.seed(&rule.name);
-        let mut tried = Vec::new();
-        while tried.len() < 24 {
-            let Some(site) = self.site(rule, tiles, seed ^ key, &tried) else {
-                return false;
-            };
-            if self.lay(rule, site, hash::at(key, site as u64, 0, 18)) {
-                return true;
-            }
-            tried.push(site);
-        }
-        false
+            .collect();
+        sites.sort_unstable_by(|a, b| b.cmp(a));
+        sites
+            .into_iter()
+            .take(24)
+            .any(|(_, _, site)| self.lay(rule, site, hash::at(key, site as u64, 0, 18)))
     }
 
     /// Green pockets on the zone's most sheltered ground: a palm grove with low growth round it.
@@ -597,12 +587,16 @@ impl Field<'_, '_> {
                 disc(self.g, line, 2)
                     .into_iter()
                     .filter(|&i| {
-                        self.g
-                            .open(i, self.zone, &[TileClass::Floor], false)
+                        self.g.open(i, self.zone, &[TileClass::Floor], false)
                             && self.f.hazard[i] > 1
                     })
                     // One tile off the line itself.
-                    .min_by_key(|&i| ((d2(self.g, i, line) - 1).abs(), hash::at(h, i as u64, 0, 23)))
+                    .min_by_key(|&i| {
+                        (
+                            (d2(self.g, i, line) - 1).abs(),
+                            hash::at(h, i as u64, 0, 23),
+                        )
+                    })
             });
             if let Some(i) = spot {
                 let pos = jitter(i % self.g.w, i / self.g.w, h >> 8);
@@ -618,7 +612,10 @@ impl Field<'_, '_> {
         let size = self.natural.cell;
         let grid = self.seed("natural-cells");
         // The grid's origin moves with the map, so cell edges are not the same on every map.
-        let (ox, oy) = ((grid % size as u64) as usize, ((grid >> 16) % size as u64) as usize);
+        let (ox, oy) = (
+            (grid % size as u64) as usize,
+            ((grid >> 16) % size as u64) as usize,
+        );
         let mut cells: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
         for &i in tiles {
             let key = ((i / self.g.w + oy) / size, (i % self.g.w + ox) / size);
@@ -664,6 +661,15 @@ pub(crate) fn scatter(g: &mut Grid, rules: &Rules, map_hash: u64, out: &mut Vec<
         let tiles: Vec<usize> = (0..g.w * g.h)
             .filter(|&i| g.zone_of(i) == z.zone.code() && map.tiles[i] == 0)
             .collect();
+        let wind = [i64::from(wx), i64::from(wy)];
+        let mut lee = vec![false; g.w * g.h];
+        for &i in &tiles {
+            lee[i] = lee_of(g, &f.is_rock, wind, i);
+        }
+        let mut flat = [false; 256];
+        for k in &rules.kinds {
+            flat[usize::from(k.code)] = natural.flat.contains(&k.name);
+        }
         let mut field = Field {
             g: &mut *g,
             f: &f,
@@ -672,7 +678,8 @@ pub(crate) fn scatter(g: &mut Grid, rules: &Rules, map_hash: u64, out: &mut Vec<
             natural: &natural,
             zone: z.zone,
             anchor,
-            wind: [i64::from(wx), i64::from(wy)],
+            flat,
+            lee,
             map_hash,
             centres: Vec::new(),
             out: &mut *out,
