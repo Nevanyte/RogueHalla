@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER | archer OUT [BEFORE.bytes] | clearer OUT COMMIT NAME..."""
+"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER | archer OUT [BEFORE.bytes] | clearer OUT COMMIT NAME... | parcel OUT"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -179,6 +179,25 @@ def archer(out, before=None):
     game = look.shots([small(b, "Plague", 640, 340, 3, y) for b, _ in q for y in (-25,)])
     look.col([look.row([tag(i, w, 34) for i, (_, w) in zip(big, q)], 6, PAPER), look.row([tag(i.resize((640, 340), Image.BICUBIC), "game size, " + w) for i, (_, w) in zip(game, q)], 6, PAPER),
               look.row([tag(i, r[0]) for i, r in zip(more, rest)], 6, PAPER)], 6, PAPER).convert("RGB").save(out, quality=90)
+
+
+def parcel(out):
+    """The parcel that is carried about: on the ground large and at game size on all five grounds, and in the hands of three heroes. Today above, new below."""
+    import fieldform as F
+    import holding as H
+    import numpy as np
+    import parcel as P
+    from PIL import Image
+    today = F.read(sb.base_bytes(P.BASE, P.BOOK))["QuestParcel"], sb.parse(sb.base_bytes(P.BASE, P.CARRY))
+    new = F.read(P.BOOK.read_bytes())["QuestParcel"], sb.load(P.CARRY)
+    lay = lambda f, r, w, h, scale, ss: F.job([(f, P.AIM, 1., np.zeros(3), 1.04, .13)], r, w, h, scale=scale, ss=ss)
+    both = (today[0], new[0])
+    im = F.shots([lay(f, "Sentenced", 640, 460, 860, 2) for f in both] + [lay(f, r, 84, 60, 60 * 1.23, 4) for f in both for r in ("Sentenced", "Plague", "Fire", "Frost", "Holy")])
+    small = lambda k: look.row([q.resize((252, 180), Image.BICUBIC) for q in im[2 + 5 * k:7 + 5 * k]], 5, PAPER)
+    hold = look.shots([H.job(H.scene(n, b), r, yaw=30, pitch=38, w=424, h=440, scale=235, focus=(0, .86, .05), ss=2)
+                       for b in (today[1], new[1]) for n, r in (("Moss", "Plague"), ("Torven", "Fire"), ("Eldra", "Frost"))])
+    look.col([look.row([tag(im[0], "today", 34), tag(im[1], "new", 34)], 6, PAPER), tag(small(0), "game size, today", 22), tag(small(1), "game size, new", 22),
+              tag(look.row(hold[:3], 6, PAPER), "carried, today", 28), tag(look.row(hold[3:], 6, PAPER), "carried, new", 28)], 8, PAPER).convert("RGB").save(out, quality=90, subsampling=0)
 
 
 if __name__ == "__main__":
