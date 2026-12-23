@@ -37,7 +37,7 @@ namespace Roguehalla.Client
         static readonly string[] Names = { "Eldra", "Varr", "Moss", "Torven", "Solvi" };
 
         RawImage _wash, _echo, _figure;
-        InkSheet _back, _front, _title, _motto;
+        InkSheet _back, _front, _title, _motto, _under;
         InkSheet[] _sheets = new InkSheet[0];
         TMP_Text _house, _line;
         RectTransform _words;
@@ -67,8 +67,9 @@ namespace Roguehalla.Client
                 _echo = Picture("Echo", _echoInk);
                 _figure = Picture("Champion", _figureInk);
                 _front = InkSheet.Open(Frame, "InkBefore", _marks);
+                _under = InkSheet.Open(Frame, "InkLine", _marks);
                 _title = InkSheet.Open(Frame, "InkName", _marks);
-                _sheets = new[] { _motto, _back, _front, _title };
+                _sheets = new[] { _motto, _back, _front, _under, _title };
             }
             _words = HudUi.At(Frame, "ChampionWords", 0, 0, 100, 40);
             _house = LaunchUi.Text(_words, "ChampionHouse", 0, 0, 100, 20, "", 17f, UiTheme.Current.TextPrimary, TextAlignmentOptions.Center, true);
@@ -148,8 +149,8 @@ namespace Roguehalla.Client
             bool low = Quality.Preset == ShowcaseQuality.Low;
             float high = Frame.rect.height, wide = Frame.rect.width + _over;
             float pixels = Mathf.Clamp(high * PixelsPerUnit * (low ? .7f : 1f), 240, 1280); int across = Mathf.RoundToInt(pixels * wide / high), down = Mathf.RoundToInt(pixels);
-            // In a low window the wordmark takes a larger share, and the champion stands a little smaller under it.
-            _room = Mathf.Clamp((1 + (_mottoAt.y - 12) / high) / .85f, .7f, 1);
+            // In a low window the wordmark takes a larger share, and the champion stands smaller, so that raised weapons and paint stay under it.
+            _room = Mathf.Clamp(1 - 1.75f * (1 - (1 + (_mottoAt.y - 12) / high) / .85f), .7f, 1);
             if (_studio == null) _studio = new SplashStudio();
             _studio.Room = _room;
             if (!_ink) _ink = Resources.Load<Texture2D>("Splash/Ink");
@@ -167,7 +168,7 @@ namespace Roguehalla.Client
             _marks.SetVectorArray(PalId, hand.Palette); _marks.SetFloat(DriftId, low ? 0 : .012f);
             _washInk.SetFloat(BleedId, 1); _washInk.SetFloat(StirId, .05f); _echoInk.SetFloat(StirId, .012f);
             Vector4 paper = hand.Palette[SplashHand.Paper]; paper.w = hand.Bare; _figureInk.SetVector(PaperId, paper); _figureInk.SetFloat(ReachId, .0030f);
-            _back.Show(_ink, hand.Back); _front.Show(_ink, hand.Front); _title.Show(_ink, hand.Title(_shown)); _motto.Show(_ink, SplashHand.Motto);
+            _back.Show(_ink, hand.Back); _front.Show(_ink, hand.Front); _title.Show(_ink, hand.Title(_shown)); _motto.Show(_ink, SplashHand.Motto); _under.Show(_ink, SplashHand.Motto);
             Lay(hand, wide, high);
             _figureInk.SetVector(FlameId, _studio.Portrait(Figure, _plain = Plain));
             _stale = false;
@@ -211,6 +212,8 @@ namespace Roguehalla.Client
             float big = Mathf.Max(floor, name * .052f), small = Mathf.Max(floor, name * .042f), rows = big * 1.35f + small * 1.4f;
             float words = Mathf.Max(name, small * 17f), centre = width - words * .5f - name * .05f, bottom = high * .035f;
             _title.Fit(new Vector2(centre, bottom + rows + name * .1f), name);
+            // The last line stands below the name's stroke, on one of its own.
+            _under.Fit(new Vector2(centre + small * 2.2f, bottom + small * .75f), small * 18.5f);
             HudUi.Place(_words, HudAnchor.BottomLeft, centre - words * .5f, bottom, words, rows);
             Set(_house, 0, big * 1.35f, words, big); Set(_line, big * 1.35f, small * 1.4f, words, small);
         }

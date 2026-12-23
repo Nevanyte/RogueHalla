@@ -85,6 +85,9 @@ namespace Roguehalla.Editor
         {
             var canvas = new GameObject("Menu", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            // The game's own scaling: the lobby card works out its smallest text from it.
+            var scaler = canvas.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080); scaler.matchWidthOrHeight = .5f;
             var root = (RectTransform)canvas.transform; root.position = new Vector3(0, 0, 500);
             var behind = HudUi.Inset(root, "Landscape", 0, 0, 0, 0).gameObject.AddComponent<RawImage>();
             var menu = HudUi.Inset(root, "JoinMenu", 0, 0, 0, 0);
