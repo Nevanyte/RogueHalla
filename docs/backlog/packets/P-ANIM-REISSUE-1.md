@@ -112,5 +112,11 @@ and art are all keyed by id; one mapping from old id to new id should serve all 
 - Dummies and givers are not "creatures" for the exit fade: a dummy that is really gone must not linger.
 - `Time.unscaledTime` drives the sprite timers and strokes, `FadeClock` the 3D figures.
 - Holding the walk must not delay the `Idle` of a teleport or a clock cut, and a figure first shown must not walk.
+- EditMode freezes `Time.unscaledTime`; only `FadeClock` advances in the oracle. The walk hold and the age of a death
+  must be measured on `FadeClock` (the `now` passed to the figure), not on `Art.DeadAt` or other unscaled timers.
+  For the same reason `Art.LastPosition` (the renewal candidate position, `.Fade.cs:79`) stays at the spawn point in
+  EditMode, so the oracle's walks stay inside two tiles. In the running game it follows the creature.
+- The EditMode suite rewrites `Assets/Resources/StormInk/Props/Coliseum{Standard,Torch,WeaponRack}Art.asset`:
+  `git checkout --` them before committing.
 
 ## Notes from previous attempts
