@@ -291,27 +291,29 @@ namespace Roguehalla.Client.Tests
             Assert.Less(stance, faction == 2 ? .78f : .72f, "it is an action pose, not a stance");
         }
 
-        // "in a repeated looping slow motion. No sudden motions"
+        // "in a repeated looping slow motion. No sudden motions", and since 2026-12-23 "Have the ink move around": it travels in
+        // every quarter second. Measured on Varr and Eldra: .034 to .062; ink that only swells in place stayed under .018.
         [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
         public void TheInkRunsInOneSlowLoopWithoutAJump(int faction)
         {
-            Assert.That(ChampionSplash.LoopSeconds, Is.InRange(12f, 20f));
+            Assert.That(ChampionSplash.LoopSeconds, Is.InRange(12f, 24f));
             Open(); Settle(faction); var around = Around();
-            float start = _now; var first = Screen(Color.grey); var last = first; float jump = 0, away = 0, when = 0;
+            float start = _now; var first = Screen(Color.grey); var last = first; float jump = 0, away = 0, when = 0, least = 1;
             Assert.Greater(around.Count(i => Apart(first[i], Color.grey) > .1f) / (float)around.Count, .1f, "there is ink");
             for (int i = 1; i * .25f < ChampionSplash.LoopSeconds + 2; i++)
             {
                 Play(start + i * .25f - _now); var now = Screen(Color.grey);
                 float step = around.Count(p => Apart(last[p], now[p]) > .15f) / (float)around.Count;
                 if (step > jump) { jump = step; when = i * .25f; }
+                least = Mathf.Min(least, step);
                 away = Mathf.Max(away, around.Count(p => Apart(first[p], now[p]) > .1f) / (float)around.Count); last = now;
             }
             float turn = start + 2 * ChampionSplash.LoopSeconds;
             _view.Splash.Draw(start, false); first = Screen(Color.grey); _view.Splash.Draw(turn, false); var again = Screen(Color.grey);
             float seam = around.Count(p => Apart(first[p], again[p]) > .06f) / (float)around.Count;
-            TestContext.WriteLine(Names[faction] + ": largest change in a quarter second " + jump + " at " + when + " s, farthest from the start " + away + ", after two loops " + seam);
-            Assert.Less(jump, .03f, "no sudden motion");
-            Assert.That(away, Is.InRange(.02f, .4f), "the ink moves, and stays near the painted picture");
+            TestContext.WriteLine(Names[faction] + ": largest change in a quarter second " + jump + " at " + when + " s, smallest " + least + ", farthest from the start " + away + ", after two loops " + seam);
+            Assert.Less(jump, .08f, "no sudden motion"); Assert.Greater(least, .02f, "the ink never stands still");
+            Assert.That(away, Is.InRange(.02f, .5f), "the ink moves, and stays near the painted picture");
             Assert.Less(seam, .01f, "the loop closes");
         }
 
