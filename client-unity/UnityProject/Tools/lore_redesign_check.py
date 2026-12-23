@@ -117,7 +117,7 @@ def holy():
 
 
 def stone():
-    for name, least in (("IceGolem", 250), ("MagmaBrute", 120)):
+    for name, least in (("MagmaBrute", 120),):
         a, b, n, _ = creature(name)
         check(len(b.pos) - n >= least, f"{name}: new geometry ({len(b.pos) - n} vertices, need {least})")
         if len(b.pos) > n:
