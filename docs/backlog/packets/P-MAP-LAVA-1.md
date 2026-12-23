@@ -73,7 +73,7 @@ the server's natural pool makes them. "Today" and "prototype" are measured with 
 |---|---|---|---|
 | `three_rulers_do_not_cover_the_lava` | share of the lava under the best three straight strips: median at most 0.70, and at most 0.74 on 28 maps | median 0.84, never under 0.75 | median 0.58, over 0.74 on 1 map |
 | `the_field_has_no_mirror_line` | share of the lava with a mirror image: median at most 0.50, at most 0.65 on 30 maps | median 0.86, 0.71 to 0.96 | median 0.30, 0.15 to 0.65 |
-| `one_flow_is_the_main_one` | longest flow at least 1.25 times the next, every map | 1.0 to about 1.2 | 1.34 or more |
+| `one_flow_is_the_main_one` | longest flow at least 1.25 times the next, every map | 1.00 to 1.26 (at least 1.25 on 2 maps) | 1.34 or more |
 | `the_banks_do_not_run_parallel` | parallel banks for at most 7 tiles, every map | 10 to 14 | 2 to 5 |
 | `the_flows_swell_and_pinch` | at least 0.07 of the lava where the flow is 4 or more wide, every map | 0.02 to 0.05 | 0.14 to 0.62 |
 | `lava_leaves_islands_standing` | an island on 10 maps | 0 maps | 22 maps |
@@ -93,10 +93,46 @@ prototype 219 to 310 (its own cap). Today's cap of 270 leaves the flows no room 
 rule). The prototype marks `near1` 5 tiles round every lava tile of the volcano instead of 2; on 40 seeds this cost no map.
 
 ### Existing tests this packet contradicts (owner or coordinator clears them before an implementer starts)
-To be completed in the oracle commit from a full run with the prototype; read so far: `mapgen_signature_volcano.rs`, `mapgen_signature_fire_bands.rs`, `mapgen_land_fire.rs`, `mapgen_signature_fire.rs`.
+Measured: a full run of the `rh-sim` library tests and every `map*` test file with the prototype. These fail because they
+state the old shape; each needs an `oracle-amend:` commit or removal.
+- `crates/rh-sim/tests/mapgen_signature_volcano.rs`
+  - `exactly_three_streams_one_per_outlet_each_ending_in_its_pool`: three streams, three pools, two tiles wide, no ford, no two
+    bodies touching.
+  - `the_middle_stream_is_10_to_14_and_the_longest_the_sides_7_to_10`: the lengths of 2026-11-14.
+  - `the_streams_fan_toward_the_coliseum_each_on_its_own_side`: pools ascend left, middle, right in front of the cone.
+  - `the_fire_frame_lands_the_drawing_and_writes_the_streams_in_outlet_order`: one pool per stream, in order.
+  - `the_fire_lava_lies_in_the_provisional_window`: `lava_budget` is (200, 270) and every map's lava lies in it.
+- `crates/rh-sim/tests/mapgen_signature_fire_bands.rs`: `streams_are_two_tiles_wide_on_the_maps`,
+  `streams_are_two_tiles_wide_at_the_landmarks_phase`.
+- `crates/rh-sim/tests/mapgen_land_fire.rs`: `the_volcano_keeps_its_three_streams_and_pools`: features are the cone, then
+  stream and pool three times.
+- `crates/rh-sim/src/mapgen/landmarks/signature/volcano.rs`, unit test `landmarks_phase_streams_keep_the_volcano_guarantees`: the
+  same order.
+- **Not about the shape, and not to be amended:** `crates/rh-sim/tests/mapgen_land_frost.rs`
+  `every_seed_keeps_a_map_with_a_lake_at_the_mouth_and_no_stray_ice` failed on one of 128 seeds (seed 122: a second Frost lake
+  of 39 tiles). The new maps meet a rare fault of the Frost lake rule by chance. The implementer's maps will differ: if a seed
+  still fails, report it to the coordinator (a Frost packet), do not loosen the test.
+
+These stayed green with the prototype and stay so: `mapgen_signature_fire.rs` (all, with the lava river, reachability and
+crater band tests), the crater share, crater count and attempt bounds of `mapgen_land_fire.rs`, the anchor, drawing and
+attempt tests of `mapgen_signature_volcano.rs`, `mapgen_signature_{reserve,scale,site_rules,table}.rs`.
+
+Not run with the prototype: `rh-server`, `rh-policy` and `rh-parity` tests (a search found no map-hash constant in them).
+
 
 ### Goldens that change, with their command (never by hand)
-To be completed in the oracle commit from the same run.
+- `crates/rh-sim/tests/support/signature_pins.rs`, `pinned_on_maps` and `pinned_landmarks` (read by
+  `option_on_maps_match_current_blueprint_pins` and `the_landmarks_phase_matches_current_blueprint_pins`):
+  `cargo test --locked -p rh-sim --test mapgen_signature_blueprint -- --ignored --nocapture print_signature_pins`.
+  `pinned_off` must not change.
+- `crates/rh-sim/tests/mapgen_guarantees.rs`, `pinned_labels` (`the_refusal_labels_of_seeds_1_to_32_are_todays_relabelled`):
+  `cargo test --locked -p rh-sim --features trusted-status-probes --test mapgen_guarantees print_pinned_labels -- --ignored --nocapture`
+- `crates/rh-mapdress/tests/` (measured; each with the command its own comment gives):
+  - `anchor.rs` `NO_ANCHOR_GOLDEN`, `sentenced_rings.rs` `NO_ORIGIN_GOLDEN`, `marsh.rs` `SIG_GOLDEN`:
+    `cargo test --locked -p rh-mapdress --test anchor --test sentenced_rings --test marsh -- --ignored --nocapture print_goldens`.
+    The `OFF_GOLDEN` arrays there must not change.
+- None under `parity/**` or `protocol/fixtures/**`: no file there names the volcano or a signature map (searched, not run).
+
 
 ## Oracle files (read-only for implementers)
 - `crates/rh-sim/tests/mapgen_lava_field.rs`
@@ -127,6 +163,8 @@ The eight-seed pool (seeds 1-8) certifies on attempts 1, 0, 0, 2, 0, 0, 1, 1 (to
 - `intact` and `doors_intact` read the outlets as LOW lava owned by the volcano: do not open or cool an outlet tile.
 - A crust near an outlet leaves a breach with no flow. The crust stays 5 steps from both ends.
 - A diagonal step of a one-tile channel is a ford that no one planned: close it.
+- `tests/content.rs` `every_const_in_the_source_tree_is_registered_or_explained`: a new `const` with a number in `src/` fails it
+  (the prototype's `CAMP`, `D4`, `D8` do). Tunables go into `Definition`, as today.
 - `y as usize * W` with a negative `y` overflows; use `at`.
 - The Fire crater rule needs lava clear of a camp's crater: 4 tiles off the halo kept the crater count at today's level.
 - Lava in front of the site's fan (18 tiles from the cone) is not held free by the Prefix: camps may stand there.
