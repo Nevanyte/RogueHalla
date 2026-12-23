@@ -429,7 +429,7 @@ Shader "RogueHalla/Relief/Stone"
                     float depth=max(0.,height);
                     float lip=smoothstep(.025,.52,depth*(1.+.37*stroke+.18*(dry.a-.45)));
                     clip(lip-.008);
-                    return float4(color,lip);
+                    return float4(color,lip*fade);
                 }
                 return float4(color,fade);
             }

@@ -196,9 +196,9 @@ namespace Roguehalla.Client
                 }
                 foreach (var r in roof.Inside) r.enabled = opacity < .98f;
             }
-            Glaze();
             KeepShade();
             TickAmbience(dt, AtmosphereQuality.ReducedMotion);
+            Glaze(); // after the moving parts have their places
         }
 
         void FitLandmark(Site site)
