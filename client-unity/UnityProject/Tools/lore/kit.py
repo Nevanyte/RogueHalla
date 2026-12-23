@@ -18,14 +18,10 @@ def unit(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
-DYES = {}                                              # colour -> colour, to see one design in another palette
-
-
 def lin(h):
     if not isinstance(h, str):
         return np.asarray(h, float)
     h = h.lstrip("#")
-    h = DYES.get(h, h)
     return sb.srgb_to_linear([int(h[k:k + 2], 16) for k in (0, 2, 4)])
 
 

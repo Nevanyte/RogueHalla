@@ -11,35 +11,15 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import *
 import look
-from archivists import BASE, hide_legs, limbs, loop, plate, ring_path, ring_round, tuck, undress
 from ink import *
 
 STANCE = "QuestArchivist_Holy"
-LEATHER, LEATHER_LOW, IRON, IRON_LOW, STEEL = "6E4A32", "33211A", "7D7B76", "3B3A3E", "A5A297"
 HAND, FREE = V3(.16, .82, .405), V3(-.18, .71, .325)
-STRING = "8C7A58"
 
 
 def bare(f, held):
     undress(f)
     f.hide(f.find(held))
-
-
-def label(at, R=None, size=.042, colour="C9B78E"):
-    """An old paper tag on a thread, as large as a tag is."""
-    return plate(size, size * 1.45, colour, (0, 0, 0), thick=.005).move(R, at) + tube([V3(*at) + [0, .05, -.004], at], .0028, STRING, 4)
-
-
-def hair_cap(f, colour, low, lines, lift=.007, line=lambda c: np.interp(c, [-1, -.3, .3, 1], [-38, -22, 24, 46]), seed=1):
-    """Hair drawn over the whole head with a few heavy strokes in it."""
-    both = np.concatenate([f.head, f.hair])
-    az = np.linspace(0, 360, 44, endpoint=False)
-    e = line(np.cos(np.radians(az)))
-    G = np.array([f.around(both, (0, 1.352, -.012), np.c_[az, e + (87 - e) * t], lift + .012 * np.sin(np.pi * t) ** .7) for t in np.linspace(0, 1, 9)])
-    k = np.sin(np.radians(az) * 9 + 1)
-    f.add("Head", grid(G, mix(low, colour, np.clip(smooth(0, .5, np.linspace(0, 1, 9))[:, None] * .7 + .3 + .16 * k, 0, 1)), closed=True), crease=85)
-    f.add("Head", brush(G, lines, mix(low, BLACK, .55), seed), crease=85)
-    return G
 
 
 # ---------------------------------------------------------------- goods
@@ -99,7 +79,7 @@ def villager(f):
     f.add("Clothing", brush(G, [(.0, .62, .07, .080, 1), (.02, .62, .20, .075, 2), (.0, .5, .36, .070, -1), (.10, .8, .84, .070, -2), (.0, .6, .66, .065, 1), (.0, .6, .94, .070, -1)], BLACK, 6, closed=False), crease=85)
     f.add("Clothing", band([(.775, .226, .180, .172, 0, 0), (.825, .224, .178, .170, 0, 0)], LEATHER_LOW))
     # a cloth laid round the shoulders, the beard falls over it
-    wrap(f, "4A3F36", "1E1917", seed=8)
+    cowl(f, "4A3F36", "1E1917", "6E6052", 8, .150, 1.125, 1.215)
     beard(f, "A39A8A", "4A4540")
     travel_hat(f)
     frame(f)
@@ -126,13 +106,6 @@ def beard(f, colour, low):
     for s in (1, -1):
         t = np.linspace(0, 1, 7)
         f.add("Head", tube(f.face(s * .046 * t, 1.280 - .022 * t ** 1.6, .008), np.interp(t, [0, .4, 1], [.007, .009, .002]), colour, 6), crease=85)
-
-
-def wrap(f, colour, low, seed=1, w=.128, y=1.165, r=.030, turns=2):
-    for k in range(turns):
-        P = loop(w + .016 * k, w + .018 * k, w * .88 + .012 * k, y - .036 * k + .012, .004, 36, tilt=-.028 - .008 * k)
-        n = noise(36, 5, seed + k)
-        f.add("Clothing", tube(P, r * (1 + .16 * n), mix(low, colour, np.clip(.72 + .4 * n, 0, 1)), 9, closed=True), crease=85)
 
 
 def travel_hat(f):
@@ -181,6 +154,8 @@ def frame(f):
     P(tube(C, .026 * (1 + .12 * noise(12, 2, 3, False)), mix("151A2B", "33405F", np.clip(.5 + .5 * noise(12, 3, 5, False), 0, 1)), 9), 85)
     P(tail([C[-2], C[-2] + V3(.05, -.02, -.03), C[-2] + V3(.075, -.12, -.04), C[-2] + V3(.080, -.25, -.03)], [(0, .3, -1), (.3, .2, -1), (.4, 0, -1), (.4, 0, -1)], .070, "2C3652", BLACK, seed=6))
     P(helmet((.185, .80, -.285), euler(16, 0, -20)).move(np.eye(3) * .86, V3(.185, .80, -.285) * .14)); P(shoes((-.195, .93, -.275), "5A4030", -70).move(np.eye(3) * .85, V3(-.195, .93, -.275) * .15))
+    for x, y, h, col in ((.155, 1.115, .085, "5E2A2E"), (-.165, 1.085, .070, "4A5A4E")):     # two stoppered flasks
+        P(lathe([(0, -h), (.024, -h), (.030, -h * .75), (.030, -h * .4), (.012, -h * .08), (.011, .012), (.015, .016), (0, .018)], [mix(col, BLACK, .5), col, col, mix(col, BONE, .35), "8E8A7C", "8E8A7C", "7A5A3A", "7A5A3A"], 10, euler(0, 0, 8 if x > 0 else -8), (x, y, -.225)))
     P(label((.225, .86, -.185), euler(-10, 60, 5))); P(label((-.185, .845, -.205), euler(-10, -60, -5))); P(label((-.105, 1.375, -.275), euler(-14, 14, 0)))
 
 
@@ -223,17 +198,6 @@ def broker(f):
     put(grid(B, mix(BLACK, "5E5A62", np.clip(.45 + .3 * noise(36, 6, 3), 0, 1) * np.ones((4, 1))), closed=True)); put(grid((B - [0, .008, 0])[:, ::-1], BLACK, closed=True)); put(tube(B[0] - [0, .004, 0], .006, BLACK, 6, closed=True))
     put(lathe([(.1255, .010), (.1225, .046)], WINE, 36)); put(fray(B[0], SOOT, BLACK, 18, (.004, .028), .016, 9, centre=(0, 0, 0), down=(0, -.3, 0), flare=.9))
     scales(f)
-
-
-def collar(f, colour, low, high, w=.118, front=26, flare=.022):
-    rows = refine([(1.135, w + .010, w + .004, w - .008, 0, 0), (1.19, w - .006, w - .012, w - .020, 0, 0), (high, w + flare, w + flare * .4, w + flare * .6, 0, -.004)], 8)
-    g = np.interp(rows[:, 0], [1.135, high], [6, front])
-    K = shell(rows, "FFFFFF", g, 360 - g, 44).G
-    K[-1, :, 1] += .012 * np.cos(np.linspace(0, 2 * np.pi, 44)) - .008
-    f.add("Clothing", grid(K, wash(low, colour, colour, 3, 5)(K)), crease=85)
-    f.add("Clothing", grid(K * [.955, 1, .955], mix(low, BLACK, .45)), crease=85)
-    f.add("Clothing", tube(np.vstack([K[::-1, 0], K[0], K[:, -1], K[-1, ::-1]]), .0055, mix(low, BLACK, .5), 5), crease=85)
-    f.add("Clothing", brush(K, [(.0, .9, .16, .030, 1), (.0, .8, .5, .05, 0), (.0, .9, .85, .030, -1)], mix(low, BLACK, .6), 8, closed=False), crease=85)
 
 
 def scales(f):
@@ -284,32 +248,9 @@ def hag(f):
             z = .075 - .028 * k
             f.add("Head", tail([(s * x, 1.330, z), (s * (x + .016), 1.330 - L * .4, z + .020), (s * (x + .010), 1.330 - L * .75, z + .050), (s * (x - .004), 1.330 - L, z + .050)], [(s, 0, 1.2 - .5 * k)] * 4, w, ("A9A296", "8C867C", "77726C")[k], "3E3A38", 12, 4, seed=5 * k + s + 2, thick=.010), crease=60)
     # a deep head cloth over it all
-    both = np.concatenate([f.head, f.hair])
-    az = np.linspace(0, 360, 44, endpoint=False)
-    c = np.cos(np.radians(az))
-    low = np.interp(c, [-1, -.5, .1, .55, 1], [-52, -46, -30, 14, 44])
-    lift = np.interp(c, [-1, 0, .6, 1], [.030, .022, .020, .030])
-    H = np.array([f.around(both, (0, 1.352, -.012), np.c_[az, low + (87 - low) * t], .008 + lift * (1 - .5 * t) + .010 * np.sin(np.pi * t)) for t in np.linspace(0, 1, 11)])
-    f.add("Head", grid(H, wash("1E0B11", "5A1822", "7E2832", 31, 7, .45, .25)(H), closed=True), crease=85)
-    f.add("Head", grid((H * [.965, 1, .965] + [0, -.004, 0])[:, ::-1], "17090C", closed=True), crease=85)
-    f.add("Head", tube(H[0], .007, "240C12", 6, closed=True), crease=85)
-    f.add("Head", brush(H, [(.0, .8, .10, .050, 1), (.0, .75, .33, .065, -1), (.0, .8, .60, .070, 1), (.0, .8, .87, .050, -1)], "1A070C", 32), crease=85)
+    hood(f, "1E0B11", "5A1822", "7E2832", "17090C", [(.0, .8, .10, .050, 1), (.0, .75, .33, .065, -1), (.0, .8, .60, .070, 1), (.0, .8, .87, .050, -1)], 31)
     keepsakes(f)
     mirror(f)
-
-
-def apron(f, colour=BONE, low="4A4034", light=BONE_HIGH, rows=((.20, .232, .264, .20, 0, .004), (.45, .214, .218, .18, 0, .002), (.68, .184, .166, .15, 0, 0), (.83, .164, .150, .14, 0, 0)), half=(38, 44), seed=25, marks=None):
-    """A long worn apron in front."""
-    rows = refine(np.array(rows, float), 16)
-    h = np.interp(rows[:, 0], [rows[0, 0], rows[-1, 0]], half)
-    A = shell(rows, "FFFFFF", -h, h, 26, lambda a, t: .045 * t ** 1.3 * np.sin(9 * a + 1.1 * np.sin(2 * a))).G
-    A[..., 1] += .035 * noise(26, 3, seed, False) * np.linspace(1, 0, 16)[:, None] ** 2
-    C = wash(low, colour, light, seed, 9, .5)(A)
-    f.add("Clothing", grid(A, C), crease=85)
-    f.add("Clothing", grid(A[:, ::-1] * [.985, 1, .985], low), crease=85)
-    f.add("Clothing", fray(A[0], C[0].mean(0), "221B17", 16, (.03, .08), .030, seed, centre=(0, 0, 0), closed=False), crease=85)
-    f.add("Clothing", brush(A, marks or [(.0, .6, .16, .05, 1), (.05, .5, .55, .065, -1), (.0, .75, .86, .045, 0)], mix(low, BLACK, .5), seed + 1, closed=False), crease=85)
-    return A
 
 
 def keepsakes(f):
@@ -364,7 +305,7 @@ def apothecary(f):
     for s in (1, -1):
         f.add("Clothing", ribbon(curve([(s * .098, 1.03, .158), (s * .104, 1.10, .140), (s * .100, 1.160, .02), (s * .092, 1.09, -.140), (s * .05, .85, -.150)], 14), unit(curve([(0, .3, 1), (0, 1, .6), (0, 1, 0), (0, .3, -1), (0, 0, -1)], 14)), .024, "A8966A", .007), crease=60)
     f.add("Clothing", band([(.785, .172, .162, .15, 0, 0), (.825, .170, .160, .148, 0, 0)], LEATHER_LOW))
-    wrap(f, linen, "7A6A46", seed=46, r=.024)
+    cowl(f, linen, "6A5838", "EADDB2", 50, .142, 1.125, 1.210)
     # small vials on the belt, a worn folio at the hip
     for d, fill in ((-46, honey), (-22, "8A5A38"), (4, "7C8A56"), (30, honey)):
         q = np.radians(d)
