@@ -198,7 +198,9 @@ namespace Roguehalla.Client
                 s.NameText.alignment = TextAlignmentOptions.Center;
                 return;
             }
-            float x = name.anchoredPosition.x, width = name.sizeDelta.x;
+            // Shaping can run twice over one station, so it starts from the built placement; only the arena is placed by the hall.
+            bool arena = s.Kind == Kind.Arena;
+            float x = arena ? name.anchoredPosition.x : s.NameAt.x, width = arena ? name.sizeDelta.x : s.NameSize.x;
             if (s.Kind == Kind.Counters)
             {
                 HudUi.Place(name, HudAnchor.TopLeft, x, 0, s.W - x, s.H);
@@ -210,18 +212,18 @@ namespace Roguehalla.Client
                 rect.sizeDelta = new Vector2(s.W, s.H + NameStrip);
                 HudUi.Place(name, HudAnchor.TopLeft, 0, s.H - 4f, s.W, NameStrip + 4f);
                 s.NameText.alignment = TextAlignmentOptions.Center;
-                Back(rect, name, 0f, s.H - 2f, s.W, NameStrip + 2f);
+                Back(rect, 0f, s.H - 2f, s.W, NameStrip + 2f);
                 return;
             }
             HudUi.Place(name, HudAnchor.TopLeft, x, 0, Mathf.Max(width, needed), s.H);
             if (s.Kind == Kind.Kiosk && x + needed > s.W)
             {
                 rect.sizeDelta = new Vector2(x + needed, s.H);
-                Back(rect, name, x - 4f, 8f, needed + 4f, s.H - 16f);
+                Back(rect, x - 4f, 8f, needed + 4f, s.H - 16f);
             }
         }
 
-        void Back(RectTransform station, RectTransform name, float x, float y, float width, float height)
+        void Back(RectTransform station, float x, float y, float width, float height)
         {
             var plate = station.Find("NameBacking") as RectTransform;
             if (!plate)
@@ -232,7 +234,7 @@ namespace Roguehalla.Client
             }
             HudUi.Place(plate, HudAnchor.TopLeft, x, y, width, height);
             plate.gameObject.SetActive(true);
-            plate.SetSiblingIndex(name.GetSiblingIndex());
+            plate.SetAsFirstSibling();   // under the words, however often this runs
         }
 
         public void SetVisible(bool visible)

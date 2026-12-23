@@ -89,6 +89,27 @@ namespace Roguehalla.Client.Tests
 
         [TestCase(640, 360)]
         [TestCase(800, 450)]
+        public void ABackedStationNameSitsOnItsPlateAndNotUnderIt(int width, int height)
+        {
+            Open(width, height);
+            _view.SetFaction(2);
+            Canvas.ForceUpdateCanvases();
+            var backed = new List<string>();
+            foreach (var button in _view.Atrium.Room.GetComponentsInChildren<Button>(false))
+            {
+                var plate = button.transform.Find("NameBacking") as RectTransform;
+                if (plate == null || !plate.gameObject.activeSelf) continue;
+                backed.Add(button.name);
+                var box = button.transform.Find("NameBox");
+                Assert.That(plate.GetSiblingIndex(), Is.LessThan(box.GetSiblingIndex()), button.name + ": the plate is drawn before the name");
+                var ink = WindowSizeSweep.Ink(_root, box.GetComponentInChildren<TMP_Text>());
+                Assert.That(WindowSizeSweep.In(_root, plate).Contains(ink.center), Is.True, button.name + ": the name is on its plate");
+            }
+            Assert.That(backed, Does.Contain("Station_Training").And.Contain("Station_Achievements"), "premise: the names that overhang");
+        }
+
+        [TestCase(640, 360)]
+        [TestCase(800, 450)]
         [TestCase(960, 600)]
         public void EveryStationLabelStaysReadableThroughFactionPicks(int width, int height)
         {
