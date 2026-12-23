@@ -27,8 +27,9 @@ namespace Roguehalla.Net.Ui
 
         static NoticeRoute None => default(NoticeRoute);
 
-        /// <summary>Lane None for kinds that show no toast.</summary>
-        public static NoticeRoute Route(WireEvent item)
+        /// <summary>Lane None for kinds that show no toast. <paramref name="build"/> is the owner's latest build summary, or null.
+        /// STUB (P-UI-NOTICE-1): not read yet.</summary>
+        public static NoticeRoute Route(WireEvent item, WireBuildSummary build = null)
         {
             if (item == null) return None;
             switch (item.Kind)
