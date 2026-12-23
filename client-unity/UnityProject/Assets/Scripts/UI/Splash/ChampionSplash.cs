@@ -16,6 +16,8 @@ namespace Roguehalla.Client
     {
         /// <summary>Seconds after which the ink is back where it began.</summary>
         public const float LoopSeconds = 24f;
+        /// <summary>How often the ink moves in a second on low quality. A loop holds a whole number of these steps.</summary>
+        public const float LowSteps = 15f;
         const float FadeOut = .20f, FadeIn = .38f;
 
         /// <summary>The part of the stage the picture may use, right of the panel.</summary>
@@ -44,11 +46,12 @@ namespace Roguehalla.Client
         RectTransform _words;
         CanvasGroup _fade;
         Material _marks, _washInk, _echoInk, _figureInk;
+        Material[] _inks = new Material[0];
         Texture2D _ink;
         RenderTexture _washPicture;
         SplashStudio _studio;
         int _shown = -1;
-        bool _failed, _stale, _plain;
+        bool _failed, _stale, _plain, _low;
         float _began, _last, _shade, _over, _room = 1, _mottoWide, _unit;
         Vector2 _mottoAt;
 
@@ -63,6 +66,7 @@ namespace Roguehalla.Client
             {
                 _marks = new Material(brush) { name = "Splash marks" };
                 _washInk = new Material(picture) { name = "Splash wash" }; _echoInk = new Material(picture) { name = "Splash echo" }; _figureInk = new Material(picture) { name = "Splash figure" };
+                _inks = new[] { _marks, _washInk, _echoInk, _figureInk };
                 _wash = Picture("Wash", _washInk);
                 _motto = InkSheet.Open(Frame, "InkMotto", _marks);
                 _back = InkSheet.Open(Frame, "InkBehind", _marks);
@@ -128,13 +132,17 @@ namespace Roguehalla.Client
             if (still) _began = now;   // the ink will set off from the picture that is shown
             _fade.alpha = Mathf.SmoothStep(0, 1, _shade);
             if (_failed) { if (_stale) Words(Frame.rect.height); _stale = false; return; }
-            try { Paint(Mathf.Repeat((now - _began) / LoopSeconds, 1)); }
+            float ran = now - _began;
+            if (Low) ran = Mathf.Floor(ran * LowSteps) / LowSteps;
+            try { Paint(Mathf.Repeat(ran / LoopSeconds, 1)); }
             catch (Exception e)
             {
                 _failed = _stale = true; _fade.alpha = 1; Release();
                 Debug.LogWarning("The champion splash is shown without its picture. " + e.Message);
             }
         }
+
+        static bool Low => Quality.Preset == ShowcaseQuality.Low;
 
         void Begin(float now)
         {
@@ -144,11 +152,11 @@ namespace Roguehalla.Client
             _stale = true;
         }
 
-        /// <summary>Makes whatever is missing: at the first pick, after a resize, after the menu was away.</summary>
+        /// <summary>Makes whatever is missing: at the first pick, after a resize or a change of quality, after the menu was away.</summary>
         void Prepare()
         {
             var hand = SplashHand.Of(_shown);
-            bool low = Quality.Preset == ShowcaseQuality.Low;
+            bool low = _low = Low;
             float high = Frame.rect.height, wide = Frame.rect.width + _over;
             float pixels = Mathf.Clamp(high * PixelsPerUnit * (low ? .7f : 1f), 240, 1280); int across = Mathf.RoundToInt(pixels * wide / high), down = Mathf.RoundToInt(pixels);
             // In a low window the wordmark takes a larger share, and the champion stands smaller, so that raised weapons and paint stay under it.
@@ -170,7 +178,7 @@ namespace Roguehalla.Client
             _marks.SetVectorArray(PalId, hand.Palette); _marks.SetFloat(DriftId, low ? 0 : .012f);
             _washInk.SetFloat(BleedId, 1); _washInk.SetFloat(StirId, .05f); _echoInk.SetFloat(StirId, .012f);
             Vector4 paper = hand.Palette[SplashHand.Paper]; paper.w = hand.Bare; _figureInk.SetVector(PaperId, paper); _figureInk.SetFloat(ReachId, .0030f);
-            _back.Show(_ink, hand.Back); _front.Show(_ink, hand.Front); _title.Show(_ink, hand.Title(_shown)); _motto.Show(_ink, SplashHand.Motto); _under.Show(_ink, SplashHand.Motto);
+            _back.Show(_ink, hand.Back, low); _front.Show(_ink, hand.Front, low); _title.Show(_ink, hand.Title(_shown)); _motto.Show(_ink, SplashHand.Motto); _under.Show(_ink, SplashHand.Motto);
             Lay(hand, wide, high);
             _figureInk.SetVector(FlameId, _studio.Portrait(Figure, _plain = Plain));
             _stale = false;
@@ -233,10 +241,10 @@ namespace Roguehalla.Client
 
         void Paint(float loop)
         {
-            if (_stale || Plain != _plain || _studio == null || !Figure || !Figure.IsCreated() || !Painting || !Painting.IsCreated() || !_washPicture || !_washPicture.IsCreated()) Prepare();
+            if (_stale || Plain != _plain || Low != _low || _studio == null || !Figure || !Figure.IsCreated() || !Painting || !Painting.IsCreated() || !_washPicture || !_washPicture.IsCreated()) Prepare();
             float unit = Frame.lossyScale.x / Mathf.Max(1e-6f, _back.canvas ? _back.canvas.rootCanvas.transform.lossyScale.x : 1);
             _marks.SetFloat(UnitId, unit); _marks.SetFloat(SizeId, unit * _unit);
-            foreach (var material in new[] { _marks, _washInk, _echoInk, _figureInk }) material.SetFloat(LoopId, loop);
+            foreach (var material in _inks) material.SetFloat(LoopId, loop);
         }
 
         static void Free(ref RenderTexture picture)
@@ -263,7 +271,7 @@ namespace Roguehalla.Client
         void OnDestroy()
         {
             Release();
-            foreach (var material in new[] { _marks, _washInk, _echoInk, _figureInk }) SculptureCache.Free(material);
+            foreach (var material in _inks) SculptureCache.Free(material);
         }
     }
 }

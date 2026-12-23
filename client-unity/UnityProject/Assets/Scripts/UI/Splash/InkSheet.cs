@@ -28,6 +28,7 @@ namespace Roguehalla.Client
         internal float Loads = 1f, Start, Bare;
         internal bool Loose;            // each load is a ribbon of its own with open air behind it; on a full ring Loads is a whole number
         internal Vector2 Travel;
+        internal bool Fleck;            // a single small dab; low quality leaves out the ones that travel
         internal bool Widens;           // a ring that grows from its pivot to its full size and fades, Passes times in a loop
         // A crack that light runs along Passes times in a loop, or a soft glow beside it: where the mark begins and ends along the crack, and how
         // much of the crack is open at rest (below zero when the light runs from its end to its root).
@@ -56,6 +57,7 @@ namespace Roguehalla.Client
         Vector2 _origin;
         float _unit = 1f;
         Texture _sheet;
+        bool _calm;
 
         public override Texture mainTexture => _sheet ? _sheet : Texture2D.blackTexture;
 
@@ -66,7 +68,8 @@ namespace Roguehalla.Client
             return sheet;
         }
 
-        internal void Show(Texture ink, IReadOnlyList<InkMark> marks) { _sheet = ink; _marks = marks; SetAllDirty(); }
+        /// <summary>Takes the marks to draw. A calm sheet leaves out the flecks that drift through the picture.</summary>
+        internal void Show(Texture ink, IReadOnlyList<InkMark> marks, bool calm = false) { _sheet = ink; _marks = marks; _calm = calm; SetAllDirty(); }
 
         /// <summary>Places the marks: the origin in this rect from its lower left, and the length of one unit.</summary>
         internal void Fit(Vector2 origin, float unit)
@@ -86,7 +89,11 @@ namespace Roguehalla.Client
             mesh.Clear();
             if (_marks == null || !_sheet) return;
             Vector2 corner = rectTransform.rect.min + _origin;
-            foreach (var mark in _marks) if (mark.Path.Length == 1) Splash(mesh, mark, corner); else Ribbon(mesh, mark, corner);
+            foreach (var mark in _marks)
+            {
+                if (_calm && mark.Fleck && mark.Passes != 0 && !mark.Print) continue;
+                if (mark.Path.Length == 1) Splash(mesh, mark, corner); else Ribbon(mesh, mark, corner);
+            }
         }
 
         static Vector2 Sheet(float x, float y) => new Vector2(x / SheetSize, 1f - y / SheetSize);

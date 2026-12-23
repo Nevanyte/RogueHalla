@@ -82,7 +82,7 @@ namespace Roguehalla.Client
             new InkMark { Cut = Cell(cell), Path = new[] { new Vector2(x, y) }, Width = size, Turn = turn, Thin = thin, Thick = thick, Flip = flip };
 
         static InkMark Dab(int k, int thin, int thick, float x, float y, float size, float turn, float drift = 0) =>
-            new InkMark { Cut = Leaf(k), Path = new[] { new Vector2(x, y) }, Width = size, Turn = turn, Thin = thin, Thick = thick, Drift = drift };
+            new InkMark { Cut = Leaf(k), Path = new[] { new Vector2(x, y) }, Width = size, Turn = turn, Thin = thin, Thick = thick, Drift = drift, Fleck = true };
 
         /// <summary>Lays marks round a point on the ground or in the air: turned by some degrees, they move to and fro about it, and the
         /// circle may lie in perspective.</summary>
@@ -187,7 +187,7 @@ namespace Roguehalla.Client
                 line.From = Mathf.Lerp(root, 1, i / (float)breaks); line.To = Mathf.Lerp(root, 1, (i + 1f) / breaks); to.Add(line);
                 glow.Add(new InkMark { Glow = true, Cut = Cell(Drops), Path = new[] { (new Vector2(x, y) + next) * .5f }, Width = 5.5f * width * (.5f + .5f * left), Thin = Body, Thick = Light, Alpha = .24f, Passes = passes, Start = start, Open = open, From = line.From, To = line.From });
                 x = next.x; y = next.y;
-                if (length > .12f && i % 3 == 1) Crack(to, glow, x, y, turn + (a > .5f ? 48 : -52), length * .34f * left + .03f, width * .55f * left + .003f, seed + 5 + i, ink, passes, start, open, Mathf.Sign(open) * line.To);
+                if (length > .12f && i % 3 == 1) Crack(to, glow, x, y, turn + (a > .5f ? 48 : -52), length * .34f * left + .03f, width * .55f * left + .003f, seed + 5 + i, ink, passes, start, open, line.To);
             }
         }
 

@@ -86,13 +86,16 @@ namespace Roguehalla.Client
             Set(1, new Vector4(.85f, .55f, -.18f));
             var values = RenderTexture.GetTemporary(target.width, target.height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear, 4);
             values.wrapMode = TextureWrapMode.Clamp;
-            Look(target); Shoot(values);
-            _painting.SetVectorArray(PalId, _hand.Palette);
-            Vector2 flow = _hand.Flow.normalized;
-            _painting.SetVector(FlowId, new Vector4(flow.x, flow.y, _hand.Drag)); _painting.SetVector(TonesId, _hand.Tones);
             var before = RenderTexture.active;
-            Graphics.Blit(values, target, _painting, 0);
-            RenderTexture.active = before; RenderTexture.ReleaseTemporary(values);
+            try
+            {
+                Look(target); Shoot(values);
+                _painting.SetVectorArray(PalId, _hand.Palette);
+                Vector2 flow = _hand.Flow.normalized;
+                _painting.SetVector(FlowId, new Vector4(flow.x, flow.y, _hand.Drag)); _painting.SetVector(TonesId, _hand.Tones);
+                Graphics.Blit(values, target, _painting, 0);
+            }
+            finally { RenderTexture.active = before; RenderTexture.ReleaseTemporary(values); }
         }
 
         internal void Wash(RenderTexture target)
