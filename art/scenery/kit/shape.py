@@ -141,6 +141,15 @@ class Clay:
         return base + up * n[:, 1] + ridge * a + broad * b + stain * noise(p, seed + 5, freq, 2)
 
 
+def worn(outline, times=2, cut=.22):
+    """An outline with its corners worn round."""
+    q = np.asarray(outline, float)
+    for _ in range(times):
+        nxt = np.roll(q, -1, 0)
+        q = np.stack([q + (nxt - q) * cut, nxt + (q - nxt) * cut], 1).reshape(-1, q.shape[1])
+    return q
+
+
 def clip(v, f, m):
     """The part of a mesh where m > 0, cut cleanly along m = 0."""
     v, m, out, extra, seen = np.asarray(v, float), np.asarray(m, float), [], [], {}
@@ -554,37 +563,6 @@ class Piece:
         if fork:
             s = 1 if r.rand() < .5 else -1
             run(q[2], q[2] + (b - a) * .30 + side * s * L * .22, width * .5, 2)
-        return self
-
-    def fringe(self, x0, x1, at, long, seed, tone, step=.055, normal=(0, .5, .87), gaps=.25, back=.05, out=.03):
-        """Moss that has grown over an edge: one ragged curtain, bright on top and dark at its tips. at(x) gives the edge."""
-        r = np.random.RandomState(self.seed * 59 + seed)
-        n = max(3, int((x1 - x0) / step))
-        x = np.linspace(x0, x1, n + 1)
-        x[1:-1] += r.uniform(-.42, .42, n - 1) * (x1 - x0) / n
-        big = np.interp(x, np.linspace(x0, x1, max(4, n // 4)), r.uniform(-gaps, 1, max(4, n // 4)))
-        L = long * np.clip(big, 0, 1) * r.choice([.35, .6, .85, 1.3], n + 1)
-        e = np.array([at(u) for u in x], float)
-        N = np.broadcast_to(np.asarray(normal, float), (n + 1, 3))
-        lev = .62 + .16 * big + r.uniform(-.06, .06, n + 1)
-        A = e + np.column_stack([np.zeros(n + 1), np.full(n + 1, .012), -back * r.uniform(.15, 1.1, n + 1)])
-        B = e + [0, .010, out * .6]
-        C = e + np.column_stack([r.uniform(-.3, .3, n + 1) * step, -L, np.full(n + 1, out)])
-        V = np.vstack([A, B, C])
-        col_ = np.vstack([ramp(tone, lev + .02), ramp(tone, lev + .10), ramp(tone, lev - .42)])
-        F = []
-        for j in range(n):
-            if L[j] + L[j + 1] < long * .06:
-                continue
-            F += [(j, n + 1 + j, n + 2 + j), (j, n + 2 + j, j + 1)]
-            if j % 2:
-                F += [(n + 1 + j, 2 * n + 2 + j, n + 2 + j)]
-            else:
-                F += [(n + 1 + j, 2 * n + 3 + j, n + 2 + j)]
-        if F:
-            m = self.mark()
-            self.add(V, np.vstack([N * [1, 1, .4], N, N]), col_, F)
-            self.calm(m, .5)
         return self
 
     def ink_on(self, clay, pts, width, seed=0, **k):

@@ -75,7 +75,7 @@ def standing(p, x, z, high, bow, seed, wide=1.):
         return mix(c, ramp(snow, .42 + .45 * L), np.clip(t, 0, 1))
     rings = np.column_stack([x + lean, y, np.full(10, z), rx, rz, fold])
     seam = np.radians(18)
-    at = p.loft(rings, 10, paint, .15, 5, .4, seam)
+    at = p.loft(rings, 14, paint, .07, 4, .4, seam)
     A = lambda j: seam + j * np.pi / 5
     line = lambda t, a, w, s, **q: (lambda o: p.ink(o[0], o[1], w * k, seed * 10 + s, **q))(at(np.asarray(t, float), np.asarray(a, float), .010))
     line((4.1, 3., 2., 1.), (A(1),) * 4, .060, 1, dry=3)          # the long folds, on the side away from the sun
@@ -139,8 +139,9 @@ def place():
     p.ink([(.225, .40, .154), (.222, .20, .154), (.226, .02, .154)], (0, 0, 1), .024, 9, dry=2)
     cloth = np.stack([col('10172A'), col('1F2A45'), col('35456B'), col('70839F')])
     # folded twice; the lower half hangs over the front edge
-    p.plank((-.01, .478, -.02), (.215, .030, .150), (2, 0, 0), cloth, .022, .2, '-y', 0)
-    p.plank((-.02, .528, -.03), (.195, .024, .130), (3, 0, 0), cloth, .018, .2, '-y', 0)
+    c = Clay(.022, .03, (.006, 5., 2))
+    c.block((-.01, .478, -.02), (.215, .032, .150), .030, (2, 0, 0)).block((-.02, .530, -.03), (.190, .026, .125), .025, (4, 0, 0), .014)
+    p.clay(c, 170, lambda v, n: ramp(cloth, .36 + .50 * p.light(n) + .16 * c.crest(v)[0]))
 
     def fall(u, v):
         y = np.interp(v, [0, .22, .36, 1.], [.506, .496, .455, .185])
@@ -152,7 +153,7 @@ def place():
     for k, (u, v0, v1) in enumerate(((.24, .34, .98), (.60, .30, .99), (.86, .36, .96))):
         p.ink([f(u, v0), f(u + .01, (v0 + v1) / 2), f(u + .015, v1)], (0, .3, 1), .036, k, dry=3)
     p.ink([(-.20, .500, .108), (.0, .502, .112), (.17, .500, .106)], (0, .3, 1), .018, 6, dry=0)
-    p.loft([(-.06, .548, -.05, .15, .10), (-.065, .572, -.055, .12, .075), (-.07, .585, -.055, .05, .035)], 10, lambda v, n: ramp(SNOW_T, .50 + .3 * p.light(n)), .10, 3, 1.)
+    p.loft([(-.06, .548, -.05, .15, .10), (-.065, .572, -.055, .12, .075), (-.07, .585, -.055, .05, .035)], 14, lambda v, n: ramp(SNOW_T, .50 + .3 * p.light(n)), .10, 3, 1.)
     m = p.mark()
     p.plank((0, .075, 0), (.125, .075, .012), None, T('A8A49C', deep=.6), .008, .12, '-y -z', 0)
     digits(p, '7', (0, .078, .016), (0, 0, 0), .095, INK['frost'], .022)

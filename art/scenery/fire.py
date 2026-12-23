@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
 from colours import *
-from shape import Clay, Piece, col, ease, mix, noise, ramp, rgb, tint, turned, unit
+from shape import Clay, Piece, col, ease, mix, noise, ramp, turned, unit, worn
 
 GLOW = (1.12, 1.06, 1.0)
 T = lambda c, **k: tones('fire', c, **k)
@@ -28,10 +28,10 @@ def rock(p, at, size, seed, triangles=40, tone=SLAG, chisel=7, seam=0., ink=0):
     size = np.broadcast_to(np.asarray(size, float), 3)
     at = np.asarray(at, float)
     c = Clay(max(.02, size.max() / 9), .015)
-    c.block(at, size, size.min() * .10, (r.uniform(0, 90), r.uniform(-10, 10), r.uniform(-10, 10)))
+    c.block(at, size * .97, size.min() * .42, (r.uniform(0, 90), r.uniform(-10, 10), r.uniform(-10, 10)))
     for _ in range(chisel):
         n = unit(r.normal(size=3) + [0, .5, 0])
-        c.cut(at + n * size * r.uniform(.62, .88), n, .008)
+        c.cut(at + n * size * r.uniform(.68, .90), n, size.max() * .16)
     c.build()
     p.clay(c, triangles, lambda v, n: ramp(tone, .42 + .46 * p.light(n) + .10 * c.crest(v)[0] + .05 * noise(v, seed, 2., 1)))
     if seam:
@@ -88,7 +88,7 @@ def cart():
         p.rope([(.45, B - .035, s * .20, .024), (-.60, B - .04, s * .20, .024), (-1.42, .05, s * .20, .020)], .024, wood, 6, .5, caps=True, twist=False)
     p.rope([(-1.06, .148, .20, .033), (-.98, .168, .20, .036), (-.88, .193, .20, .033)], .03, '3A2C24 8C7258', 6, .04)
     for i, (x, y, zz, s, glow) in enumerate(((-.30, .37, -.10, .155, 0), (.03, .39, .04, .175, .016), (.34, .37, -.09, .150, 0), (-.33, .35, .14, .105, 0), (.34, .355, .14, .115, .013), (.06, .36, -.17, .12, 0))):
-        rock(p, (x, y, zz), (s, s * .72, s * .9), 60 + i, 40, seam=glow)
+        rock(p, (x, y, zz), (s, s * .72, s * .9), 60 + i, 54, chisel=5, seam=glow)
     for s in (1, -1):
         wheel(p, .10, .30, s * .375, .30)
     for i, (x, zz, s) in enumerate(((1.02, .18, .06), (1.40, -.10, .045), (-.62, .60, .05))):
@@ -104,7 +104,7 @@ def meal():
     top, thick = .235, .20
     m = p.mark()         # a flat slab on two stones
     O = np.array([(-.50, -.16), (-.36, -.27), (.10, -.29), (.50, -.22), (.56, .02), (.42, .22), (-.05, .27), (-.44, .19), (-.54, .02)])
-    p.slab(O, thick, lambda v, n: ramp(TOP, .56 + .16 * noise(v, 2, 2.4, 2) + .30 * v[:, 1]), .022, lambda v, n: ramp(SLAG, .42 + .44 * p.light(n @ turned(0, -90, 0).T)))
+    p.slab(worn(O), thick, lambda v, n: ramp(TOP, .56 + .16 * noise(v, 2, 2.4, 2) + .30 * v[:, 1]), .045, lambda v, n: ramp(SLAG, .42 + .44 * p.light(n @ turned(0, -90, 0).T)))
     p.move(m, turn=(0, -90, 0)).move(m, (.03, top - thick / 2, -.05))
     for k, (x0, x1, z) in enumerate(((-.30, -.20, .225), (.20, .13, .205), (.44, .47, .12))):
         p.crack((x0, top - .02, z), (x1, .02, z + .012), (0, .1, 1), .045, 40 + k, fork=k < 2, lift=.012)
@@ -146,9 +146,9 @@ def tally():
     stone = '666A77'
     face = lambda v, n: p.wash(stone, v, n, .30, 1.7, .46, .50)
     rim = lambda v, n: ramp(SLAG, .46 + .50 * p.light(n))
-    p.slab([(.40, -.03), (1.02, -.03), (.98, .42), (.86, .78), (.62, .92), (.42, .80)], .24, face, .022, rim)        # a lower piece split off beside it
+    p.slab(worn([(.40, -.06), (1.02, -.06), (.98, .42), (.86, .78), (.62, .92), (.42, .80)]), .24, face, .045, rim)        # a lower piece split off beside it
     p.move(m, (.0, 0, -.12), (-10, 0, 0))
-    p.slab([(-.72, -.03), (.66, -.03), (.70, .52), (.60, 1.22), (.34, 1.46), (-.18, 1.84), (-.44, 1.76), (-.66, 1.30), (-.77, .62)], .22, face, .022, rim)
+    p.slab(worn([(-.74, -.08), (.68, -.08), (.70, .52), (.60, 1.22), (.34, 1.46), (-.18, 1.84), (-.44, 1.76), (-.66, 1.30), (-.77, .62)]), .22, face, .045, rim)
     f = .113
     p.crack((.42, 1.38, f), (.56, .52, f), (0, 0, 1), .075, 1)
     p.crack((.26, -.02, f), (.12, .30, f), (0, 0, 1), .055, 2)
@@ -189,7 +189,7 @@ def tally():
     p.drag((-.8, .30), (.95, .32), .14, '333843', DUST[0], 6, .013)
     p.lathe([(.014, 0, 'C9BFB0'), (.014, .055, 'DCD2C2'), (0, .056, 'DCD2C2')], 6, (-.02, .018, .36), (30, 0, 90))
     for i, (x, z, s) in enumerate(((-1.22, .06, .14), (-1.02, .26, .07), (.44, .16, .08))):
-        rock(p, (x, s * .45, z), (s, s * .7, s * .9), 100 + i, 26)
+        rock(p, (x, s * .45, z), (s, s * .7, s * .9), 100 + i, 40, chisel=4)
     return p.done()
 
 

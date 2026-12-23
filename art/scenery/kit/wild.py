@@ -42,7 +42,10 @@ def bare_tree(p, at, high, seed=0, lean=.35, bark='4A4850'):
                 out = d + r.normal(size=3) * .15
             bough(b, unit(out), L * r.uniform(.42, .62) * (1 - .06 * k), max(.013, c * .74), depth + 1, s)
     x, _, z = at
-    p.loft([(x - .02, -.03, z, .235, .20), (x - .015, .04, z, .175, .155), (x - .01, .12, z, .138, .125), (x, .24, z, .114, .106), (x + .01, .42, z, .100, .095)], 11, lambda v, n: ramp(tone, .42 + .42 * p.light(n)), .26, 5, .6, cap=False)
+    p.loft([(x - .015, -.03, z, .165, .145), (x - .01, .10, z, .135, .122), (x, .24, z, .114, .106), (x + .01, .42, z, .100, .095)], 9, lambda v, n: ramp(tone, .42 + .42 * p.light(n)), .07, 5, .6, cap=False)
+    for a, L in ((.25, .30), (1.95, .17), (3.05, .34)):          # roots that run out into the ground
+        c, s = np.cos(a), np.sin(a)
+        p.rope([(x + c * .05, .17, z + s * .05, .085), (x + c * (.10 + L * .30), .050, z + s * (.09 + L * .25), .062), (x + c * (.10 + L), -.025, z + s * (.10 + L * .7), .026)], .05, tone, 5, .24, caps=False, twist=False)
     bough(at + [.01, .38, 0], unit(np.array([lean, 1., -.05])), high * .60, .099, 0)
     return p
 

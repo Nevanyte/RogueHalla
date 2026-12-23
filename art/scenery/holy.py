@@ -67,9 +67,9 @@ def mats():
         p.shape(q, mix(col(INK['holy']), g[0], .35), .034)
         # frayed ends, worn folds
         for s in (-1, 1):
-            for k in range(8):
-                x = -W + .03 + k * (2 * W - .06) / 7
-                p.add([(x - .016, .020, s * L), (x + .016, .020, s * L), (x + r.uniform(-.02, .03), .008, s * (L + r.uniform(.04, .12)))], (0, 1, 0), b[1] if k % 3 else b[2], [(0, 1, 2)])
+            for k in range(17):
+                x = -W + .015 + k * (2 * W - .03) / 16
+                p.add([(x - .008, .020, s * L), (x + .008, .020, s * L), (x + r.uniform(-.012, .016), .008, s * (L + r.uniform(.05, .10)))], (0, 1, 0), b[1] if k % 3 else b[2], [(0, 1, 2)])
         p.ink([(-W + .01, .032, L - .13 + .02 * i), (-.12, .034, L - .10), (.10, .032, L - .09)], (0, 1, 0), .024, i, dry=4)
         p.ink([(W - .02, .030, -L + .05), (W - .012, .030, 0), (W - .02, .030, L - .1)], (0, 1, 0), .030, 5 + i, dry=3)
         p.move(m, (x0, 0, 0), (yaw, 0, 0))
@@ -97,12 +97,16 @@ def jar(p, high, wide, seed, tone=CLAY_H, broken=False):
     prof = np.array([(.26, 0), (.44, .10), (.80, .34), (1., .58), (.94, .74), (.62, .87), (.40, .92), (.40, .965), (.50, 1.)])
     if broken:
         prof = prof[:6]
+    else:          # one calm curve from foot to shoulder
+        from scipy.interpolate import PchipInterpolator
+        y = np.r_[0, .08, .20, .34, .47, .58, .67, .75, .83, .90, .95, 1.]
+        prof = np.column_stack([PchipInterpolator(prof[:, 1], prof[:, 0])(y), y])
     rings = [(0, y * high, 0, q * wide, q * wide) for q, y in prof]
     at = p.loft(rings, 12, lambda v, n: ramp(tone, .42 + .44 * p.light(n) + .08 * noise(v, seed, 3., 1)), cap=False)
     if not broken:
         p.lathe([(.50 * wide, high, tone[3]), (.36 * wide, high * .995, tone[1]), (.30 * wide, high * .93, col(INK['holy'])), (0, high * .93, col(INK['holy']))], 12)
     A = np.radians
-    for k, (a0, t0, t1, w) in enumerate(((60, 5.2, 1.2, .070), (98, 4.6, 2.0, .036), (30, 4.2, .6, .050))):
+    for k, (a0, t0, t1, w) in enumerate(((60, *((7.6, 2.) if not broken else (5.2, 1.2)), .070), (98, *((6.8, 3.) if not broken else (4.6, 2.)), .036), (30, *((6.2, 1.2) if not broken else (4.2, .6)), .050))):
         t = np.linspace(t0, t1, 5) if not broken else np.linspace(min(t0, 4.6), t1, 5)
         o = at(t, np.full(5, A(a0)), .008)
         p.ink(o[0], o[1], w * wide / .2, seed * 9 + k, dry=3)
@@ -119,8 +123,8 @@ def water():
     jar(p, .56, .165, 7, CLAY_H, True)
     p.move(m, turn=(0, 0, -82)).move(m, (-1.02, .10, .34), (-24, 0, 0))
     # the step
-    p.plank((.52, .07, -.10), (.62, .09, .26), None, MARBLES, .016, .25, '-y', 0)
-    p.plank((.60, .20, -.20), (.50, .045, .16), None, MARBLES, .014, .25, '-y', 0)
+    p.plank((.52, .07, -.10), (.62, .09, .26), None, MARBLES, .030, .25, '-y', 0)
+    p.plank((.60, .20, -.20), (.50, .045, .16), None, MARBLES, .024, .25, '-y', 0)
     f = .162
     p.crack((.90, .155, f), (.83, -.01, f), (0, 0, 1), .036, 1)
     p.crack((.02, .155, f), (.08, .0, f), (0, 0, 1), .030, 2, fork=False)
@@ -145,7 +149,7 @@ def cloths():
     for i, x in enumerate((-1.50, 1.50)):
         p.rope([(x, -.02, 0, .046), (x, 1.0, 0, .040), (x, 2.04, 0, .034)], .04, wood, 6, .5, twist=False)
         p.ink([(x + .034, 1.9, .034), (x + .038, 1.1, .036), (x + .042, .2, .038)], (.7, 0, .7), .040, i, dry=3)
-        p.plank((x, .05, 0), (.20, .07, .17), (5, 0, 0), MARBLES, .02, .3, '-y', 0)
+        p.plank((x, .05, 0), (.20, .07, .17), (5, 0, 0), MARBLES, .034, .3, '-y', 0)
         p.crack((x - .06, .122, .172), (x - .02, .0, .176), (0, 0, 1), .030, 4 + i, fork=False)
     sag = lambda x: 1.94 - .12 * (1 - (x / 1.5) ** 2)
     xs = np.linspace(-1.5, 1.5, 7)
@@ -165,9 +169,13 @@ def cloths():
             v = np.linspace(v0, v1, 5)
             q = np.array([f(u - .06 * np.sin(vv * 3), vv) for vv in v])
             p.ink(q + [0, .006, .012], (0, .45, .9), wd, 10 * k + j, dry=4)
-        for u in np.linspace(.02, .98, 9):          # the end, worn to threads
-            a, b, d = f(u - .05, 1.), f(u + .05, 1.), f(u, 1.) - f(u, .92)
-            p.add([a, b, (a + b) / 2 + d * (.9 + .9 * ((u * 37) % 1)) + [0, -.01, 0]], (0, .4, 1), tone[1 + int(u * 8) % 2], [(0, 1, 2)])
+        for j in range(17):          # the end, worn to threads
+            u = (j + .5) / 17
+            a, b, d = f(u - .020, .995), f(u + .020, .995), f(u, 1.) - f(u, .92)
+            p.add([a, b, (a + b) / 2 + d * (.45 + .9 * ((j * .618) % 1)) + [0, -.012, 0]], (0, .4, 1), tone[1 + j % 2], [(0, 1, 2)])
+        # its hem, sewn round the line
+        hx = np.linspace(x - .01, x + w + .01, 3)
+        p.rope(np.column_stack([hx, sag(hx), 0 * hx]), .024, tone[1:], 6, .5, twist=False)
     p.drag((-1.5, .34), (.9, .40), .16, *SAND_LOW, 60)
     return p.done()
 

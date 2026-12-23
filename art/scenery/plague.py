@@ -10,7 +10,7 @@ sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
 from colours import *
-from shape import Clay, Piece, col, ease, mix, noise, ramp, rgb, tint, turned, unit
+from shape import Clay, Piece, col, ease, mix, noise, ramp, turned, unit, worn
 
 DIM = (1.10, 1.08, 1.0)
 T = lambda c, **k: tones('plague', c, **k)
@@ -24,8 +24,21 @@ POOL = ('0B4448', '2F5F50')
 
 
 def moss_run(p, x0, x1, at, count, long, width, seed, normal=(0, .5, .87), tone=MOSS):
-    """Moss over an edge, a clump about every (x1 - x0) / count."""
-    return p.fringe(x0, x1, at, long, seed, tone, max(.045, (x1 - x0) / count / 2.4), normal, back=width * .5)
+    """Moss along an edge: overlapping strokes that run dry, some with a short tail over the edge. at(x) gives the edge."""
+    r = np.random.RandomState(seed)
+    m = p.mark()
+    n = max(2, count // 2)
+    for k in range(n):
+        c = x0 + (x1 - x0) * (k + r.uniform(.25, .75)) / n
+        L = min(.5 * (x1 - x0), r.uniform(.16, .34))
+        ends = (max(x0, c - L), min(x1, c + L))[::1 if r.rand() < .5 else -1]
+        q = np.array([np.asarray(at(x), float) + [0, .004 * k % .012, r.uniform(-.02, .02)] for x in np.linspace(*ends, 4)])
+        lev = r.uniform(.42, .70)
+        p.ink(q, normal, width * r.uniform(.55, 1.), seed * 50 + k, ramp(tone, np.array([lev]))[0], ramp(tone, np.array([lev + .22]))[0], 4, .010, 6, start=.45)
+        if long > .15 and k % 2:
+            e = np.asarray(at(c), float)
+            p.ink([e, e + [.01, -long * .5, .02], e + [0, -long, .03]], normal, width * .7, seed * 50 + 30 + k, ramp(tone, np.array([lev]))[0], ramp(tone, np.array([lev + .1]))[0], 3, .012, 5, start=.6)
+    p.calm(m, .5)
 
 
 def water(p, x, z, rx, rz, seed):
@@ -61,8 +74,8 @@ def roof():
         for k in range(5):          # the joints between tiles, only some of them
             x = -L + .16 + (k + .5 * (i % 2) + r.uniform(-.1, .1)) * .44
             p.ink([slope(x, t0 + .02, .012), slope(x + .004, (t0 + t1) / 2, .022), slope(x, t1 - .01, .034)], up, .022 + .014 * (k % 2), i * 10 + k, dry=2 if k % 2 else 0, steps=4)
-    hole = [slope(s, t, .040) for s, t in ((.14, .36), (.44, .32), (.62, .48), (.56, .70), (.30, .74), (.10, .58))]
-    p.add([np.mean(hole, 0), *hole], up, INK['plague'], [(0, 1 + (j + 1) % 6, 1 + j) for j in range(6)])
+    edge = worn([(.12, .36), (.40, .30), (.62, .44), (.58, .70), (.32, .76), (.08, .60)], 1, .25)
+    p.add([slope(.36, .53, .040), *[slope(*q, .040) for q in edge]], up, INK['plague'], [(0, 1 + (j + 1) % 12, 1 + j) for j in range(12)])
     for s in (.24, .42):
         p.ink([slope(s, .34, .05), slope(s, .72, .05)], up, .050, 80 + int(s * 10), T(OAK)[2], dry=0)
     p.add([slope(-L, 0), slope(L, 0), (L, 0, -D), (-L, 0, -D)], (0, D, -H), TILE[1], [(0, 1, 2), (0, 2, 3)])
@@ -77,12 +90,12 @@ def roof():
     for s in (1, -1):
         p.plank((L, H / 2 - .02, s * D / 2), (.022, .030, np.hypot(H, D) / 2 + .02), (0, s * np.degrees(np.arctan2(H, D)), 0), T(OAK), .006, .1, '', 0)
     # chimney, plumb
-    p.plank((-.62, 1.12, .06), (.15, .34, .13), None, STONE, .012, .2, '-y', 0)
-    p.plank((-.62, 1.485, .06), (.19, .035, .17), None, STONE, .012, .2, '', 0)
+    p.plank((-.62, 1.12, .06), (.15, .34, .13), None, STONE, .026, .2, '-y', 0)
+    p.plank((-.62, 1.485, .06), (.19, .035, .17), None, STONE, .024, .2, '', 0)
     p.ink([(-.52, 1.42, .194), (-.54, 1.15, .194), (-.51, .92, .194)], (0, 0, 1), .060, 100, dry=3)
     p.ink([(-.76, 1.28, .194), (-.62, 1.27, .194), (-.50, 1.28, .194)], (0, 0, 1), .018, 101, dry=2)
     moss_run(p, -1.15, 1.1, lambda x: slope(x, .03, .065), 11, .42, .12, 2, up)
-    moss_run(p, -1.1, 1.1, lambda x: slope(x, .76, .045), 11, .24, .16, 3, up)
+    moss_run(p, -1.1, 1.1, lambda x: slope(x, .80, .045), 11, .20, .26, 3, up)
     p.move(m, (-.25, -.02, -.12), (-24, 0, 0))
     # the boat: narrow, flat, dark
     m = p.mark()
@@ -178,11 +191,11 @@ def bed():
 
 
 def steps():
-    """Three broad stone steps going down into dark water, hollowed in the middle. Beside them the head of a street lamp still stands clear of the moss, unlit."""
+    """Three broad stone steps going down into dark water, hollowed in the middle. Beside them a street lamp lies in the moss, unlit."""
     p = Piece('plague', 'PlagueSteps', 33, sides=DIM)
     water(p, -.10, .62, 1.25, .62, 1)
     for i, (y, z, w) in enumerate(((.36, -.46, .80), (.23, -.12, .84), (.10, .22, .88))):
-        p.plank((-.10, y / 2, z), (w, y / 2, .19), None, STONE if i < 2 else STONE * [.80, .92, .90], .018, .2, '-y', 0)
+        p.plank((-.10, y / 2, z), (w, y / 2, .19), None, STONE if i < 2 else STONE * [.80, .92, .90], .034, .2, '-y', 0)
         f = z + .191
         p.ink([(-.10 - w * .92, y - .025, f), (-.1, y - .030, f), (-.1 + w * .80, y - .024, f)], (0, .2, 1), .034, i, dry=4)
         p.ink([(-.62 + .1 * i, y + .001, z + .02), (-.12, y + .001, z + .03), (.40, y + .001, z + .02)], (0, 1, 0), .13, 10 + i, STONE[1] * .5 + STONE[2] * .5, STONE[2], 5, soft_in=True)          # worn by feet
@@ -196,24 +209,37 @@ def steps():
     p.crack((-.66, .215, .072), (-.70, .11, .072), (0, 0, 1), .030, 23, fork=False)
     # what is left of the doorway: two short jambs
     for x in (-.96, .76):
-        p.plank((x, .20, -.60), (.075, .24, .085), None, STONE, .014, .25, '-y', 0)
+        p.plank((x, .20, -.60), (.075, .24, .085), None, STONE, .028, .25, '-y', 0)
         p.ink([(x + .045, .42, -.514), (x + .040, .24, -.514), (x + .05, .04, -.514)], (0, 0, 1), .046, 30 + int(x * 5), dry=3)
     moss_run(p, -1.02, .84, lambda x: (x, .375, -.60), 9, .20, .22, 7, (0, 1, .3))
     moss_run(p, -.88, -.45, lambda x: (x, .365, -.275), 4, .22, .16, 8, (0, .3, 1))
     moss_run(p, .30, .74, lambda x: (x, .235, .065), 4, .20, .16, 9, (0, .3, 1))
-    # lamp: iron, four panes, plumb
-    X, Z = 1.32, .10
-    iron = np.stack([col('0F1A17'), col('26352F'), col('465A50'), col('93A088')])
-    p.loft([(X, -.02, Z, .034, .034), (X, .13, Z, .030, .030), (X, .15, Z, .055, .055), (X, .17, Z, .060, .060)], 7, lambda v, n: ramp(iron, .42 + .5 * p.light(n)))
-    sq = np.pi / 4
-    glass = np.stack([col('4F665A'), col('7F9683'), col('A6B69B'), col('D3D8B8')])
-    p.loft([(X, .17, Z, .100, .100), (X, .47, Z, .150, .150)], 4, lambda v, n: ramp(glass, .62 + .40 * p.light(n) + .5 * (v[:, 1] - .3)), seam=sq, cap=False)
-    p.loft([(X, .47, Z, .172, .172), (X, .490, Z, .168, .168), (X, .545, Z, .060, .060), (X, .560, Z, .030, .030), (X, .592, Z, .012, .012)], 4, lambda v, n: ramp(iron, .46 + .5 * p.light(n)), seam=sq)
-    for a in (0, 1, 2, 3):
+    # the lamp: broken off and lying in the moss, so its whole outline shows; iron, four panes, a pointed lid
+    iron = np.stack([col('0D1614'), col('1C2824'), col('34433D'), col('7C897A')])
+    glass = np.stack([col('3E554B'), col('72897A'), col('A9B79C'), col('DCDFBF')])
+    R, m, sq = turned(-20, 0, -90), p.mark(), np.pi / 4
+    lit = lambda tone, base, k: lambda v, n: ramp(tone, base + k * p.light(n @ R.T))
+    p.loft([(0, 0, 0, .030, .030), (0, .30, 0, .034, .034), (0, .50, 0, .036, .036), (0, .52, 0, .060, .060), (0, .56, 0, .060, .060), (0, .58, 0, .085, .085)], 8, lit(iron, .46, .46), start=True)
+    k = p.mark()
+    for a in range(4):          # each pane on its own, or the contact shade of its corners would fill it
+        t = sq + np.array([a, a + 1]) * np.pi / 2
+        q = np.array([(np.cos(u) * rr, y, np.sin(u) * rr) for rr, y in ((.105, .585), (.163, .855)) for u in t])
+        w = t.mean()
+        n = np.tile(unit(np.array([np.cos(w), -.15, np.sin(w)])), (4, 1))
+        lev = .34 + .42 * p.light(n @ R.T) + np.array([-.06, .02, .06, .12])
+        p.add(q, n, ramp(glass, lev), [(0, 2, 3), (0, 3, 1)])
+    p.calm(k, .15)
+    p.loft([(0, .86, 0, .195, .195), (0, .89, 0, .190, .190), (0, .97, 0, .085, .085), (0, .99, 0, .045, .045), (0, 1.03, 0, .040, .040), (0, 1.07, 0, .012, .012)], 4, lit(iron, .46, .46), seam=sq, start=True)
+    for a in range(4):
         c, s = np.cos(sq + a * np.pi / 2), np.sin(sq + a * np.pi / 2)
-        p.rope([(X + c * .102, .165, Z + s * .102, .013), (X + c * .152, .475, Z + s * .152, .013)], .013, iron, 4, .5, caps=False, twist=False)
-    p.ink([(X + .055, .46, Z + .108), (X + .040, .34, Z + .092), (X + .050, .22, Z + .078)], (0, .2, 1), .030, 40, dry=3)
-    for k, (x0, x1, z) in enumerate(((1.02, 1.75, .06), (.98, 1.65, .20), (-1.6, -.9, -.45), (-1.7, -1.0, -.25), (.95, 1.6, -.42))):
+        p.rope([(c * .107, .575, s * .107, .012), (c * .167, .865, s * .167, .012)], .012, iron, 4, .5, caps=False, twist=False)
+    p.move(m, turn=(0, 0, -90)).move(m, turn=(-20, 0, 0)).move(m, (.98, .105, .02))
+    d = R @ [0, 1., 0]
+    base = np.array([.98, .105, .02])
+    for t0, t1, off in ((.62, .84, .02), (.10, .46, .0)):
+        q = np.array([base + d * t + [0, (.13 if t0 > .5 else .034), .02 + off] for t in np.linspace(t0, t1, 3)])
+        p.ink(q, (0, 1, .3), .026, 40 + int(t0 * 10), dry=3)
+    for k, (x0, x1, z) in enumerate(((1.00, 1.70, .16), (1.25, 2.05, .34), (-1.6, -.9, -.45), (-1.7, -1.0, -.25), (.95, 1.6, -.42))):
         p.drag((x0, z), (x1, z + .02), .15, '35583C', '557A4C', 70 + k, .016 + .002 * k)
     return p.done()
 
