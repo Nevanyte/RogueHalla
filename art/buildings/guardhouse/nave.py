@@ -11,9 +11,9 @@ from clay import BRUSH, GRAIN, WASH, Model, Plan, X, Y, Z, bend, ease, noise, ra
 from gothic import UP, arch, arch_y, ashlar, basis, box, brush, bud, courses, foot, ink, lancet, mist, pier, pinnacle, ridge, slates, spire, strip, wall, wedges
 from palette import SENTENCED as P
 
-SLATE = '0f0f0f 1c1b1a 2f2e2c 454340 676460'
-OAK = '120e0b 211914 36291f 503d2e 745c49'
-STONE = '29251f 4a4236 726755 9c8f78 c8bb9f'
+SLATE = '0c0a08 19140f 2c241c 43382c 65563f'
+OAK = '0f0b08 1d150f 30231a 493627 6b533f'
+STONE = '1e1811 392e22 5b4b39 83715a b5a486'
 IRON = '0f0f0f 1b1b1b 2f2e2d 504e4b'
 RED = '22090a 420f12 751E1f 9a4438'
 LIGHT = '1e1409 4a3014 96682a d9ae62'
@@ -34,8 +34,8 @@ def hall(m, p, top=1.45):
         if out:
             foot(m, f, STONE)
     m.caps(p, lambda q: np.full(len(np.atleast_2d(q)), top + .06), STONE, .16, 2.2, 0., .004, batter=.10, bevel=.03, tone=lambda q: .10)
-    mist(m, p, '8f887a')
-    flags(m, p, '645b4d 7e7462 9a8f7b', '3b362e', wob=.01, tone=lambda q: .04)
+    mist(m, p, '83775f')
+    flags(m, p, '5f5140 7b6b55 998870', '2e261d', wob=.01, tone=lambda q: .04)
 
 
 FRONT = (-3.72, -2.45, -1.22, 1.22, 2.45, 3.72)             # piers along the front
@@ -153,7 +153,7 @@ def leaves(m):
 
 def build():
     p = Plan('guardhouse')
-    m = Model('GuardHouse', 31, dict(P, shade='35332f'))      # plain grey in the corners: the light brings its own hue
+    m = Model('GuardHouse', 31, dict(P, shade='302a24'))      # plain grey in the corners: the light brings its own hue
     hall(m, p)
     with m.at((0, 0, 0), TURN):
         piers(m)

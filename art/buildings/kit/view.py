@@ -22,8 +22,9 @@ from wood import ease, noise, unit
 EYE, UP = look.EYE, look.UP
 SS = 2
 
-# bearing and reach of the shadow, sun and sky hue: the game's numbers
-SUNS = dict(fire=(27, 1.22, (1.22, .93, .70), (1.00, .90, 1.14)), sentenced=(22, 1.45, (1.00, .95, 1.12), (.88, .92, 1.26)),
+# bearing and reach of the shadow, sun and sky hue: the game's numbers, except sentenced: there a proposal, nearly
+# neutral with a trace of purple (the game has (1.00, .95, 1.12), (.88, .92, 1.26))
+SUNS = dict(fire=(27, 1.22, (1.22, .93, .70), (1.00, .90, 1.14)), sentenced=(22, 1.45, (1.04, .98, 1.00), (.95, .93, 1.09)),
             plague=(41, .92, (1.08, 1.05, .74), (.84, 1.03, 1.10)), frost=(30, 1.50, (1.10, 1.00, .86), (.78, .97, 1.28)),
             holy=(45, .86, (1.13, 1.00, .78), (.92, .96, 1.18)))
 
@@ -211,13 +212,28 @@ def ground(region, path):
         c = lay('d9632b', ease(.055, .02, w))
         c = lay('FFB45C', ease(.022, .006, w))
     else:
-        c[:] = rgb('9d8b5c')[0]
-        c = lay('A8945C', ease(-.2, .5, big + .5 * mid) * .8)
-        c = lay('857a5e', ease(.0, .7, -big + .4 * mid) * .7)
-        c = lay('bfae7c', ease(.9, 1.7, hatch) * ease(-.2, .5, big + .5 * mid) * .6)
-        c = lay('7C7F86', way * .92)
-        cell = np.minimum(np.abs((X * .9 + .15 * mid + .5 * np.floor(Z * .8)) % 1 - .5), np.abs((Z * .8) % 1 - .5))
-        c = lay('565762', way * ease(.06, .0, cell) * .6)
+        # dry grass on dark earth, and worn brown tiles
+        blade = ndimage.gaussian_filter(np.random.RandomState(2).normal(size=(n, n)), (2.6, .55))
+        blade /= blade.std()
+        tuft = N(6, 1.5) + .5 * N(7, 3.6)
+        dense = ease(-.45, .55, big + .45 * mid + .55 * tuft + .16 * blade)
+        c[:] = rgb('4a3b2a')[0]
+        c = lay('382c1f', ease(.0, .8, -big + .5 * mid + .3 * tuft) * .7)
+        c = lay('2c2218', dense * ease(.1, .8, -tuft) * .45)
+        c = lay('75613c', dense * .72)
+        c = lay('90794a', dense * ease(.0, .8, tuft + .15 * blade) * .70)
+        c = lay('b39c66', dense * ease(.6, 1.8, blade + .8 * tuft) * .55)
+        c = lay('2e2419', ease(.9, 2.1, -blade) * (.10 + .35 * dense))
+        row = np.floor(Z * .85)
+        col = X * .75 + .5 * (row % 2)
+        cell = np.minimum(np.abs((col + .03 * mid) % 1 - .5) * -1 + .5, np.abs((Z * .85 + .03 * small) % 1 - .5) * -1 + .5)
+        t = np.random.RandomState(4).rand(97)[((np.floor(col) * 31 + row * 17) % 97).astype(int)]
+        stone = way * ease(.35, .65, way + .25 * mid)
+        c = lay('5d4934', stone * .95)
+        c = lay('7b6448', stone * t * .75)
+        c = lay('43331f', stone * ease(.35, .0, t) * .6)
+        c = lay('251b12', stone * ease(.07, .02, cell) * .85)
+        c = lay('7c6840', stone * ease(.10, .02, cell) * ease(.1, .6, small) * .6)
     c = c * (1 + .035 * small + .03 * mid + .018 * hatch)[..., None]
     _grounds[key] = c.astype('f4')
     return _grounds[key]
