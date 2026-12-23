@@ -14,8 +14,10 @@ Shader "RogueHalla/Relief/Landscape"
         _Reeds("Sedge and water", 2D) = "black" {}
         _TerrainA("Lava ice bog ember", 2D) = "black" {}
         _TerrainB("Light and crevasse", 2D) = "black" {}
-        _TileGain("Cell pigment", 2D) = "white" {}
-        _SoftGain("Soft pigment", 2D) = "white" {}
+        [NoScaleOffset] _Gains("Cell and soft pigment", 2DArray) = "" {}
+        [NoScaleOffset] _Drift("Wind and plough", 2D) = "black" {}
+        [HideInInspector] _WindWay("Sand and snow wind", Vector) = (0,1,0,1)
+        [HideInInspector] _Windy("Loose ground", Float) = 0
     }
     SubShader
     {
@@ -37,12 +39,14 @@ Shader "RogueHalla/Relief/Landscape"
             TEXTURE2D(_RegB); TEXTURE2D(_Contact); TEXTURE2D(_Openings);
             TEXTURE2D(_Cell); SAMPLER(sampler_Cell);
             TEXTURE2D(_TerrainA); TEXTURE2D(_TerrainB); TEXTURE2D(_Reeds);
-            TEXTURE2D(_TileGain); TEXTURE2D(_SoftGain);
+            // The Web build stops at 16 textures and this shader uses all of them: share a slice or a channel before adding one.
+            TEXTURE2D_ARRAY(_Gains); TEXTURE2D(_Drift);
             TEXTURE2D(_RhShadowMask); SAMPLER(sampler_RhShadowMask);
             float4 _RhInkClock, _RhSwitch;
 
             CBUFFER_START(UnityPerMaterial)
-                float _PracticeCourt;
+                float _PracticeCourt, _Windy;
+                float4 _WindWay;
                 float4 _World, _Arena;
                 float4 _RhLiquidInvSize;
             CBUFFER_END
@@ -210,12 +214,21 @@ Shader "RogueHalla/Relief/Landscape"
                 float clayGloss=0.;
                 float total=max(.001,dot(a,float4(1.,1.,1.,1.))+b.r+b.g);
                 float3 stone=Ink(10.,t*float2(.2222,.16),level+1.05).rgb;
+                // Loose ground (WindGround.cs): slope, what was laid down, what was carried off.
+                float4 drift=float4(0.,0.,0.,0.);
+                float2 combed=0.;
+                [branch] if(_Windy>.5)
+                {
+                    drift=SAMPLE_TEXTURE2D_LOD(_Drift,sampler_RegA,at+.12*shift*_World.xy,0);
+                    drift.xy=(drift.xy*255.-128.)*(.8/127.);
+                }
 
                 [branch] if(a.r>.001)
                 {
                     float4 p=Layer(0.,Turn(base,float2(.9511,.309))*float2(.1,.0909),level,weave);
                     float3 iron=Temper(p.rgb,float3(.082,.073,.117),.52);
                     iron+=float3(.065,.028,.011)*smoothstep(.48,.79,ribbon.a);
+                    iron=lerp(iron,float3(.205,.182,.205)*(.86+.42*ribbon.a+.5*bristle),.80*drift.z);
                     dry+=a.r*iron;
                 }
                 [branch] if(a.g>.001)
@@ -225,6 +238,7 @@ Shader "RogueHalla/Relief/Landscape"
                     float paving=smoothstep(.41,.62,ribbon.a+.105*bristle+.076*weave.x);
                     if(abs(cell.a-2.)<.5) paving=lerp(.74,1.,paving);
                     float3 dusk=Temper(lerp(heath,p.rgb,paving),float3(.109,.091,.158),.59);
+                    dusk=lerp(dusk,dusk*float3(.46,.45,.60)+float3(.008,.003,.012),.85*drift.w);
                     dry+=a.g*dusk;
                 }
                 [branch] if(a.b>.001)
@@ -291,12 +305,27 @@ Shader "RogueHalla/Relief/Landscape"
                     float2 uv=Turn(base,float2(.9877,-.1564))*float2(.08333,.1);
                     float3 snow=Layer(6.,uv,level,weave).rgb;
                     float3 cold=Temper(snow,float3(.457,.592,.688),.49);
+                    // Fresh snow lies bright behind the rocks. In front of them the wind has packed a grey crust:
+                    // never the blue of real ice, which is slippery.
+                    float2 blow=float2(dot(t,_WindWay.zw),dot(t,float2(-_WindWay.w,_WindWay.z)));
+                    float streak=Ink(3.,blow*float2(.021,.155)+.03*air,level-1.1).a-.43;
+                    float fresh=saturate(drift.z+.9*streak*drift.z), old=saturate(drift.w*(1.1+1.6*streak));
+                    cold=lerp(cold,float3(.415,.452,.488)*(.9+.4*ribbon.a+.4*bristle),.72*old);
+                    cold=lerp(cold,float3(.735,.835,.925)*(.96+.16*bristle),.86*fresh);
+                    combed+=a.a*_WindWay.wz*float2(-1.,1.)*(.55*streak);
                     dry+=a.a*cold;
                 }
                 [branch] if(b.r>.001)
                 {
                     float3 sand=Layer(8.,base*.08333,level-.23,weave).rgb;
                     float3 dune=Temper(sand,float3(.681,.42,.211),.68);
+                    // Wind-laid sand is pale and clean; the ground it left behind is dark, hard and red.
+                    float2 blown=float2(dot(t,_WindWay.xy),dot(t,float2(-_WindWay.y,_WindWay.x)));
+                    dune=lerp(dune,float3(.480,.275,.150)*(.88+.45*ribbon.a+.5*bristle),.72*drift.w*(1.-drift.z));
+                    dune=lerp(dune,float3(.800,.555,.315)*(.97+.12*bristle),.60*drift.z);
+                    float comb=blown.x*10.6+1.5*sin(blown.y*.83+.7*sin(blown.x*.37))+2.2*air.x+5.*(ribbon.a-.43);
+                    float seen=(1.-smoothstep(.10,.26,max(pixel.x,pixel.y)))*(1.-b.a)*b.r;
+                    combed+=_WindWay.xy*cos(comb)*(.045+.085*drift.z)*seen;
                     float3 pearl=Ink(6.,base*.066,level-.41).rgb;
                     float3 marble=lerp(float3(.715,.636,.463),float3(.878,.819,.672),.46*pearl.r+.48*pearl.g);
                     marble=lerp(marble,stone,.14);
@@ -323,8 +352,9 @@ Shader "RogueHalla/Relief/Landscape"
                     dry=Temper(stone*float3(.58,.6,.68),float3(.183,.164,.179),.61);
                 else dry/=total;
 
-                float4 gain=SAMPLE_TEXTURE2D_LOD(_TileGain,sampler_Cell,at,0.);
-                float3 soft=SAMPLE_TEXTURE2D_LOD(_SoftGain,sampler_RegA,edge,0.).rgb;
+                // Slice 0 is read at the middle of its tile, so it keeps hard edges. Slice 1 blends.
+                float4 gain=SAMPLE_TEXTURE2D_ARRAY_LOD(_Gains,sampler_RegA,(floor(t)+.5)*_World.xy,0,0.);
+                float3 soft=SAMPLE_TEXTURE2D_ARRAY_LOD(_Gains,sampler_RegA,edge,1,0.).rgb;
                 float3 tint=lerp(1.,gain.rgb*(255./128.),gain.a*lerp(.26,.78,b.g));
                 dry*=min(255./128.,tint*soft*(255./128.));
                 dry*=1.+clamp(bristle*.22+(ribbon.a-.43)*.113,-.11,.09);
@@ -452,7 +482,8 @@ Shader "RogueHalla/Relief/Landscape"
                 // Keep the cool sky in shadow. Nearby lanterns can still pool under a roof.
                 float2 ridges=float2(.118*bristle,.08*(ribbon.a-.43));
                 float2 capillary=float2(.042*air.x,.038*air.y);
-                float3 sn=normalize(float3(ridges+wetSurface*capillary+waveTilt+.73*wakeSlope.xy,1.));
+                float loose=(1.-smoothstep(.10,.42,coast))*(1.-step(.5,_PracticeCourt));
+                float3 sn=normalize(float3(ridges+wetSurface*capillary+waveTilt+.73*wakeSlope.xy-(drift.xy+combed)*loose,1.));
                 // A dry brush edge, not a ruled one.
                 float4 cast=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,
                     at+float2(.11*bristle,.09*(ribbon.a-.43))*_World.xy,0)*saturate(_RhSwitch.y);
