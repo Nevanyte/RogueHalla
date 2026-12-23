@@ -1029,35 +1029,31 @@ fn crater_share_of_free_ground_stays_within_a_fifth_of_todays() {
     );
 }
 
-/// The volcano is untouched: the Fire frame wrote the cone, then each stream and its pool, three times; the map keeps
-/// exactly three Fire `LavaStream` and three `LavaPool` features (the full rules: `mapgen_signature_volcano.rs`).
+/// The volcano is untouched: the Fire frame wrote the cone, then three streams, each followed by its flow's pools (none,
+/// one or several: P-MAP-LAVA-1); the map keeps exactly those Fire `LavaStream` and `LavaPool` features (the full rules:
+/// `mapgen_signature_volcano.rs`).
 #[test]
-fn the_volcano_keeps_its_three_streams_and_pools() {
+fn the_volcano_keeps_its_three_streams_and_their_pools() {
     for l in maps() {
         let kinds: Vec<FeatureKind> = l.frame.features.iter().map(|f| f.0).collect();
         assert_eq!(
-            kinds,
-            vec![
-                FeatureKind::Volcano,
-                FeatureKind::LavaStream,
-                FeatureKind::LavaPool,
-                FeatureKind::LavaStream,
-                FeatureKind::LavaPool,
-                FeatureKind::LavaStream,
-                FeatureKind::LavaPool,
-            ],
-            "seed {}: the Fire frame's features",
+            kinds[..2],
+            [FeatureKind::Volcano, FeatureKind::LavaStream],
+            "seed {}: the Fire frame's first features {kinds:?}",
             l.seed
         );
-        for kind in [FeatureKind::LavaStream, FeatureKind::LavaPool] {
-            let n = l
-                .map
-                .features
-                .iter()
-                .filter(|f| f.kind == kind && f.zone == Zone::Fire)
-                .count();
-            assert_eq!(n, 3, "seed {}: {kind:?} features", l.seed);
-        }
+        let streams = kinds.iter().filter(|k| **k == FeatureKind::LavaStream);
+        assert_eq!(streams.count(), 3, "seed {}: streams of the frame", l.seed);
+        let flow = |k: &FeatureKind| matches!(k, FeatureKind::LavaStream | FeatureKind::LavaPool);
+        let kept: Vec<FeatureKind> = l
+            .map
+            .features
+            .iter()
+            .filter(|f| f.zone == Zone::Fire)
+            .map(|f| f.kind)
+            .filter(flow)
+            .collect();
+        assert_eq!(kept, kinds[1..], "seed {}: the map's flows", l.seed);
     }
 }
 

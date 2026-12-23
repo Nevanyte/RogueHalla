@@ -1,10 +1,11 @@
 //! Oracle of P-MAPGEN-SIG-SCALE-4: in signature mode the Fire volcano IS the owner-approved blueprint
 //! (`docs/landmarks/blueprints/volcano.txt`; owner decision 2026-11-13, requirements L1 and L4, ADR 0028 rule G9;
 //! amended by the owner decisions of 2026-11-14): one size (22 x 22, "22 across"), one layout, centred in the Fire
-//! zone's reserved site's 30 x 30 inner rect in one of eight orientations, its front toward the coliseum; and exactly
-//! three lava streams leave it, one from each outlet run, in a fan toward the coliseum: the middle one straight ahead,
-//! 10-14 path tiles and the longest, the side ones 45 degrees off it, 7-10; each two tiles wide, without a ford, ending
-//! in its own pool. The two rule changes of 2026-11-14 are pinned here too: a signature landmark's own lava is exempt
+//! zone's reserved site's 30 x 30 inner rect in one of eight orientations, its front toward the coliseum; and one lava
+//! flow leaves it from each outlet run, away from the cone, with the pools it ends in (none, one or several), without a
+//! ford no one planned. One flow, not always the middle one, gets clearly further than the others. (P-MAP-LAVA-1, owner
+//! request of 2026-12-22, "not just 3 directional flows"; until then three straight streams of 7-10, 10-14 and 7-10
+//! tiles, two wide, each with one pool. Their shape is measured in `mapgen_lava_field.rs`.) The two rule changes of 2026-11-14 are pinned here too: a signature landmark's own lava is exempt
 //! from terrain rule T5 (a LOW tile more than 4 tiles from floor), in the terrain gate and the certifier, and nothing
 //! else is; and the Fire fan (below) is kept clear of camp halos and legacy landmark buildings. The zone fairness rule
 //! (largest zone floor at most 1.15 times the smallest) is unchanged. Guarantees are hard (no tolerance); the lava
@@ -28,14 +29,12 @@
 //!   map tile is: for a wall glyph a wall owned by the volcano with terrain 0; for `~` and `O` LOW with the lava terrain
 //!   owned by the volcano; for `.` floor not owned by the volcano; and the volcano owns no other tile.
 //! * a stream, a pool: a `LavaStream`, a `LavaPool` feature; its lava: the LOW lava tiles it owns. "Touches": Chebyshev
-//!   distance at most 1. A stream's run: the outlet run its lava touches; its pool: the pool whose lava its lava touches.
-//! * two tiles wide (as `mapgen_signature_fire_bands.rs`): over the stream's lava, no tile is a neck (its run along one
-//!   axis is 1 while along the other it is 3 or more) and every tile lies in a 2x2 window holding at least 3 of them.
-//! * no ford: the stream's lava is one 4-connected piece (a 4-connected band blocks 4- and 8-connected walkers alike).
-//! * a stream's length (path tiles): 1 + the fewest 8-connected steps through its own lava from a tile touching its run
-//!   to a tile touching its pool's lava. A straight stream n tiles long, two wide, measures n.
-//! * a stream's displacement: in grid coordinates (`grid_of`), from the run's centre (gx 4, 11 or 18; gy 21.5) to the
-//!   centroid of the stream's pool lava.
+//!   distance at most 1.
+//! * a flow: a stream with the pools listed after it, up to the next stream; the flows come in run order, and each
+//!   stream's lava touches its run. A flow's reach: the straight distance from its lava tile nearest the middle of the
+//!   cone's box to its furthest one.
+//! * no ford: where two lava tiles of the flows touch at a corner, one of the two tiles beside both is not floor (else an
+//!   8-connected walker crosses there). A crust, floor a tile or more wide between two pieces, is meant.
 //! * front toward the coliseum: f = the DIR16 index of the largest dot product with (CX - t.x, CY - t.y), first on a tie;
 //!   u is the dominant axis of `DIR16[f]` (x on a tie).
 //! * the Fire fan (owner decision 2026-11-14): with u the front axis read at the Fire site's centre tile (the dominant
@@ -98,8 +97,8 @@ fn runs() -> [[Cell; 2]; 3] {
     ]
 }
 
-/// The owner's stream lengths (requirement L4, lengths by the owner decision of 2026-11-14), per run in grid order:
-/// hard ranges, inclusive.
+/// The ranges the outlet runs' lengths are drawn from (requirement L4, lengths by the owner decision of 2026-11-14), per
+/// run in grid order, inclusive. Since P-MAP-LAVA-1 the drawn lengths say how far the main flow gets, not how long each is.
 fn owner_len() -> [(i32, i32); 3] {
     [(7, 10), (10, 14), (7, 10)]
 }
@@ -113,12 +112,10 @@ fn fan_side() -> i32 {
     14
 }
 
-/// PROVISIONAL (not set by the owner; the implementer measures it and the coordinator finalises it): the Fire zone's
-/// lava per map, inclusive. The cone holds 136 lava tiles (130 `~`, 6 `O`); the measured prototype (the same lava
-/// layout, the same stream ranges) held 221-244 per map over seeds 1-64. The window round it: 200-270. Today's
-/// `lava_budget` (80, 150) is the rule-drawn cone's.
+/// The Fire zone's lava per map, inclusive. The cone holds 136 lava tiles (130 `~`, 6 `O`). 200-270 until P-MAP-LAVA-1,
+/// which gives the flows width (the upper end approved by the coordinator, 2026-12-22).
 fn provisional_lava_window() -> (usize, usize) {
-    (200, 270)
+    (200, 310)
 }
 
 /// The attempts `certified_styled` tries per seed.
@@ -532,157 +529,81 @@ fn orientation(l: &Landed) -> Orientation {
     used
 }
 
-/// The tiles of `cells` that break the two-wide rule (header definition).
-fn thin_tiles(cells: &[Cell]) -> Vec<Cell> {
-    let set: BTreeSet<Cell> = cells.iter().copied().collect();
-    let has = |c: Cell| set.contains(&c);
-    let run = |c: Cell, d: Cell| {
-        let mut n = 1;
-        for s in [1, -1] {
-            let mut p = (c.0 + s * d.0, c.1 + s * d.1);
-            while has(p) {
-                n += 1;
-                p = (p.0 + s * d.0, p.1 + s * d.1);
-            }
-        }
-        n
-    };
-    cells
-        .iter()
+/// The corners at which `lava` could be crossed (header definition of a ford).
+fn fords(m: &GameMapData, lava: &BTreeSet<Cell>) -> Vec<Cell> {
+    lava.iter()
         .copied()
-        .filter(|&c| {
-            let (h, v) = (run(c, (1, 0)), run(c, (0, 1)));
-            let neck = h.min(v) == 1 && h.max(v) >= 3;
-            let window = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
-                .iter()
-                .any(|&(ox, oy)| {
-                    [(0, 0), (1, 0), (0, 1), (1, 1)]
-                        .iter()
-                        .filter(|&&(dx, dy)| has((c.0 + ox + dx, c.1 + oy + dy)))
-                        .count()
-                        >= 3
-                });
-            neck || !window
+        .filter(|&(x, y)| {
+            [1, -1].iter().any(|&d| {
+                let floor = |c: Cell| at(m, c).is_some_and(|i| m.tiles[i] == TILE_FLOOR);
+                lava.contains(&(x + d, y + 1)) && floor((x + d, y)) && floor((x, y + 1))
+            })
         })
         .collect()
 }
 
-/// 4-connected pieces of `cells`.
-fn pieces4(cells: &[Cell]) -> usize {
-    let set: BTreeSet<Cell> = cells.iter().copied().collect();
-    let mut seen = BTreeSet::new();
-    let mut n = 0;
-    for &s in &set {
-        if !seen.insert(s) {
-            continue;
-        }
-        n += 1;
-        let mut stack = vec![s];
-        while let Some((x, y)) = stack.pop() {
-            for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
-                let c = (x + d.0, y + d.1);
-                if set.contains(&c) && seen.insert(c) {
-                    stack.push(c);
-                }
-            }
-        }
-    }
-    n
-}
-
-/// The stream's length (header definition), `None` when no tile touches the start or the end, or they are not joined.
-fn length(lava: &[Cell], start: &[Cell], end: &[Cell]) -> Option<i32> {
-    let set: BTreeSet<Cell> = lava.iter().copied().collect();
-    let mut dist: BTreeMap<Cell, i32> = BTreeMap::new();
-    let mut queue = VecDeque::new();
-    for &c in lava
-        .iter()
-        .filter(|c| start.iter().any(|&s| chebyshev(**c, s) <= 1))
-    {
-        dist.insert(c, 1);
-        queue.push_back(c);
-    }
-    while let Some(c) = queue.pop_front() {
-        let d = dist[&c];
-        if end.iter().any(|&e| chebyshev(c, e) <= 1) {
-            return Some(d);
-        }
-        for dy in -1..=1 {
-            for dx in -1..=1 {
-                let n = (c.0 + dx, c.1 + dy);
-                if set.contains(&n) && !dist.contains_key(&n) {
-                    dist.insert(n, d + 1);
-                    queue.push_back(n);
-                }
-            }
-        }
-    }
-    None
-}
-
-/// One stream as found on the finished map: its run (index into `runs()`), its pool (feature index), its lava, its
-/// pool's lava, and its length.
+/// One flow as found on the finished map: its run (index into `runs()`), its stream's lava, its pools' lava, its reach.
 struct Stream {
     run: usize,
     lava: Vec<Cell>,
-    pool: Vec<Cell>,
-    len: Option<i32>,
+    pools: Vec<Vec<Cell>>,
+    reach: f64,
 }
 
-/// The finished map's streams, each matched to its run and its pool, in run order; every matching rule asserted.
+/// The finished map's flows in run order; every matching rule asserted: one stream per outlet run, touching it.
 fn streams(l: &Landed, o: Orientation) -> Vec<Stream> {
     let (seed, m) = (l.seed, &l.map);
     let (corner, _) = fire_site(l);
-    let ss = of_kind(m, FeatureKind::LavaStream);
-    let ps = of_kind(m, FeatureKind::LavaPool);
-    assert_eq!(
-        (ss.len(), ps.len()),
-        (3, 3),
-        "seed {seed}: (streams, pools); exactly three of each on every map"
-    );
-    let landed: Vec<Vec<Cell>> = runs()
-        .iter()
-        .map(|r| r.iter().map(|&g| place(o, corner, g)).collect())
-        .collect();
-    let pool_lava: Vec<Vec<Cell>> = ps.iter().map(|&k| lava_of(m, k)).collect();
     let mut out: Vec<Stream> = Vec::new();
-    for (s, &k) in ss.iter().enumerate() {
-        assert_eq!(
-            m.features[k].zone,
-            Zone::Fire,
-            "seed {seed}: stream {s} zone"
-        );
-        let lava = lava_of(m, k);
-        let run: Vec<usize> = (0..3).filter(|&r| touches(&lava, &landed[r])).collect();
-        assert_eq!(
-            run.len(),
-            1,
-            "seed {seed}: stream {s} touches outlet runs {run:?} (exactly one)"
-        );
-        let pool: Vec<usize> = (0..3).filter(|&p| touches(&lava, &pool_lava[p])).collect();
-        assert_eq!(
-            pool.len(),
-            1,
-            "seed {seed}: stream {s} touches pools {pool:?} (exactly one: its own)"
-        );
-        let len = length(&lava, &landed[run[0]], &pool_lava[pool[0]]);
-        out.push(Stream {
-            run: run[0],
-            lava,
-            pool: pool_lava[pool[0]].clone(),
-            len,
-        });
+    for (k, f) in m.features.iter().enumerate() {
+        match f.kind {
+            FeatureKind::LavaStream => out.push(Stream {
+                run: out.len(),
+                lava: lava_of(m, k),
+                pools: Vec::new(),
+                reach: 0.0,
+            }),
+            FeatureKind::LavaPool => out
+                .last_mut()
+                .unwrap_or_else(|| panic!("seed {seed}: a pool before any stream"))
+                .pools
+                .push(lava_of(m, k)),
+            _ => continue,
+        }
+        assert_eq!(f.zone, Zone::Fire, "seed {seed}: {:?} zone", f.kind);
     }
-    let used: BTreeSet<usize> = out.iter().map(|s| s.run).collect();
     assert_eq!(
-        used.len(),
-        3,
-        "seed {seed}: two streams leave one outlet run"
+        out.len(),
+        runs().len(),
+        "seed {seed}: streams; one per outlet run on every map"
     );
-    out.sort_by_key(|s| s.run);
-    let pools: BTreeSet<Vec<Cell>> = out.iter().map(|s| s.pool.clone()).collect();
-    assert_eq!(pools.len(), 3, "seed {seed}: two streams end in one pool");
+    let middle = grid_middle(o, corner);
+    for (s, g) in out.iter_mut().zip(runs()) {
+        let run: Vec<Cell> = g.iter().map(|&g| place(o, corner, g)).collect();
+        assert!(
+            touches(&s.lava, &run),
+            "seed {seed}: stream {} does not leave its outlet run",
+            s.run
+        );
+        let all = || s.lava.iter().chain(s.pools.iter().flatten());
+        let far = |c: &Cell, p: (f64, f64)| {
+            let (x, y) = (f64::from(c.0) - p.0, f64::from(c.1) - p.1);
+            rh_sim::math::sqrt(x * x + y * y)
+        };
+        let from = all()
+            .min_by(|a, b| far(a, middle).total_cmp(&far(b, middle)))
+            .unwrap();
+        let from = (f64::from(from.0), f64::from(from.1));
+        s.reach = all().map(|c| far(c, from)).fold(0.0, f64::max);
+    }
     out
+}
+
+/// The middle of the cone's box, in map tiles.
+fn grid_middle(o: Orientation, corner: Cell) -> (f64, f64) {
+    let far = side() - 1;
+    let (a, b) = (place(o, corner, (0, 0)), place(o, corner, (far, far)));
+    (f64::from(a.0 + b.0) / 2.0, f64::from(a.1 + b.1) / 2.0)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -903,138 +824,100 @@ fn the_mirror_and_every_front_direction_occur() {
 // Exactly three streams.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/// Seeds 1-32, every map: exactly three streams and three pools, all in Fire; each stream leaves exactly one outlet run
-/// (one stream per run) and ends in exactly one pool (one pool per stream); it is two tiles wide and has no ford; each
-/// pool holds at least 4 lava tiles with a 2x2 block; no stream or pool touches another stream's or pool's lava. Red on
-/// the stub: two or three streams from a small cone with no outlets.
+/// Seeds 1-32, every map: one flow per outlet run, all in Fire, each stream touching its run (`streams`); every stream and
+/// every pool holds at least 6 lava tiles, a pool with a 2x2 block; and the flows have no ford (header definition).
 #[test]
-fn exactly_three_streams_one_per_outlet_each_ending_in_its_pool() {
-    let mut counts = Vec::new();
-    for l in maps() {
-        let m = &l.map;
-        counts.push((
-            l.seed,
-            of_kind(m, FeatureKind::LavaStream).len(),
-            of_kind(m, FeatureKind::LavaPool).len(),
-        ));
-    }
-    let wrong: Vec<_> = counts.iter().filter(|c| (c.1, c.2) != (3, 3)).collect();
-    assert!(
-        wrong.is_empty(),
-        "(seed, streams, pools) not three and three: {wrong:?}"
-    );
+fn one_flow_leaves_each_outlet_run_with_its_pools_and_no_ford() {
     for l in maps() {
         let seed = l.seed;
         let o = orientation(l);
         let ss = streams(l, o);
         for s in &ss {
-            let thin = thin_tiles(&s.lava);
             assert!(
-                thin.is_empty(),
-                "seed {seed}: run {} stream thin at {thin:?}",
-                s.run
-            );
-            assert_eq!(
-                pieces4(&s.lava),
-                1,
-                "seed {seed}: run {} stream is not one 4-connected band (a ford)",
-                s.run
-            );
-            let set: BTreeSet<Cell> = s.pool.iter().copied().collect();
-            let block = s.pool.iter().any(|&(x, y)| {
-                [(1, 0), (0, 1), (1, 1)]
-                    .iter()
-                    .all(|&(dx, dy)| set.contains(&(x + dx, y + dy)))
-            });
-            assert!(
-                s.pool.len() >= 4 && block,
-                "seed {seed}: run {} pool of {} lava tiles is not a pool",
+                s.lava.len() >= 6,
+                "seed {seed}: run {} stream of {} lava tiles",
                 s.run,
-                s.pool.len()
+                s.lava.len()
             );
-        }
-        let bodies: Vec<Vec<Cell>> = ss
-            .iter()
-            .map(|s| [s.lava.clone(), s.pool.clone()].concat())
-            .collect();
-        for (a, x) in bodies.iter().enumerate() {
-            for (b, y) in bodies.iter().enumerate().skip(a + 1) {
+            for pool in &s.pools {
+                let set: BTreeSet<Cell> = pool.iter().copied().collect();
+                let block = pool.iter().any(|&(x, y)| {
+                    [(1, 0), (0, 1), (1, 1)]
+                        .iter()
+                        .all(|&(dx, dy)| set.contains(&(x + dx, y + dy)))
+                });
                 assert!(
-                    !touches(x, y),
-                    "seed {seed}: the streams of runs {a} and {b} touch"
+                    pool.len() >= 6 && block,
+                    "seed {seed}: run {} pool of {} lava tiles is not a pool",
+                    s.run,
+                    pool.len()
                 );
             }
         }
+        let all: BTreeSet<Cell> = ss
+            .iter()
+            .flat_map(|s| s.lava.iter().chain(s.pools.iter().flatten()))
+            .copied()
+            .collect();
+        let bad = fords(&l.map, &all);
+        assert!(bad.is_empty(), "seed {seed}: fords at {bad:?}");
     }
 }
 
-/// Seeds 1-32: each stream's length is in the owner's range for its run (owner decision 2026-11-14: left and right 7-10,
-/// middle 10-14), and the middle stream is strictly the longest. Red on the stub.
+/// Seeds 1-32: one flow is the main one: it reaches at least 1.25 times as far as each other; and which outlet run it
+/// leaves differs from map to map.
 #[test]
-fn the_middle_stream_is_10_to_14_and_the_longest_the_sides_7_to_10() {
+fn one_flow_gets_clearly_furthest_and_it_is_not_always_the_middle_one() {
     let mut bad = Vec::new();
+    let mut mains = BTreeSet::new();
     for l in maps() {
-        let o = orientation(l);
-        let ss = streams(l, o);
-        let lens: Vec<Option<i32>> = ss.iter().map(|s| s.len).collect();
-        for (s, &(lo, hi)) in ss.iter().zip(&owner_len()) {
-            if !s.len.is_some_and(|n| (lo..=hi).contains(&n)) {
+        let ss = streams(l, orientation(l));
+        let main = ss
+            .iter()
+            .max_by(|a, b| a.reach.total_cmp(&b.reach))
+            .unwrap();
+        mains.insert(main.run);
+        for s in ss.iter().filter(|s| s.run != main.run) {
+            if main.reach < 1.25 * s.reach {
                 bad.push(format!(
-                    "seed {}: run {} length {:?} not in {lo}-{hi}",
-                    l.seed, s.run, s.len
+                    "seed {}: run {} reaches {:.1}, run {} {:.1}",
+                    l.seed, main.run, main.reach, s.run, s.reach
                 ));
             }
         }
-        if !(lens[1] > lens[0] && lens[1] > lens[2]) {
-            bad.push(format!(
-                "seed {}: the middle stream is not the longest: {lens:?}",
-                l.seed
-            ));
-        }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+    assert_eq!(mains.len(), 3, "the main flow leaves only runs {mains:?}");
 }
 
-/// Seeds 1-32: the streams fan out toward the coliseum: in grid coordinates every pool lies beyond the front row
-/// (displacement dy > 0); the left run's pool lies left of its run (dx < 0), the right run's right (dx > 0), the middle
-/// one within 45 degrees of straight ahead (|dx| <= dy); and the pools' columns ascend left, middle, right (the side
-/// streams on their own side of the middle one). Red on the stub.
+/// Seeds 1-32: the flows lead away from the cone: the middle of every pool's lava lies outside the cone's box and further
+/// from its middle than the outlet run the flow leaves.
 #[test]
-fn the_streams_fan_toward_the_coliseum_each_on_its_own_side() {
+fn the_flows_lead_away_from_the_cone() {
     for l in maps() {
         let seed = l.seed;
         let o = orientation(l);
         let (corner, _) = fire_site(l);
-        let ss = streams(l, o);
-        let mut cols = Vec::new();
-        for s in &ss {
-            let n = s.pool.len() as f64;
-            let (sx, sy) = s.pool.iter().fold((0.0, 0.0), |acc, &c| {
-                let g = grid_of(o, corner, (f64::from(c.0) + 0.5, f64::from(c.1) + 0.5));
-                (acc.0 + g.0, acc.1 + g.1)
-            });
-            let run_centre = (
-                f64::from(runs()[s.run][0].0) + 1.0,
-                f64::from(runs()[s.run][0].1) + 0.5,
-            );
-            let (dx, dy) = (sx / n - run_centre.0, sy / n - run_centre.1);
-            let ok = dy > 0.0
-                && match s.run {
-                    0 => dx < 0.0,
-                    1 => dx.abs() <= dy,
-                    _ => dx > 0.0,
-                };
-            assert!(
-                ok,
-                "seed {seed}: run {} pool displaced ({dx:.1}, {dy:.1}) in grid tiles from its run",
-                s.run
-            );
-            cols.push(sx / n);
+        let half = f64::from(side()) / 2.0;
+        for s in &streams(l, o) {
+            let run = &runs()[s.run];
+            let off = |g: (f64, f64)| (g.0 - half, g.1 - half);
+            let far = |v: (f64, f64)| rh_sim::math::sqrt(v.0 * v.0 + v.1 * v.1);
+            let from = far(off((f64::from(run[0].0) + 1.0, f64::from(run[0].1) + 0.5)));
+            for pool in &s.pools {
+                let n = pool.len() as f64;
+                let (sx, sy) = pool.iter().fold((0.0, 0.0), |acc, &c| {
+                    let g = grid_of(o, corner, (f64::from(c.0) + 0.5, f64::from(c.1) + 0.5));
+                    (acc.0 + g.0, acc.1 + g.1)
+                });
+                let v = off((sx / n, sy / n));
+                assert!(
+                    v.0.abs().max(v.1.abs()) > half && far(v) > from,
+                    "seed {seed}: run {} pool at {v:.1?} from the cone's middle, its run at {from:.1}",
+                    s.run
+                );
+            }
         }
-        assert!(
-            cols[0] < cols[1] && cols[1] < cols[2],
-            "seed {seed}: the pools' grid columns {cols:?} do not ascend left, middle, right"
-        );
     }
 }
 
@@ -1045,8 +928,8 @@ fn the_streams_fan_toward_the_coliseum_each_on_its_own_side() {
 /// Seeds 1-32, the accepted attempt's Landmarks phase: the Fire frame has a landing whose box is the anchor's footprint
 /// and whose orientation is the one the finished map shows; its marks are exactly the six `O` tiles in grid order,
 /// each with its grid tile; `heading((0, 1))` is the front axis and `heading` turns the side headings; its features are
-/// the volcano, then stream and pool for the left, the middle and the right run in that order (the draw and write order
-/// follows the drawing, not the map), the i-th stream's lava touching the i-th run. Red on the stub: no landing.
+/// the volcano, then for the left, the middle and the right run in that order its stream and that flow's pools (the draw
+/// and write order follows the drawing, not the map), the i-th stream's lava touching the i-th run.
 #[test]
 fn the_fire_frame_lands_the_drawing_and_writes_the_streams_in_outlet_order() {
     use FeatureKind::{LavaPool, LavaStream, Volcano};
@@ -1091,9 +974,20 @@ fn the_fire_frame_lands_the_drawing_and_writes_the_streams_in_outlet_order() {
         }
         let kinds: Vec<FeatureKind> = f.features.iter().map(|&(k, _)| k).collect();
         assert_eq!(
-            kinds,
-            vec![Volcano, LavaStream, LavaPool, LavaStream, LavaPool, LavaStream, LavaPool],
-            "seed {seed}: the frame's features"
+            kinds[..2],
+            [Volcano, LavaStream],
+            "seed {seed}: the frame's first features"
+        );
+        assert!(
+            kinds[1..]
+                .iter()
+                .all(|k| matches!(k, LavaStream | LavaPool)),
+            "seed {seed}: the frame's features {kinds:?}"
+        );
+        assert_eq!(
+            kinds.iter().filter(|k| **k == LavaStream).count(),
+            runs().len(),
+            "seed {seed}: one stream per run"
         );
         let st = &l.stage;
         let w = st.state.w as i32;
@@ -1111,10 +1005,7 @@ fn the_fire_frame_lands_the_drawing_and_writes_the_streams_in_outlet_order() {
                 })
                 .map(|j| (j as i32 % w, j as i32 / w))
                 .collect();
-            let run: Vec<Cell> = runs()[i.min(2)]
-                .iter()
-                .map(|&g| place(o, corner, g))
-                .collect();
+            let run: Vec<Cell> = runs()[i].iter().map(|&g| place(o, corner, g)).collect();
             assert!(
                 touches(&lava, &run),
                 "seed {seed}: the stream written {i}th does not leave run {i} (grid order)"
@@ -1127,9 +1018,8 @@ fn the_fire_frame_lands_the_drawing_and_writes_the_streams_in_outlet_order() {
 // Lava.
 // ---------------------------------------------------------------------------------------------------------------------
 
-/// PROVISIONAL window (not set by the owner; `provisional_lava_window`). The generator's lava budget is the window, and
-/// every map's Fire lava (the cone's crater lake, channels and outlets, the streams and the pools) lies inside it. Red
-/// on the stub: today's budget (80, 150) and maps of about 100 lava tiles.
+/// The generator's lava budget is the window (`provisional_lava_window`), and every map's Fire lava (the cone's crater
+/// lake, channels and outlets, the streams and the pools) lies inside it.
 #[test]
 fn the_fire_lava_lies_in_the_provisional_window() {
     let w = provisional_lava_window();
@@ -1685,7 +1575,7 @@ fn guard_the_zone_fairness_rule_is_unchanged_and_holds() {
 
 /// The report (not a gate check; run with `--ignored --nocapture`, on the stub for "before" and on the implementation
 /// for "after"): seeds 1-64, option on: the attempt each lands on and every refusal by reason; the Fire lava by owner
-/// kind; the three stream lengths in run order (when the volcano is the drawing); the Fire crater count, option on and
+/// kind; the three flows' reaches in run order (when the volcano is the drawing); the Fire crater count, option on and
 /// option off; then the totals (the brief, "Numbers for the owner").
 #[test]
 #[ignore]
@@ -1769,17 +1659,17 @@ fn report_seeds_1_to_64() {
         } else {
             Vec::new()
         };
-        let lens = match drawn[..] {
+        let reaches = match drawn[..] {
             [o] if of_kind(&l.map, FeatureKind::LavaStream).len() == 3 => {
                 format!(
-                    "{:?}",
-                    streams(&l, o).iter().map(|s| s.len).collect::<Vec<_>>()
+                    "{:.1?}",
+                    streams(&l, o).iter().map(|s| s.reach).collect::<Vec<_>>()
                 )
             }
             _ => "not the drawing".into(),
         };
         eprintln!(
-            "seed {seed}: attempt {n}; lava {total} {parts:?}; stream lengths {lens}; Fire craters on {} off {off:?}",
+            "seed {seed}: attempt {n}; lava {total} {parts:?}; reaches {reaches}; Fire craters on {} off {off:?}",
             craters(&l.map)
         );
     }

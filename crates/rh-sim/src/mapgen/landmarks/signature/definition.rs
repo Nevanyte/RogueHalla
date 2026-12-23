@@ -27,22 +27,11 @@ pub struct Definition {
     /// Fire, Sentenced and Frost sites: the tiles a site's centre stands beyond the zone centroid's distance from the map
     /// centre (the back edge, with slack for later rezoning; `SignatureContext::reserve`).
     pub back_slack: f64,
-    /// Volcano streams (P-MAPGEN-SIG-SCALE-4: laid from the drawing's outlet runs, `volcano::streams`): the shortest
-    /// path tried (tiles), how many heading steps beyond its outlet run's centre the path's first tile lies, how far a
-    /// path may bend from its own heading and from the drawing's front (DIR16 steps), the Chebyshev gap kept from every
-    /// other stream and pool, and the squared distance from its outlet run within which that gap is not asked.
-    pub stream_min: usize,
-    pub stream_start: i32,
-    pub stream_bend: i32,
-    pub front_max: i32,
-    pub stream_gap: i32,
-    pub start_d2: i32,
-    /// Pools: the squared radii tried, largest first.
-    pub pool_d2: &'static [i32],
-    /// Volcano: the zone's total lava (the cone's crater lake, channels and outlets, the streams and the pools;
-    /// inclusive). PROVISIONAL (P-MAPGEN-SIG-SCALE-4): the window round the prototype's measured 221-244; the coordinator
-    /// finalises it after measurement on the build.
+    /// Volcano: the zone's total lava (the cone's crater lake, channels and outlets, the flows and the ponds; inclusive).
+    /// The upper end was 270 until P-MAP-LAVA-1: the cone holds 136 of it, which left the flows no room for width.
     pub lava_budget: (usize, usize),
+    /// Volcano: the shape of the lava field below the cone (P-MAP-LAVA-1).
+    pub field: LavaField,
     /// The tiles beyond each entrance tile, along the front, that must be `Site::open` for an entry whose table row says
     /// `doorway` (the church's main gate, the cave's mouth; `stamp`).
     pub doorway: i32,
@@ -89,10 +78,11 @@ pub struct Definition {
     /// Parsed as `cave_grid`; a grid that does not parse refuses every option-on attempt at the volcano.
     pub volcano_grid: &'static str,
     /// P-MAPGEN-SIG-SCALE-4: per outlet run of the volcano drawing, in grid order (left, middle, right: ascending `gx`),
-    /// the stream's heading as a grid direction (front = `(0, 1)`; turned with the drawing by `Orientation::turn`) and
-    /// its path length range in tiles (inclusive; two lava tiles per path tile; measured as the oracle measures it,
-    /// `volcano::length`). The owner's numbers (requirement L4; lengths by the owner decision of 2026-11-14): the side
-    /// streams 45 degrees off straight ahead, 7-10 tiles; the middle one straight ahead, 10-14, strictly the longest.
+    /// the heading the drawing gives its stream as a grid direction (front = `(0, 1)`; turned with the drawing by
+    /// `Orientation::turn`) and the range its length is drawn from (inclusive). The owner's numbers for three straight
+    /// streams (requirement L4; lengths by the owner decision of 2026-11-14). Since P-MAP-LAVA-1 (owner request of
+    /// 2026-12-22) nothing in the step reads the headings, and the three drawn lengths together say how far the main flow
+    /// gets (`LavaField::reach`).
     pub outlet_heading: [(i32, i32); 3],
     pub outlet_len: [(i32, i32); 3],
     /// P-MAPGEN-SIG-SCALE-4 (owner decision 2026-11-14): the Fire fan, a rectangle in front of the Fire site's inner
@@ -122,6 +112,60 @@ pub struct Definition {
     /// round whose camps cannot be placed with it, and then does not record it (`attempt`, the soft retry).
     pub cave_fan_depth: i32,
     pub cave_fan_side: i32,
+}
+
+/// P-MAP-LAVA-1: the lava field below the Fire volcano's cone (`flow::lay`). Lengths are tiles, chances 0 to 1; a pair is
+/// a range. A half width is measured from the middle line to the bank: 0.75 makes a channel of one to two tiles.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LavaField {
+    /// How many differently keyed fields one attempt may try before it is refused.
+    pub tries: u32,
+    /// Where lava may lie, from the middle of the cone's front side: ahead of it, behind it, and to each side.
+    pub depth: i32,
+    pub back: i32,
+    pub side: i32,
+    /// The straight distance lava keeps from a camp's halo: a crater's room.
+    pub camp_gap: i32,
+    /// How far the main flow gets: this times the sum of the three drawn lengths (`outlet_len`, 24 to 34). The other two
+    /// flows aim for `shares` of that; the main flow must come out `lead` times as long as each, and a flow that does not
+    /// run into another at least `least` tiles long.
+    pub reach: f64,
+    pub shares: [f64; 2],
+    pub lead: f64,
+    pub least: f64,
+    /// The chance that a side flow runs into the main one.
+    pub join: f64,
+    pub main_half: (f64, f64),
+    pub side_half: (f64, f64),
+    /// Breakouts of the main flow.
+    pub fork_half: (f64, f64),
+    pub fork_reach: (f64, f64),
+    /// The chance that a side flow thins out and has no pond.
+    pub dry: f64,
+    /// The size of the fillet where two strokes meet, and the full swing of the noise on the banks.
+    pub soft: f64,
+    pub rough: f64,
+    /// Half the width a channel keeps when the field has more lava than the budget and is narrowed.
+    pub thin: f64,
+    /// The chance of an island in the main flow, the distance between its two arms, and their half width; a pocket of
+    /// more than `island_most` tiles is not left standing (the field is laid again).
+    pub island: f64,
+    pub island_gap: (f64, f64),
+    pub arm_half: (f64, f64),
+    pub island_most: usize,
+    /// The chances of a cooled crust across the main flow's middle and near its toe, the crust's width, and the widest
+    /// (Chebyshev) that may part lava from the lava that feeds it.
+    pub crust: (f64, f64),
+    pub crust_gap: f64,
+    pub crust_most: i32,
+    /// The longest stretch over which a channel's banks may run parallel.
+    pub banks: u32,
+    /// How far from the lava the ground is scorched, and the full swing of the noise on that.
+    pub scorch: (f64, f64),
+    /// The longest walk round the lava between two tiles that face each other across it (steps).
+    pub detour: u32,
+    /// Spawn points: the tiles left free between one and the volcano's lava (Chebyshev).
+    pub spawn_clear: i32,
 }
 
 /// One zone's reserved landmark site (P-MAPGEN-SIG-RESERVE-1): chosen in the Prefix, after the partition and before

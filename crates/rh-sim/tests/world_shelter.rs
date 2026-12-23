@@ -92,7 +92,9 @@ fn shelter_improves_on_grand_without_moving_camps_or_changing_pack_geometry() {
         ..Options::default()
     };
     let mut scores = (0, 0);
-    for seed in 1..=5 {
+    // P-MAP-LAVA-1: seeds 1-20 at the old average gain (4 a seed, was 20 over seeds 1-5, which swung between 16 and 41
+    // from five seeds to the next). Gain here: 122 at the packet's base c4d3293ea, 97 with the lava field.
+    for seed in 1..=20 {
         let (a, ta) = base.styled_attempt_with_trace(seed, 0, options).unwrap();
         let (b, tb) = natural.styled_attempt_with_trace(seed, 0, options).unwrap();
         assert_eq!(ta, tb);
@@ -112,8 +114,8 @@ fn shelter_improves_on_grand_without_moving_camps_or_changing_pack_geometry() {
         scores.1 += pair.1;
     }
     assert!(
-        scores.1 >= scores.0 + 20,
-        "five Grand maps, ordinary spots with a wall within three tiles {scores:?}"
+        scores.1 >= scores.0 + 80,
+        "twenty Grand maps, ordinary spots with a wall within three tiles {scores:?}"
     );
 }
 
