@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
+    /// <summary>Hands the glass sheets to the stone at a fighter or in a fading roof, and takes them back.</summary>
     public sealed partial class RegionRelief
     {
         readonly List<MeshRenderer> _stones = new List<MeshRenderer>();
