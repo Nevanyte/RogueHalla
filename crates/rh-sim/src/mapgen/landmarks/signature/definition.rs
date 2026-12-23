@@ -347,3 +347,17 @@ pub fn band(anchor: &ZoneAnchor, x: i32, y: i32) -> Band {
         Band::Far
     }
 }
+
+/// The bearing (DIR16) the region's wind blows toward, from its landmark's own bearing toward the arena
+/// (`ZoneAnchor::front`) turned by a fixed step for each zone. The region's slope runs down along `front` itself. Both
+/// can be read off a finished map, so the generator, `rh-mapdress` and the client agree without another field or draw.
+pub fn wind_dir16(front: u8, zone: Zone) -> u8 {
+    let turn = match zone {
+        Zone::Fire => 3,
+        Zone::Sentenced => 14,
+        Zone::Plague => 1,
+        Zone::Frost => 15,
+        Zone::Holy => 2,
+    };
+    (front % 16 + turn) % 16
+}

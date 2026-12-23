@@ -53,8 +53,8 @@ use blueprint::{Blueprint, Legality, Orientation, Placement, Target, Write};
 
 use self::definition::{axis, fan_rect, slot_of};
 pub use self::definition::{
-    band, landmark_kind, relabel_sites, relabelled_zones, reserved_zones, t5_exempt, Band,
-    Definition, ReservedSite,
+    band, landmark_kind, relabel_sites, relabelled_zones, reserved_zones, t5_exempt, wind_dir16,
+    Band, Definition, ReservedSite,
 };
 pub(crate) use self::site::{at, front, Built, Piece, Site};
 use self::site::{
