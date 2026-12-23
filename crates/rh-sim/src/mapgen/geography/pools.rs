@@ -1,17 +1,17 @@
 //! Pools shaped by the ground.
 use super::{
-    field::{apart2, around, middle, pieces, Noise},
+    banks::cave,
+    field::{apart2, around, kind_at, middle, pieces, Noise},
     Lie,
 };
 use crate::map::TILE_FLOOR;
 use crate::mapdata::{FeatureKind, Zone};
 use crate::mapgen::{
     coliseum::{H, W},
-    landmarks::recipe_support::DIR16,
     repair, spawns,
     style_warren::POOLS,
 };
-use crate::math::{atan2, cos, hypot, sin, sqrt, wrap_angle};
+use crate::math::{atan2, cos, sin, sqrt, wrap_angle};
 use crate::rng::hash_seed;
 
 /// Shape numbers of the pools. They belong to the generator, not to the rule tables: no content hash reads them.
@@ -98,6 +98,7 @@ pub(in crate::mapgen) fn shape_pools(
     kept: &Kept<'_>,
     key: (u32, u32),
 ) {
+    let mouth = cave(state).map_or_else(Vec::new, |(_, mouth)| mouth);
     let any_way = steps_to_arena(state, kept, |_| true);
     for (kind, zone) in [
         (FeatureKind::Mere, Zone::Frost),
@@ -117,8 +118,8 @@ pub(in crate::mapgen) fn shape_pools(
             let key = hash_seed(key.0, key.1, body[0] as u32, 0x706f_6f6c);
             let pool = Pool::new(state, kept, lie, &any_way, &body);
             let laid = match kind {
-                FeatureKind::Mere => pool.pond(key),
-                _ => pool.crescents(key).or_else(|| pool.pond(key)),
+                FeatureKind::Mere => pool.pond(&mouth, key),
+                _ => pool.crescents(key).or_else(|| pool.pond(&[], key)),
             };
             if let Some(laid) = laid {
                 flood(state, &body, &laid);
@@ -150,11 +151,6 @@ fn flood(state: &mut repair::State, body: &[usize], laid: &[usize]) {
         state.terrain[t] = water;
         state.feature_owner[t] = owner;
     }
-}
-
-fn kind_at(state: &repair::State, tile: usize) -> Option<FeatureKind> {
-    let k = usize::from(state.feature_owner[tile]).checked_sub(1)?;
-    Some(state.features[k].kind)
 }
 
 /// Steps from every tile to the arena, over floor that `way` allows, edge to edge; `i32::MAX` where none leads there.
@@ -333,22 +329,9 @@ impl<'a> Pool<'a> {
         (!best.is_empty()).then_some(best)
     }
 
-    /// The middle of the landmark's front side: where the cave opens.
-    fn mouth(&self) -> (f64, f64) {
-        let f = self.lie.footprint;
-        let (w, h) = (f64::from(f.w) / 2.0, f64::from(f.h) / 2.0);
-        let [dx, dy] = DIR16[usize::from(self.lie.front)].map(f64::from);
-        let (x, y) = if dx.abs() > dy.abs() {
-            (w * dx.signum(), 0.0)
-        } else {
-            (0.0, h * dy.signum())
-        };
-        (f64::from(f.x) + w - 0.5 + x, f64::from(f.y) + h - 0.5 + y)
-    }
-
     /// The pond with the same area and one smooth shore: its outline blurred, moved in and out by noise, and flooded to
     /// the level that covers as many tiles as before.
-    fn pond(&self, key: u32) -> Option<Vec<usize>> {
+    fn pond(&self, mouth: &[usize], key: u32) -> Option<Vec<usize>> {
         let mut near: Vec<usize> = self
             .body
             .iter()
@@ -371,16 +354,14 @@ impl<'a> Pool<'a> {
         let fine = Noise::new(hash_seed(key, 1, 0, 0), RULES.fine.0);
         let shy = Noise::new(hash_seed(key, 2, 0, 0), RULES.wide.0 / 1.5);
         // The cave is met at its mouth across the ice: the tiles nearest to it stay.
-        let mouth = self.mouth();
         let to_mouth = |t: usize| {
-            let (x, y) = middle(t);
-            hypot(x - mouth.0, y - mouth.1)
+            let nearest = mouth.iter().map(|&m| apart2(m, t)).min();
+            nearest.map_or(f64::MAX, |d2| sqrt(d2 as f64))
         };
-        let nearest = self
-            .body
-            .iter()
-            .map(|&t| to_mouth(t))
-            .fold(f64::MAX, f64::min);
+        let from_mouth =
+            |tiles: &[usize]| tiles.iter().map(|&t| to_mouth(t)).fold(f64::MAX, f64::min);
+        let nearest = from_mouth(self.body);
+        let at_mouth = nearest <= RULES.mouth;
         let mut walked = vec![false; W * H];
         for &t in self.kept.walks.iter().flatten() {
             walked[t] = true;
@@ -395,9 +376,8 @@ impl<'a> Pool<'a> {
             .into_iter()
             .filter(|&t| open(t))
             .map(|t| {
-                let off = to_mouth(t);
                 let mut level = depth[t] + RULES.wide.1 * wide.at(t) + RULES.fine.1 * fine.at(t);
-                if self.inside[t] && nearest <= RULES.mouth && off <= nearest + RULES.landing {
+                if at_mouth && self.inside[t] && to_mouth(t) <= nearest + RULES.landing {
                     level += 9.0;
                 } else if let Some(r) =
                     (1..=RULES.shy).find(|&r| around(t, r).any(|q| self.barred(q)))
@@ -409,7 +389,6 @@ impl<'a> Pool<'a> {
             })
             .collect();
         // The lake at the mouth stays the largest: the others give up a little.
-        let at_mouth = nearest <= RULES.mouth;
         let most = self.body.len() as f64 * if at_mouth { 1.0 } else { RULES.lesser };
         // Raise the water until the pond is as large as before, not counting arms one tile wide. Where that floods the
         // walks, let the water shun them more, and then take a smaller pond.
@@ -431,7 +410,10 @@ impl<'a> Pool<'a> {
                         .max_by_key(Vec::len)
                         .filter(|p| p.len() + 4 > size && p.len() * 10 < size * 11)
                 });
-                laid.filter(|laid| self.walks_hold(laid))
+                laid.filter(|laid| {
+                    let landed = !at_mouth || from_mouth(laid) <= nearest + RULES.landing;
+                    landed && self.walks_hold(laid)
+                })
             })
         })
     }

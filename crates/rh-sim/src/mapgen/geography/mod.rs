@@ -32,6 +32,7 @@ pub(super) struct Lie {
     pub zone: crate::mapdata::Zone,
     /// The zone's one-based slot in the attempt's order: its value in `State::zone`.
     pub slot: u8,
+    #[allow(dead_code)] // the wind of the rock formations (P-MAP-NATURAL-3) comes from it
     pub front: u8,
     pub footprint: crate::mapdata::TileRect,
 }

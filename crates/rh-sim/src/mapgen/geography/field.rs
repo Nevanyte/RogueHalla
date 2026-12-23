@@ -1,6 +1,7 @@
-//! What the natural shapes share: hash-keyed noise, neighbourhoods and connected pieces. Nothing here draws: a value is
+//! What the natural shapes share: hash-keyed noise, neighbourhoods, connected pieces. Nothing here draws: a value is
 //! a hash of the seed, the attempt and the coordinates.
-use super::{H, W};
+use super::{repair, H, W};
+use crate::mapdata::FeatureKind;
 use crate::rng::hash_seed;
 
 /// Smooth value noise from -1 to 1 with one random value every `cell` tiles. The lattice is turned by the angle of a
@@ -48,6 +49,12 @@ pub fn middle(tile: usize) -> (f64, f64) {
 pub fn apart2(a: usize, b: usize) -> usize {
     let (x, y) = ((a % W).abs_diff(b % W), (a / W).abs_diff(b / W));
     x * x + y * y
+}
+
+/// The kind of the feature that owns a tile.
+pub fn kind_at(state: &repair::State, tile: usize) -> Option<FeatureKind> {
+    let k = usize::from(state.feature_owner[tile]).checked_sub(1)?;
+    Some(state.features[k].kind)
 }
 
 /// The tiles within `reach` rows and columns of `tile`, itself included, in row order.

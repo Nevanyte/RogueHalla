@@ -1,7 +1,7 @@
 //! Rock banked against long straight walls.
 use super::{
     distance,
-    field::{apart2, around, extent, pieces, Noise},
+    field::{apart2, around, extent, kind_at, pieces, Noise},
 };
 use crate::map::{TILE_FLOOR, TILE_WALL};
 use crate::mapdata::FeatureKind;
@@ -109,33 +109,32 @@ impl Walls {
         let mut on: Vec<bool> = (0..W * H)
             .map(|t| t % W == 0 || t / W == 0 || t % W == W - 1 || t / W == H - 1)
             .collect();
-        let cave: Vec<usize> = (0..W * H)
-            .filter(|&t| {
-                state.tiles[t] == TILE_WALL
-                    && usize::from(state.feature_owner[t])
-                        .checked_sub(1)
-                        .is_some_and(|k| state.features[k].kind == FeatureKind::Cave)
-            })
-            .collect();
-        for &t in &cave {
-            on[t] = true;
+        for t in 0..W * H {
+            on[t] |= state.tiles[t] == TILE_WALL && kind_at(state, t) == Some(FeatureKind::Cave);
         }
-        let cave = (!cave.is_empty()).then(|| extent(&cave));
-        let mouth = cave.map_or_else(Vec::new, |b| {
-            (0..W * H)
-                .filter(|&t| {
-                    let (x, y) = (t % W, t / W);
-                    state.tiles[t] == TILE_FLOOR
-                        && inside(b, t)
-                        && (x == b[0] || y == b[1] || x == b[2] || y == b[3])
-                })
-                .collect()
-        });
+        let (cave, mouth) = cave(state).unzip();
+        let mouth = mouth.unwrap_or_default();
         Self { on, cave, mouth }
     }
     fn in_cave(&self, tile: usize) -> bool {
         self.cave.is_some_and(|b| inside(b, tile))
     }
+}
+/// The box of Frost's cave and its mouth: the floor gaps in the edge of the box.
+pub(super) fn cave(state: &repair::State) -> Option<([usize; 4], Vec<usize>)> {
+    let walls: Vec<usize> = (0..W * H)
+        .filter(|&t| state.tiles[t] == TILE_WALL && kind_at(state, t) == Some(FeatureKind::Cave))
+        .collect();
+    let edge = (!walls.is_empty()).then(|| extent(&walls))?;
+    let mouth = (0..W * H)
+        .filter(|&t| {
+            let (x, y) = (t % W, t / W);
+            state.tiles[t] == TILE_FLOOR
+                && inside(edge, t)
+                && (x == edge[0] || y == edge[1] || x == edge[2] || y == edge[3])
+        })
+        .collect();
+    Some((edge, mouth))
 }
 fn inside([x0, y0, x1, y1]: [usize; 4], tile: usize) -> bool {
     (x0..=x1).contains(&(tile % W)) && (y0..=y1).contains(&(tile / W))
