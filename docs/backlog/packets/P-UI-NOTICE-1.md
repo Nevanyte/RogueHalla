@@ -47,6 +47,24 @@
 - A cancel or stagger for a stable id (a player) removes the mark and any waiting entry.
 - A mob's death removes its mark today only because the id changes; the new tests keep it true once the mark is carried.
 
+## Shader compile time (done by the oracle author; nothing for the implementer)
+`Resources/Regions/RegionGround.shader` has one fragment program with everything in it (968 lines): a `[unroll]` loop over the
+six region weights (line 698) that inlines the region ground functions per region (the plague, temple, coliseum, dry-floor
+and generic paths), an `[unroll]` loop over seven terrain kinds (line 840), and a 3x3 `[unroll]` in `Worley` (line 171) that is
+called many times. The test compiles one variant (all four shape lights), so variant count is not the cost. Measured with a
+throwaway EditMode probe on this Mac while other sessions held the load average near 90-250, so wall times are rough:
+
+| Change tried | Compile | Output bytes |
+|---|---|---|
+| none | 157.6 s | 667,403 |
+| `Worley` loops to `[loop]` | 204.7 s | 617,255 |
+| terrain-kind loop to `[loop]` | failed: compiler task timeout at 600 s | none |
+| region loop to `[loop]` | not measured (run stopped) | |
+
+No small change showed a cut, so the limit of the `"RegionGround"` case alone is 420 s
+(`RegionShaderWebCompileEditModeTests.cs`, `oracle-amend`). The attribute was checked by giving another case 1 ms: it failed
+with the timeout message. Unity's own 10-minute compiler task limit is above the new number.
+
 ## 2. Dependencies
 None.
 
@@ -79,6 +97,8 @@ None.
 - `RoguehallaNet.Tests/NoticeRouterTests.cs` `KillStackGrantsAreOneGoodFamily`: the server text passes through unchanged.
   Amended (coordinator asked). `ThePrefixRowsComeBeforeTheKillStackRow` stays true.
 - `Tests/Editor/ToastLanesEditModeTests.cs` `KillStackGrantsCountUpInOneLine`: one line with the newest server text. Amended.
+- `Tests/Editor/RegionShaderWebCompileEditModeTests.cs` `EveryRegionShader...`: the 180 s default limit. Raised for
+  `"RegionGround"` only (coordinator asked).
 - `RoguehallaNet.Tests/ToastLaneModelTests.cs:162-203`: pushes literal texts under a key; unaffected.
 - `LegacyFactsEditModeTests` (two wind-up tests), `StormInkCombatVfxEditModeTests`, `HitZonePresenterEditModeTests`: presenter
   with stable ids; unaffected.
@@ -86,7 +106,9 @@ None.
 ## Oracle files (read-only for implementers)
 - `client-unity/RoguehallaNet.Tests/NoticeRouterTests.cs`
 - `client-unity/UnityProject/Assets/Tests/Editor/ToastLanesEditModeTests.cs`
-- `client-unity/UnityProject/Assets/Tests/Editor/WindupRenewalEditModeTests.cs` (and `.meta`)
+- `client-unity/UnityProject/Assets/Tests/Editor/WindupRenewalEditModeTests.cs`
+- `client-unity/UnityProject/Assets/Tests/Editor/WindupRenewalEditModeTests.cs.meta`
+- `client-unity/UnityProject/Assets/Tests/Editor/RegionShaderWebCompileEditModeTests.cs`
 
 ## 9. Validation commands
 - `dotnet test client-unity/RoguehallaNet.Tests`; `client-unity/UnityProject/Tools/editmode.sh`; `bash client-unity/sync-net.sh --check`
@@ -99,5 +121,7 @@ Sonnet. The only trap is the cancel that arrives before the snapshot.
 - Two mobs of one look within 16 units cannot be told apart (`CarrySuccessors` carries neither): their marks may drop. That is
   accepted; do not guess.
 - A wind-up still waiting for its attacker must not be lost by the change.
+- A mob that dies keeps its art under the new id (`CarrySuccessors` takes the dead row), so "is it delivered" stays true: the
+  mark needs `SpriteActorPresenter.IsLiving`.
 
 ## Notes from previous attempts
