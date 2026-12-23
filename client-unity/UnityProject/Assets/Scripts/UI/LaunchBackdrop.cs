@@ -24,7 +24,7 @@ namespace Roguehalla.Client
     {
         public const int RegionWidth = 64, RegionCount = 5, MapHeight = 44;
         const float Ortho = 10f, MatchOrtho = 9f, CentreY = 22f;
-        const float DriftX = 7f, DriftY = 2.4f, DriftSpeed = .0275f, GlideSeconds = 1.65f, GlideSpeed = 40f;
+        const float DriftX = 7f, DriftY = 2.4f, DriftSpeed = .0275f, GlideSeconds = 1.55f, GlideSpeed = 100f;
         const int BuildDelayFrames = 3;
 
         Camera _cam;
@@ -103,7 +103,7 @@ namespace Roguehalla.Client
             return new Vector2(c.x + Mathf.Sin(seconds * DriftSpeed * 2f * Mathf.PI) * DriftX, c.y + Mathf.Sin(seconds * DriftSpeed * 1.3f * 2f * Mathf.PI + 1.1f) * DriftY);
         }
 
-        /// <summary>One step of the camera towards its goal: it sets off and arrives softly, and crosses the regions at one calm speed.</summary>
+        /// <summary>One step of the camera towards its goal: it sets off and arrives softly, five seconds to the next region and six and a half to the farthest.</summary>
         public static Vector2 Glide(Vector2 at, Vector2 goal, ref Vector2 speed, float dt) => Vector2.SmoothDamp(at, goal, ref speed, GlideSeconds, GlideSpeed, dt);
 
         public void SetVisible(bool visible)
