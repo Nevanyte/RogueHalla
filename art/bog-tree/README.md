@@ -1,6 +1,7 @@
 # Bog tree: designs for the Plague swamp
 
 Three candidates for the giant tree in the middle of the Plague swamp, plus two sketches that were tried and set aside.
+**Final choice: `court/open/open.glb`** (Court 5, Open crown). The rest is kept for reference.
 Nothing here is used by the game yet. `three.webp` shows the three side by side from the game camera.
 
 | Tree | Idea | Borrowed from | Triangles |
@@ -13,7 +14,7 @@ Nothing here is used by the game yet. `three.webp` shows the three side by side 
 ## The Banyan Court, again
 
 The Banyan Court was chosen; `court/` holds four leaning variations of it, grown by `court/grow.py`. `court/court.webp` shows
-them beside the original. The open crown is the current favourite and the one with a full set of pictures.
+them beside the original. The open crown was chosen as the final tree and has the full set of pictures.
 
 | Tree | Lean | What differs | Triangles |
 |---|---|---|---|
