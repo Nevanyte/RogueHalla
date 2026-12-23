@@ -46,7 +46,7 @@ namespace Roguehalla.Client
 
         void RouteNotice(WireEvent item)
         {
-            var route = NoticeRouter.Route(item);
+            var route = NoticeRouter.Route(item, _session?.Collections.Summary);
             if (route.Lane == NoticeLane.None) return;
             string text = route.Text;
             if (text == null && item.Kind == EventKind.PotionNotice) text = NoticeRouter.Short(PotionNoticeFormatter.Format((PotionNotice)item.PotionNotice));

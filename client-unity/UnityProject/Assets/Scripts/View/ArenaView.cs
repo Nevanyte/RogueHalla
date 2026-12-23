@@ -168,6 +168,7 @@ namespace Roguehalla.Client
             _mapRoot = Child("Authoritative map artwork"); _propsRoot = Child("Observed collections"); _fxRoot = Child("Confirmed effects");
             _hitZones = new HitZonePresenter(Child("Melee hit zones"), id => _actors.Contains(id), UrlSearch());
             _hitZones.Position = (uint id, out float x, out float y) => { if (_actors.TryPosition(id, out var w)) { x = w.x / Scale; y = -w.y / (Scale * GroundSquash); return true; } x = y = 0; return false; };
+            _hitZones.Renewed = _actors.TryRenewed; _hitZones.Living = _actors.IsLiving;
             _weaponRange = new WeaponRangePresenter(Child("Weapon range guide"));
             _worldMarks = new WorldMarks(Child("World markers"), null, true); _campLabels = new CampRespawnLabels(Child("Camp respawn labels"));
             _campLabels.NameRectSource = _actors.FighterNameRects;
@@ -388,6 +389,7 @@ namespace Roguehalla.Client
             if(me!=null) _membership.Add(me.Id);
             _hasMembership=true; _actors.Retain(_membership, _latestNpcs);
             CarryStrokes();
+            _hitZones?.CarryWindups();
             _wishes.Retain(_membership);
             _wishFx.Retain(_membership);
             if (presentFollows) { _flushPendingInPresent = true; return; }
