@@ -11,8 +11,8 @@ using Object = UnityEngine.Object;
 namespace Roguehalla.Client.Tests
 {
     /// <summary>
-    /// P-UI-SPLASH-1: the launch screen shows the chosen champion, full height and live, over the sliding landscape, in front of an ink
-    /// painting of the same champion's attack. The numbers are floors for a readable picture; the look is approved from pictures.
+    /// P-UI-SPLASH-1: the launch screen shows the chosen champion, large and live, holding the key pose of their attack over the sliding
+    /// landscape, in slowly moving ink. The numbers are floors for a readable picture; the look is approved from pictures.
     /// </summary>
     public sealed class ChampionSplashTests
     {
@@ -147,42 +147,59 @@ namespace Roguehalla.Client.Tests
         }
 
         [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
-        public void TheChosenChampionStandsFullHeight(int faction)
+        public void TheChosenChampionFillsThePicture(int faction)
         {
             Open(); Settle(faction);
             var splash = _view.Splash;
             Assert.AreEqual(Names[faction], splash.Champion);
             var ink = Ink(Read(splash.Figure), splash.Figure.width, out float share);
             Assert.Greater(share, .05f, "there is a figure");
-            Assert.That(ink.yMin, Is.GreaterThan(1), "the boots are not cut"); Assert.That(ink.yMax, Is.LessThan(splash.Figure.height - 1), "the head is not cut");
+            Assert.That(ink.yMin, Is.GreaterThan(1), "nothing is cut below"); Assert.That(ink.yMax, Is.LessThan(splash.Figure.height - 1), "nothing is cut above");
             Assert.That(ink.xMin, Is.GreaterThan(1)); Assert.That(ink.xMax, Is.LessThan(splash.Figure.width - 1));
             var panel = Pixels(Panel(splash.Figure).rectTransform); var frame = Pixels(splash.Frame);
             float tall = panel.height * ink.height / splash.Figure.height;
             TestContext.WriteLine(Names[faction] + " stands " + tall / frame.height + " of the area");
-            Assert.That(tall / frame.height, Is.InRange(.68f, 1f), "a full-height portrait");
+            Assert.That(tall / frame.height, Is.InRange(.62f, 1f), "a large portrait");
+            // The action reaches far, but not over the menu's controls.
+            var figure = Read(splash.Figure); var menu = Pixels(_view.Panel); int under = 0, all = 0;
+            for (int v = 0; v < splash.Figure.height; v += 2) for (int u = 0; u < splash.Figure.width; u += 2)
+            {
+                if (figure[v * splash.Figure.width + u].a < .5f) continue;
+                all++; if (menu.Contains(new Vector2Int(panel.x + u * panel.width / splash.Figure.width, panel.y + v * panel.height / splash.Figure.height))) under++;
+            }
+            Assert.Less(under / (float)all, .01f, "the champion stays off the panel");
             Assert.That(panel.y + panel.height * ink.yMin / splash.Figure.height, Is.GreaterThanOrEqualTo(0), "the boots are in the window");
         }
 
-        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
-        public void ThePaintingBehindIsTheSameChampionLargerAndInAnotherPose(int faction)
+        /// <summary>The area right of the panel without the champion, a few pixels clear of the outline.</summary>
+        List<int> Around()
         {
-            Open(); Settle(faction);
-            var splash = _view.Splash;
-            Color[] live = Read(splash.Figure), ink = Read(splash.Painting);
-            var a = Ink(live, splash.Figure.width, out _); var b = Ink(ink, splash.Painting.width, out float share);
-            Assert.Greater(share, .05f, "there is a painting");
-            RawImage front = Panel(splash.Figure), behind = Panel(splash.Painting);
-            Assert.Less(behind.transform.GetSiblingIndex(), front.transform.GetSiblingIndex(), "the painting is behind the champion");
-            var fr = Pixels(front.rectTransform); var br = Pixels(behind.rectTransform);
-            float figure = fr.height * a.height / splash.Figure.height * fr.width * a.width / splash.Figure.width;
-            float painting = br.height * b.height / splash.Painting.height * br.width * b.width / splash.Painting.width;
-            TestContext.WriteLine(Names[faction] + " painting is " + painting / figure + " times the figure");
-            Assert.Greater(painting / figure, 1.35f);
-            // Ink, not a second portrait: the tones gather in a few steps.
-            var tones = new int[16]; int n = 0;
-            foreach (var p in ink) if (p.a > .8f) { tones[Mathf.Min(15, (int)(Mathf.Max(p.r, p.g, p.b) * 16))]++; n++; }
-            float three = tones.OrderByDescending(t => t).Take(5).Sum() / (float)n;
-            Assert.Greater(three, .6f, "two or three tones");
+            var area = Pixels(_view.Splash.Frame); var panel = Pixels(Panel(_view.Splash.Figure).rectTransform); var figure = Read(_view.Splash.Figure);
+            int fw = _view.Splash.Figure.width, fh = _view.Splash.Figure.height, w = _width / 2; var list = new List<int>();
+            bool On(int x, int y)
+            {
+                int u = (x - panel.x) * fw / panel.width, v = (y - panel.y) * fh / panel.height;
+                return u >= 0 && v >= 0 && u < fw && v < fh && figure[v * fw + u].a > .02f;
+            }
+            for (int y = area.yMin; y < area.yMax; y += 2) for (int x = area.xMin; x < area.xMax; x += 2)
+                if (!On(x, y) && !On(x - 12, y) && !On(x + 12, y) && !On(x, y - 12) && !On(x, y + 12)) list.Add(y * w + x);
+            return list;
+        }
+
+        static float Apart(Color a, Color b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b));
+
+        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
+        public void TheInkBehindMovesSlowly(int faction)
+        {
+            Open(); Settle(faction); var around = Around();
+            Color[] dark = Screen(Color.black), light = Screen(Color.white);
+            var ink = around.Where(i => light[i].g - dark[i].g < .4f).ToList(); float share = ink.Count / (float)around.Count;
+            var first = Screen(Color.grey); Play(1 / 30f); var next = Screen(Color.grey); Play(5f); var later = Screen(Color.grey);
+            float step = around.Count(i => Apart(first[i], next[i]) > .08f) / (float)around.Count, drift = ink.Count(i => Apart(first[i], later[i]) > .03f) / (float)ink.Count;
+            TestContext.WriteLine(Names[faction] + ": ink on " + share + ", one frame changes " + step + ", five seconds change " + drift + " of it");
+            Assert.That(share, Is.InRange(.1f, .6f), "ink round the champion");
+            Assert.Greater(drift, .1f, "the colours move");
+            Assert.Less(step, .02f, "slowly, without flicker");
         }
 
         [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
@@ -199,8 +216,8 @@ namespace Roguehalla.Client.Tests
                 clear += through; if (through > .6f) open++; count++;
             }
             TestContext.WriteLine(Names[faction] + ": " + clear / count + " of the landscape shows, " + open / (float)count + " of the area is open");
-            Assert.Greater(clear / count, .38f, "the landscape can be seen");
-            Assert.Greater(open / (float)count, .3f, "and part of it is not covered at all");
+            Assert.Greater(clear / count, .3f, "the landscape can be seen");
+            Assert.Greater(open / (float)count, .22f, "and part of it is not covered at all");
 
             // Just inside and just outside the champion's outline the picture differs in brightness or colour, whatever ground is behind.
             var panel = Pixels(Panel(_view.Splash.Figure).rectTransform); var figure = Read(_view.Splash.Figure);
@@ -234,11 +251,11 @@ namespace Roguehalla.Client.Tests
             Open(); var hue = new Vector3[5];
             for (int f = 0; f < 5; f++)
             {
-                Settle(f); Vector3 sum = default; float weight = 0;
-                foreach (var p in Read(_view.Splash.Painting))
+                Settle(f); Vector3 sum = default; float weight = 0; var picture = Screen(Color.grey);
+                foreach (int i in Around())
                 {
-                    float s = Mathf.Max(p.r, p.g, p.b) - Mathf.Min(p.r, p.g, p.b);
-                    if (p.a > .5f && s > .15f) { sum += s * new Vector3(p.r, p.g, p.b); weight += s; }
+                    var p = picture[i]; float s = Mathf.Max(p.r, p.g, p.b) - Mathf.Min(p.r, p.g, p.b);
+                    if (s > .15f) { sum += s * new Vector3(p.r, p.g, p.b); weight += s; }
                 }
                 Assert.Greater(weight, 0, Names[f] + " is painted in colour, not only black"); hue[f] = (sum / weight).normalized;
             }
@@ -247,22 +264,35 @@ namespace Roguehalla.Client.Tests
         }
 
         [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
-        public void APickPlaysTheAttackOnceAndThenTheChampionStands(int faction)
+        public void APickPlaysTheAttackAndTheChampionThenHoldsItsActionPose(int faction)
         {
             Open(); Settle((faction + 1) % 5);
-            _view.SetFaction(faction);
-            bool acted = false; var poses = new List<Color[]>();
-            for (int i = 0; i < 14; i++) { Play(.15f); if (_view.Splash.Acting) { acted = true; poses.Add(Read(_view.Splash.Figure)); } }
+            var splash = _view.Splash; _view.SetFaction(faction);
+            bool acted = false;
+            for (int i = 0; i < 14; i++) { Play(.15f); acted |= splash.Acting; }
             Assert.IsTrue(acted, "the attack is played");
-            Play(1.6f); Assert.IsFalse(_view.Splash.Acting, "once");
-            var stand = Read(_view.Splash.Figure);
-            float least = poses.Min(p => Overlap(p, stand));
-            TestContext.WriteLine(Names[faction] + " attack and stance share " + least);
-            Assert.Less(least, .8f, "the attack is another pose");
-            Play(1.1f); var later = Read(_view.Splash.Figure);
-            Assert.Greater(Overlap(stand, later), .8f, "then the champion stands");
-            Assert.Less(stand.Zip(later, (p, q) => p == q).Count(same => same) / (float)stand.Length, .9999f, "and breathes");
-            for (float t = 0; t < 6; t += .5f) { Play(.5f); Assert.IsFalse(_view.Splash.Acting, "a stance is left alone"); }
+            Play(1.6f); Assert.IsFalse(splash.Acting, "and ends");
+            var held = Read(splash.Figure); float stays = 1, lives = 0;
+            for (int i = 0; i < 6; i++)
+            {
+                Play(.5f); Assert.IsFalse(splash.Acting, "the pose is held for a while"); var now = Read(splash.Figure); stays = Mathf.Min(stays, Overlap(held, now));
+                int body = 0, moved = 0;
+                for (int p = 0; p < now.Length; p++) { if (held[p].a < .5f && now[p].a < .5f) continue; body++; if (Apart(held[p], now[p]) + Mathf.Abs(held[p].a - now[p].a) > .06f) moved++; }
+                lives = Mathf.Max(lives, moved / (float)body);
+            }
+            splash.Plain = true; Play(1.5f); float stance = Overlap(held, Read(splash.Figure)); splash.Plain = false;
+            TestContext.WriteLine(Names[faction] + ": held pose keeps " + stays + ", moves " + lives + ", shares " + stance + " with standing");
+            Assert.Greater(stays, .6f, "it holds the pose"); Assert.Greater(lives, .08f, "and is visibly alive");
+            Assert.Less(stance, .72f, "it is an action pose, not a stance");
+        }
+
+        [Test]
+        public void TheAttackComesBackAfterAWhile()
+        {
+            Open(); Settle(0); Assert.IsFalse(_view.Splash.Acting, "set-up: the pose is held");
+            float from = _now; while (!_view.Splash.Acting && _now < from + 16) Play(.1f);
+            TestContext.WriteLine("again after " + (_now - from + 4) + " seconds");
+            Assert.That(_now - from, Is.InRange(4f, 15.5f));
         }
 
         [Test]
@@ -311,7 +341,7 @@ namespace Roguehalla.Client.Tests
         {
             var before = Resources.FindObjectsOfTypeAll<RenderTexture>().Where(t => t.IsCreated()).ToList();
             Open(); Settle(2); var splash = _view.Splash;
-            Assert.IsTrue(splash.Figure.IsCreated() && splash.Painting.IsCreated());
+            Assert.IsNotNull(splash.Figure, "the champion is drawn"); Assert.IsTrue(splash.Figure.IsCreated());
             _view.ShowArea(false);
             Assert.IsTrue(!splash.Figure || !splash.Figure.IsCreated()); Assert.IsTrue(!splash.Painting || !splash.Painting.IsCreated());
             _view.ShowArea(true); Play(.2f);

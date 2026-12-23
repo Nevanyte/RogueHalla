@@ -13,24 +13,36 @@ The launch screen has a panel on the left (callsign, five factions, Start Run) a
 `LaunchBackdrop` still builds a strip of the five regions and glides the camera to the chosen one. The hall is opaque and a 60%
 scrim lies over the rest, so almost nothing of that landscape is seen, and no champion is shown larger than a thumbnail.
 
+**Changed by the owner on 2026-12-22 after the first pictures:** "The 5 character splash arts look good, but I want the characters
+themselves doing the action, with some idle animation. With the background colours moving slowly".
+And then: "The art style looks REALLY good. Please lean into it and have the swoops look more like the characters R or character. Eldra
+doing a dash with painted red streaks behind her. Solvis swoop behind her head looks good. Have torven smashing the ground for frost
+wall, the frost wall being some blue ink and black coming up. Vars mark and maybe circle of purple around him. Have idle animations for
+each characters splash art".
+
 ## Wanted
 From back to front, to the right of the panel:
 1. **The landscape**, clearly visible, sliding to the region of the chosen faction as it does now.
 2. **A wash**: a loose watercolour bleed in the region's colours, so the champion stands out from any ground.
-3. **The ink painting**: the same champion in the middle of their signature attack, much larger than the live figure, painted in
-   two or three tones of ink (black, the region's deep colour, its bright colour), edges broken by dry bristle.
-4. **Brush strokes** that follow the weapon's path, with splashes and flecks. Each region has its own hand:
-   - Eldra, Fire, axe: one great curved sweep, vermilion into gold, black dry edges, embers thrown off it.
-   - Varr, Sentenced, sword: a bleeding vertical cut, violet into black, a broken rune ring behind the head, drips.
-   - Moss, Plague, bow: long bamboo-like strokes and a drawn line across the picture, green ink in mist.
-   - Torven, Frost, shield: short angular strokes that splinter outward, cobalt and white.
-   - Solvi, Holy, wand: a sun ring and a curl of sand, gold with a teal accent.
-5. **The champion**, the game's own 3D model, live, full height, head to boots, in an idle pose, turned slightly to the player.
-6. **A few flecks in front**, and the name in large brush lettering with the house, the weapon and one short line.
+3. **Brush strokes** in the shape of the champion's R ability (`MoveBook.Wish`), with splashes and flecks:
+   - Eldra, Blaze: a dash; long red streaks behind her along her path, vermilion into gold, black dry ends, embers.
+   - Varr, Trial: a circle of purple ink round him on the ground, in perspective, broken and dripping; his mark painted large.
+   - Moss, Swarm: a swirling cloud of green ink with moths and rats made of single brush marks.
+   - Torven, Frost Wall: he smashes the ground; a wall of blue and black ink rises from the blow.
+   - Solvi, Last Stand: the sun ring and swoop behind her head, a curl of sand, gold with a teal accent.
+   An inked echo of the champion's pose close behind it is allowed where it adds speed, not as a second person.
+4. **One champion**, the game's own 3D model in full colour, live and large, holding the key pose of the R ability, turned so
+   that face and weapon read at once. Head, hands and weapon stay in the window and off the panel.
+5. **A few flecks in front**, and the name in large brush lettering with the house, the weapon and one short line.
+
+It lives. While the champion holds the pose it breathes and shifts its weight, hair, cloth and weapon move, eyes, crystals or flame
+glow; each champion has a habit of its own. The colours behind move slowly (paint flowing along the strokes, the ring turning, washes drifting; one cycle in 20 to 40
+seconds), calm enough never to pull the eye off the champion.
 
 When a faction is picked the ink of the last champion is wiped away, the new strokes are painted along their path in about a third
-of a second, the champion performs the signature attack once with the game's own animation, and then stands idle. Reduced motion:
-the finished picture at once, no movement. Low quality: no more than 15 drawings a second and no drifting flecks.
+of a second, the champion performs the R once with the game's own animation and settles into the held pose without a cut. It
+performs it again every 10 to 14 seconds. Reduced motion: the finished picture at once, in the action pose, no movement.
+Low quality: no more than 15 drawings a second and no drifting flecks.
 
 The hall stays, one press away: a button in the area opens it, and the same button returns to the champion. All its stations work as
 before. A pedestal picked in the hall changes the champion too.
