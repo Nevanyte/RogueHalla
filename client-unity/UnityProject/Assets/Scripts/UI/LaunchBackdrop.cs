@@ -8,7 +8,7 @@ namespace Roguehalla.Client
     /// The living backdrop behind the launch screen: the game's own region ground, walls and props (through the public
     /// <see cref="ArenaView"/> API) over a small synthetic five-region strip, with the camera drifting slowly over the region of the
     /// selected faction. It needs no server: the map is generated locally and holds only decorative terrain, so no player, rule or
-    /// hidden state is involved. It is built once, one frame after the menu first appears, and costs a single ground quad, row-batched
+    /// hidden state is involved. It is built a few frames after the menu appears, released while the menu is hidden, and costs a single ground quad, row-batched
     /// walls and a few hundred sprites sharing one atlas.
     ///
     /// Lighting: every ArenaView creates a global ambient light and URP rejects a second one (with a console error at registration). The
@@ -122,9 +122,20 @@ namespace Roguehalla.Client
 
         void Hide()
         {
-            if (_root != null) _root.SetActive(false);
+            Release();
             if (_cam != null) _cam.orthographicSize = MatchOrtho;
             _reveal = 0f;
+        }
+
+        void Release()
+        {
+            if (_root == null) return;
+            // A retiring atmosphere zeroes the shared light switches, and the match world under this menu still needs them.
+            var switches = Shader.GetGlobalVector("_RhSwitch");
+            _arena.ReleasePresentation();
+            DestroyImmediate(_root);
+            Shader.SetGlobalVector("_RhSwitch", switches);
+            _root = null; _arena = null; _ownAmbient = null; _built = false;
         }
 
         void LateUpdate()

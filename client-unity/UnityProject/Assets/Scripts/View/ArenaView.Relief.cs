@@ -13,6 +13,7 @@ namespace Roguehalla.Client
         RegionRelief _relief;
         /// <summary>Test seam: called with "ground" and "structures" immediately before each half of the relief load. Null in play.</summary>
         internal System.Action<string> ReliefFault = null;
+        bool _reliefWarned;
 
         void BindWorldSession(Session session)
         {
@@ -34,18 +35,21 @@ namespace Roguehalla.Client
             var regional = map.Regions != null && map.Regions.Length == map.W * map.H;
             var temple = regional ? TempleLayout.For(map) : null;
             var fen = regional ? PlagueGround.Build(map) : null;
-            ReliefFault?.Invoke("ground");
-            var ground = RegionGround.CreateRelief(_mapRoot, map, RegionExposure, temple, fen);
+            RegionGround ground = null;
             RegionRelief scene;
             try
             {
+                ReliefFault?.Invoke("ground");
+                ground = RegionGround.CreateRelief(_mapRoot, map, RegionExposure, temple, fen);
                 ReliefFault?.Invoke("structures");
                 scene = RegionRelief.Create(_mapRoot, map, ground, temple);
             }
-            catch
+            catch (System.Exception error)
             {
-                ground.Dispose();
-                throw;
+                ground?.Dispose();
+                if (!_reliefWarned) Debug.LogWarning("[relief] the 3D ground could not be loaded; keeping the flat one. " + error.Message);
+                _reliefWarned = true;
+                return _relief != null;   // false on a first build: the classic ground follows
             }
 
             bool locked = _relief != null && _relief.IsLocked;
