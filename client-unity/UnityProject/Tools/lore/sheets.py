@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER"""
+"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER | archer OUT [BEFORE.bytes]"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -147,6 +147,19 @@ def poses(out):
         jobs += [look.job(b, r, yaw=-20, pitch=26, w=230, h=300, scale=150, clip=c, at=t, focus=(0, .80, .1), ss=2) for c, t in (("Idle", .5), ("Offer", .45), ("Receive", .5), ("Return", .45), ("Turn", .5), ("Walk", .25), ("Walk", .75))]
     im = look.shots(jobs)
     look.col([look.row(im[7 * k:7 * k + 7]) for k in range(5)]).save(out)
+
+
+def archer(out, before=None):
+    """The named archer: large, aiming, from behind and at game size. before: a bank of the earlier figure, which only code used to build."""
+    import archer as B
+    new = sb.load(B.OUT)
+    q = [(sb.load(before), "today"), (new, "new")] if before else [(new, "new")]
+    big = look.shots([look.job(b, "Plague", yaw=-25, pitch=24, w=640, h=640, scale=400, focus=(0, .66, .16), ss=2) for b, _ in q])
+    rest = [("shooting", "AttackFirst", .45, -35, 24), ("walking", "Move", .25, 40, 24), ("from behind", "Idle", 0, 150, 30)]
+    more = look.shots([look.job(new, "Plague", yaw=y, pitch=p, w=424, h=400, scale=225, focus=(0, .62, .12), clip=c, at=t, ss=2) for _, c, t, y, p in rest])
+    game = look.shots([small(b, "Plague", 640, 340, 3, y) for b, _ in q for y in (-25,)])
+    look.col([look.row([tag(i, w, 34) for i, (_, w) in zip(big, q)], 6, PAPER), look.row([tag(i.resize((640, 340), Image.BICUBIC), "game size, " + w) for i, (_, w) in zip(game, q)], 6, PAPER),
+              look.row([tag(i, r[0]) for i, r in zip(more, rest)], 6, PAPER)], 6, PAPER).convert("RGB").save(out, quality=90)
 
 
 if __name__ == "__main__":
