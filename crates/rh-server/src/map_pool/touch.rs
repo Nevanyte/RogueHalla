@@ -30,10 +30,9 @@ const MAX_PLACE: usize = 10_000;
 /// World units per tile.
 const TILE: f64 = 32.0;
 
-/// The terrain codes (the generator's catalogue).
 const LAVA_REFUSAL: &str = "only the volcano has lava and ember, and no natural map has a crevasse";
 
-/// Ground that may be grown beside itself: verb, collision class, terrain code.
+/// Ground that may be grown beside itself: verb, collision class, terrain code (the generator's catalogue).
 const GROUND: [(&str, u8, u8); 4] = [
     ("fence", TILE_LOW, 2),
     ("bog", TILE_FLOOR, 5),

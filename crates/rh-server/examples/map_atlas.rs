@@ -759,12 +759,11 @@ fn wrap(text: &str, most: usize) -> Vec<String> {
 
 /// The window of `WINDOW` tiles round a spot's middle, as its top-left tile.
 fn window(tiles: &BTreeSet<usize>, w: usize) -> (usize, usize) {
-    let n = tiles.len().max(1);
     // A list may name places far apart: the close-up shows the first group of them.
     let first = clusters(tiles, w)
         .into_iter()
         .min_by_key(|g| g.iter().min().copied());
-    let group = first.unwrap_or_else(|| vec![0; n]);
+    let group = first.unwrap_or_default();
     let mid = |f: fn(usize, usize) -> usize| {
         let values = group.iter().map(|&i| f(i, w));
         (values.clone().min().unwrap_or(0) + values.max().unwrap_or(0)) / 2
