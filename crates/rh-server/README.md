@@ -46,6 +46,9 @@ cargo run --release -p rh-server --example map_atlas -- candidates 1 2000 <out-d
 cargo run --release -p rh-server --example map_atlas -- sheet <dir> <seed>...        # large pictures of a shortlist
 cargo run --release -p rh-server --example map_atlas -- save <out-dir> crates/rh-server/maps/natural <seed>...
 cargo run --release -p rh-server --example map_atlas -- check
+# Try a hand touch-up (maps/natural/<seed>.touch; format: docs/backlog/packets/P-MAP-ATLAS-2.md) on a passing
+# candidate; the picture is <out-dir>/touched/<seed>.png. `save` replays the `.touch` files beside the maps.
+cargo run --release -p rh-server --example map_atlas -- touch <out-dir> <seed> <file>
 # After a generator change: which saved maps no longer match it (they still serve as saved).
 cargo test --release -p rh-server --lib saved_maps_match_the_generator -- --ignored
 ```
