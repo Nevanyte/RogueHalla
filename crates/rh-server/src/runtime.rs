@@ -35,6 +35,8 @@ pub struct Settings {
     pub natural_geography: bool,
     /// Optional fixed public layout. Board admission and secrets are independent.
     pub natural_seed: Option<u32>,
+    /// Development only: natural maps from the live generator instead of the saved ones (P-MAP-ATLAS-1).
+    pub natural_live: bool,
 }
 
 /// How long a matchmaking lobby runs on after its bots are seated (the 15 s lobby with bots at second 13).
@@ -280,6 +282,7 @@ impl Settings {
             legacy_coliseum: switch_flag(args, "--legacy-coliseum")?,
             natural_geography,
             natural_seed,
+            natural_live: false,
         };
         if natural_geography
             && (!settings.map_pool || !settings.signature_landmarks || settings.legacy_coliseum)

@@ -84,6 +84,8 @@ pub struct MadeMap {
 
 mod natural;
 pub use natural::NaturalMaker;
+pub mod atlas;
+pub mod review;
 
 /// The generator as the server runs it: legacy `certifiedMap(seed, { decor: false })`, the complete styled pipeline. The
 /// generator builds no decor; the server dresses the finished map with `rh_mapdress` (P-DRESS-BAKE-1,
@@ -858,6 +860,8 @@ fn fail(s: &Shared, worker: &mut Option<Worker>, why: Failure) {
     eprintln!("{msg}");
 }
 
+#[cfg(test)]
+mod atlas_tests;
 #[cfg(test)]
 mod natural_tests;
 #[cfg(test)]
