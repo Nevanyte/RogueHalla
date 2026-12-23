@@ -1,0 +1,106 @@
+{
+  "cell": 12,
+  "spacing": 8,
+  "flat": [
+    "fire.ash", "fire.ashheap", "fire.crust", "fire.vent", "sent.deadgrass", "plague.reed", "plague.sedge",
+    "plague.fern", "plague.mushroom", "plague.root", "plague.fungus", "frost.drift", "frost.snowbank",
+    "frost.flurry", "frost.shards", "frost.shelf", "holy.grass", "holy.flowers", "holy.turf", "holy.paver"
+  ],
+  "zones": [
+    {
+      "zone": "fire",
+      "wind": 3,
+      "emptyPercent": 55,
+      "groups": [
+        { "name": "fire-talus", "kinds": ["fire.rocks"], "accent": "fire.boulder", "size": [5, 9], "radius": 3, "weight": 4, "atLeast": 2,
+          "site": { "rock": [1, 2] }, "member": { "rock": [1, 3] }, "prefer": { "behind": [1, 1] } },
+        { "name": "fire-columns", "kinds": ["fire.basalt"], "accent": "fire.spire", "size": [3, 6], "radius": 3, "weight": 2, "atLeast": 1,
+          "site": { "high": [1, 2] }, "member": { "high": [1, 3] } },
+        { "name": "fire-vents", "kinds": ["fire.vent"], "accent": "fire.crystal", "size": [3, 6], "radius": 3, "weight": 3, "atLeast": 1,
+          "on": ["floor", "ember"], "site": { "lava": [1, 5] }, "member": { "lava": [0, 6] } },
+        { "name": "fire-crust", "kinds": ["fire.crust"], "size": [3, 7], "radius": 3, "weight": 1,
+          "on": ["floor", "ember"], "site": { "lava": [0, 3] }, "member": { "lava": [0, 4] } },
+        { "name": "fire-ash-tail", "kinds": ["fire.ash"], "accent": "fire.ashheap", "size": [5, 8], "radius": 3, "weight": 3, "atLeast": 2,
+          "site": { "lee": [1, 1] }, "member": { "lee": [1, 1] } }
+      ]
+    },
+    {
+      "zone": "sentenced",
+      "wind": 14,
+      "emptyPercent": 45,
+      "lanterns": { "kinds": ["sent.lantern", "sent.lamp"], "gap": [6, 10] },
+      "groups": [
+        { "name": "sent-graves", "kinds": ["sent.tomb", "sent.cross", "sent.slab", "sent.grave"], "size": [7, 9], "radius": 4, "weight": 4, "atLeast": 3,
+          "shape": "rows", "bands": ["Near", "Mid"] },
+        { "name": "sent-field-line", "kinds": ["sent.deadgrass"], "size": [5, 9], "radius": 4, "weight": 2, "atLeast": 2,
+          "site": { "low": [1, 1] }, "member": { "low": [1, 1] } },
+        { "name": "sent-hedge-trees", "kinds": ["sent.deadtree"], "accent": "sent.stump", "size": [3, 5], "radius": 3, "weight": 3, "atLeast": 2,
+          "site": { "low": [1, 2] }, "member": { "low": [1, 2] } },
+        { "name": "sent-rough-grass", "kinds": ["sent.deadgrass"], "size": [3, 6], "radius": 3, "weight": 1,
+          "site": { "rock": [1, 3] } }
+      ]
+    },
+    {
+      "zone": "plague",
+      "wind": 1,
+      "emptyPercent": 30,
+      "groups": [
+        { "name": "plague-ruin", "kinds": ["plague.column"], "accent": "plague.rubble", "size": [7, 9], "radius": 3, "weight": 0, "atLeast": 1,
+          "site": { "bog": [3, 99] }, "member": { "bog": [2, 99] } },
+        { "name": "plague-grove", "kinds": ["plague.tree"], "accent": "plague.bush", "size": [5, 9], "radius": 3, "weight": 4, "atLeast": 3,
+          "site": { "bog": [4, 9] }, "member": { "bog": [3, 11] } },
+        { "name": "plague-reeds", "kinds": ["plague.reed"], "accent": "plague.sedge", "size": [4, 9], "radius": 4, "weight": 2, "atLeast": 3,
+          "site": { "bog": [1, 2] }, "member": { "bog": [1, 2] } },
+        { "name": "plague-ferns", "kinds": ["plague.fern"], "accent": "plague.mushroom", "size": [3, 7], "radius": 3, "weight": 2, "atLeast": 2,
+          "site": { "bog": [1, 2] }, "member": { "bog": [1, 2] } },
+        { "name": "plague-strings", "kinds": ["plague.bush"], "size": [3, 6], "radius": 3, "weight": 2,
+          "site": { "bog": [2, 5] }, "member": { "bog": [2, 6] } }
+      ]
+    },
+    {
+      "zone": "frost",
+      "wind": 15,
+      "emptyPercent": 35,
+      "groups": [
+        { "name": "frost-lee-pines", "kinds": ["frost.pine"], "accent": "frost.pine2", "size": [5, 9], "radius": 3, "weight": 4, "atLeast": 3,
+          "site": { "lee": [1, 1], "high": [1, 5] }, "member": { "ice": [2, 999] } },
+        { "name": "frost-rim-pines", "kinds": ["frost.pine2"], "accent": "frost.pine", "size": [4, 9], "radius": 3, "weight": 3, "atLeast": 2,
+          "site": { "rim": [0, 5] }, "member": { "rim": [0, 8], "ice": [2, 999] } },
+        { "name": "frost-drift-tail", "kinds": ["frost.drift"], "accent": "frost.snowbank", "size": [4, 8], "radius": 3, "weight": 3, "atLeast": 3,
+          "site": { "lee": [1, 1], "rock": [1, 3] }, "member": { "lee": [1, 1] } },
+        { "name": "frost-flurry", "kinds": ["frost.flurry"], "size": [3, 5], "radius": 3, "weight": 1,
+          "site": { "lee": [1, 1] }, "member": { "lee": [1, 1] } },
+        { "name": "frost-moraine", "kinds": ["frost.rock"], "accent": "frost.rock2", "size": [3, 6], "radius": 3, "weight": 2, "atLeast": 1,
+          "site": { "rock": [1, 3] }, "member": { "rock": [1, 4] } },
+        { "name": "frost-crag", "kinds": ["frost.crag"], "accent": "frost.rock2", "size": [3, 4], "radius": 2, "weight": 1,
+          "site": { "high": [1, 2] }, "member": { "high": [1, 3] } },
+        { "name": "frost-ice-edge", "kinds": ["frost.shards"], "accent": "frost.shelf", "size": [3, 7], "radius": 3, "weight": 2, "atLeast": 1,
+          "on": ["floor", "ice"], "site": { "ice": [1, 1] }, "member": { "ice": [0, 2] } },
+        { "name": "frost-erratic", "kinds": ["frost.rock2"], "size": [1, 1], "radius": 1, "weight": 0, "atLeast": 2,
+          "site": { "rock": [6, 999], "ice": [3, 999] } }
+      ]
+    },
+    {
+      "zone": "holy",
+      "wind": 2,
+      "emptyPercent": 35,
+      "pockets": {
+        "count": 2, "radius": 9, "apart": 24,
+        "grove": { "name": "holy-grove", "kinds": ["holy.palm"], "accent": "holy.shrub", "size": [6, 9], "radius": 3 },
+        "satellites": 9,
+        "green": [
+          { "name": "holy-shrubs", "kinds": ["holy.shrub"], "accent": "holy.palm", "size": [3, 6], "radius": 3 },
+          { "name": "holy-flower-bed", "kinds": ["holy.flowers"], "accent": "holy.grass", "size": [4, 7], "radius": 3 },
+          { "name": "holy-meadow", "kinds": ["holy.grass"], "accent": "holy.turf", "size": [4, 8], "radius": 3 },
+          { "name": "holy-hedge", "kinds": ["holy.hedge"], "accent": "holy.flowers", "size": [3, 5], "radius": 2 }
+        ]
+      },
+      "groups": [
+        { "name": "holy-mesa-foot", "kinds": ["holy.rock"], "size": [3, 6], "radius": 3, "weight": 2, "atLeast": 1,
+          "site": { "rock": [1, 2] }, "member": { "rock": [1, 3] } },
+        { "name": "holy-fallen-row", "kinds": ["holy.pillar"], "accent": "holy.paver", "size": [3, 6], "radius": 5, "weight": 0, "atLeast": 2,
+          "shape": "column" }
+      ]
+    }
+  ]
+}

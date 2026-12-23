@@ -34,7 +34,8 @@ struct Survey {
     walks_by_footprint: [usize; 2],
     max_public_bytes: usize,
     total_props: usize,
-    swapped_at_border: usize,
+    /// What `dress` would place on the same maps, against `total_props` of the natural dressing.
+    plain_props: usize,
 }
 
 #[derive(Default, Serialize)]
@@ -227,10 +228,9 @@ impl Survey {
         let rules = shipped_dress_rules().unwrap();
         let a = rh_mapdress::dress(&m, hash.into(), rules);
         let b = rh_mapdress::dress_natural(&m, hash.into(), rules);
-        assert_eq!(a.props.len(), b.props.len());
         assert!(a.ground_variants == b.ground_variants);
         self.total_props += b.props.len();
-        self.swapped_at_border += a.props.iter().zip(&b.props).filter(|(a, b)| a != b).count();
+        self.plain_props += a.props.len();
         let export = MapExport {
             format: "rh-map/2".into(),
             legacy_map_hash_u32: hash,

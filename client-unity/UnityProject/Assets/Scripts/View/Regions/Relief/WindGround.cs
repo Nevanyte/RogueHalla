@@ -46,7 +46,7 @@ namespace Roguehalla.Client
                 int tile = (y / Texels) * w + x / Texels, i = y * tw + x;
                 var zone = (RegionId)region[tile];
                 if (zone == RegionId.None || zone == RegionId.Plague || zone == RegionId.Coliseum || land.At(x, y) > .5f) continue;
-                float keep = land.Within(p, (byte)zone);
+                float keep = land.Within(p);
                 if (keep <= 0) continue;
                 var way = wind[(int)zone];
                 var side = new Vector2(-way.y, way.x);
@@ -175,7 +175,7 @@ namespace Roguehalla.Client
 
         sealed class Ground
         {
-            readonly int _w, _h, _fw, _fh; readonly byte[] _region; readonly float[] _rock, _crowd, _fine; readonly int[] _far, _inner;
+            readonly int _w, _h, _fw, _fh; readonly byte[] _region; readonly float[] _rock, _crowd, _fine, _keep; readonly int[] _far, _inner;
             internal Ground(MapBlob map, byte[] region, byte[] codes, float[] built)
             {
                 _w = map.W; _h = map.H; _region = region; _rock = new float[_w * _h];
@@ -200,6 +200,9 @@ namespace Roguehalla.Client
                     return x > 0 && _region[i - 1] != _region[i] || x < _w - 1 && _region[i + 1] != _region[i] ||
                         y > 0 && _region[i - _w] != _region[i] || y < _h - 1 && _region[i + _w] != _region[i];
                 });
+                var keep = new float[_inner.Length];
+                for (int i = 0; i < keep.Length; i++) keep[i] = Mathf.Min(_inner[i], 3) / 3f;
+                _keep = Blur(keep);
             }
 
             // Tiles to the nearest marked tile, counting a diagonal as one.
@@ -249,19 +252,8 @@ namespace Roguehalla.Client
             internal bool Clear(Vector2 p, float reach) => _far[Tile(p)] > reach + 2;
             internal float Crowd(Vector2 p) => Read(_crowd, p);
 
-            // 1 well inside a region, 0 at its border.
-            internal float Within(Vector2 p, byte zone)
-            {
-                if (_inner[Tile(p)] > 3) return 1;
-                int own = 0;
-                for (int i = 0; i < 8; i++)
-                {
-                    float a = i * Mathf.PI / 4, r = (i & 1) == 0 ? 2.2f : 1.3f;
-                    int x = Mathf.Clamp((int)(p.x + r * Mathf.Cos(a)), 0, _w - 1), y = Mathf.Clamp((int)(p.y + r * Mathf.Sin(a)), 0, _h - 1);
-                    if (_region[y * _w + x] == zone) own++;
-                }
-                return Smooth(.5f, 1f, own / 8f);
-            }
+            // 1 well inside a region, 0 at its border, without a step between.
+            internal float Within(Vector2 p) => _inner[Tile(p)] > 4 ? 1 : Smooth(.14f, .88f, Read(_keep, p));
         }
     }
 }

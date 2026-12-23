@@ -104,6 +104,18 @@ namespace Roguehalla.Client.Tests
             }
         }
 
+        // A region ends in a fade, not in steps: along a straight border no column of the slope may jump.
+        [Test]
+        public void ABorderDrawsNoRuledLine()
+        {
+            var picture = Bake(Map((x, y) => x < 32 ? RegionId.Holy : RegionId.Frost, null));
+            float Column(int x) { float sum = 0; for (int y = 8 * T; y < (Size - 8) * T; y++) sum += picture[y * Size * T + x].r; return sum / ((Size - 16) * T); }
+            float worst = 0; int where = 0;
+            for (int x = 26 * T; x < 38 * T; x++) { float jump = Mathf.Abs(Column(x + 1) - Column(x)); if (jump > worst) { worst = jump; where = x; } }
+            TestContext.WriteLine("largest jump " + worst + " at tile " + where / (float)T);
+            Assert.That(worst, Is.LessThan(6));
+        }
+
         [Test]
         public void TheSameMapGivesTheSamePictureInGoodTime()
         {
