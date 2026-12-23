@@ -127,7 +127,7 @@ impl AttemptReport {
 /// Immutable derived contexts and parsed recipes are reused by every attempt. The fixed layout is caller-owned.
 pub struct Pipeline<'f> {
     sheltered_camps: bool,
-    natural_geography: bool,
+    natural: super::geography::Parts,
     fixed: &'f FixedLayout,
     prefix: attempt::AttemptContext<'f>,
     landmarks: stage::StageContext<'f>,
@@ -154,7 +154,13 @@ pub struct Pipeline<'f> {
 impl<'f> Pipeline<'f> {
     /// Add weathered contacts and sheltered packs only on decor-free signature maps.
     pub fn with_natural_geography(mut self) -> Self {
-        self.natural_geography = true;
+        self.natural = super::geography::Parts::all();
+        self
+    }
+
+    /// Only the named steps of natural geography: maps with and without one step can be compared.
+    pub fn with_natural_parts(mut self, parts: super::geography::Parts) -> Self {
+        self.natural = parts;
         self
     }
 
@@ -188,7 +194,7 @@ impl<'f> Pipeline<'f> {
         let sites = signature::DEFAULT_DEFINITION;
         Ok(Self {
             sheltered_camps: false,
-            natural_geography: false,
+            natural: super::geography::Parts::none(),
             fixed,
             prefix: attempt::AttemptContext::from_definitions(
                 fixed,
@@ -365,6 +371,22 @@ impl<'f> Pipeline<'f> {
         else {
             return Ok(AttemptReport::refused(Refusal::Prefix));
         };
+        let natural = if options.signature && styled && !options.decor {
+            self.natural
+        } else {
+            super::geography::Parts::none()
+        };
+        let natural_key = (seed as u32, number as u32);
+        if natural.borders {
+            // The Prefix has fixed the camps, the landmark sites and their fans and has made its draws; no reader of the
+            // zones has run yet, so the landmark stage, the spawns, the stylers and the repair all see these borders.
+            super::geography::contour_borders(
+                &mut frame.state,
+                self.fixed,
+                &self.zones,
+                natural_key,
+            );
+        }
         observe(Phase::Prefix, &frame.rng, &[]);
         let Some(mut landmark) = self
             .landmarks
@@ -449,6 +471,19 @@ impl<'f> Pipeline<'f> {
         );
         // Stage six: callbacks use private map streams; the attempt's main stream is untouched.
         let mut props: Vec<MapProp> = Vec::new();
+        let lies: Vec<super::geography::Lie> = placed
+            .iter()
+            .flat_map(|p| p.anchors())
+            .filter_map(|a| {
+                let slot = order.iter().position(|z| *z == a.zone)?;
+                Some(super::geography::Lie {
+                    zone: a.zone,
+                    slot: slot as u8 + 1,
+                    front: a.front,
+                    footprint: a.footprint,
+                })
+            })
+            .collect();
         if styled {
             let before = state.tiles.clone();
             let mut style = style_runtime::State::new(
@@ -509,6 +544,26 @@ impl<'f> Pipeline<'f> {
             }
             // The source observes this lap before refusing a breach and before T8 (which uses no RNG).
             observe(Phase::Styler, &frame.rng, &pool);
+            if natural.pools {
+                let walks = spawn_walks(&state.tiles, &pool)?;
+                let gates = self.fixed.gates.iter().flat_map(|g| &g.tiles);
+                let arena: Vec<usize> = gates
+                    .map(|t| t.y as usize * W + t.x as usize)
+                    .chain([CY as usize * W + CX as usize])
+                    .collect();
+                super::geography::shape_pools(
+                    &mut state,
+                    &lies,
+                    &super::geography::Kept {
+                        walks: &walks.into_iter().map(|w| w.1).collect::<Vec<_>>(),
+                        arena: &arena,
+                        boxes: &landmark.masks.boxes,
+                        protect: &protect,
+                        pool5: &picked.protection.pool5,
+                    },
+                    natural_key,
+                );
+            }
             if let Some(breach) = style_contract::check(
                 &style_contract::Input {
                     before: &before,
@@ -591,16 +646,27 @@ impl<'f> Pipeline<'f> {
             crates_by_zone: &crates_by_zone,
             buildings: &landmark.buildings,
         };
-        let natural = self.natural_geography && placed.is_some() && !options.decor;
-        if natural {
-            // After all reserved sites are known, before the standard infill ownership,
-            // reachability, area repair, loot, and final hard gates.
+        // After all reserved sites are known, before the standard infill ownership,
+        // reachability, area repair, loot, and final hard gates.
+        if natural.banks {
+            super::geography::bank_walls(
+                &mut state,
+                &input,
+                &nets,
+                &picked.protection.pool5,
+                natural_key,
+            );
+        }
+        if natural.corners {
+            super::geography::join_corners(&mut state, &input, &nets, &picked.protection.pool5);
+        }
+        if natural.outcrops {
             super::geography::add_outcrops(
                 &mut state,
                 &input,
                 &nets,
                 &picked.protection.pool5,
-                (seed as u32, number as u32),
+                natural_key,
                 self.tail.wall_piece_min,
             );
         }
@@ -691,7 +757,7 @@ impl<'f> Pipeline<'f> {
             Err(r) => return Ok(AttemptReport::refused(r)),
         };
         observe(Phase::SpawnGate, &frame.rng, &kept);
-        if natural || (self.sheltered_camps && placed.is_some()) {
+        if natural.outcrops || (self.sheltered_camps && placed.is_some()) {
             shelter::Clearing {
                 state: &state,
                 pool: &kept,
@@ -823,14 +889,8 @@ fn first_attempt<T, E>(
     }
     Ok(None)
 }
-fn spawn_gate(
-    tiles: &[u8],
-    terrain: &[u8],
-    zone: &[u8],
-    pool: &[usize],
-    d: &spawns::SpawnDefinition,
-    kinds: &terrain_gate::TerrainGateDefinition<'_>,
-) -> Result<Result<Vec<usize>, Refusal>, Error> {
+/// Length and tiles of each spawn's walk to the arena's centre, in pool order; no tiles when there is no walk.
+fn spawn_walks(tiles: &[u8], pool: &[usize]) -> Result<Vec<(f64, Vec<usize>)>, Error> {
     let view =
         TileMap::new(W as u32, H as u32, tiles.to_vec()).map_err(|_| Error::Leaf("spawn view"))?;
     let centre = Vec2 {
@@ -839,18 +899,14 @@ fn spawn_gate(
     };
     let mut pf = Pathfinder::default();
     let mut walks = Vec::new();
-    let mut hazards = Vec::new();
     for &t in pool {
         let w = world(t);
         let from = Vec2 { x: w.x, y: w.y };
         let path = pf.find_path(&view, from, centre, PLAYER_RADIUS);
-        if path.is_empty() {
-            return Ok(Err(Refusal::SpawnWalk));
-        }
         let mut prior = from;
         let mut length = 0.0;
         let mut seen = vec![false; W * H];
-        let mut hz = 0;
+        let mut crossed = Vec::new();
         let mut a = t;
         for p in path {
             let dx = p.x - prior.x;
@@ -866,12 +922,7 @@ fn spawn_gate(
                     let i = y as usize * W + x as usize;
                     if !seen[i] {
                         seen[i] = true;
-                        if matches!(
-                            kinds.kinds[terrain[i] as usize].key,
-                            "ember" | "bog" | "ice"
-                        ) {
-                            hz += 1;
-                        }
+                        crossed.push(i);
                     }
                     false
                 },
@@ -879,11 +930,35 @@ fn spawn_gate(
             a = b;
             prior = p;
         }
-        walks.push(length);
-        hazards.push(hz);
+        walks.push((length, crossed));
     }
+    Ok(walks)
+}
+fn spawn_gate(
+    tiles: &[u8],
+    terrain: &[u8],
+    zone: &[u8],
+    pool: &[usize],
+    d: &spawns::SpawnDefinition,
+    kinds: &terrain_gate::TerrainGateDefinition<'_>,
+) -> Result<Result<Vec<usize>, Refusal>, Error> {
+    let walks = spawn_walks(tiles, pool)?;
+    if walks.iter().any(|(_, crossed)| crossed.is_empty()) {
+        return Ok(Err(Refusal::SpawnWalk));
+    }
+    let hazard = |i: usize| {
+        matches!(
+            kinds.kinds[terrain[i] as usize].key,
+            "ember" | "bog" | "ice"
+        )
+    };
+    let hazards: Vec<u32> = walks
+        .iter()
+        .map(|(_, crossed)| crossed.iter().filter(|&&i| hazard(i)).count() as u32)
+        .collect();
+    let lengths: Vec<f64> = walks.into_iter().map(|(length, _)| length).collect();
     Ok(
-        spawns::gate_spawn_walks(d, pool, &walks, &hazards, |t| zone[t])
+        spawns::gate_spawn_walks(d, pool, &lengths, &hazards, |t| zone[t])
             .map(|indices| indices.into_iter().map(|i| pool[i]).collect())
             .ok_or(Refusal::SpawnRatio),
     )

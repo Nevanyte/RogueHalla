@@ -207,6 +207,9 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("vision/golden.rs", "REVEAL_ORIGINS", "sample count of the test-only sight golden generator (cfg(test)); never read by the simulation"),
     ("vision/golden.rs", "REVEAL_SPAN", "tile window each reveal sample covers in the test-only sight golden generator; the rule itself is VISION_RADIUS in the registry"),
     ("vision/golden.rs", "A", "base64 alphabet used to pack the golden file; an encoding table, not a rule"),
+    ("mapgen/geography/borders.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/banks.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/pools.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
 ];
 
 /// Rules that are tables rather than scalar rows: they are folded by `content_hash` directly (see content.rs). As
