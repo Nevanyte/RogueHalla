@@ -62,10 +62,10 @@ def dangle(w, r, top, low, thick, seed, sides=4, foot=None):
 
 
 def court(name, seed, lean=(0., 0.), twist=0., columns=13, girth=1., pillars=tuple(PILLARS), limbs=(), young=(), crown=(), taut=(), props=(),
-          curtain=15, moss=.03, stem=14.6, fork=10.6, snags=()):
+          curtain=15, moss=.03, stem=14.6, fork=10.6, snags=(), full=1.):
     """lean: how far (x, z) the trunk has moved at ten tiles up.  twist: how far the columns wind round it, in radians.
     limbs: (pillar or None, radius, tip) or (point, radius, tip).  young, crown: leaf masses.  taut: roots pulled tight.
-    props: (degrees from the front, height) of straight struts under the lean."""
+    props: (degrees from the front, height) of straight struts under the lean.  full: size of every leaf mass."""
     t = Tree(name, seed, leaf='round', moss_amount=moss)
     w, c = t.wood, t.crown
     w.batter = .06              # the pillars need the whole width of their tiles to wind in
@@ -204,6 +204,7 @@ def court(name, seed, lean=(0., 0.), twist=0., columns=13, girth=1., pillars=tup
             if (inside(low[:, 0], low[:, 2]) > .02 + low[:, 3]).all():
                 w.tube(pts, 5, 0, 0, .6)
     for i, (x, y, z, rx, ry, rz, turn) in enumerate(young):
+        rx, ry, rz = rx * full, ry * full, rz * full
         c.cloud(x, y, z, rx, ry, rz, puffs=14, puff=(.7, 1.3) if rx > 1.65 else (.45, .9), flat=.55, yaw=turn, low=-.1, k=.4)
     # A curtain of roots round the trunk: groups of thin ones, some already in the ground, some still reaching.
     for g in range(curtain):
@@ -222,6 +223,7 @@ def court(name, seed, lean=(0., 0.), twist=0., columns=13, girth=1., pillars=tup
     # The mountain: one great crown in steps, far above the young ones.
     o = at(0, fork, 0)
     for i, (x, y, z, a, b) in enumerate(crown):
+        a, b = a * full, b * full
         c.cloud(x, y, z, a, b, a * .88, puffs=17, puff=(.95, 1.75) if a > 2.4 else (.26 * a, .56 * a), flat=.5, low=-.12, k=.35)
         if a < 1.5:             # a side puff of its neighbour needs no limb
             continue
@@ -236,7 +238,7 @@ def court(name, seed, lean=(0., 0.), twist=0., columns=13, girth=1., pillars=tup
     return t
 
 
-def finish(t, shelves=((-14, 4.4, 4, .85), (70, 3.6, 3, .8), (128, 5.0, 4, .85), (215, 4.4, 4, .9), (-80, 5.2, 3, .8)), wood=20000, moss=80, long=5.6):
+def finish(t, shelves=((-14, 4.4, 4, .85), (70, 3.6, 3, .8), (128, 5.0, 4, .85), (215, 4.4, 4, .9), (-80, 5.2, 3, .8)), wood=20000, moss=80, long=5.6, leaves=1.):
     t.make_wood(wood)
     t.ink(dry=1)
     # Dry light strokes: on the broad backs only, a thin branch end would turn into a pale plank.
@@ -244,6 +246,6 @@ def finish(t, shelves=((-14, 4.4, 4, .85), (70, 3.6, 3, .8), (128, 5.0, 4, .85),
               lambda p, n: ease(.0, .5, t.wood.at(t.wood.near, p) * 3.4) * ease(.62, .34, t.wood.at(t.wood.far, p)) * ease(.4, 1.2, p[:, 1]) * (1 - .9 * t.moss_mask(p, n)), .5, 4, .03)
     t.moss_dabs(380)
     t.shelves(shelves)
-    t.make_leaves()
+    t.make_leaves(*(int(n * leaves) for n in (2300, 4600, 2300)), shell=int(3600 * leaves))
     t.hang_moss(moss, length=(1.4, long), wood=22, power=1.2, each=(8, 13))
     return t

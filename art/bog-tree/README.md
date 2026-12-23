@@ -18,7 +18,7 @@ them beside the original. The open crown was chosen as the final tree and has th
 
 | Tree | Lean | What differs | Triangles |
 |---|---|---|---|
-| `court/open/` Open crown | left, 21 degrees | leaf pads with sky between them, long moss, limbs in full view | 53,784 |
+| `court/open/` Open crown | left, 21 degrees | leaf pads with sky between them, long moss, limbs in full view | 56,142 |
 | `court/gentle/` Gentle lean | left and back, 19 degrees | the original with a settled trunk | 55,925 |
 | `court/deep/` Deep lean | right, 25 degrees | half fallen, struts under the lean, a root pulled tight behind it | 53,492 |
 | `court/twisted/` Twisted | right, 18 degrees | columns wound round the trunk like a wrung rope | 57,195 |
