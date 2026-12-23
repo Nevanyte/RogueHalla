@@ -92,7 +92,7 @@
    "name": "Varr",
    "role": 1,
    "faction": "sentenced",
-   "runtimeSha256": "e35541d1a61c0e328266d879f00d4cf356f6e42255ae171922519a70e0ef01ce",
+   "runtimeSha256": "4144e03c8eeeadae84f5e2c0559bfed738a71f6fd9c5328a96f83678d4ac43f1",
    "maskSha256": "86af76b7b8d613df1577e3453f42812df1849fb35da32bb3ea3682aefe420054",
    "mask": "Masks/Varr.u8",
    "sections": [

@@ -41,7 +41,9 @@ def hero(name, need):
     a, b = old.body(), new.body()
     check(old.head == new.head and old.keys == new.keys, f"{name}: skeleton and every animation byte unchanged")
     check(all(len(x.pos) == len(y.pos) and x.key == y.key for x, y in zip(old.parts, new.parts)), f"{name}: vertex counts unchanged (dye masks depend on them)")
-    check(all(x.pos.tobytes() == y.pos.tobytes() and x.col.tobytes() == y.col.tobytes() for x, y in zip(old.parts[1:], new.parts[1:])), f"{name}: weapons unchanged")
+    check(all(all(getattr(x, k).tobytes() == getattr(y, k).tobytes() for k in ("pos", "nrm", "tri", "tag", "scale")) and x.socket == y.socket
+              and (name == "Varr" or x.col.tobytes() == y.col.tobytes()) for x, y in zip(old.parts[1:], new.parts[1:])),
+          f"{name}: weapon shapes, grips and tags unchanged")
     if len(a.pos) != len(b.pos):
         return
     check(a.skin.tobytes() == b.skin.tobytes() and a.bind.tobytes() == b.bind.tobytes(), f"{name}: skin weights unchanged")
@@ -67,6 +69,10 @@ def varr():
     L, C, h = (x[b.tri].mean(1) for x in sb.lch(b.linear()))
     part = lambda m: w[m].sum() / w.sum()
     violet, teal, ink = part((h > 275) & (h < 345) & (C > .035)), part((h > 170) & (h < 215) & (C > .04)), part((L < .36) & (C < .035))
+    for p in sb.load(sb.SCULPT / "Varr.bytes").parts[1:]:
+        L_, C_, h_ = sb.lch(p.linear())
+        pink = (((h_ > 275) | (h_ < 45)) & (C_ > .03)).mean()
+        check(pink < .01, f"Varr {p.key}: no pink or plum ({pink:.1%})")
     check(violet < .01, f"Varr: no violet left on the body ({violet:.1%})")
     check(.02 < teal < .15, f"Varr: turquoise is an accent ({teal:.1%}, 2 to 15)")
     check(ink > .45, f"Varr: most of the figure is near-black cloth ({ink:.1%})")
