@@ -30,6 +30,8 @@ namespace Roguehalla.Client
                     _hall.Enamel ? new Color32(254, 222, 148, 255) : new Color32(56, 26, 39, 255), TMPro.TextAlignmentOptions.Center, true, UiFontRole.Display);
                 _inscription.raycastTarget = false;
                 _inscription.richText = false;
+                var fit = _inscription.GetComponent<MythicTextScale>();
+                fit.MinSize = Mathf.Max(fit.MinSize, TextFloor / RoomScale);
             }
             if (_inscription)
             {
@@ -91,6 +93,8 @@ namespace Roguehalla.Client
                 HudUi.Place((RectTransform)s.HintText.transform.parent, HudAnchor.TopLeft, 24, enamel ? 26 : 22, s.W - 48, enamel ? 16 : 18);
                 face.alignment = s.HintText.alignment = TMPro.TextAlignmentOptions.Center;
             }
+            if (_smallStations) ShapeStation(s, true);
+            else if (_crowded && s.Kind == Kind.Training) ShapeStation(s, false);
         }
 
         void ClearAisle()

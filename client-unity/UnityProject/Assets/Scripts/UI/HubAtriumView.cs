@@ -37,6 +37,7 @@ namespace Roguehalla.Client
             public int Faction = -1; public HubDestination Destination; public bool IsDestination;
             public bool Available = true, Solid; public string Reason = "", OffHint = "Unavailable";
             public Button Button; public TMP_Text NameText, HintText; public Image IconImage; public Image SelectedMark;
+            public Vector2 NameAt, NameSize, HintAt, HintSize; public TextAlignmentOptions NameAlign, HintAlign;
         }
 
         static readonly HubDestination[] KioskOrder = { HubDestination.Shop, HubDestination.Wardrobe, HubDestination.Titles, HubDestination.Achievements, HubDestination.Leaderboard };
@@ -133,6 +134,65 @@ namespace Roguehalla.Client
                 _prompt.rectTransform.offsetMin = new Vector2(0f, -1f);
                 _prompt.rectTransform.offsetMax = new Vector2(0f, 1f);
                 FitPrompt();
+            }
+            FitStations();
+        }
+
+        /// <summary>The smallest text in the stage's units that a player can read in this window; set before <see cref="ApplyArea"/>.</summary>
+        internal float TextFloor;
+        /// <summary>Labels whose minimum size this view sets itself.</summary>
+        internal bool OwnsFloor(TMP_Text label) => label == _prompt;
+        // Above this floor (room units) a station has no room for two lines. The training door is the narrowest two line station: above
+        // its hint's design size the line only fits across the whole door.
+        const float TwoLinesBelow = 14f, TrainingHintSize = 11.5f, SmallPedestal = 100f, SmallTraining = 150f;
+        bool _smallStations;
+
+        void FitStations()
+        {
+            float floor = TextFloor / RoomScale;
+            bool small = floor > TwoLinesBelow, was = _smallStations, crowded = floor > TrainingHintSize;
+            if (!small && !was && !crowded && !_crowded) return;
+            _smallStations = small; _crowded = crowded;
+            foreach (var s in _stations)
+            {
+                ShapeStation(s, small);
+                if (!small) RefreshStation(s);
+            }
+        }
+        bool _crowded;
+
+        /// <summary>A small room shows each station's name across its whole face and drops the hint; the walk footprint is unchanged.</summary>
+        void ShapeStation(Station s, bool small)
+        {
+            var rect = (RectTransform)s.Button.transform;
+            float width = !small ? s.W : s.Kind == Kind.Pedestal ? SmallPedestal : s.Kind == Kind.Training ? SmallTraining : s.W;
+            rect.sizeDelta = new Vector2(width, s.H);
+            rect.anchoredPosition = new Vector2(s.X - width / 2f, -(s.Y - s.H / 2f));
+            var name = (RectTransform)s.NameText.transform.parent;
+            if (s.Kind == Kind.Pedestal && s.IconImage)
+                s.IconImage.rectTransform.anchoredPosition = new Vector2((width - 30f) / 2f, -6f);
+            s.HintText.enabled = !small;
+            if (s.IconImage && s.Kind != Kind.Pedestal && s.Kind != Kind.Counters) s.IconImage.enabled = !small && !_hall;
+            if (small)
+            {
+                float left = s.Kind == Kind.Counters ? 110f : 0f, top = s.Kind == Kind.Pedestal ? 34f : 0f;
+                HudUi.Place(name, HudAnchor.TopLeft, left, top, width - left, s.H - top);
+                s.NameText.alignment = TextAlignmentOptions.Center;
+            }
+            else
+            {
+                name.anchoredPosition = s.NameAt; name.sizeDelta = s.NameSize;
+                s.NameText.alignment = s.NameAlign;
+                var hint = (RectTransform)s.HintText.transform.parent;
+                if (s.Kind == Kind.Training)
+                {
+                    bool across = TextFloor / RoomScale > TrainingHintSize;
+                    hint.anchoredPosition = across ? new Vector2(0f, s.HintAt.y) : s.HintAt;
+                    hint.sizeDelta = across ? new Vector2(s.W, s.HintSize.y) : s.HintSize;
+                    s.HintText.alignment = across ? TextAlignmentOptions.Center : s.HintAlign;
+                    if (across) { name.anchoredPosition = new Vector2(0f, s.NameAt.y); name.sizeDelta = new Vector2(s.W, s.NameSize.y); s.NameText.alignment = TextAlignmentOptions.Center; }
+                    if (s.IconImage) s.IconImage.enabled = !across && !_hall;
+                }
             }
         }
 
@@ -354,6 +414,10 @@ namespace Roguehalla.Client
                     TextAlignmentOptions.MidlineLeft, true, arena ? UiFontRole.Display : UiFontRole.Body);
                 s.HintText = LaunchUi.Text(b.transform, "Hint", iconBox + 14f, s.H * .5f + 1f, s.W - iconBox - 20f, s.H * .5f - 8f, s.Hint, 11.5f, theme.TextSecondary);
             }
+            var nameBox = (RectTransform)s.NameText.transform.parent;
+            s.NameAt = nameBox.anchoredPosition; s.NameSize = nameBox.sizeDelta; s.NameAlign = s.NameText.alignment;
+            var hintBox = (RectTransform)s.HintText.transform.parent;
+            s.HintAt = hintBox.anchoredPosition; s.HintSize = hintBox.sizeDelta; s.HintAlign = s.HintText.alignment;
             RefreshStation(s);
             SoftenStationBackground(s.Button);
         }
@@ -459,7 +523,7 @@ namespace Roguehalla.Client
             var fit = _prompt.GetComponent<MythicTextScale>();
             bool twoLines = _wrapHint && _prompt.text == WrappedHint;
             fit.BaseSize = twoLines ? 13f / 1.5f : 13f;
-            fit.MinSize = twoLines ? 12f : 6f;
+            fit.MinSize = Mathf.Max(twoLines ? 12f : 6f, TextFloor);
             fit.Refit();
         }
 
