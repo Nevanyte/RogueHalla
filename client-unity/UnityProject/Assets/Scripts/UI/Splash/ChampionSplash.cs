@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace Roguehalla.Client
@@ -56,7 +57,8 @@ namespace Roguehalla.Client
             Frame = HudUi.Box(parent, "ChampionSplash", HudAnchor.TopLeft, 0, 0, 100, 100);
             _fade = Frame.gameObject.AddComponent<CanvasGroup>(); _fade.blocksRaycasts = _fade.interactable = false;
             var brush = Resources.Load<Shader>("Splash/Brush"); var picture = Resources.Load<Shader>("Splash/Picture");
-            _failed = !brush || !brush.isSupported || !picture || !picture.isSupported;
+            // Without a graphics device, as in headless tests, the champion's name stands alone.
+            _failed = SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !brush || !brush.isSupported || !picture || !picture.isSupported;
             if (!_failed)
             {
                 _marks = new Material(brush) { name = "Splash marks" };
