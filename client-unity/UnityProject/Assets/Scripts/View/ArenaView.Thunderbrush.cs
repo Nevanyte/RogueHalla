@@ -63,6 +63,13 @@ namespace Roguehalla.Client
             for (int j = index; j < _strokeCount; j++) _strokes[j] = _strokes[j + 1];
         }
 
+        // A mark on a creature goes with it to its renewed id (SpriteActorPresenter.VisibleMotion.cs).
+        void CarryStrokes()
+        {
+            for (int i = 0; i < _strokeCount; i++)
+                if (_actors.TryRenewed(_strokes[i].Actor, out uint next)) _strokes[i].Actor = next;
+        }
+
         void StartStroke(uint actor, InkMove move, int palette, float turn, float windup = 0, bool personal = false, bool strong = false)
             => BeginStroke(actor, move, palette, turn, windup, personal, strong, 0);
 

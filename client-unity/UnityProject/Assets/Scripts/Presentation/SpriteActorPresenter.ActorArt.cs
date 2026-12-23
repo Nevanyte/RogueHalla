@@ -25,7 +25,7 @@ namespace Roguehalla.Client
             public float AttackUntil;
             public float WindupAt, WindupUntil, AttackFacing;
             public bool HasAttackFacing;
-            public uint DrawStartedAt, MotionSuccessor;
+            public uint DrawStartedAt;
             public GaitState Gait;
             public float StampTime;
             public bool LocalCue;

@@ -387,6 +387,7 @@ namespace Roguehalla.Client
             }
             if(me!=null) _membership.Add(me.Id);
             _hasMembership=true; _actors.Retain(_membership, _latestNpcs);
+            CarryStrokes();
             _wishes.Retain(_membership);
             _wishFx.Retain(_membership);
             if (presentFollows) { _flushPendingInPresent = true; return; }

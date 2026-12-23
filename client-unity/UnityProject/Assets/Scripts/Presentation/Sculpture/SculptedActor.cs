@@ -34,7 +34,12 @@ namespace Roguehalla.Client
             _floorTarget = light >= 0f && light <= 1f ? Mathf.Clamp(light, DeepGround, PaleGround) : -1f;
         static readonly Quaternion Pitch = Quaternion.Euler(-Mathf.Asin(ArenaView.GroundSquash) * Mathf.Rad2Deg, 0, 0);
 
-        float _opacity = 1, _hidden = 1, _lastTime, _deathAt = -1, _clock;
+        float _opacity = 1, _hidden = 1, _lastTime, _movedAt, _deathAt = -1, _clock;
+        // Creatures are drawn from the newest snapshot, so most rendered frames repeat a position. The walk outlasts a late one.
+        const float WalkHold = .15f, SnapshotStep = .05f;
+        // Legacy figurePose restarts its tracker after this long between samples. A slower frame still moves the figure.
+        const float FrameCut = .25f;
+        const float Fallen = 30;
         Vector3 _prior, _velocity;
         bool _ready;
         int _order = int.MinValue;
@@ -227,7 +232,7 @@ namespace Roguehalla.Client
             Vector3 origin = Root.position;
             float dt = _ready ? Mathf.Max(0, now - _lastTime) : 0;
             Vector3 step = origin - _prior;
-            bool cut = !_ready || dt > .12f || step.sqrMagnitude > 4;
+            bool cut = !_ready || dt > FrameCut || step.sqrMagnitude > 4;
             if (_hero != null)
             {
                 // A soft transition prevents a flashing border when crossing tile edges.
@@ -248,11 +253,20 @@ namespace Roguehalla.Client
                     ClearCues(Recovering && _wish == InkMove.Blaze && now >= _entered && now - _entered < .12f);
                 }
                 dt = 0;
+                _movedAt = now;
             }
             else if (dt > .0001f)
             {
                 var ground = new Vector3(step.x, 0, step.y / ArenaView.GroundSquash);
-                _velocity = Vector3.ClampMagnitude(ground / dt, 9f);
+                if (_field == null) _velocity = Vector3.ClampMagnitude(ground / dt, 9f);
+                else if (step.sqrMagnitude > .00000001f)
+                {
+                    // The step was covered since the last one, not in this frame. After a rest, assume one snapshot.
+                    float since = now - _movedAt;
+                    _velocity = Vector3.ClampMagnitude(ground / (since <= WalkHold ? since : Mathf.Max(dt, SnapshotStep)), 9f);
+                    _movedAt = now;
+                }
+                else if (now - _movedAt > WalkHold) _velocity = Vector3.zero;
                 _clock += dt;
                 if (_field != null && _step != null && _step.duration > 0)
                     _phase = Mathf.Repeat(_phase + dt * Mathf.Clamp(_velocity.magnitude / 2.86f, 0, 1.78f), _step.duration);
@@ -261,7 +275,8 @@ namespace Roguehalla.Client
             _ready = true; _held = held;
             if (dead && _deathAt < 0)
             {
-                _deathAt = now; _stride?.feet.Reset(); ClearCues();
+                // A figure given to a body that already lies there (culled and back, or first seen dead) does not fall again.
+                _deathAt = _alreadyFallen ? now - Fallen : now; _stride?.feet.Reset(); ClearCues();
             }
             else if (!dead && _deathAt >= 0)
             {
@@ -284,7 +299,7 @@ namespace Roguehalla.Client
                 foreach (var r in _surfaces) r.sortingOrder = order;
                 _order = order;
             }
-            float deathAge = dead && (deathFrame || reduced) ? 30 : now - _deathAt;
+            float deathAge = dead && (deathFrame || reduced) ? Fallen : now - _deathAt;
             if (dead) ShowDeath(deathAge, facing);
             else if (!ShowCue(now, facing, reduced, bowPull))
             {

@@ -143,14 +143,14 @@ namespace Roguehalla.Client
         public void Retain(HashSet<uint> membership, List<InterpActor> observed = null)
         {
             _remove.Clear(); foreach(var pair in _active) if(!membership.Contains(pair.Key)) _remove.Add(pair.Key);
-            MarkImmediateMotionSuccessors(observed);
+            CarrySuccessors(observed);
             foreach(uint id in _remove) Evict(id);
         }
         void Evict(uint id)
         {
             var art=_active[id];
             if (TryParkBody(id, art)) return; // a dead creature waits for its renewed id (SpriteActorPresenter.Fade.cs)
-            if (art.MotionSuccessor == 0 && (HasWeaponTrack(art) || HasHauntedFists(art))) ClearWeaponMotion(art);
+            if (HasWeaponTrack(art) || HasHauntedFists(art)) ClearWeaponMotion(art); // nothing was carried to a new id
             if (TryBeginExit(id, art)) return; // a living actor that left sight fades out (SpriteActorPresenter.Fade.cs)
             _active.Remove(id); Release(art);
         }
