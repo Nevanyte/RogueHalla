@@ -11,8 +11,8 @@ using Object = UnityEngine.Object;
 namespace Roguehalla.Client.Tests
 {
     /// <summary>
-    /// P-UI-SPLASH-1: the launch screen shows the chosen champion, large and live, holding the key pose of their attack over the sliding
-    /// landscape, in slowly moving ink. The numbers are floors for a readable picture; the look is approved from pictures.
+    /// P-UI-SPLASH-1: the launch screen shows the chosen champion, large, standing still in the key pose of their attack over the sliding
+    /// landscape, in ink that flows slowly in a loop. The numbers are floors for a readable picture; the look is approved from pictures.
     /// </summary>
     public sealed class ChampionSplashTests
     {
@@ -263,36 +263,72 @@ namespace Roguehalla.Client.Tests
                 Assert.Greater(Vector3.Angle(hue[a], hue[b]), 12f, Names[a] + " and " + Names[b]);
         }
 
+        /// <summary>The share of the figure's pixels that differ between two pictures of it.</summary>
+        static float Moved(Color[] a, Color[] b)
+        {
+            int body = 0, moved = 0;
+            for (int p = 0; p < a.Length; p++)
+            {
+                if (a[p].a < .5f && b[p].a < .5f) continue;
+                body++; if (Apart(a[p], b[p]) + Mathf.Abs(a[p].a - b[p].a) > .06f) moved++;
+            }
+            return body == 0 ? 1 : moved / (float)body;
+        }
+
+        // The owner, 2026-12-22: "stop the character movement and just have the ink slowly move". A flame in the hand may flicker.
         [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
-        public void APickPlaysTheAttackAndTheChampionThenHoldsItsActionPose(int faction)
+        public void TheChampionStandsStillInItsActionPose(int faction)
         {
             Open(); Settle((faction + 1) % 5);
-            var splash = _view.Splash; _view.SetFaction(faction);
-            bool acted = false;
-            for (int i = 0; i < 14; i++) { Play(.15f); acted |= splash.Acting; }
-            Assert.IsTrue(acted, "the attack is played");
-            Play(1.6f); Assert.IsFalse(splash.Acting, "and ends");
-            var held = Read(splash.Figure); float stays = 1, lives = 0;
-            for (int i = 0; i < 6; i++)
-            {
-                Play(.5f); Assert.IsFalse(splash.Acting, "the pose is held for a while"); var now = Read(splash.Figure); stays = Mathf.Min(stays, Overlap(held, now));
-                int body = 0, moved = 0;
-                for (int p = 0; p < now.Length; p++) { if (held[p].a < .5f && now[p].a < .5f) continue; body++; if (Apart(held[p], now[p]) + Mathf.Abs(held[p].a - now[p].a) > .06f) moved++; }
-                lives = Mathf.Max(lives, moved / (float)body);
-            }
+            var splash = _view.Splash; _view.SetFaction(faction); Play(1f);
+            var held = Read(splash.Figure); float moved = 0;
+            Assert.Greater(held.Count(c => c.a > .5f) / (float)held.Length, .05f, "there is a figure");
+            for (int i = 0; i < 20; i++) { Play(1f); moved = Mathf.Max(moved, Moved(held, Read(splash.Figure))); }
             splash.Plain = true; Play(1.5f); float stance = Overlap(held, Read(splash.Figure)); splash.Plain = false;
-            TestContext.WriteLine(Names[faction] + ": held pose keeps " + stays + ", moves " + lives + ", shares " + stance + " with standing");
-            Assert.Greater(stays, .6f, "it holds the pose"); Assert.Greater(lives, .08f, "and is visibly alive");
+            TestContext.WriteLine(Names[faction] + ": in twenty seconds " + moved + " of the champion changes, shares " + stance + " with standing");
+            Assert.Less(moved, .03f, "a second after the pick the champion stands, and stays so");
             Assert.Less(stance, .72f, "it is an action pose, not a stance");
         }
 
-        [Test]
-        public void TheAttackComesBackAfterAWhile()
+        // "in a repeated looping slow motion. No sudden motions"
+        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
+        public void TheInkRunsInOneSlowLoopWithoutAJump(int faction)
         {
-            Open(); Settle(0); Assert.IsFalse(_view.Splash.Acting, "set-up: the pose is held");
-            float from = _now; while (!_view.Splash.Acting && _now < from + 16) Play(.1f);
-            TestContext.WriteLine("again after " + (_now - from + 4) + " seconds");
-            Assert.That(_now - from, Is.InRange(4f, 15.5f));
+            Assert.That(ChampionSplash.LoopSeconds, Is.InRange(12f, 20f));
+            Open(); Settle(faction); var around = Around();
+            float start = _now; var first = Screen(Color.grey); var last = first; float jump = 0, away = 0, when = 0;
+            Assert.Greater(around.Count(i => Apart(first[i], Color.grey) > .1f) / (float)around.Count, .1f, "there is ink");
+            for (int i = 1; i * .25f < ChampionSplash.LoopSeconds + 2; i++)
+            {
+                Play(start + i * .25f - _now); var now = Screen(Color.grey);
+                float step = around.Count(p => Apart(last[p], now[p]) > .15f) / (float)around.Count;
+                if (step > jump) { jump = step; when = i * .25f; }
+                away = Mathf.Max(away, around.Count(p => Apart(first[p], now[p]) > .1f) / (float)around.Count); last = now;
+            }
+            float turn = start + 2 * ChampionSplash.LoopSeconds;
+            _view.Splash.Draw(start, false); first = Screen(Color.grey); _view.Splash.Draw(turn, false); var again = Screen(Color.grey);
+            float seam = around.Count(p => Apart(first[p], again[p]) > .06f) / (float)around.Count;
+            TestContext.WriteLine(Names[faction] + ": largest change in a quarter second " + jump + " at " + when + " s, farthest from the start " + away + ", after two loops " + seam);
+            Assert.Less(jump, .03f, "no sudden motion");
+            Assert.That(away, Is.InRange(.02f, .4f), "the ink moves, and stays near the painted picture");
+            Assert.Less(seam, .01f, "the loop closes");
+        }
+
+        [Test]
+        public void ANewChoiceFadesInWithoutAJump()
+        {
+            Open(); Settle(0); var around = Around(); _view.SetFaction(1);
+            var last = Screen(Color.grey); float jump = 0;
+            for (int i = 0; i < 36; i++)
+            {
+                Play(1 / 60f); var now = Screen(Color.grey);
+                jump = Mathf.Max(jump, around.Count(p => Apart(last[p], now[p]) > .25f) / (float)around.Count); last = now;
+            }
+            Assert.AreEqual("Varr", _view.Splash.Champion);
+            Play(3f); var done = Screen(Color.grey);
+            float left = around.Count(p => Apart(last[p], done[p]) > .15f) / (float)around.Count;
+            TestContext.WriteLine("largest change in one frame " + jump + ", still to come after a second " + left);
+            Assert.Less(jump, .05f, "a soft fade"); Assert.Less(left, .08f, "and it is over within about a second");
         }
 
         [Test]
@@ -300,7 +336,7 @@ namespace Roguehalla.Client.Tests
         {
             Open(); Settle(0, true);
             _view.SetFaction(3); _view.Splash.Draw(_now += .03f, true); _view.Splash.Draw(_now += .03f, true);
-            Assert.AreEqual("Torven", _view.Splash.Champion); Assert.IsFalse(_view.Splash.Acting);
+            Assert.AreEqual("Torven", _view.Splash.Champion);
             var first = Screen(Color.grey); Play(2.5f, true); var second = Screen(Color.grey);
             int changed = first.Zip(second, (a, b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) > .02f).Count(c => c);
             Assert.That(changed / (float)first.Length, Is.LessThan(.001f));

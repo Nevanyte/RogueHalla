@@ -20,6 +20,11 @@ doing a dash with painted red streaks behind her. Solvis swoop behind her head l
 wall, the frost wall being some blue ink and black coming up. Vars mark and maybe circle of purple around him. Have idle animations for
 each characters splash art".
 
+**Changed again on 2026-12-22 after the first moving clips, and this governs:** "the champion clips have some weird animations during their
+attack or strike. The stills and the art look MUCH better, maybe for now stop the character movement and just have the ink slowly move in
+a repeated looping slow motion. No sudden motions". Varr's two-handed guard from the stills is approved ("need to fix the way var holds
+the sword" was the remark before it).
+
 ## Wanted
 From back to front, to the right of the panel:
 1. **The landscape**, clearly visible, sliding to the region of the chosen faction as it does now.
@@ -31,17 +36,16 @@ From back to front, to the right of the panel:
    - Torven, Frost Wall: he smashes the ground; a wall of blue and black ink rises from the blow.
    - Solvi, Last Stand: the sun ring and swoop behind her head, a curl of sand, gold with a teal accent.
    An inked echo of the champion's pose close behind it is allowed where it adds speed, not as a second person.
-4. **One champion**, the game's own 3D model in full colour, live and large, holding the key pose of the R ability, turned so
-   that face and weapon read at once. Head, hands and weapon stay in the window and off the panel.
+4. **One champion**, the game's own 3D model in full colour, large, standing still in the key pose of the R ability, turned so that face
+   and weapon read at once. Head, hands and weapon stay in the window and off the panel and the name.
 5. **A few flecks in front**, and the name in large brush lettering with the house, the weapon and one short line.
 
-It lives. While the champion holds the pose it breathes and shifts its weight, hair, cloth and weapon move, eyes, crystals or flame
-glow; each champion has a habit of its own. The colours behind move slowly (paint flowing along the strokes, the ring turning, washes drifting; one cycle in 20 to 40
-seconds), calm enough never to pull the eye off the champion.
+The champion does not move: no attack, no idle, no wind-up. Only the ink does: paint flows along the strokes, the ring turns, washes, moths,
+wall and flames drift and breathe in place, in slow motion and without a sudden change. The ink is one seamless loop of 12 to 20 seconds
+(`ChampionSplash.LoopSeconds`): what is drawn depends only on the time within the loop, so it never visibly starts again. It stays near the
+painted still and never covers face or weapon. A flame in the hand may flicker. The landscape keeps sliding, slowly and evenly.
 
-When a faction is picked the ink of the last champion is wiped away, the new strokes are painted along their path in about a third
-of a second, the champion performs the R once with the game's own animation and settles into the held pose without a cut. It
-performs it again every 10 to 14 seconds. Reduced motion: the finished picture at once, in the action pose, no movement.
+A new choice fades in as a whole within about half a second, already in its pose. Reduced motion: the finished picture at once, no movement.
 Low quality: no more than 15 drawings a second and no drifting flecks.
 
 The hall stays, one press away: a button in the area opens it, and the same button returns to the champion. All its stations work as
@@ -51,7 +55,7 @@ The style is an homage: brush, flat ink shapes, strong empty space, one bright c
 lettering of the film is copied.
 
 ## Notes
-- `HallStage` shows how to draw a `SculptedActor` with a camera of its own into a texture. `SculptedActor.Cue` and `Present` play an attack.
+- `HallStage` shows how to draw a `SculptedActor` with a camera of its own into a texture. `SculptedActor.Cue` and `Present` reach the pose.
 - Subjects must separate from what is behind them by brightness and by hue (the owner's standing complaint about mono-coloured art).
 - Textures that are painted by a script: keep the script under `tools/art/splash/`, seeded, so they can be made again.
 - WebGL2. Everything the splash owns is released when the menu closes; a match must not pay for it.
