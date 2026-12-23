@@ -251,6 +251,7 @@ async fn main() {
     };
     if let Some(r) = runtime.as_ref().filter(|r| r.natural_geography) {
         use rh_server::map_pool::MapPool;
+        let at = std::time::Instant::now();
         let started = if r.natural_live && r.natural_seed.is_none() {
             MapPool::start_natural_live()
         } else {
@@ -261,7 +262,7 @@ async fn main() {
             std::process::exit(2);
         });
         let source = match pool.saved_maps() {
-            Some(n) => format!("{n} saved maps"),
+            Some(n) => format!("{n} saved maps, loaded in {} ms", at.elapsed().as_millis()),
             None if r.natural_seed.is_some() => "fixed public layout".to_owned(),
             None => "live generator".to_owned(),
         };
