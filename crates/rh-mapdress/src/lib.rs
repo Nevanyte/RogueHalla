@@ -10,11 +10,14 @@
 //! ring, cluster, edge and filler props. When the total would pass [`MAX_PROPS`] the list is cut to that length, so later
 //! stages lose first.
 //!
+//! [`dress_natural`] replaces the clusters, edges, filler and outer landmark rings with grouped scenery (`natural.rs`).
+//!
 //! The rule file is in `rules/zones.json`; see [`rules`] for the schema types. Each stage is seeded from `map_hash` and
 //! the stage name by hash noise (no RNG state), so a run is byte-identical everywhere. At most one rule-placed prop
 //! stands on a tile (legacy props also occupy their tile).
 mod hash;
 mod mask;
+mod natural;
 #[cfg(test)]
 mod order_tests;
 pub mod rules;
@@ -600,6 +603,7 @@ fn landmark_rings(
     map_hash: u64,
     ground: &mut [u8],
     out: &mut Vec<DressProp>,
+    inner_only: bool,
 ) {
     let Some(lm) = &z.landmark else { return };
     let zone = z.zone;
@@ -613,6 +617,9 @@ fn landmark_rings(
         }
     }
     for ring in &lm.rings {
+        if inner_only && !matches!(ring.band, Band::Core | Band::Near) {
+            continue;
+        }
         let seed = hash::stage_seed(map_hash, &ring.name);
         let want = code(ring.band);
         for (pi, p) in ring.props.iter().enumerate() {
@@ -709,65 +716,8 @@ fn edges(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut Ve
     }
 }
 
-/// Pick from adjacent biomes only in the last pass, after every reserved site,
-/// cluster and edge is known. Density, tall-corridor masks, and positions never change.
-fn blend_filler(g: &Grid, rules: &Rules, i: usize, kind: u8, spacing: f64, h: u64) -> u8 {
-    if rules.is_tall(kind)
-        || class_of(g.map, i) != TileClass::Floor
-        || g.map.terrain.get(i) != Some(&0)
-        || g.is_core(i)
-        || g.ringed[i]
-    {
-        return kind;
-    }
-    let Some(mix) = rh_sim::mapgen::geography::weights(&g.map.region_grid, i % g.w, i / g.w) else {
-        return kind;
-    };
-    let mut pick = (h % 255) as u8;
-    let Some(target) = mix.iter().position(|&share| {
-        if pick < share {
-            true
-        } else {
-            pick -= share;
-            false
-        }
-    }) else {
-        return kind;
-    };
-    if target + 1 == usize::from(g.zone_of(i)) {
-        return kind;
-    }
-    let Some(z) = rules
-        .zones
-        .iter()
-        .find(|z| usize::from(z.zone.code()) == target + 1)
-    else {
-        return kind;
-    };
-    let Some(filler) = z
-        .fillers
-        .iter()
-        .find(|f| f.min_spacing <= spacing && f.on.contains(&class_of(g.map, i)))
-    else {
-        return kind;
-    };
-    let new_kind = filler.kinds[((h >> 16) % filler.kinds.len() as u64) as usize];
-    if rules.is_tall(new_kind) {
-        kind
-    } else {
-        new_kind
-    }
-}
-
 /// Stage 6 for one zone: sparse clutter on what is left.
-fn fillers(
-    g: &mut Grid,
-    z: &ZoneRules,
-    rules: &Rules,
-    map_hash: u64,
-    out: &mut Vec<DressProp>,
-    natural: bool,
-) {
+fn fillers(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut Vec<DressProp>) {
     for rule in &z.fillers {
         let seed = hash::stage_seed(map_hash, &rule.name);
         let thr = hash::threshold(rule.density);
@@ -779,18 +729,6 @@ fn fillers(
             }
             let h = hash::at(seed, i as u64, 0, 7);
             if h % 10_000 < thr && filler_room(g, i, rule.min_spacing) {
-                let kind = if natural {
-                    blend_filler(
-                        g,
-                        rules,
-                        i,
-                        kind,
-                        rule.min_spacing,
-                        hash::at(seed, i as u64, 0, 8),
-                    )
-                } else {
-                    kind
-                };
                 let pos = jitter(i % g.w, i / g.w, h >> 16);
                 push(out, g, rules, kind, pos, h);
                 g.filler[i] = true;
@@ -804,7 +742,8 @@ pub fn dress(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
     dress_mode(map, map_hash, rules, false)
 }
 
-/// Blend sparse ground scatter at region contacts without changing count, occlusion or placement.
+/// The dressing of a natural map: the ground and the core and near landmark rings of [`dress`], then scenery in groups
+/// with a cause (`rules/natural.json`) in place of the outer rings, clusters, edges and filler.
 pub fn dress_natural(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
     dress_mode(map, map_hash, rules, true)
 }
@@ -822,7 +761,7 @@ fn dress_mode(map: &GameMapData, map_hash: u64, rules: &Rules, natural: bool) ->
     }
     for z in &rules.zones {
         if landmark_anchor(map, z).is_some() {
-            landmark_rings(&mut g, z, rules, map_hash, &mut ground, &mut props);
+            landmark_rings(&mut g, z, rules, map_hash, &mut ground, &mut props, natural);
         } else {
             rings(&mut g, z, rules, map_hash, &mut ground, &mut props);
         }
@@ -832,14 +771,18 @@ fn dress_mode(map: &GameMapData, map_hash: u64, rules: &Rules, natural: bool) ->
             *slot = g.marsh[i];
         }
     }
-    let sites = all_sites(&g, map_hash, rules);
-    clusters(&mut g, rules, map_hash, &sites, &mut props);
-    mark_moats(&mut g, rules, &sites);
-    for z in &rules.zones {
-        edges(&mut g, z, rules, map_hash, &mut props);
-    }
-    for z in &rules.zones {
-        fillers(&mut g, z, rules, map_hash, &mut props, natural);
+    if natural {
+        natural::scatter(&mut g, rules, map_hash, &mut props);
+    } else {
+        let sites = all_sites(&g, map_hash, rules);
+        clusters(&mut g, rules, map_hash, &sites, &mut props);
+        mark_moats(&mut g, rules, &sites);
+        for z in &rules.zones {
+            edges(&mut g, z, rules, map_hash, &mut props);
+        }
+        for z in &rules.zones {
+            fillers(&mut g, z, rules, map_hash, &mut props);
+        }
     }
     props.truncate(MAX_PROPS);
     Dressing {

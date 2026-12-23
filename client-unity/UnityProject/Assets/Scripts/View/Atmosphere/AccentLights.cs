@@ -99,9 +99,18 @@ namespace Roguehalla.Client
 
         internal void AddReliefLamp(RegionRelief.GlowSite site)
         {
-            _clusters.Add(new TerrainCluster { X = site.Tile.x, Y = site.Tile.y, Count = 1,
+            var lamp = new TerrainCluster { X = site.Tile.x, Y = site.Tile.y, Count = 1,
                 Kind = TerrainKind.None, Lantern = true, TempleLamp = site.Temple, Lift = site.Lift,
-                ReliefOwned = true, ReliefOwner = site.Owner });
+                ReliefOwned = true, ReliefOwner = site.Owner };
+            if (site.Own.Radius > 0f)
+            {
+                lamp.AuthoredLamp = true;
+                // These stand inside a wall tile or on open floor, so a shadow baked from their tile would be wrong.
+                lamp.SteadyGlass = true;
+                lamp.LightColor = site.Own.Color; lamp.LightIntensity = site.Own.Strength;
+                lamp.LightRadius = site.Own.Radius; lamp.LightFlicker = site.Own.Flicker; lamp.SpillIntensity = .6f;
+            }
+            _clusters.Add(lamp);
         }
 
         public void RemoveLandmarkCandles()
@@ -123,7 +132,7 @@ namespace Roguehalla.Client
                 if (c.ReliefOwned)
                 {
                     if (c.SourceHidden) continue;
-                    float radius = c.TempleLamp ? RegionAtmosphereTable.TempleLamp.Radius :
+                    float radius = c.AuthoredLamp ? c.LightRadius : c.TempleLamp ? RegionAtmosphereTable.TempleLamp.Radius :
                         RegionAtmosphereTable.AccentFor(TerrainKind.None).Radius;
                     float rx = c.X - Mathf.Clamp(c.X, minTx, maxTx);
                     float ry = (c.Y - Mathf.Clamp(c.Y, minTy, maxTy)) * ArenaView.GroundSquash;

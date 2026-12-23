@@ -119,16 +119,23 @@ namespace Roguehalla.Client
             Material.SetTexture("_Cell", boundary);
 
             var gains = BakeVariantInputs(map);
-            var tile = Tex("Hard pigment", w, h, gains.Tile);
-            tile.filterMode = FilterMode.Point;
-            Material.SetTexture("_TileGain", tile);
-            Material.SetTexture("_SoftGain", Tex("Soft pigment", w, h, gains.Soft));
+            var pigment = new Texture2DArray(w, h, 2, TextureFormat.RGBA32, false, true)
+                { name = "Cell and soft pigment", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            pigment.SetPixels32(gains.Tile, 0); pigment.SetPixels32(gains.Soft, 1);
+            pigment.Apply(false, true); _owned.Add(pigment);
+            Material.SetTexture("_Gains", pigment);
 
             int tw = w * TerrainTexelsPerTile, th = h * TerrainTexelsPerTile;
             var wet = new Color32[tw * th]; var glow = new Color32[wet.Length];
             GroundEdges.Terrain(hasSurface ? codes : null, w, h, TerrainTexelsPerTile, built, wet, glow);
             Material.SetTexture("_TerrainA", Tex("Lava ice bog ember", tw, th, wet));
             Material.SetTexture("_TerrainB", Tex("Light and crevasse", tw, th, glow));
+            bool windy = hasZones && map.Tiles != null;
+            if (windy) Material.SetTexture("_Drift", Tex("Wind and plough", w * WindGround.Texels, h * WindGround.Texels,
+                WindGround.Bake(map, region, hasSurface ? codes : null, built)));
+            Vector2 sand = WindGround.Way(map, RegionId.Holy), snow = WindGround.Way(map, RegionId.Frost);
+            Material.SetVector("_WindWay", new Vector4(sand.x, sand.y, snow.x, snow.y));
+            Material.SetFloat("_Windy", windy ? 1 : 0);
             var flow = StormBoundCurrent.ReliefMap(map, fen ?? PlagueGround.Build(map),
                 hasSurface ? codes : null, out var liquidDomain);
             if (flow) _owned.Add(flow);

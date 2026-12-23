@@ -251,7 +251,7 @@ namespace Roguehalla.Client
                     renderer.enabled = false;
                     roof.Inside.Add(renderer);
                 }
-                if (part.Id.IndexOf("/Cover", StringComparison.Ordinal) >= 0)
+                if (part.Id.IndexOf("/Cover", StringComparison.Ordinal) >= 0 || HidesRoom(part.Id, bearing, size))
                     Include(roof, site, part, renderer, foot, bearing, size);
             }
             if (roof.Parts.Count > 0) _roofs.Add(roof);
@@ -264,6 +264,23 @@ namespace Roguehalla.Client
                 _site[x + y * _w] = true;
                 ReplaceCell(x, y);
             }
+        }
+
+        // The church walls stand six tiles high, so the one between the camera and the room would hide five tiles of its
+        // floor. That wall goes with the roof; its foot belongs to Gallows/Vestry and stays.
+        static bool HidesRoom(string id, Quaternion bearing, Vector3 size)
+        {
+            Vector3 outward;
+            switch (id)
+            {
+                case "Gallows/SideFront": outward = Vector3.forward; break;
+                case "Gallows/SideRear":
+                case "Gallows/LastRecord": outward = Vector3.back; break;
+                case "Gallows/SideEast": outward = Vector3.right; break;
+                case "Gallows/SideWest": outward = Vector3.left; break;
+                default: return false;
+            }
+            return (bearing * Vector3.Scale(outward, size)).z > .5f;
         }
 
         void ReplaceCell(int x, int y)

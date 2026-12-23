@@ -5,7 +5,7 @@ use rh_server::{
     room::MapAssets,
     runtime::{shipped_dress_rules, Settings},
 };
-use rh_sim::mapgen::{coliseum, geography, map_hash, pipeline::Pipeline};
+use rh_sim::mapgen::{coliseum, map_hash, pipeline::Pipeline};
 use std::sync::Arc;
 
 fn parse(s: &str) -> Result<Option<Settings>, String> {
@@ -73,12 +73,13 @@ fn fixed_takes_are_cached_and_random_start_never_drops_back_to_a_plain_map() {
     assert!(encode(&fresh) == encode(&again));
 }
 
+// P-MAP-SCENERY-1 replaced WORLD-03's even border scatter with groups that have a cause; how they group is measured in
+// rh-mapdress/tests/natural_scenery.rs. Here: the shipped map keeps its ground, and props stand on open floor inside it.
 #[test]
-fn actual_natural_terrain_and_only_minor_floor_scatter_change() {
+fn actual_natural_maps_keep_their_terrain_and_dress_open_floor() {
     let fixed = coliseum::grand_layout();
     let options = NaturalMaker.quest_map_style().options();
     let generator = Pipeline::new(&fixed).with_natural_geography();
-    let mut mixed = 0;
     for seed in 1..=4 {
         let m = generator.certified_styled(seed, options).unwrap().unwrap();
         let made = NaturalMaker.make_dressed(seed as u32).unwrap().unwrap();
@@ -88,28 +89,15 @@ fn actual_natural_terrain_and_only_minor_floor_scatter_change() {
         let before = rh_mapdress::dress(&m, hash, shipped_dress_rules().unwrap());
         let after = made.dressing.as_ref().unwrap();
         assert!(before.ground_variants == after.ground_variants);
-        assert_eq!(before.props.len(), after.props.len());
-        for (a, b) in before.props.iter().zip(&after.props) {
+        assert!(!after.props.is_empty());
+        for p in &after.props {
+            let (x, y) = (usize::from(p.x) / 32, usize::from(p.y) / 32);
             assert_eq!(
-                (a.x, a.y, a.variant, a.flags),
-                (b.x, b.y, b.variant, b.flags)
+                m.tiles[y * 160 + x],
+                0,
+                "seed {seed}: prop {p:?} at {x}, {y}"
             );
-            if a.kind == b.kind {
-                continue;
-            }
-            assert_eq!(a.flags, 0);
-            let (x, y) = (usize::from(a.x) / 32, usize::from(a.y) / 32);
-            let i = y * 160 + x;
-            assert_eq!((m.tiles[i], m.terrain[i]), (0, 0));
-            let mix = geography::weights(&m.region_grid, x, y).unwrap();
-            let kinds = [5, 16, 26, 36, 46];
-            let src = kinds.iter().position(|&k| k == a.kind).unwrap();
-            let dst = kinds.iter().position(|&k| k == b.kind).unwrap();
-            assert!(mix[src] > 0 && mix[dst] > 0);
-            assert_eq!(src + 1, usize::from(m.region_grid[i]));
-            mixed += 1;
         }
         assert!(admit_made(made).is_ok());
     }
-    assert!(mixed > 0, "no border scatter has blended");
 }

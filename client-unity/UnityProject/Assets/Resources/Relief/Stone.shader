@@ -391,6 +391,9 @@ Shader "RogueHalla/Relief/Stone"
                     SculptedLights(float3(tile,height),sn,gloss,.86,ld,ls);
                     color=SculptedApply(color,.76*SculptedDusk(day)*ld,.81*ls);
                 }
+                // The church's signs and the ember show their paint as light: no beat, and the same with lamps and shadows off.
+                [branch] if(tag>.5 && tag<.775)
+                    color=lerp(color,i.pigment*(.97+.5*stroke),saturate((tag-.5)*4.));
                 color=saturate(color);
                 #if !defined(UNITY_COLORSPACE_GAMMA)
                     color=pow(color,2.2);
