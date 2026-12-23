@@ -12,6 +12,8 @@ namespace Roguehalla.Client
         public const int Texels = 4;
         /// <summary>Steepest slope the picture can hold (rise over run).</summary>
         public const float Steepest = .8f;
+        /// <summary>Height of a full dune and a full drift, before the light exaggerates it.</summary>
+        internal const float DuneTop = 1.75f, DriftTop = 1.3f;
         const int DefaultFront = 4;
 
         /// <summary>The DIR16 step the wind blows toward. rh-sim's wind_dir16 is the same rule.</summary>
@@ -32,7 +34,7 @@ namespace Roguehalla.Client
         static Vector2 Step(int dir) => new Vector2(Mathf.Cos(dir * Mathf.PI / 8), Mathf.Sin(dir * Mathf.PI / 8));
 
         /// <summary>R, G: slope east and south around 128. B: how much was laid down. A: how much was carried off.</summary>
-        public static Color32[] Bake(MapBlob map, byte[] region, byte[] codes, float[] built)
+        public static Color32[] Bake(MapBlob map, byte[] region, byte[] codes, float[] built, float[] lifts = null)
         {
             int w = map.W, h = map.H, tw = w * Texels, th = h * Texels;
             var wind = new Vector2[7];
@@ -57,7 +59,8 @@ namespace Roguehalla.Client
                     case RegionId.Holy:
                     {
                         float room = Mathf.Clamp01(1 - 1.25f * land.Crowd(p));
-                        lift = Dune(u, v, out more) * room;
+                        // GroundDepth takes its dunes from the painted sand and wants only what lies behind the rocks.
+                        lift = lifts != null ? 0 : Dune(u, v, out more) * room;
                         more *= room;
                         float tail = Lee(land, p, way, side, 4.2f);
                         lift = Mathf.Max(lift, .8f * tail); more = Mathf.Max(more, tail);
@@ -68,9 +71,8 @@ namespace Roguehalla.Client
                     {
                         float tail = Lee(land, p, way, side, 7.5f);
                         // Between the rocks the wind only combs the snow into long low backs.
-                        float comb = Noise(u * .085f + 31, v * .42f) * Noise(u * .05f, v * .13f + 9);
-                        lift = 1.05f * tail + .62f * Smooth(.16f, .62f, comb);
-                        more = Mathf.Max(tail, .75f * Smooth(.20f, .55f, comb));
+                        lift = 1.05f * tail;
+                        more = tail;
                         less = Scour(land, p, way);
                         break;
                     }
@@ -83,6 +85,7 @@ namespace Roguehalla.Client
                         less *= Mathf.Clamp01(1 - 1.6f * land.Crowd(p));
                         break;
                 }
+                if (lifts != null) lifts[i] = lift;
                 height[i] = lift * keep; laid[i] = more * keep; bare[i] = less * keep;
             }
             var pixels = new Color32[height.Length];
@@ -109,7 +112,7 @@ namespace Roguehalla.Client
             float s = at - Mathf.Floor(at);
             float rise = s < Crest ? Mathf.SmoothStep(0, 1, s / Crest) * .55f + .45f * s / Crest : 1 - Mathf.SmoothStep(0, 1, (s - Crest) / (1 - Crest));
             cover = field * body * Smooth(.05f, .6f, rise);
-            return 1.75f * field * body * rise;
+            return DuneTop * field * body * rise;
         }
 
         // Loose stuff settles behind an obstacle in a streak that narrows downwind.
@@ -157,7 +160,7 @@ namespace Roguehalla.Client
 
         static float Smooth(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
 
-        static float Hash(int x, int y)
+        internal static float Hash(int x, int y)
         {
             unchecked
             {
@@ -166,7 +169,7 @@ namespace Roguehalla.Client
             }
         }
 
-        static float Noise(float x, float y)
+        internal static float Noise(float x, float y)
         {
             int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y); float fx = x - ix, fy = y - iy;
             fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
