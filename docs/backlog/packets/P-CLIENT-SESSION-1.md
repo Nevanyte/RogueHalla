@@ -76,13 +76,17 @@ R-AUTH, D9 (presentation only), C-OBS (only delivered chests are drawn).
   `ArenaView.ReliefFault("ground"|"structures")` is called immediately before `RegionGround.CreateRelief` and before
   `RegionRelief.Create` (both inside whatever handles the failure); `LaunchBackdrop.ArenaAdded(arena)` is called
   between adding the `ArenaView` and building it.
+- `BuildRelief` attempts the load without a graphics device only while `ReliefFault` is set (the gate's EditMode run uses
+  `-nographics`). Keep that condition; with no fault installed the device check is unchanged.
 
 ## 8. Acceptance checks
 - The oracle class passes; the existing tests named below pass.
 
 ## Oracle tests and how each fails on the base (EditMode, namespace Roguehalla.Client.Tests)
-Run 2026-12-22 on this Mac; with a throwaway version of the changes (reverted) these and the existing classes listed
-below passed, 129 of 129.
+Run 2026-12-22 on this Mac. With a throwaway version of the changes (reverted): with graphics, these and the existing
+classes listed below passed 129 of 129; `Tools/editmode.sh` (the gate's suite) passed 4301 of 4302, the one failure a
+180 s timeout in `RegionShaderWebCompileEditModeTests...("RegionGround")`, which compiles a shader this packet does not
+touch and did not fail in the gate run on the unchanged client.
 - `ClientSessionOracleTests.PlayAgainSendsANewAttemptAfterAFailedRejoin`: requests stay at 1, expected 2.
 - `ClientSessionOracleTests.AFailedRejoinSaysWhyOnTheResultsCard`: the card shows no failure text.
 - `ClientSessionOracleTests.ReleasingAMatchWorldReleasesItsSurfaceMaterialsAndMeshes`: 6 assets left behind.
@@ -94,8 +98,8 @@ below passed, 129 of 129.
 - `ClientSessionAccentOracleTests.ACampAccentAfterSpellsUsesTheFieldPaint`: the accent keeps "Storm Ink spells".
 
 The results-card failure text can be chosen in `MatchHud.Settlement.cs`, which can call the private
-`MatchHud.AccountFailureText` (same partial class). Unity rewrites
-`Assets/Resources/Showcase/Nunito*.asset` during a test run: `git checkout --` them.
+`MatchHud.AccountFailureText` (same partial class). A test run rewrites
+`Assets/Resources/Showcase/Nunito*.asset` and `Assets/Resources/StormInk/Props/Coliseum*Art.asset`: `git checkout --` them.
 
 ## Existing tests that pin what this changes (all stay as they are)
 - `SculptedReplayOracleTests`: Play Again from defeat, watching and closed results; refuses unrelated seats.

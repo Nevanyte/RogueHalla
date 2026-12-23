@@ -247,7 +247,7 @@ namespace Roguehalla.Client.Tests
 
                 var map = LaunchBackdrop.BuildMap();
                 Assert.DoesNotThrow(() => arena.Build(map), "the failure must not escape the map build");
-                Assert.That(reached, Is.True, "set-up: the " + stage + " stage ran (this test needs a graphics device)");
+                Assert.That(reached, Is.True, "set-up: the " + stage + " stage ran");
 
                 Assert.That(arena.HasMap, Is.True);
                 var ground = (RegionGround)Get(arena, "_regionGround");
