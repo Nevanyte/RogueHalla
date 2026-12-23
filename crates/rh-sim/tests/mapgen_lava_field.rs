@@ -407,7 +407,10 @@ fn roundness(pond: &[Cell]) -> f64 {
     let n = pond.len();
     let sum = pond.iter().fold((0, 0), |s, c| (s.0 + c.0, s.1 + c.1));
     let mid = (f64::from(sum.0) / n as f64, f64::from(sum.1) / n as f64);
-    let far = |c: Cell| (f64::from(c.0) - mid.0).powi(2) + (f64::from(c.1) - mid.1).powi(2);
+    let far = |c: Cell| {
+        let (x, y) = (f64::from(c.0) - mid.0, f64::from(c.1) - mid.1);
+        x * x + y * y
+    };
     // The disc of the same size: the n tiles nearest the middle; what the pond shares with it.
     let mut near: Vec<f64> = (-12..=12)
         .flat_map(|y| (-12..=12).map(move |x| (x, y)))
