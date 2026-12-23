@@ -31,6 +31,10 @@ namespace Roguehalla.Client
         public RectTransform Panel { get; private set; }
         public HudStage StageScaler { get; private set; }
         public HubAtriumView Atrium { get; private set; }
+        /// <summary>The chosen champion's picture. It shares its place with the hall; one of the two shows.</summary>
+        public ChampionSplash Splash { get; private set; }
+        public bool HallOpen { get; private set; }
+        public Button HallToggle { get; private set; }
         public TMP_InputField Callsign { get; private set; }
         public Button Load { get; private set; }
         public Button Profile { get; private set; }
@@ -95,6 +99,10 @@ namespace Roguehalla.Client
             Atrium = gameObject.AddComponent<HubAtriumView>();
             Atrium.Initialize(Stage, null);
             Atrium.SetFaction(_house);
+            Splash = gameObject.AddComponent<ChampionSplash>();
+            Splash.Initialize(Stage);
+            Splash.SetFaction(_house);
+            Splash.SetVisible(false);
             StageScaler.ViewportChanged += ApplyViewport;
             StageScaler.Relayout();
         }
@@ -319,7 +327,11 @@ namespace Roguehalla.Client
                 _houseCheck[i].enabled = selected;
             }
             Atrium?.SetFaction(_house);
+            if (Splash) Splash.SetFaction(_house);
         }
+
+        /// <summary>Shows what stands right of the panel, the champion or the hall, or clears it for a hub panel.</summary>
+        public void ShowArea(bool shown) => Atrium.SetVisible(shown);
 
         /// <summary>Shows a loaded profile in the record card.</summary>
         public void SetRecord(string balance, string detail)
