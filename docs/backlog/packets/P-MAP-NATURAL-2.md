@@ -34,7 +34,7 @@ The maps certify, walk and draw as before. Rock formations are the stacked packe
 Natural mode has none. The rules it must keep come from:
 
 - `packages/shared/src/mapgen.ts:309-324,388,464-478`: styling, repair, certification order.
-- `crates/rh-sim/src/mapgen/zones.rs` and `growth.rs` (`balance_repair`, `peel`): the port of the partition. **Its balancer
+- `crates/rh-sim/src/mapgen/zones/{mod,growth}.rs` (`balance_repair`, `peel`): the port of the partition. **Its balancer
   peels whole rows in index order and is itself what makes the borders straight**: a warped border that starts at 13 to 28%
   straight comes out at 36 to 50%. The new pass must balance areas its own way.
 
