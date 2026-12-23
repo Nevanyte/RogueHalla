@@ -17,6 +17,7 @@ namespace Roguehalla.Client
         public AccountCoordinator AccountOwner { get; private set; }
         public AccountHubFlow AccountFlow => AccountOwner != null ? AccountOwner.Flow : null;
         public string AccountUiError { get; private set; } = "";
+        internal const string ConnectionChanged = "The connection changed. Start your run again.";
         long _joinGeneration;
         bool _destroying;
         AccountEndpoint _launchEndpoint;
@@ -151,7 +152,7 @@ namespace Roguehalla.Client
             {
                 var intent = await AccountFlow.PrepareJoinAsync(nickname, target.Url, string.IsNullOrEmpty(key) ? null : key, string.IsNullOrEmpty(passcode) ? null : passcode);
                 if (this == null || _destroying || generation != _joinGeneration || intent == null) return;
-                if (!CurrentLaunchTarget(target, faction) || !string.Equals(target.Url, intent.MatchUrl, StringComparison.Ordinal)) { AccountUiError = "The connection changed. Start your run again."; return; }
+                if (!CurrentLaunchTarget(target, faction) || !string.Equals(target.Url, intent.MatchUrl, StringComparison.Ordinal)) { AccountUiError = ConnectionChanged; return; }
                 if (!AccountFlow.CanJoin(intent)) return;
                 var settlementAccess = target.Mode == MatchLaunchMode.Arena ? AccountOwner.Api?.CaptureSettlementAccess(intent) : null;
                 JoinCore(intent.Account.CanonicalName, faction, target, intent.Account.Token, generation, settlementAccess, intent);

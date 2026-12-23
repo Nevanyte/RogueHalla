@@ -124,18 +124,28 @@ namespace Roguehalla.Client
             PlaceOutcome();
         }
 
-        /// <summary>A Play Again that could not sign in leaves the card up: its note line says why until the next attempt.</summary>
+        /// <summary>A Play Again that could not start leaves the card up: its note line says why until the next attempt.</summary>
         void RefreshReplayFailure()
         {
             if (_resultNote == null || !_results.gameObject.activeSelf) return;
-            var account = _client != null ? _client.AccountFlow?.Snapshot : null;
-            bool failed = account != null && account.State == AccountHubState.Failed &&
-                account.RefreshReason == AccountRefreshReason.Join && account.Failure != AccountFailure.None &&
-                account.Failure != AccountFailure.Cancelled && _session != null && ReferenceEquals(_session, _client.Session) &&
-                (_session.State == SessionState.Ended || _session.State == SessionState.Failed || _session.State == SessionState.Rejected);
-            Set(_resultNote, failed ? AccountFailureText(account.Failure) : _cardNote);
-            var colour = failed ? (Color)UiTheme.Current.Warning : _cardNoteColor;
+            string failure = ReplayFailureText();
+            Set(_resultNote, failure ?? _cardNote);
+            var colour = failure != null ? (Color)UiTheme.Current.Warning : _cardNoteColor;
             if (_resultNote.color != colour) _resultNote.color = colour;
+        }
+
+        string ReplayFailureText()
+        {
+            if (_client == null || _session == null || !ReferenceEquals(_session, _client.Session) ||
+                _session.State != SessionState.Ended && _session.State != SessionState.Failed && _session.State != SessionState.Rejected)
+                return null;
+            if (_client.AccountUiError == MatchClient.ConnectionChanged) return MatchClient.ConnectionChanged;
+            var account = _client.AccountFlow?.Snapshot;
+            if (account == null || account.State != AccountHubState.Failed || account.RefreshReason != AccountRefreshReason.Join) return null;
+            if (account.ConnectionFailure != AccountConnectionFailure.None)
+                return "The account service and the game server aren't on the same site. Open the game from its main address.";
+            return account.Failure != AccountFailure.None && account.Failure != AccountFailure.Cancelled
+                ? AccountFailureText(account.Failure) : null;
         }
     }
 }

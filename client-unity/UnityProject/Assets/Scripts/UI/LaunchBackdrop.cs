@@ -38,6 +38,8 @@ namespace Roguehalla.Client
         Light2D[] _ownAmbient;
         /// <summary>Test seam: called with each new backdrop arena before its map is built. Null in play.</summary>
         internal System.Action<ArenaView> ArenaAdded = null;
+        /// <summary>Test seam: called as a backdrop arena is retired (edit mode runs no OnDestroy for it). Null in play.</summary>
+        internal System.Action<ArenaView> ArenaRetiring = null;
 
         /// <summary>0 until the vista is built and fading in, 1 once fully shown (the launch screen fades its veil with it).</summary>
         public float Reveal { get { return _reveal; } }
@@ -132,6 +134,7 @@ namespace Roguehalla.Client
             if (_root == null) return;
             // A retiring atmosphere zeroes the shared light switches, and the match world under this menu still needs them.
             var switches = Shader.GetGlobalVector("_RhSwitch");
+            ArenaRetiring?.Invoke(_arena);
             _arena.ReleasePresentation();
             DestroyImmediate(_root);
             Shader.SetGlobalVector("_RhSwitch", switches);
@@ -145,7 +148,8 @@ namespace Roguehalla.Client
             EnsureHostArena();
             if (!_built)
             {
-                if (_framesVisible < BuildDelayFrames) return;
+                // A resume can show the menu for a few frames over a live match: a second world would take over its shared ground and fog textures.
+                if (_framesVisible < BuildDelayFrames || _client != null && _client.Arena.HasMap) return;
                 Build();
             }
             if (_root != null && !_root.activeSelf) _root.SetActive(true);
