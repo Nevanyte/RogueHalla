@@ -37,7 +37,7 @@ Shader "RogueHalla/Splash/Brush"
             {
                 v2f o; float turn=6.2831853*_Loop;
                 float2 lie=float2(v.arm.x,v.arm.y*v.lay.x);
-                float beats=2.+floor(3.*frac(v.ink.w*7.));
+                float beats=1.+floor(3.*frac(v.ink.w*7.));
                 v.arm.xy-=v.lay.zw*(.27-.27*cos(turn*beats+v.ink.w*40.));
                 float s,q; sincos(radians(v.arm.z+v.arm.w*sin(turn+v.arm.w)),s,q);
                 float2 now=float2(q*v.arm.x-s*v.arm.y,(s*v.arm.x+q*v.arm.y)*v.lay.x);
