@@ -60,17 +60,6 @@ def gallery(m):
         diamond(m, c + d * .02, .10, .20, .06, basis(d))
 
 
-def garden(m, x0, x1, z, y):
-    """A marble trough with low green leaves and white flowers."""
-    box(m, (x0, y - .02, z - .36), (x1, y + .26, z + .36), L.stone, .10, 'd', .05)
-    box(m, (x0 + .10, y + .22, z - .26), (x1 - .10, y + .30, z + .26), '241a10 3a2c1a 57452a', .0, 'd')
-    n = 46
-    p = np.column_stack((m.r.uniform(x0 + .08, x1 - .08, n), y + .34 + .16 * m.r.rand(n), z + m.r.uniform(-.28, .28, n)))
-    m.dabs(p, unit(m.r.normal(size=(n, 3)) * .35 + Y + .3 * Z), .34, ramp('1f3a1c 3f6b2c 6f9a42 a9c46c', m.r.uniform(.2, .8, n)), tilt=.3, lift=.0)
-    q = p[::4] + Y * .10
-    m.dabs(q, unit(Y + .5 * Z)[None].repeat(len(q), 0), .15, ramp('f0dcb0 fff6e4', m.r.rand(len(q))), tilt=.2, lift=.02)
-
-
 def build():
     m = low('Shrine2', 93)
     for s in (-1, 1):

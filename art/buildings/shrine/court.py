@@ -4,9 +4,9 @@ from marble import *
 BEAM, SLAB, TOP = 3.62, 4.02, 4.30
 
 
-def beams(m):
+def beams(m, sides=(-1, 1)):
     """Marble beams from pier to pier, and one broad slab on them."""
-    for s in (-1, 1):
+    for s in sides:
         x0, x1 = sorted((s * 3.62, s * 4.42))
         box(m, (x0, BEAM, -2.4), (x1, SLAB, 1.42), L.stone, .0, '')
         x0, x1 = sorted((s * 3.36, s * 4.66))

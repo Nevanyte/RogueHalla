@@ -124,3 +124,14 @@ def dome(m, c, R, H, n=12):
     turned(m, x, z, [(R * .24, t - .04, .45), (R * .24, t + .07, .80), (R * .17, t + .09, .86)], GOLD, n)
     turned(m, x, z, [(R * .17, t + .07, .40), (R * .14, t + .22, .60), (R * .04, t + .34, .82)], TEAL)
     diamond(m, (x, t + .60, z), .13, .34)
+
+
+def garden(m, x0, x1, z, y):
+    """A marble trough with low green leaves and white flowers."""
+    box(m, (x0, y - .02, z - .36), (x1, y + .26, z + .36), L.stone, .10, 'd', .05)
+    box(m, (x0 + .10, y + .22, z - .26), (x1 - .10, y + .30, z + .26), '241a10 3a2c1a 57452a', .0, 'd')
+    n = 46
+    p = np.column_stack((m.r.uniform(x0 + .08, x1 - .08, n), y + .34 + .16 * m.r.rand(n), z + m.r.uniform(-.28, .28, n)))
+    m.dabs(p, unit(m.r.normal(size=(n, 3)) * .35 + Y + .3 * Z), .34, ramp('1f3a1c 3f6b2c 6f9a42 a9c46c', m.r.uniform(.2, .8, n)), tilt=.3, lift=.0)
+    q = p[::4] + Y * .10
+    m.dabs(q, unit(Y + .5 * Z)[None].repeat(len(q), 0), .15, ramp('f0dcb0 fff6e4', m.r.rand(len(q))), tilt=.2, lift=.02)
