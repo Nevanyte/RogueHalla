@@ -91,6 +91,17 @@ def flat(P, normal, width, colour):
     return grid(np.stack([P - S, P + S], 1), np.broadcast_to(C if C.ndim == 1 else C[:, None], (len(P), 2, 3)).copy())
 
 
+class Dyed(np.ndarray):
+    """A cloth grid that remembers its colours."""
+    colours = None
+
+
+def dyed(G, C):
+    G = G.view(Dyed)
+    G.colours = C
+    return G
+
+
 def surface(G, closed=True):
     """Position and outward normal anywhere on a cloth grid: at(u, v), u in rows from the hem, v in columns."""
     r, c = G.shape[:2]
@@ -113,6 +124,8 @@ def surface(G, closed=True):
 def brush(G, marks, colour=BLACK, seed=1, closed=True, lift=.0055):
     """Heavy brush strokes in the cloth. marks: (start, end, column, width, lean), start and end as shares of the height,
     column as a share of the way round, width in world units, lean in columns. Dense at the start, split and dry at the end."""
+    under = getattr(G, "colours", None)
+    G = np.asarray(G)
     at, r, c, cell = surface(G, closed)
     rng = np.random.default_rng(seed)
     out = []
@@ -124,7 +137,7 @@ def brush(G, marks, colour=BLACK, seed=1, closed=True, lift=.0055):
             stop = 1 - abs(q) * rng.uniform(.2, 1.0) - rng.uniform(0, .42)
             go = abs(q) ** 2 * rng.uniform(.1, .5)
             t = np.linspace(go, max(stop, go + .25), steps)
-            half = width / m / cell * .62 * np.interp((t - t[0]) / (t[-1] - t[0]), [0, .08, .6, 1], [.35, 1, .85, .08])
+            half = width / m / cell * .62 * np.interp((t - t[0]) / (t[-1] - t[0]), [0, .08, .6, 1], [.35, 1, .9, .15])
             mid = v * c + q * width / cell * (1 + .10 * t) + lean * t + .12 * np.sin(5 * t + k)
             u = (a + (b - a) * t) * (r - 1)
             A, NA = at(u, mid - half)
@@ -132,43 +145,72 @@ def brush(G, marks, colour=BLACK, seed=1, closed=True, lift=.0055):
             P = np.stack([A + NA * lift, B + NB * lift], 1)
             g = grid(P, "FFFFFF")
             f = np.cross(P[4, 1] - P[4, 0], P[5, 1] - P[4, 0])
-            C = np.repeat((lin(colour) if isinstance(colour, str) else np.asarray(colour))[None], len(P) * 2, 0)
+            C = np.repeat((lin(colour) if isinstance(colour, str) else np.asarray(colour))[None], len(P), 0)
+            if under is not None:
+                cloth = under[np.clip(np.round(u).astype(int), 0, r - 1), np.round(mid).astype(int) % c]
+                C = mix(C, cloth, .85 * smooth(.45, 1, np.linspace(0, 1, len(P))) + .5 * smooth(.12, 0, np.linspace(0, 1, len(P))) * (a > .01))
+            C = np.repeat(C, 2, 0)
             out.append(Shape(g.V, g.T if f @ NA[4] > 0 else g.T[:, ::-1], C))
     return join(*out)
 
 
-def fray(edge, colour, tip=BLACK, count=40, length=(.03, .10), width=.030, seed=1, centre=None, down=(0, -1, 0), flare=.18, closed=True):
-    """An edge that ends in brush points. centre: what counts as inside. down: one direction, or one for each point of the edge."""
+def fray(edge, colour, tip=BLACK, count=40, length=(.03, .10), width=.030, seed=1, centre=None, down=(0, -1, 0), flare=.18, closed=True, hair=False):
+    """An edge that runs out in soft tongues. Each one grows out of the edge and follows its bend. colour: one, or one for each point of the edge.
+    centre: what counts as inside. down: one direction, or one for each point. hair: narrower and pointed, for fur."""
     rng = np.random.default_rng(seed)
     E = np.asarray(edge, float)
     n = len(E)
     c = E.mean(0) if centre is None else np.asarray(centre, float)
-    T = unit(np.roll(E, -1, 0) - np.roll(E, 1, 0)) if closed else unit(np.gradient(E, axis=0))
     ways = np.broadcast_to(np.asarray(down, float), E.shape)
+    dye = np.broadcast_to(lin(colour) if isinstance(colour, str) else np.asarray(colour, float), E.shape)
+    if closed:
+        E, ways, dye = (np.concatenate([a, a[:1]]) for a in (E, ways, dye))
+    at = np.r_[0, np.cumsum(np.linalg.norm(np.diff(E, axis=0), axis=1))]
+    whole = at[-1]
+    pick = lambda a, u: np.stack([np.interp(u, at, a[:, k]) for k in range(3)], -1)
+    count, m, rows = (count, 3, 3) if hair else (max(4, int(count * .55)), 6, 4)
+    v, s = np.linspace(-1, 1, m), np.linspace(0, 1, rows)[:, None]
+    form = (1 - np.abs(v)) ** .9 if hair else (1 - np.abs(v) ** 2.2) ** .8
     out = []
     for k in range(count):
-        u = (k + rng.uniform(-.48, .48)) / count * (n if closed else n - 1)
-        i = int(u) % n
-        j = (i + 1) % n if closed else min(i + 1, n - 1)
-        w = u - int(u)
-        p, t = E[i] * (1 - w) + E[j] * w, unit(T[i] + T[j])
+        L = length[0] + (length[1] - length[0]) * rng.random() ** (1.4 if hair else 2.2)
+        W = width * rng.uniform(.9, 1.5) * (1 if hair else 1.7)
+        u = (k + .5 + rng.uniform(-.4, .4)) / count * whole + v * W / 2
+        u = u % whole if closed else np.clip(u, 0, whole)
+        p, way, C = pick(E, u), pick(ways, u), pick(dye, u)
         o = unit((p - c) * [1, 0, 1])
-        L, W = length[0] + (length[1] - length[0]) * rng.random() ** 2.6, width * rng.uniform(.45, 1.5)
-        s = np.linspace(0, 1, 5)[:, None]
-        way = ways[i]
-        path = p - way * .010 + way * L * s + o * flare * L * s ** 1.5 + t * rng.normal() * .22 * L * s ** 2
-        half = t * W / 2 * (1 - s ** 1.6)
-        C = np.repeat(mix(colour, tip, np.clip(.25 + s[:, 0], 0, 1))[:, None], 2, 1)
-        for e, sign in ((o * .0015, 1), (-o * .0015, -1)):
-            q = np.stack([path - half * sign + e, path + half * sign + e], 1)
-            g = grid(q, C)
+        drop = L * form * s
+        lean = unit(p[-1] - p[0]) * rng.normal() * (.30 if hair else .16) * L
+        P = p - way * .010 * (1 - s)[..., None] + way * drop[..., None] + o * (flare * drop ** 1.5 / max(L, 1e-6) ** .5 + .0008 * (1 + k % 3))[..., None] + lean * (form * s ** 2)[..., None]
+        C = mix(np.repeat(C[None], rows, 0), tip, .75 * np.clip(form * s, 0, 1))
+        for q, e in ((P, .0006), (P[:, ::-1], -.0006)):
+            g = grid(q + o[::(1 if e > 0 else -1)] * e, C if e > 0 else C[:, ::-1])
             f = np.cross(g.V[g.T[0, 1]] - g.V[g.T[0, 0]], g.V[g.T[0, 2]] - g.V[g.T[0, 0]])
-            out.append(Shape(g.V, g.T if (f @ o) * sign > 0 else g.T[:, ::-1], g.C))
+            out.append(Shape(g.V, g.T if (f @ o[m // 2]) * e >= 0 else g.T[:, ::-1], g.C))
     return join(*out)
 
 
-def cloth(f, rows, n, dye, columns=80, folds=9, depth=.05, power=1.3, gap=None, joint="Clothing", lining=None, edge=None, torn=None, seed=1, ragged=.0, trail=.0):
-    """A garment: outside, lining, dark edge and a frayed hem. gap: (heights, half openings in degrees). torn: arguments for fray."""
+def drape(f, G, clear=.016):
+    """Push a cloth out so that it lies over the upper arms instead of being pierced by them."""
+    G = np.array(G, float)
+    d = unit(G * [1, 0, 1])
+    have = np.linalg.norm(G * [1, 0, 1], axis=-1)
+    need = np.zeros_like(have)
+    for path, rad in f.sleeves:
+        for q, k in zip(curve(path, 30), np.interp(np.linspace(0, 1, 30), np.linspace(0, 1, len(rad)), rad) + clear):
+            cut = k ** 2 - (G[..., 1] - q[1]) ** 2
+            along = d[..., 0] * q[0] + d[..., 2] * q[2]
+            cut = cut - (q[0] ** 2 + q[2] ** 2 - along ** 2)
+            need = np.maximum(need, np.where(cut > 0, along + np.sqrt(np.clip(cut, 0, None)), 0))
+    more = np.clip(need - have, 0, None) * np.interp(np.arange(len(G)), [0, len(G) - 3, len(G) - 1], [1, 1, 0])[:, None]
+    for _ in range(3):                                 # no hard step where the arm begins
+        soft = np.pad(more, 1, mode="edge")
+        more = np.maximum(more, (soft[:-2, 1:-1] + soft[2:, 1:-1] + soft[1:-1, :-2] + soft[1:-1, 2:] + 2 * soft[1:-1, 1:-1]) / 6)
+    return G + d * more[..., None]
+
+
+def cloth(f, rows, n, dye, columns=80, folds=9, depth=.05, power=1.3, gap=None, joint="Clothing", lining=None, edge=None, torn=None, seed=1, ragged=.0, trail=.0, over=False):
+    """A garment: outside, lining, dark edge and a frayed hem. gap: (heights, half openings in degrees). torn: arguments for fray. over: it lies over the sleeves."""
     rows = refine(rows, n)
     fold = lambda a, t: depth * t ** power * (np.sin(folds * a + 1.1 * np.sin(2 * a)) + .35 * np.sin((folds * 2 + 1) * a + 2.))
     g = np.interp(rows[:, 0], *gap) if gap else 0
@@ -179,54 +221,71 @@ def cloth(f, rows, n, dye, columns=80, folds=9, depth=.05, power=1.3, gap=None, 
     if trail:                                          # longer behind
         t = np.linspace(1, 0, n)[:, None]
         G[..., 1] -= trail * t ** 1.5 * smooth(-.2, 1, -np.cos(np.arctan2(G[..., 0], G[..., 2])))
+    if over:
+        G = drape(f, G)
     C = dye(G)
     f.add(joint, grid(G, C, closed=gap is None), crease=85)
     if lining:
         f.add(joint, grid(G * [.975, 1, .975], lining, closed=gap is None), crease=85)
     if gap:
         for e in (0, -1):
-            f.add(joint, tube(G[:, e], .0075, edge or BLACK, 6), crease=85)
+            f.add(joint, tube(np.asarray(G[:, e]), .0062, mix(edge or BLACK, C[:, e], .45), 6), crease=85)
+    G = dyed(G, C)
     if torn:
-        f.add(joint, fray(G[0], np.asarray(C[0].mean(0)), seed=seed, closed=gap is None, centre=(0, G[0, :, 1].mean(), 0), **torn), crease=85)
+        f.add(joint, fray(np.asarray(G[0]), np.asarray(C[0]), seed=seed, closed=gap is None, centre=(0, G[0, :, 1].mean(), 0), **torn), crease=85)
     return G
 
 
 def arms(f, colour, low, light, r=(.066, .072, .062), fore=(.060, .056, .054), end=.86, bell=.012, lining=BLACK, torn=.045, seed=1, rolled=None):
-    """Narrow sleeves with strokes along them and a frayed mouth. rolled: the colour of a sleeve that is turned up at the elbow."""
+    """Sleeves that hang: one line from the neck over the shoulder, no step at the elbow, the slack below the arm.
+    rolled: the colour of a sleeve that is turned up at the elbow."""
+    bend, f.sleeves = (r[2] + fore[0]) / 2, []
     for s in (1, -1):
         for j in ("Shoulder", "Elbow"):
             i = f.find(f"{j} {s}")
             hand = f.p.bone[i] == f.nodes.index(f"Elbow {s}")
             z = np.array([f.P[f.lab == k, 2].mean() for k in range(f.lab.max() + 1)])[f.lab[i]]
-            f.hide(i[~hand | (np.bincount(f.lab)[f.lab[i]] == 48)] if rolled else i[~(hand & (z > (.38 if s > 0 else .28)))])
-        top, elbow = V3(.150 * s, 1.105, .0), V3(.200 * s, .872, .112 if s > 0 else .068)
+            keep = hand & (z > (.38 if s > 0 else .28))
+            f.hide(i[~hand | (np.bincount(f.lab)[f.lab[i]] == 48)] if rolled else i[~keep])
+            if keep.any():
+                palm, skin = f.P[i[keep]].mean(0), np.median(f.p.linear()[i[keep]], 0)
+        neck, top, elbow = V3(.080 * s, 1.096, -.006), V3(.146 * s, 1.080, .0), V3(.198 * s, .874, .112 if s > 0 else .068)
         wrist = V3(.17, .835, .345) if s > 0 else V3(-.175, .735, .255)
-        n = 12
+        n = 15
         t = np.linspace(0, 1, n)
-        up = curve([top, (top + elbow) / 2 + V3(.016 * s, .008, -.012), elbow + V3(.002 * s, -.010, 0)], n)
         tip = elbow + (wrist - elbow) * end
-        lo = curve([elbow + V3(0, -.004, -.006), (elbow + tip) / 2 + V3(0, -.010 - .4 * bell, 0), tip], n)
+        up = curve([neck, top, (top + elbow) / 2 + V3(.012 * s, .004, -.010), elbow], n)
+        lo = curve([elbow + (elbow - wrist) * .06, (elbow + tip) / 2 + V3(0, -.006, 0), tip], n)
         if rolled:
             q = curve([up[-2], elbow + (wrist - elbow) * .20], 5)
             for m, k in ((0, .98), (2, 1.03), (4, .96)):
                 f.add(f"Elbow {s}" if m else f"Shoulder {s}", ring_round(q[m], q[4] - q[0], r[2] * k, .021, mix(rolled, low, .18 * m)), crease=85)
-        for joint, path, rad, q in ((f"Shoulder {s}", up, np.interp(t, [0, .5, 1], r), 0), (f"Elbow {s}", lo, np.interp(t, [0, .5, 1], fore) + bell * smooth(.2, 1, t), 1))[:1 if rolled else 2]:
-            tb = tube(path, rad * (1 + .045 * np.sin(t * 19 + s) * smooth(.2, .8, t)), "FFFFFF", 16, caps=False)
-            G = tb.V.reshape(n, 16, 3)
-            C = wash(low, colour, light, seed + s + q + 1, 3, .5)(G[::-1])[::-1]
+        parts = [(f"Shoulder {s}", up, np.interp(t, [0, .26, .6, 1], [.034, r[0] * .97, r[1], bend]), 0)]
+        k, c = f.nodes.index(f"Shoulder {s}"), f.nodes.index("Clothing")     # where the sleeve is, seen from the clothes of this figure
+        way = f.M[c] @ np.linalg.inv(f.own[c]) @ f.own[k] @ np.linalg.inv(f.M[k])
+        f.sleeves.append((up @ way[:3, :3].T + way[:3, 3], parts[0][2]))
+        if not rolled:
+            parts.append((f"Elbow {s}", lo, np.interp(t, [0, .12, .5, 1], [bend * .8, bend * 1.01, fore[1], fore[2]]) + bell * smooth(.25, 1, t), 1))
+        for joint, path, rad, q in parts:
+            G = tube(path, rad, "FFFFFF", 18, caps=False).V.reshape(n, 18, 3)
+            out = unit(G - path[:, None])
+            down = np.clip(-out[..., 1], 0, 1)
+            a = np.linspace(0, 2 * np.pi, 18, endpoint=False)
+            slack = (.014 + 1.1 * bell) * smooth(.2, 1, t) if q else .016 * np.sin(np.pi * np.clip(t * 1.05, 0, 1)) ** 2
+            G[..., 1] -= slack[:, None] * down ** 1.4
+            G = G + out * (.0045 * np.sin(3 * a + 5 * t[:, None] + s) * (smooth(0, .4, t) * (1 if q else smooth(1, .75, t)))[:, None])[..., None]
+            fold = np.sin(4 * a + 3.2 * t[:, None] + seed)
+            C = mix(colour, light, np.clip(.42 * np.clip(out[..., 1], 0, 1) + .16 * np.clip(fold, 0, 1), 0, 1))
+            C = mix(C, low, np.clip(.50 * down + .22 * np.clip(-fold, 0, 1) + (.55 * smooth(.55, 1, t) if q else 0 * t)[:, None], 0, 1))
             f.add(joint, grid(G, C, closed=True), crease=85)
-            f.add(joint, brush(G, [(.05, .85, .20 if q else .30, .045, 1.), (.0, .6, .68, .034, -.6)], mix(low, BLACK, .5), seed + 5 * s + q + 9), crease=85)
-        f.add(f"Shoulder {s}", blob(top + V3(0, -.012, 0), (r[0] * 1.02,) * 3, colour, 8, 14), crease=85)
-        if rolled:
-            continue
-        f.add(f"Elbow {s}", blob(elbow, (fore[0] * 1.02,) * 3, mix(colour, low, .5), 7, 12), crease=85)
-        f.add(f"Elbow {s}", tube(lo, np.maximum(np.interp(t, [0, .5, 1], fore) + bell * smooth(.2, 1, t) - .006, .01), lining, 14, caps=False), crease=85)
-        if torn:
-            way = unit(tip - elbow)
-            a = np.linspace(0, 2 * np.pi, 16, endpoint=False)
-            u = unit(np.cross(way, [0, 1, .2])); w = np.cross(way, u)
-            ring = tip + (fore[2] + bell) * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w)
-            f.add(f"Elbow {s}", fray(ring, mix(colour, low, .5), low, 14, (torn * .4, torn), .024, seed + s, centre=tip, down=way * .75 + V3(0, -.45, 0), flare=.05), crease=85)
+            marks = [(.08, .70, .36, .036, .8)] if q else [(.35, .95, .60, .040, -.8)]
+            f.add(joint, brush(dyed(G, C), marks, mix(low, BLACK, .5), seed + 5 * s + q + 9), crease=85)
+            if q:
+                f.add(joint, grid((path[:, None] + (G - path[:, None]) * .93)[3:, ::-1], mix(lining, low, .35), closed=True), crease=85)
+                f.add(joint, tube(np.asarray(G[-1]), .006, mix(colour, low, .7), 6, closed=True), crease=85)
+                if torn:
+                    f.add(joint, fray(G[-1], mix(colour, low, .55), low, 12, (torn * .35, torn), .026, seed + s, centre=tip, down=unit(tip - elbow) * .6 + V3(0, -.6, 0), flare=.05), crease=85)
+                f.add(joint, tube(curve([elbow + (wrist - elbow) * .55, wrist, palm], 7), np.linspace(.038, .034, 7), skin, 10), crease=85)     # the wrist inside
 
 
 def calm(f, skin, hair, brow=None, open_=.62, mouth=.0, eye="2A2320", keep=(140, 70), weary=.5, pale="D9CDB6", shade="4A2A26"):
@@ -291,18 +350,36 @@ def cord(points, r, colour, n=16, knots=0, seed=1):
     return s
 
 
+def strand(P, N, width, thick, C, sides=10):
+    """A soft flat band with round edges. width and thick: one per point."""
+    S = unit(np.cross(unit(np.gradient(P, axis=0)), N))
+    a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
+    G = P[:, None] + S[:, None] * (np.cos(a)[None, :, None] * (width / 2)[:, None, None]) + N[:, None] * (np.sin(a)[None, :, None] * (np.broadcast_to(thick, width.shape) / 2)[:, None, None])
+    C = np.repeat(C[:, None], sides, 1)
+    C = mix(C, C * .55, np.clip(np.abs(np.cos(a)) ** 6, 0, 1)[None] * .8)
+    s = grid(G, C, closed=True)
+    f = np.cross(s.V[s.T[0, 1]] - s.V[s.T[0, 0]], s.V[s.T[0, 2]] - s.V[s.T[0, 0]])
+    s = s if f @ (s.V[s.T[0]].mean(0) - P[0]) > 0 else Shape(s.V, s.T[:, ::-1], s.C)
+    return s + fan(G[-1], C[-1, 0]) + fan(G[0][::-1], C[0, 0])
+
+
 def tail(points, normals, width, colour, tip=BLACK, n=16, torn=5, seed=1, thick=.008):
-    """The loose end of a scarf or a sash, running out into brush points."""
+    """The loose end of a scarf or a sash: folded together where it is held, wider below, running out in soft tongues."""
     P, N = curve(points, n), unit(curve(normals, n))
     t = np.linspace(0, 1, n)
-    C = mix(colour, tip, .75 * smooth(.35, 1, t))
-    s = ribbon(P, N, width * np.interp(t, [0, .3, .8, 1], [.6, 1, 1.05, .85]), C, thick)
-    way, side = unit(P[-1] - P[-2]), unit(np.cross(P[-1] - P[-2], N[-1]))
     rng = np.random.default_rng(seed)
-    for q in np.linspace(-.36, .36, torn):
-        a = P[-1] + side * q * width
-        L = width * rng.uniform(.6, 1.5)
-        s = s + ribbon(np.array([a - way * .01, a + way * L * .5, a + way * L + side * rng.normal() * .01]), N[-1], np.array([1, .7, .06]) * width / torn * 1.25, C[-1], thick * .7)
+    side = unit(np.cross(np.gradient(P, axis=0), N))
+    P = P + N * (.10 * width * np.sin(5 * t + seed) * t)[:, None]
+    C = mix(colour, tip, .75 * smooth(.35, 1, t))
+    wide = width * np.interp(t, [0, .15, .5, 1], [.45, .75, 1, .92])
+    s = strand(P, N, wide, thick * np.interp(t, [0, .3, 1], [2.6, 1.6, 1]), C, 8)
+    for q in (-.24, .20):                              # two soft folds along it
+        s = s + strand(P[:-1] + side[:-1] * (q * wide[:-1])[:, None] + N[:-1] * thick * .30, N[:-1], width * .40 * np.sin(np.linspace(.35, 2.9, n - 1)), thick, C[:-1] * 1.05, 5)
+    way = unit(P[-1] - P[-2])
+    m = max(3, torn - 1)
+    for q in np.linspace(-.36, .36, m):
+        a, L, u = P[-1] + side[-1] * q * width, width * rng.uniform(.25, .75), np.array([0, .4, .75, .93, 1])
+        s = s + strand(a - way * .012 + way * (L * u)[:, None] + side[-1] * (rng.normal() * .10 * L * u ** 2)[:, None], np.repeat(N[-1:], 5, 0), width / m * 1.2 * np.sqrt(np.clip(1 - u ** 2.6, .004, 1)), thick * .8, np.repeat(C[-1:], 5, 0), 5)
     return s
 
 
@@ -434,8 +511,11 @@ def hair_cap(f, colour, low, lines, lift=.007, line=lambda c: np.interp(c, [-1, 
     e = line(np.cos(np.radians(az)))
     G = np.array([f.around(both, (0, 1.352, -.012), np.c_[az, e + (87 - e) * t], lift + front * smooth(-.1, .8, np.cos(np.radians(az))) * (1 - t) + .012 * np.sin(np.pi * t) ** .7) for t in np.linspace(0, 1, 9)])
     k = np.sin(np.radians(az) * 9 + 1)
-    f.add("Head", grid(G, mix(low, colour, np.clip(smooth(0, .5, np.linspace(0, 1, 9))[:, None] * .7 + .3 + .16 * k, 0, 1)), closed=True), crease=85)
-    f.add("Head", brush(G, lines, mix(low, BLACK, .55), seed), crease=85)
+    C = mix(low, colour, np.clip(smooth(0, .5, np.linspace(0, 1, 9))[:, None] * .7 + .3 + .16 * k, 0, 1))
+    f.add("Head", grid(G, C, closed=True) + fan(G[-1], C[-1, 0]) + fan(G[-1][::-1], C[-1, 0]), crease=85)
+    if not lines:
+        return G
+    f.add("Head", brush(dyed(G, C), lines, mix(low, BLACK, .55), seed), crease=85)
     return G
 
 
@@ -451,10 +531,11 @@ def collar(f, colour, low, high, w=.118, front=26, flare=.022):
     g = np.interp(rows[:, 0], [1.135, high], [6, front])
     K = shell(rows, "FFFFFF", g, 360 - g, 44).G
     K[-1, :, 1] += .012 * np.cos(np.linspace(0, 2 * np.pi, 44)) - .008
-    f.add("Clothing", grid(K, wash(low, colour, colour, 3, 5)(K)), crease=85)
+    C = wash(low, colour, colour, 3, 5)(K)
+    f.add("Clothing", grid(K, C), crease=85)
     f.add("Clothing", grid(K * [.955, 1, .955], mix(low, BLACK, .45)), crease=85)
     f.add("Clothing", tube(np.vstack([K[::-1, 0], K[0], K[:, -1], K[-1, ::-1]]), .0055, mix(low, BLACK, .5), 5), crease=85)
-    f.add("Clothing", brush(K, [(.0, .9, .16, .030, 1), (.0, .8, .5, .05, 0), (.0, .9, .85, .030, -1)], mix(low, BLACK, .6), 8, closed=False), crease=85)
+    f.add("Clothing", brush(dyed(K, C), [(.0, .9, .16, .030, 1), (.0, .9, .85, .030, -1)], mix(low, BLACK, .6), 8, closed=False), crease=85)
 
 
 def apron(f, colour=BONE, low="4A4034", light=BONE_HIGH, rows=((.20, .232, .264, .20, 0, .004), (.45, .214, .218, .18, 0, .002), (.68, .184, .166, .15, 0, 0), (.83, .164, .150, .14, 0, 0)), half=(38, 44), seed=25, marks=None):
@@ -466,8 +547,8 @@ def apron(f, colour=BONE, low="4A4034", light=BONE_HIGH, rows=((.20, .232, .264,
     C = wash(low, colour, light, seed, 9, .5)(A)
     f.add("Clothing", grid(A, C), crease=85)
     f.add("Clothing", grid(A[:, ::-1] * [.985, 1, .985], low), crease=85)
-    f.add("Clothing", fray(A[0], C[0].mean(0), "221B17", 16, (.03, .08), .030, seed, centre=(0, 0, 0), closed=False), crease=85)
-    f.add("Clothing", brush(A, marks or [(.0, .6, .16, .05, 1), (.05, .5, .55, .065, -1), (.0, .75, .86, .045, 0)], mix(low, BLACK, .5), seed + 1, closed=False), crease=85)
+    f.add("Clothing", fray(A[0], C[0], "221B17", 16, (.03, .08), .030, seed, centre=(0, 0, 0), closed=False), crease=85)
+    f.add("Clothing", brush(dyed(A, C), marks or [(.0, .6, .16, .05, 1), (.05, .5, .55, .065, -1), (.0, .75, .86, .045, 0)], mix(low, BLACK, .5), seed + 1, closed=False), crease=85)
     return A
 
 
@@ -478,25 +559,31 @@ def hood(f, low, base, light, inside, marks, seed=1, line=(-52, -46, -30, 14, 44
     c = np.cos(np.radians(az))
     e, out = np.interp(c, [-1, -.5, .1, .55, 1], line), np.interp(c, [-1, 0, .6, 1], lift)
     H = np.array([f.around(both, (0, 1.352, -.012), np.c_[az, e + (87 - e) * t], deep + out * (1 - .5 * t) + .010 * np.sin(np.pi * t)) for t in np.linspace(0, 1, 11)])
-    f.add("Head", grid(H, wash(low, base, light, seed, 7, .45, .25)(H), closed=True), crease=85)
-    f.add("Head", grid((H * [.965, 1, .965] + [0, -.004, 0])[:, ::-1], inside, closed=True), crease=85)
-    f.add("Head", tube(H[0], .007, mix(low, BLACK, .3), 6, closed=True), crease=85)
+    H = dyed(H, wash(low, base, light, seed, 7, .45, .25)(H))
+    f.add("Head", grid(np.asarray(H), H.colours, closed=True), crease=85)
+    f.add("Head", grid((np.asarray(H) * [.965, 1, .965] + [0, -.004, 0])[:, ::-1], inside, closed=True), crease=85)
+    f.add("Head", tube(np.asarray(H[0]), .007, mix(low, BLACK, .3), 6, closed=True), crease=85)
     f.add("Head", brush(H, marks, mix(low, BLACK, .5), seed + 1), crease=85)
-    return H
+    return np.asarray(H)
 
 
 def cowl(f, colour, low, light, seed=1, w=.150, y=1.120, high=1.215, marks=((.0, .9, .12, .035, 2), (.0, .8, .42, .050, -2), (.0, .9, .86, .035, 2))):
     """A soft cloth laid round the neck, flat on the shoulders."""
-    rows = refine([(y, w + .036, w + .010, w - .002, 0, 0), (y + .035, w + .010, w - .004, w - .020, 0, 0), (high - .025, w - .026, w - .030, w - .042, 0, .002), (high, w - .024, w - .026, w - .040, 0, .002)], 9)
-    G = shell(rows, "FFFFFF", columns=44, fold=lambda a, t: .035 * np.sin(5 * a + 7 * t + seed) * t + .020 * np.sin(9 * a - 5 * t)).G
-    G[..., 1] += .012 * np.sin(np.linspace(0, 2 * np.pi, 44, endpoint=False) * 2 + seed) * np.linspace(1, .2, 9)[:, None] - .016 * np.cos(np.linspace(0, 2 * np.pi, 44, endpoint=False)) * np.linspace(1, .5, 9)[:, None]
-    f.add("Clothing", grid(G, wash(low, colour, light, seed, 5, .5, .3)(G), closed=True), crease=85)
+    rows = refine([(y - .012, w + .052, w + .034, w + .018, 0, 0), (y + .030, w + .026, w + .012, w - .004, 0, 0), (high - .025, w - .026, w - .030, w - .042, 0, .002), (high, w - .024, w - .026, w - .040, 0, .002)], 9)
+    G = shell(rows, "FFFFFF", columns=44, fold=lambda a, t: .022 * np.sin(5 * a + 7 * t + seed) * t + .012 * np.sin(9 * a - 5 * t)).G
+    G[..., 1] += .012 * noise(44, 4, seed) * np.linspace(1, 0, 9)[:, None] ** 3 + .012 * np.sin(np.linspace(0, 2 * np.pi, 44, endpoint=False) * 2 + seed) * np.linspace(1, .2, 9)[:, None] - .016 * np.cos(np.linspace(0, 2 * np.pi, 44, endpoint=False)) * np.linspace(1, .5, 9)[:, None]
+    G = drape(f, G, .020)
+    for _ in range(2):
+        G = (np.roll(G, 1, 1) + np.roll(G, -1, 1) + 2 * G) / 4
+    C = wash(low, colour, light, seed, 5, .5, .3)(G)
+    f.add("Clothing", grid(G, C, closed=True), crease=85)
     f.add("Clothing", grid((G * [.95, 1, .95])[:, ::-1], low, closed=True), crease=85)
-    f.add("Clothing", brush(G, marks, mix(low, BLACK, .5), seed + 1), crease=85)
-    f.add("Clothing", fray(G[0], mix(low, colour, .5), low, 24, (.008, .035), .026, seed, centre=(0, y, 0), flare=.7), crease=85)
+    f.add("Clothing", brush(dyed(G, C), marks, mix(low, BLACK, .5), seed + 1), crease=85)
+    f.add("Clothing", tube(G[0], .0055, mix(low, colour, .35), 6, closed=True), crease=85)
+    return G
 
 
-def headband(f, colour, low, line, wide=15, lift=.014, seed=1):
+def headband(f, colour, low, line, wide=15, lift=.021, seed=1):
     """A strip of cloth round the hair. line: the height of its lower edge in degrees, behind and in front."""
     az = np.linspace(0, 360, 40, endpoint=False)
     e = np.interp(np.cos(np.radians(az)), [-1, 1], line)
@@ -506,12 +593,57 @@ def headband(f, colour, low, line, wide=15, lift=.014, seed=1):
 
 
 def lock(f, angles, down, width, colour, low, lift=.016, n=18, torn=4, seed=1):
-    """One lock of hair as a brush stroke. angles: (azimuth, elevation) on the head from the parting on; down: points after it leaves the head."""
+    """One lock of hair as a brush stroke, pointed at both ends. angles: (azimuth, elevation) on the head from the parting on; down: points after it leaves the head."""
     both = np.concatenate([f.head, f.hair])
     A = f.around(both, (0, 1.345, -.01), curve([(a, e, 0) for a, e in angles], 9)[:, :2], lift)
     N = unit(A - V3(0, 1.345, -.01))
     P = np.vstack([A, down]) if len(down) else A
     M = np.vstack([N, np.repeat(unit(N[-1:] * [1, .1, 1] + [0, 0, .2]), len(down), 0)]) if len(down) else N
-    s = tail(P, M, width, colour, low, n, torn, seed, .010)
-    f.add("Head", s, crease=60)
+    P, M = curve(P, n), unit(curve(M, n))
+    t = np.linspace(0, 1, n)
+    C = mix(mix(low, colour, .75 + .25 * np.sin(np.pi * t)), low, .55 * smooth(.5, 1, t))
+    f.add("Head", strand(P, M, width * np.interp(t, [0, .15, .6, 1], [.30, .85, 1, .06]), .016 * np.interp(t, [0, .3, 1], [.7, 1, .4]), C, 8), crease=85)
 
+
+def outside(G, p, clear):
+    """The distance from the middle at which a point clears the garment G."""
+    a = np.arctan2(G[:, :, 0], G[:, :, 2])
+    i = np.abs(np.angle(np.exp(1j * (a[len(a) // 2] - np.arctan2(p[0], p[2]))))).argmin()
+    y, q = G[:, i, 1], np.linalg.norm(G[:, i] * [1, 0, 1], axis=-1)
+    return np.interp(p[1], y, q) + clear if y[0] < p[1] < y[-1] else 0
+
+
+def long_hair(f, colour, low, light, over, front=46, ends=((46, 1.05), (72, 1.06), (100, 1.155), (128, 1.08), (180, 1.02)), seed=1, w=.128):
+    """Loose hair as one soft mass that lies on the shoulders and ends in brush points. over: the garments under it. ends: how far down it hangs, by azimuth."""
+    both = np.concatenate([f.head, f.hair])
+    c, n = 56, 14
+    az = np.linspace(front, 360 - front, c)
+    side = np.minimum(az, 360 - az)
+    low_y = np.interp(side, *zip(*ends)) + .020 * noise(c, 9, seed, False)
+    head = np.array([f.around(both, (0, 1.345, -.01), np.c_[az, np.full(c, e)], k + (.030 * np.exp(-((side - 92) / 26) ** 2) if e < 20 else 0)) for e, k in ((58, .004), (44, .012), (28, .018), (12, .024), (-4, .026))])
+    G = np.zeros((n, c, 3))
+    G[:5] = head
+    for j in range(c):
+        for i in range(5, n):
+            t = (i - 4) / (n - 5)
+            p = head[-1, j] * [1, 0, 1]
+            d = unit(p)
+            y = head[-1, j, 1] * (1 - t) + low_y[j] * t
+            q = np.linalg.norm(p) * (1 - .10 * np.sin(np.pi * min(1, t * 1.6)))
+            G[i, j] = d * max([q] + [outside(np.asarray(g), d + [0, y, 0], .030) for g in over]) + [0, y, 0]
+    for _ in range(3):
+        G[5:-1] = (G[4:-2] + G[6:] + 2 * G[5:-1]) / 4
+        G[5:, 1:-1] = (G[5:, :-2] + G[5:, 2:] + 2 * G[5:, 1:-1]) / 4
+    t = np.linspace(0, 1, n)[:, None]
+    u = np.linspace(0, 1, c)
+    wave = np.sin(2 * np.pi * 9 * u + .8 * np.sin(5 * t + seed) + seed)
+    fine = np.sin(2 * np.pi * 19 * u + 1.5 * t + seed)
+    G = G + unit(G * [1, 0, 1]) * ((.011 * wave + .003 * fine) * smooth(.05, .5, t))[..., None]
+    C = mix(mix(low, colour, np.clip(.72 + .30 * wave + .10 * fine, 0, 1)), light, .5 * np.clip(wave, 0, 1) * np.sin(np.pi * np.clip(t * 1.3, 0, 1)))
+    C = mix(C, low, .55 * smooth(.6, 1, t))
+    f.add("Head", grid(G[::-1], C[::-1]), crease=85)
+    f.add("Head", grid((G * [.96, 1, .96])[::-1, ::-1], low), crease=85)
+    f.add("Head", tube(G[:, 0], np.interp(t[:, 0], [0, .2, 1], [.004, .010, .008]), C[:, 0], 6), crease=85)
+    f.add("Head", tube(G[:, -1], np.interp(t[:, 0], [0, .2, 1], [.004, .010, .008]), C[:, -1], 6), crease=85)
+    f.add("Head", fray(G[-1], C[-1].mean(0), low, 24, (.03, .085), .040, seed, centre=(0, 1.0, 0), flare=.10, closed=False, hair=True), crease=85)
+    f.add("Head", brush(dyed(G[::-1], C[::-1]), [(.15, .9, v, .030, .4) for v in (.10, .34, .62, .88)], mix(low, BLACK, .3), seed, closed=False), crease=85)
