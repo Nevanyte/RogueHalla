@@ -7,7 +7,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'kit'))
+from functools import partial
+
 import numpy as np
+
+import plain
 
 from bits import lantern, tally
 from clay import WASH, Model, Plan, X, Y, Z, noise, ramp, rot, unit
@@ -72,50 +76,7 @@ def tools(m):
     tally(m, (-3.96, 1.12, 3.27), X, Y, 2, .26, .085, 'cfc3ae', .045)
 
 
-def slope(m, a, b, c, d, rows, cols, seed, col=None, lift=.09, lo=.36, hi=.74, gone=0, shine=True):
-    """A flat roof slope of heavy slabs (or boards) with its eave from a to b and its upper edge from d to c."""
-    a, b, c, d = (np.asarray(q, float) for q in (a, b, c, d))
-    S = lambda u, v: (a + np.multiply.outer(np.asarray(u, float), b - a)) * (1 - np.asarray(v, float))[..., None] + (d + np.multiply.outer(np.asarray(u, float), c - d)) * np.asarray(v, float)[..., None]
-    n = np.cross(b - a, d - a)
-    n = unit(n if n[1] > 0 else -n)
-    slates(m, S, n, col or L.roof, L.ink, rows, cols, seed, lo, hi, gone, 0, .4, lift=lift, eave=False)
-    q = [a + (b - a) * t + n * (lift + .03) + (d - a) * .015 for t in (.02, .5, .98)]           # the eave catches the sky
-    if shine:
-        ink(m, q, unit(n * [1.5, .6, 1.5]), [.03, .08, .03], L.edge, .012, 7)
-    return S, n
-
-
-def batter(m, c, y0, y1, w0, w1, seed, size=(.46, .92), tone=.0, hole=None):
-    """A square mass of cut basalt that leans inward as it rises. w0, w1: half width and half depth at its foot and its top.
-    hole: (half width, from, to) left free of stones on the front."""
-    c = np.asarray(c, float)
-    ys = np.linspace(y0, y1, 5)
-    at = lambda y: np.array(w0) + (np.array(w1) - np.array(w0)) * (y - y0) / (y1 - y0)
-    loft(m, [oblong(c, *at(y), y, .12) for y in ys], [.28 + tone, .34 + tone, .40 + tone, .46 + tone, .52 + tone], L.stone, top=False)
-    for i, n in enumerate((Z, -Z, X, -X)):
-        k = 0 if abs(n[2]) else 1
-        a0, a1 = w0[k], w1[k]
-        d0, d1 = w0[1 - k], w1[1 - k]
-        H = np.hypot(y1 - y0, d0 - d1)
-        up = unit(Y * (y1 - y0) + n * (d1 - d0))
-        r = np.cross(Y, n)
-        with m.at(c + n * d0 + Y * y0, np.column_stack((r, up, np.cross(r, up)))):
-            w = lambda v: a0 + (a1 - a0) * v / H
-
-            def inside(u, v):
-                ok = np.abs(u) < w(v) - .13
-                if hole and i == 0:
-                    ok &= ~((np.abs(u) < hole[0]) & (v > hole[1] - y0) & (v < hole[2] - y0))
-                return ok
-            courses(m, Z, (0, 0, 0), -a0, a0, .02, H - .02, inside, L.stone, lambda u, v: .46 + tone + .16 * v / H + .10 * np.sign(noise(np.array([[u * 2.1, v * 2.3, seed + i]]), 3, 1., 1)[0] - .62), *size, lift=.03, seed=seed * 5 + i, joint=.016)
-            yield i, n, H, w
-
-
-def collar(m, c, y, h, w, d, t, col=None, tone=.12, worn=.045):
-    """A square ring of four long stones (or iron bars): outer half width w, half depth d, t thick."""
-    x, _, z = c
-    for a, b in (((x - w, y, z + d - t), (x + w, y + h, z + d)), ((x - w, y, z - d), (x + w, y + h, z - d + t)), ((x - w, y, z - d + t), (x - w + t, y + h, z + d - t)), ((x + w - t, y, z - d + t), (x + w, y + h, z + d - t))):
-        box(m, a, b, col or L.stone, tone, '', worn)
+slope, batter, collar = partial(plain.slope, L=L), partial(plain.batter, L=L), partial(plain.collar, L=L)
 
 
 def mouth(m, c, y, w, d, deep=.7):

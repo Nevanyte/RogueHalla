@@ -7,12 +7,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / 'kit'))
+from functools import partial
+
 import numpy as np
 
 from bits import flags, lantern
 from clay import GRAIN, WASH, Model, Plan, X, Y, Z, noise, ramp, rot, unit
 from gothic import UP, Look, ashlar, bank, basis, box, brush, foot, ink, loft, oblong, posts, slates, strip
 from palette import PLAGUE as P
+from plain import cover
 
 L = Look(stone='1a1912 38352a 625d4b 8a836a b1aa8e', roof='14130f 332d24 5c5243 867a66 b0a48c', oak='120e0a 2e2118 574130 82664b a88a69',
          iron='0b0d0d 191d1d 2c3332 4e5856', light='141f10 4a5f22 a9ba58 eceab0', ink='0b1211', edge='c9c6a4')
@@ -86,26 +89,7 @@ def plane(m, a, b, c, d, rows, cols, seed, strokes=3, heavy=.40, lo=.36, hi=.70,
     return S, n
 
 
-def growth(m, G, N, seed, f0, thick=.09, wrap=False, most=220):
-    """Moss on any grid of points G with normals N. f0: how willingly it grows there."""
-    a, b = G.shape[:2]
-    p, n = G.reshape(-1, 3), N.reshape(-1, 3)
-    f = .75 * noise(p, seed, .6, 2) + .62 * noise(p, seed + 1, 1.7, 2) - .72 + np.asarray(f0, float).ravel()
-    q = p + n * (.02 + .05 * (f * 6).clip(-1.4, 1) + thick * f.clip(0, 1))[:, None]
-    i, j = np.meshgrid(np.arange(a - 1), np.arange(b if wrap else b - 1), indexing='ij')
-    A, B = (i * b + j).ravel(), (i * b + (j + 1) % b).ravel()
-    g = np.vstack((np.column_stack((A, B, B + b)), np.column_stack((A, B + b, A + b))))
-    g = g[(f[g] > 0).any(1)]
-    if not len(g):
-        return
-    t = q[g]
-    d = (np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]) * n[g].mean(1)).sum(1)
-    g[d < 0] = g[d < 0][:, ::-1]
-    use, back = np.unique(g, return_inverse=True)
-    m.add(q[use], back.reshape(-1, 3), ramp(MOSS, .28 + .22 * (f[use] * 5).clip(0, 1) + .26 * f[use].clip(0, 1) + .22 * noise(p[use], seed + 2, 1.9, 2)), WASH, crease=180)
-    k = np.flatnonzero((f > -.05) & (f < .30))              # its edge breaks up into tufts
-    k = m.r.permutation(np.tile(k, 3))[:most]
-    m.dabs(q[k] + n[k] * .03 + m.r.normal(size=(len(k), 3)) * .10 * (1 - np.abs(n[k])), n[k], .21, ramp(MOSS, .42 + .30 * m.r.rand(len(k))), tilt=.22, down=(0, -1, 0))
+growth = partial(cover, col=MOSS)
 
 
 def beard(m, a, b, out, count, h=.34, seed=0):
