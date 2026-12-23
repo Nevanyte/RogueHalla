@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -72,7 +73,12 @@ namespace Roguehalla.Client.Tests
             for (float end = _now + seconds; _now < end; _now += 1 / 30f) _view.Splash.Draw(_now, still);
         }
 
-        void Settle(int faction, bool still = false) { _view.SetFaction(faction); Play(4f, still); }
+        /// <summary>The finished picture of a champion. Without a graphics device nothing is drawn; editmode.sh runs these cases again on one.</summary>
+        void Settle(int faction, bool still = false)
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("needs a graphics device");
+            _view.SetFaction(faction); Play(4f, still);
+        }
 
         static Color[] Read(RenderTexture texture)
         {
