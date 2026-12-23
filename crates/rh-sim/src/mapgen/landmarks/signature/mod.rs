@@ -12,8 +12,8 @@
 //!
 //! Every landmark stands in the site its zone reserved in the Prefix (P-MAPGEN-SIG-RESERVE-1): the volcano, the church,
 //! the bog tree, the cave and the Holy hall (P-MAPGEN-SIG-HOLY-1) are their approved drawings, read and landed from the per-landmark table (`spec`,
-//! `blueprint`, `stamp`); the volcano's three lava streams continue from its outlets (`volcano::streams`,
-//! P-MAPGEN-SIG-SCALE-4). Integer geometry only.
+//! `blueprint`, `stamp`); the volcano's lava flows continue from its outlets (`volcano::streams`, `flow`,
+//! P-MAPGEN-SIG-SCALE-4, P-MAP-LAVA-1). Integer geometry only, but for the lava flows (f64 through `crate::math`).
 //!
 //! The table (`spec::Spec`) carries each landmark's site rules (P-MAPGEN-SIG-HOLY-1-fix): the drawing and its legend,
 //! the site's side (`site_side`), the camps the site carries and whether the first is the zone's elite (`site_camps`),
@@ -673,7 +673,7 @@ impl<'f> SignatureContext<'f> {
 
     /// One zone's landmark in its reserved site, continuing the zone's signature stream the Prefix began there
     /// (P-MAPGEN-SIG-RESERVE-1): drawn from its table entry by `stamp` (one draw, the mirror), for the volcano then its
-    /// three streams and pools laid from its outlet runs (`volcano::streams`: one draw per run, in grid order) before
+    /// flows and their pools laid from its outlet runs (`volcano::streams`: one draw per run, in grid order) before
     /// anything is written; its features written into `stage` and their terrain into `terrain`. Its frame (P-MAPGEN-
     /// LANDMARK-FRAME-1): the anchor, the landing and the landed marks, each written feature's kind and box
     /// in write order, and every written tile ascending (the last writer's tile and terrain where pieces overlap, as the
@@ -723,7 +723,7 @@ impl<'f> SignatureContext<'f> {
         };
         let (mut built, landing, marks) = stamp(&site, &mut rng, spec, drawing.as_ref(), &target)?;
         if zone == Zone::Fire {
-            // P-MAPGEN-SIG-SCALE-4: the three streams continue from the cone's outlet runs, before anything is written
+            // P-MAPGEN-SIG-SCALE-4: the flows continue from the cone's outlet runs, before anything is written
             // (after the write, `near1` holds the cone's own apron). They leave the site: their `Site` is unconfined.
             let open = Site {
                 inner: None,
