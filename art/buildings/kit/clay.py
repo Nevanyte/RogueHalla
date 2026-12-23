@@ -61,10 +61,11 @@ class Plan:
         out = []
         for (dr, dc), along in (((1, 0), (0, 1)), ((-1, 0), (0, -1)), ((0, 1), (-1, 0)), ((0, -1), (1, 0))):
             seen = set()
-            for r in range(self.h):
-                for c in range(self.w):
-                    front = lambda r, c: 'x' if self.tile(r, c) != '#' or self.tile(r + dr, c + dc) == '#' else \
-                        {'_': 'out', 'd': 'door'}.get(self.tile(r + dr, c + dc), 'in')
+            front = lambda r, c: 'x' if self.tile(r, c) != '#' or self.tile(r + dr, c + dc) == '#' else \
+                {'_': 'out', 'd': 'door'}.get(self.tile(r + dr, c + dc), 'in')
+            for i in range(self.h):
+                for j in range(self.w):
+                    r, c = i, j
                     kind = front(r, c)
                     if kind == 'x' or (r, c) in seen:
                         continue

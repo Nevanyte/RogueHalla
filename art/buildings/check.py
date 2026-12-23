@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / 'kit'))
 import numpy as np
 
-from clay import plan
+from clay import Plan, plan
 from view import load
 
 HEAD, SLACK, LIMIT = 2.2, .13, 13000                        # tiles, tiles, triangles
@@ -69,6 +69,10 @@ def check(path):
             off = reach(turned(floor[:, [0, 2]], k, flip), mid[kind != '_'])
             if (off > SLACK).any():
                 bad.append(f'turn {k}: floor reaches {off.max():.2f} outside')
+    P = Plan(path.parent.name)
+    want = sum(P.tile(r, c) == '#' != P.tile(r + a, c + b) for r in range(P.h) for c in range(P.w) for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)))
+    if abs(sum(np.linalg.norm(f[1] - f[0]) for f in P.faces()) - want) > .01:
+        bad.append('the plan reader leaves out a wall face')
     if floor[:, 1].max() > .12:
         bad.append(f'floor rises to {floor[:, 1].max():.2f}')
     if count > LIMIT:

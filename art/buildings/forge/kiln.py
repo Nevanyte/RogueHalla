@@ -5,59 +5,22 @@ import hall
 from hall import HERE, L, P, TURN, coals, tools
 from bits import lantern
 from clay import WASH, Model, Plan, X, Y, Z, ramp, rot, unit
-from gothic import (UP, base, basis, box, brush, bud, courses, doors, facade, ink, lancet, mist, pier, pinnacle, pitched, porch, posts, ridge, slates, strip,
-                    wedges)
+from gothic import (UP, base, brush, bud, doors, eight, facade, ink, lancet, mist, pier, pinnacle, pitched, porch, posts, ridge, rim, slates, strip, wedges)
 
 Z1, Z0 = 3.34, -3.38
 DOOR = .5
 C = np.array([0., 0., -.40])                                # middle of the kiln, over the hearth
-T8 = np.tan(np.pi / 8)
 LOW, MID, TOP = 4.6, 8.3, 12.3                              # kiln: where it leaves the roofs, its shoulder, its rim
 EAVE, NECK = 3.35, 5.75                                     # the low roofs
 
 
-def eight(m, y0, y1, a0, a1, tone, seed, size=(.44, .86), hole=None):
-    """Eight upright faces that narrow towards the top. a0, a1: distance of a face from the middle."""
-    H = np.hypot(y1 - y0, a0 - a1)
-    for i in range(8):
-        n = np.array([np.sin(i * np.pi / 4), 0, np.cos(i * np.pi / 4)])
-        r = np.cross(Y, n)
-        up = unit((Y * (y1 - y0) + n * (a1 - a0)))
-        with m.at(C + n * a0 + Y * y0, np.column_stack((r, up, np.cross(r, up)))):
-            w = lambda v: (a0 + (a1 - a0) * v / H) * T8
-            for a, b in zip(np.linspace(0, 1, 4)[:-1], np.linspace(0, 1, 4)[1:]):
-                g = lambda t: [(-w(t * H), t * H, 0), (w(t * H), t * H, 0)]
-                strip(m, g(a), g(b), Z, ramp(L.stone, .24 + tone + .20 * a), ramp(L.stone, .24 + tone + .20 * b), crease=20)
-
-            def inside(u, v):
-                bad = np.abs(u) > w(v) - .10
-                if hole:
-                    bad |= (np.abs(u) < hole[0]) & (v > hole[1]) & (v < hole[2])
-                return ~bad
-            courses(m, Z, (0, 0, 0), -w(0), w(0), 0, H, inside, L.stone, lambda u, v: .44 + tone + .20 * v / H, *size, seed=seed + i)
-            yield i, n, H, w
-
-
-def rim(m, y, a, h, out, tone=.12):
-    """A moulding round the kiln."""
-    for i in range(8):
-        t = (i + .5) * np.pi / 4
-        p, q = (C + Y * y + np.array([np.sin(e), 0, np.cos(e)]) * (a + out) / np.cos(np.pi / 8) for e in (t - np.pi / 4, t))
-        d = unit(q - p)
-        n = np.array([np.sin(t - np.pi / 8), 0, np.cos(t - np.pi / 8)])
-        b0, b1 = p - n * (out + .10), q - n * (out + .10)
-        strip(m, [p, q], [p + Y * h, q + Y * h], n, ramp(L.stone, .36 + tone), ramp(L.stone, .58 + tone), crease=20)
-        strip(m, [p + Y * h, q + Y * h], [b0 + Y * h * 1.1, b1 + Y * h * 1.1], Y, ramp(L.stone, .80), ramp(L.stone, .66), crease=20)
-        strip(m, [p, q], [b0, b1], -Y, ramp(L.stone, .06), ramp(L.stone, .04), crease=20)
-
-
 def kiln(m):
     a0, a1, a2, a3 = 2.18, 1.72, 1.55, 1.28
-    for i, n, H, w in eight(m, LOW, MID, a0, a1, .02, 60, hole=(.36, 1.15, 3.1)):
+    for i, n, H, w in eight(m, L, C, LOW, MID, a0, a1, .02, 60, hole=(.36, 1.15, 3.1)):
         lancet(m, (0, 2.45, .01), Z, .20, 1.05, L.stone, L.light, 1.35, .11, .14, glow=.85, cut=3)
         for s in (-1, 1):
             brush(m, (s * (w(H) - .22), H - .02, 0), Z, (s * .10, -1, 0), 2.3 if (i + s) % 3 else 1.5, .40, L.ink, .03)
-    for i, n, H, w in eight(m, MID + .30, TOP, a2, a3, .06, 80):
+    for i, n, H, w in eight(m, L, C, MID + .30, TOP, a2, a3, .06, 80):
         brush(m, (.12 * (-1) ** i, H - .02, 0), Z, (0, -1, 0), (2.9, 1.7, 2.3)[i % 3], .56, L.ink, .03)
     for i in range(8):                                      # ribs on the corners, a pinnacle where they end
         t = (i + .5) * np.pi / 4
@@ -67,15 +30,15 @@ def kiln(m):
         m.beam(C + d * a2 * e + Y * (MID + .2), C + d * a3 * e + Y * TOP, .24, .155, L.stone, .0, 2, face=d, mat=WASH, tone=.10)
         with m.at(C + d * (a1 * e + .04) + Y * (MID + .08), rot('y', np.degrees(t))):
             pinnacle(m, (0, 0, 0), .32, 1.55, L.stone, L.roof, L.ink, L.edge, False)
-    rim(m, MID, a1, .20, .14)
+    rim(m, L, C, MID, a1, .20, .14)
     # the sloping shoulder between the two stages
     ring = lambda a, y: [C + Y * y + np.array([np.sin(t), 0, np.cos(t)]) * a / np.cos(np.pi / 8) for t in (np.arange(8) + .5) * np.pi / 4]
     A, B = ring(a1 + .1, MID + .2), ring(a2 - .02, MID + .42)
     for i in range(8):
         j = (i + 1) % 8
         strip(m, [A[i], A[j]], [B[i], B[j]], A[i] + A[j] - 2 * C + Y, ramp(L.stone, .80), ramp(L.stone, .62), crease=20)
-    rim(m, TOP - .75, a3 + .05, .12, .08)
-    rim(m, TOP, a3, .30, .20, .16)
+    rim(m, L, C, TOP - .75, a3 + .05, .12, .08)
+    rim(m, L, C, TOP, a3, .30, .20, .16)
     # the mouth: dark inside, fire below, a few iron bars across
     q0, q1 = ring(a3 - .30, TOP - .75), ring(a3 - .12, TOP + .32)
     for i in range(8):

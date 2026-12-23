@@ -304,7 +304,7 @@ def wall(m, n, at, x, low, high, paint, thick=.30, rows=5, coping=None, lip=.10,
             i = max(j, i + 1)
 
 
-def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3, strokes=10, heavy=.34, lift=.035):
+def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3, strokes=10, heavy=.34, lift=.035, eave=True):
     """A roof plane of thin slates in even rows, each a little different, with a few heavy strokes of ink over them.
 
     The strokes start dark under the ridge and along the edges and run out down the slope."""
@@ -347,7 +347,7 @@ def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3,
         near = abs(2 * u - 1)
         L = H * r.uniform(.22, .46) * (1. + .5 * near)
         brush(m, P(u, 1.0), n, down + side * r.uniform(-.05, .05), min(L, H * .8), heavy * r.uniform(.65, 1.1), line, lift + .02, first=1.)
-    if strokes:                                             # one long dry stroke along the eave
+    if strokes and eave:                                    # one long dry stroke along the eave
         u0, w, s = r.uniform(.04, .3), r.uniform(.45, .62), 1 if r.rand() < .5 else -1
         brush(m, P(u0 if s > 0 else u0 + w, .06), n, side * s, w * W, heavy * .5, line, lift + .02, start=.06, first=.3)
 
@@ -355,7 +355,7 @@ def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3,
 def ridge(m, a, b, col, edge, w=.20):
     """A plain roll of lead along the ridge, bright on top."""
     a, b = np.asarray(a, float), np.asarray(b, float)
-    m.tube([a, (a + b) / 2, b], w / 2, col, 6, 3, mat=WASH, wob=.0, tone=.12)
+    m.tube([a, b], w / 2, col, 6, 2, mat=WASH, wob=.0, tone=.12)
     ink(m, [a + Y * w * .45, b + Y * w * .45], Y, [.03, .11, .08, .03], edge, .02, 5)
 
 
@@ -535,3 +535,92 @@ def doors(m, L, x, a, z0, z1):
             box(m, (x + s * (a - .045) - .035, .04, z), (x + s * (a - .045) + .035, 2.10, z + (z1 - z0) / k - .02), L.oak, .04 * (i % 2))
         for y in (.45, 1.65):
             box(m, (x + s * (a - .08) - .02, y, z0 + .02), (x + s * (a - .08) + .02, y + .09, z1 - .05), L.iron, .25, '')
+
+
+T8 = np.tan(np.pi / 8)
+
+
+def eight(m, L, C, y0, y1, a0, a1, tone, seed, size=(.44, .86), hole=None):
+    """Eight upright faces that narrow towards the top. a0, a1: distance of a face from the middle."""
+    H = np.hypot(y1 - y0, a0 - a1)
+    for i in range(8):
+        n = np.array([np.sin(i * np.pi / 4), 0, np.cos(i * np.pi / 4)])
+        r = np.cross(Y, n)
+        up = unit((Y * (y1 - y0) + n * (a1 - a0)))
+        with m.at(C + n * a0 + Y * y0, np.column_stack((r, up, np.cross(r, up)))):
+            w = lambda v: (a0 + (a1 - a0) * v / H) * T8
+            for a, b in zip(np.linspace(0, 1, 4)[:-1], np.linspace(0, 1, 4)[1:]):
+                g = lambda t: [(-w(t * H), t * H, 0), (w(t * H), t * H, 0)]
+                strip(m, g(a), g(b), Z, ramp(L.stone, .24 + tone + .20 * a), ramp(L.stone, .24 + tone + .20 * b), crease=20)
+
+            def inside(u, v):
+                bad = np.abs(u) > w(v) - .10
+                if hole:
+                    bad |= (np.abs(u) < hole[0]) & (v > hole[1]) & (v < hole[2])
+                return ~bad
+            courses(m, Z, (0, 0, 0), -w(0), w(0), 0, H, inside, L.stone, lambda u, v: .44 + tone + .20 * v / H, *size, seed=seed + i)
+            yield i, n, H, w
+
+
+def rim(m, L, C, y, a, h, out, tone=.12):
+    """A moulding round an eight-sided tower."""
+    for i in range(8):
+        t = (i + .5) * np.pi / 4
+        p, q = (C + Y * y + np.array([np.sin(e), 0, np.cos(e)]) * (a + out) / np.cos(np.pi / 8) for e in (t - np.pi / 4, t))
+        d = unit(q - p)
+        n = np.array([np.sin(t - np.pi / 8), 0, np.cos(t - np.pi / 8)])
+        b0, b1 = p - n * (out + .10), q - n * (out + .10)
+        strip(m, [p, q], [p + Y * h, q + Y * h], n, ramp(L.stone, .36 + tone), ramp(L.stone, .58 + tone), crease=20)
+        strip(m, [p + Y * h, q + Y * h], [b0 + Y * h * 1.1, b1 + Y * h * 1.1], Y, ramp(L.stone, .80), ramp(L.stone, .66), crease=20)
+        strip(m, [p, q], [b0, b1], -Y, ramp(L.stone, .06), ramp(L.stone, .04), crease=20)
+
+
+def moss(m, S, n, col, seed=1, low=1., high=.0, nu=16, nv=9, thick=.07, more=.0, freq=.62):
+    """Moss on a slope S(u, v): thick along the foot (low) and under whatever stands over it (high), thin edges, bare stone between."""
+    u, v = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv))
+    n = unit(np.asarray(n, float))
+    P = np.asarray(S(u.ravel(), v.ravel()), float)
+    u, v = u.ravel(), v.ravel()
+    f = .9 * noise(P, seed, freq, 2) + .30 * noise(P, seed + 1, 2.3, 1) - .55 + more + low * (1 - v / .42).clip(-.4, 1) + high * ((v - .72) / .28).clip(-.2, 1)
+    q = P + n * (.035 + .075 * (f * 5).clip(-1.4, 1) + thick * f.clip(0, 1))[:, None]          # a steep edge, a soft back
+    i = np.arange((nv - 1) * nu).reshape(-1, nu)[:, :-1].ravel()
+    g = np.vstack((np.column_stack((i, i + 1, i + nu + 1)), np.column_stack((i, i + nu + 1, i + nu))))
+    g = g[(f[g] > 0).any(1)]
+    if not len(g):
+        return
+    t = q[g[0]]
+    if np.cross(t[1] - t[0], t[2] - t[0]) @ n < 0:
+        g = g[:, ::-1]
+    use, back = np.unique(g, return_inverse=True)
+    m.add(q[use], back.reshape(-1, 3), ramp(col, .14 + .30 * (f[use] * 4).clip(0, 1) + .26 * f[use].clip(0, 1) + .14 * noise(P[use], seed + 2, 1.7, 2)), WASH, crease=180)
+
+
+def bank(m, plan, col, high=.62, seed=5, vary=.34):
+    """Moss and earth that have crept up the walls outside: a soft slope that stays on the wall tiles."""
+    for f in plan.faces():
+        if f[5] != 'out':
+            continue
+        k = max(2, int(round(np.linalg.norm(f[1] - f[0]) / .5)) + 1)
+        rows = []
+        for inset, share in ((.0, .0), (.07, .52), (.17, .86), (.30, 1.)):
+            a, b, _, n = along(f, inset)
+            q = a + (b - a) * np.linspace(0, 1, k)[:, None]
+            h = high + vary * noise(q * [1, 0, 1], seed, .9, 2)
+            rows.append(q + Y * (h * share)[:, None])
+        v = np.concatenate(rows)
+        i = (np.arange(3)[:, None] * k + np.arange(k - 1)).ravel()
+        g = np.vstack((np.column_stack((i, i + 1, i + k + 1)), np.column_stack((i, i + k + 1, i + k))))
+        t = v[g[0]]
+        g = g if np.cross(t[1] - t[0], t[2] - t[0]) @ (n + Y) > 0 else g[:, ::-1]
+        m.add(v, g, ramp(col, np.repeat([.16, .42, .64, .70], k) + .14 * noise(v, seed + 3, 1.6, 2)), WASH, crease=180)
+
+
+def sunk(m, L, c, n, a, h=.35, k=1.15):
+    """The head of an old opening that has almost gone into the ground: an arch of wedge stones round darkness."""
+    P = arch(a, h, k, 5)
+    with m.at(c, basis(n)):
+        v = np.vstack(([[0, .1, .016]], np.column_stack((P, np.full(len(P), .016)))))
+        f = np.array([(0, i + 1, i) for i in range(1, len(P))])
+        t = v[f[0]]
+        m.add(v, f if np.cross(t[1] - t[0], t[2] - t[0])[2] > 0 else f[:, ::-1], ramp(L.stone, .02), WASH)
+    wedges(m, c, n, a, L.stone, k, 0., .15, .06, 5, tone=.10, hood=False)
