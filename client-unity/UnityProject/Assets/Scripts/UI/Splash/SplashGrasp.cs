@@ -15,8 +15,6 @@ namespace Roguehalla.Client
         internal struct Hold { internal bool Closed; internal Vector3 At; internal Quaternion Turn; }
 
         internal readonly Mesh Body;
-        /// <summary>One texel for each vertex of the body: how freely that point of hair or cloth hangs.</summary>
-        internal readonly Texture2D Loose;
         internal Hold Right, Left;
 
         readonly float _stretch;
@@ -38,7 +36,6 @@ namespace Roguehalla.Client
                 Body = new Mesh { name = "Splash body", hideFlags = HideFlags.HideAndDontSave, vertices = _at, normals = _facing, triangles = _triangles };
                 SrgbMeshColors.Upload(Body, pigment, new Color[n]);
                 Body.SetUVs(0, tags); Body.bindposes = _bind; Body.boneWeights = _weights; Body.UploadMeshData(true);
-                Loose = Weigh(joints);
                 _at = _facing = null; _weights = null; _triangles = null; _bind = null;
                 return;
             }
@@ -183,20 +180,6 @@ namespace Roguehalla.Client
             }
         }
 
-        Texture2D Weigh(Transform[] joints)
-        {
-            var free = Array.ConvertAll(joints, j => j.name == "Hem" || j.name == "Locks" || j.name == "Train" ? 1 : j.name == "Tunic" ? .35f : j.name.StartsWith("Bell") ? .5f : 0);
-            var loose = new Color32[256 * Mathf.CeilToInt(_weights.Length / 256f)];
-            for (int v = 0; v < _weights.Length; v++)
-            {
-                var w = _weights[v];
-                loose[v] = new Color32((byte)Mathf.RoundToInt(255 * (free[w.boneIndex0] * w.weight0 + free[w.boneIndex1] * w.weight1 + free[w.boneIndex2] * w.weight2 + free[w.boneIndex3] * w.weight3)), 0, 0, 255);
-            }
-            var map = new Texture2D(256, loose.Length / 256, TextureFormat.RGBA32, false, true) { name = "Splash loose cloth", filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
-            map.SetPixels32(loose); map.Apply(false, true);
-            return map;
-        }
-
-        public void Dispose() { SculptureCache.Free(Body); SculptureCache.Free(Loose); }
+        public void Dispose() => SculptureCache.Free(Body);
     }
 }

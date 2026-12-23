@@ -12,18 +12,18 @@ namespace Roguehalla.Client
         internal Vector2[] Path;        // two points or more; a splash has one
         internal float Width, Turn;     // across the ribbon, or the splash's height; the splash's turn in degrees
         internal int Thin, Thick;       // palette entries for thin and for pooled ink
-        internal float Start, Time;     // when the brush arrives and how long it takes, in seconds after the pick
         internal float Hard = .10f, Drift, Alpha = 1f;
         internal float End = 1f;        // the ribbon's width where it ends, as a share of its width where it begins
-        internal bool Flip, Written, Winged;
-        // Slow motion: the mark turns about a point, in degrees a second or to and fro by some degrees. A squash lays its circle on
-        // the ground; then Half 1 keeps only what lies behind the point, and -1 what lies before it.
+        internal bool Flip, Winged;
+        internal bool Fixed;            // lettering and what it stands on: it takes no part in the slow motion
+        // The mark is turned about a point by some degrees, and sways about it by some more. A squash lays its circle on the ground;
+        // then Half 1 keeps only what lies behind the point, and -1 what lies before it.
         internal Vector2 Pivot;
-        internal float Turning, Swaying, Squash = 1f, Half;
+        internal float Turned, Swaying, Squash = 1f, Half;
     }
 
-    /// <summary>Draws ink marks as one mesh from the shared ink sheet. The material's clock paints them along their paths, so a frame of
-    /// the painting costs no new mesh.</summary>
+    /// <summary>Draws ink marks as one mesh from the shared ink sheet. The material moves them, so a frame of the slow motion costs no
+    /// new mesh.</summary>
     [DisallowMultipleComponent, RequireComponent(typeof(CanvasRenderer))]
     internal sealed class InkSheet : MaskableGraphic
     {
@@ -67,14 +67,14 @@ namespace Roguehalla.Client
 
         static Vector2 Sheet(float x, float y) => new Vector2(x / SheetSize, 1f - y / SheetSize);
 
-        void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, float order, Vector2 fold = default)
+        void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, Vector2 fold = default)
         {
             var v = UIVertex.simpleVert;
             Vector2 pivot = rectTransform.rect.min + _origin + mark.Pivot * _unit, arm = at - pivot;
             v.position = pivot + new Vector2(arm.x, arm.y * mark.Squash); v.color = new Color(1, 1, 1, mark.Alpha);
-            v.uv0 = new Vector4(uv.x, uv.y, order, mark.Written ? 1 : 0);
+            v.uv0 = new Vector4(uv.x, uv.y, mark.Fixed ? 0 : 1, 0);
             v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, mark.Drift);
-            v.uv2 = new Vector4(arm.x, arm.y, mark.Turning, mark.Swaying);
+            v.uv2 = new Vector4(arm.x, arm.y, mark.Turned, mark.Swaying);
             v.uv3 = new Vector4(mark.Squash, mark.Half, fold.x, fold.y);
             mesh.AddVert(v);
         }
@@ -88,7 +88,7 @@ namespace Roguehalla.Client
             {
                 float u = i == 1 || i == 2 ? 1 : 0, w = i > 1 ? 1 : 0;
                 Vertex(mesh, mark, centre + x * ((u - .5f) * wide) + y * ((w - .5f) * high * (mark.Flip ? -1 : 1)),
-                    Sheet(mark.Cut.x + 1 + u * (mark.Cut.width - 2), mark.Cut.yMax - 1 - w * (mark.Cut.height - 2)), mark.Start + (mark.Written ? 0 : u * mark.Time), mark.Winged ? y * ((w - .5f) * high) : default);
+                    Sheet(mark.Cut.x + 1 + u * (mark.Cut.width - 2), mark.Cut.yMax - 1 - w * (mark.Cut.height - 2)), mark.Winged ? y * ((w - .5f) * high) : default);
             }
             mesh.AddTriangle(n, n + 1, n + 2); mesh.AddTriangle(n, n + 2, n + 3);
         }
@@ -115,9 +115,9 @@ namespace Roguehalla.Client
                 Vector2 way = (At(mark.Path, Mathf.Min(1, t + .01f)) - At(mark.Path, Mathf.Max(0, t - .01f))).normalized;
                 Vector2 side = new Vector2(-way.y, way.x) * (.5f * mark.Width * _unit * (mark.Flip ? -1 : 1));
                 float s = gone / Mathf.Max(1e-4f, length); side *= Mathf.Lerp(1f, mark.End, Mathf.SmoothStep(0, 1, s));
-                float x = mark.Cut.x + 1 + s * (mark.Cut.width - 2), order = mark.Start + s * mark.Time;
-                Vertex(mesh, mark, corner + at * _unit + side, Sheet(x, mark.Cut.y + 2), order);
-                Vertex(mesh, mark, corner + at * _unit - side, Sheet(x, mark.Cut.yMax - 2), order);
+                float x = mark.Cut.x + 1 + s * (mark.Cut.width - 2);
+                Vertex(mesh, mark, corner + at * _unit + side, Sheet(x, mark.Cut.y + 2));
+                Vertex(mesh, mark, corner + at * _unit - side, Sheet(x, mark.Cut.yMax - 2));
                 if (i == 0) continue;
                 int k = n + 2 * i;
                 mesh.AddTriangle(k - 2, k - 1, k); mesh.AddTriangle(k, k - 1, k + 1);

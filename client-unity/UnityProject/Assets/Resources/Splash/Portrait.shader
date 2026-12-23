@@ -1,5 +1,5 @@
 // The champion's own model, near and level. Two passes of the same geometry share the pose:
-//  _Ink 0  the live portrait: the game's brush cloth, with a warm key light and an edge light in the region's colour;
+//  _Ink 0  the portrait: the game's brush cloth, with a warm key light and an edge light in the region's colour;
 //  _Ink 1  the values for the ink painting: r how much light, g the drawn line, b the local colour's own brightness.
 Shader "RogueHalla/Splash/Portrait"
 {
@@ -7,10 +7,6 @@ Shader "RogueHalla/Splash/Portrait"
     {
         _Ink ("Ink values", Float) = 0
         _Edge ("Edge light", Color) = (1,1,1,1)
-        _Loose ("How freely each vertex hangs", 2D) = "black" {}
-        _Body ("This is the body", Float) = 0
-        _Wind ("Wind across the picture, time, strength", Vector) = (-1,0,0,0)
-        _Glow ("Flames and eyes", Float) = 1
         _Key ("Direction of the key light", Vector) = (-.5,.7,-.5,0)
     }
     SubShader
@@ -25,12 +21,11 @@ Shader "RogueHalla/Splash/Portrait"
             #pragma vertex Vertex
             #pragma fragment Brush
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            TEXTURE2D(_Loose);
             CBUFFER_START(UnityPerMaterial)
-                float4 _Edge, _Key, _Wind;
-                float _Ink, _Body, _Glow;
+                float4 _Edge, _Key;
+                float _Ink;
             CBUFFER_END
-            struct Input { float3 p : POSITION; float3 n : NORMAL; float4 paint : COLOR; float4 type : TEXCOORD0; uint id : SV_VertexID; };
+            struct Input { float3 p : POSITION; float3 n : NORMAL; float4 paint : COLOR; float4 type : TEXCOORD0; };
             struct Screen
             {
                 float4 clip : SV_POSITION;
@@ -45,19 +40,6 @@ Shader "RogueHalla/Splash/Portrait"
                 Screen o;
                 o.at=TransformObjectToWorld(i.p);
                 o.normal=TransformObjectToWorldNormal(i.n);
-                if (_Wind.w>0.)
-                {
-                    // Waves run down hair and cloth, away from where they are sewn on. A flame licks upward.
-                    float loose=_Body>.5 ? _Wind.w*LOAD_TEXTURE2D_LOD(_Loose,uint2(i.id%256u,i.id/256u),0).r : 0.;
-                    float2 wind=_Wind.xy; float t=_Wind.z, s=dot(o.at.xy,wind);
-                    float a=s*7.5+o.at.y*2.-t*4.2, b=s*13.+o.at.z*5.-t*6.7;
-                    float wave=.030*sin(a)+.013*sin(b), slope=.030*7.5*cos(a)+.013*13.*cos(b);
-                    float3 across=float3(-wind.y,wind.x,.55);
-                    o.at+=across*wave*loose;
-                    o.normal=normalize(o.normal-float3(wind,0.)*dot(o.normal,across)*slope*loose*1.6);
-                    float lick=i.type.w*saturate((i.p.y-1.17)*5.);
-                    o.at+=lick*float3(.022*sin(t*7.+i.p.y*24.),.030*sin(t*9.1+i.p.x*30.),0.);
-                }
                 o.clip=TransformWorldToHClip(o.at);
                 o.colour=i.paint.rgb; o.type=i.type;
                 o.ink=i.p*float3(52.,35.,58.);
@@ -94,7 +76,7 @@ Shader "RogueHalla/Splash/Portrait"
                 colour+=float3(1.,.88,.65)*pow(saturate(dot(n,half_)),26.)*i.type.y*.8;
                 float3 dry=lerp(float3(.014,.009,.025),float3(.126,.039,.062),skin);
                 colour=lerp(colour,dry,line_*saturate(.42+.4*smoothstep(.12,.5,lum)));
-                colour=lerp(colour,i.colour*1.15*_Glow,saturate(i.type.z));
+                colour=lerp(colour,i.colour*1.29,saturate(i.type.z));
                 // The painting's own light falls on the edge that faces away from the key.
                 float back=saturate(dot(n,normalize(float3(-key.x,.35,.25))));
                 float rim=smoothstep(.58,.30,turn+.03*fleck)*smoothstep(.35,.62,back);

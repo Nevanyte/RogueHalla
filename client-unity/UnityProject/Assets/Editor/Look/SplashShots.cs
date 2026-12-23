@@ -1,9 +1,9 @@
 // Pictures of the real launch screen over the real sliding landscape, for judging the champion splash.
-//   -shots "name:champion:width:height:seconds[:from[:length:rate]];..." -shotOut dir [-shotFps 60] [-shotStill 1] [-shotLow 1] [-shotHall 1] [-shotVeil 1] [-shotCard 1] [-shotLand 1]
+//   -shots "name:champion:width:height:seconds[:from[:length:rate]];..." -shotOut dir [-shotFps 60] [-shotStill 1] [-shotLow 1] [-shotHall 1] [-shotVeil 1] [-shotCard 1] [-shotLand 1] [-shotTime 1]
 //   champion and from: Eldra, Varr, Moss, Torven, Solvi. seconds: time after the pick. from: the champion shown before it.
 //   With a length and a rate it saves a film from that moment on as name-000.jpg and so on.
 //   still, low: reduced motion, low quality. hall: the hall is open. veil: no landscape, as while a join is pending. card: with the
-//   online-players card. land: also save the bare landscape as <name>-land.png.
+//   online-players card. time: also log how long one drawing takes. land: also save the bare landscape as <name>-land.png.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -76,8 +76,6 @@ namespace Roguehalla.Editor
             foreach (var shot in Arg("-shots", "").Split(';'))
             {
                 var p = shot.Split(':');
-                if (p[0]=="P"){ TempExplorer.Poses(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],int.Parse(p[4]),int.Parse(p[5]),int.Parse(p[6])); continue; } // TEMP
-                if (p[0]=="H"){ TempExplorer.Hand(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],F(p[4]),int.Parse(p[5]),F(p[6]),F(p[7])); continue; } // TEMP
                 if (p.Length < 5) continue;
                 Take(dir, p[0], Who(p[1]), int.Parse(p[2]), int.Parse(p[3]), F(p[4]), p.Length > 5 && p[5] != "" ? Who(p[5]) : -1, still, hall, fps, game, land, p.Length > 7 ? F(p[6]) : 0, p.Length > 7 ? F(p[7]) : 1);
             }
@@ -155,6 +153,19 @@ namespace Roguehalla.Editor
                 Save(length > 0 ? name + "-" + f.ToString("000") : name, target);
             }
             if (Arg("-shotLand", "0") == "1") Save(name + "-land", flat);
+            if (Arg("-shotTime", "0") == "1")
+            {
+                // A frame only moves the ink. The champion is drawn again when the choice or the window changes; that figure waits for the picture.
+                var frame = new List<double>(); var whole = new List<double>(); var watch = new System.Diagnostics.Stopwatch(); var pixel = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+                for (int i = 0; i < 90; i++) { now += 1 / 30f; watch.Restart(); view.Splash.Draw(now, still); frame.Add(watch.Elapsed.TotalMilliseconds); }
+                for (int i = 0; i < 20; i++)
+                {
+                    view.Splash.Plain = i % 2 == 0; watch.Restart(); view.Splash.Draw(now, still);
+                    RenderTexture.active = view.Splash.Figure; pixel.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null; whole.Add(watch.Elapsed.TotalMilliseconds);
+                }
+                frame.Sort(); whole.Sort(); Object.DestroyImmediate(pixel);
+                Debug.Log($"SplashShots time {name}: a frame of ink {frame[45]:F3} ms, the champion drawn anew {whole[10]:F2} ms (medians), figure {view.Splash.Figure.width}x{view.Splash.Figure.height}");
+            }
             foreach (var o in new Object[] { picture, owner, canvas, eye.gameObject, target, flat, sky }) Object.DestroyImmediate(o);
             Debug.Log("SplashShots saved " + name);
         }

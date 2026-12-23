@@ -17,12 +17,4 @@ float Hairs(float2 p, float2 d, float fine)
     float s=dot(p,d), u=dot(p,float2(-d.y,d.x));
     return .42*Cloud(float2(s*4.,u*fine))+.33*Cloud(float2(s*7.+9.,u*fine*2.3))+.25*Cloud(float2(s*2.5+3.,u*fine*.27));
 }
-// A dry brush drawn once across the screen: 1 where the ink still lies.
-float Wiped(float2 screen, float amount)
-{
-    if (amount<=0.) return 1.;
-    float2 d=float2(.94,.342);
-    float front=amount*1.75-dot(screen,d)*.95-.55*Hairs(screen,d,70.);
-    return 1.-smoothstep(-.03,.03,front);
-}
 #endif

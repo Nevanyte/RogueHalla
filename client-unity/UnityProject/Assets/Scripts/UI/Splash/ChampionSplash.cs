@@ -1,22 +1,21 @@
 using System;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Roguehalla.Client
 {
-    /// <summary>The chosen champion over the sliding landscape: the live model held in the middle of its signature ability, with the
-    /// ability painted round it in ink. It shows the choice made elsewhere and takes no clicks.
+    /// <summary>The chosen champion over the sliding landscape: the game's own model, standing still in the key pose of its signature
+    /// ability, in the middle of ink that flows slowly in one endless loop. It shows the choice made elsewhere and takes no clicks.
     ///
-    /// On a pick the old ink is wiped away, the strokes run along their paths, the champion is brushed on and performs the ability once.
-    /// Then the pose holds and breathes, the colours move slowly, and the ability returns every ten to fourteen seconds. Reduced motion
-    /// shows the finished picture at once and leaves it still.</summary>
+    /// The model is drawn once for each choice and window size. The ink moves in its shader, by the time within the loop alone. A new
+    /// choice fades the whole picture out and in. Reduced motion shows the finished picture at once and leaves it still.</summary>
     [ExecuteAlways, DisallowMultipleComponent]
     public sealed class ChampionSplash : MonoBehaviour
     {
-        const float WipeTime = .16f, FirstAct = .12f, Finished = 99f, TrailTime = .20f;
-        const float LowInterval = 1 / 15.5f, MediumInterval = 1 / 31f;
+        /// <summary>Seconds after which the ink is back where it began.</summary>
+        public const float LoopSeconds = 16f;
+        const float FadeOut = .20f, FadeIn = .38f;
 
         /// <summary>The part of the stage the picture may use, right of the panel.</summary>
         public RectTransform Frame { get; private set; }
@@ -24,60 +23,52 @@ namespace Roguehalla.Client
         public bool IsVisible { get; private set; }
         /// <summary>The model that is drawn, by its resource name.</summary>
         public string Champion { get; private set; } = "";
-        /// <summary>The live champion, clear around the figure. Null or not created while hidden.</summary>
+        /// <summary>The champion, clear around the figure. Null or not created while hidden.</summary>
         public RenderTexture Figure { get; private set; }
         /// <summary>The held pose in ink, close behind the champion, clear around it. Null or not created while hidden.</summary>
         public RenderTexture Painting { get; private set; }
-        /// <summary>True while the live champion performs the ability.</summary>
-        public bool Acting { get; private set; }
-        /// <summary>Shows the champion's plain idle stance instead of the action pose, for comparison.</summary>
+        /// <summary>For tests: shows the champion's plain idle stance instead of the action pose, for comparison.</summary>
         public bool Plain;
-        /// <summary>How often the live champion has been drawn.</summary>
-        internal int Draws { get; private set; }
         /// <summary>Screen pixels per HUD unit; nothing is sized until the stage has one.</summary>
         internal float PixelsPerUnit;
 
-        static readonly int ClockId = Shader.PropertyToID("_Clock"), WipeId = Shader.PropertyToID("_Wipe"), DriftId = Shader.PropertyToID("_Drift"), LiveId = Shader.PropertyToID("_Live"),
-            UnitId = Shader.PropertyToID("_Unit"), PalId = Shader.PropertyToID("_Pal"), ShowId = Shader.PropertyToID("_Show"), WayId = Shader.PropertyToID("_Way"), SoakId = Shader.PropertyToID("_Soak"),
-            WetId = Shader.PropertyToID("_Wet"), PaperId = Shader.PropertyToID("_Paper"), ReachId = Shader.PropertyToID("_Reach"), BleedId = Shader.PropertyToID("_Bleed");
+        static readonly int LoopId = Shader.PropertyToID("_Loop"), DriftId = Shader.PropertyToID("_Drift"), UnitId = Shader.PropertyToID("_Unit"), SizeId = Shader.PropertyToID("_Size"), PalId = Shader.PropertyToID("_Pal"),
+            PaperId = Shader.PropertyToID("_Paper"), ReachId = Shader.PropertyToID("_Reach"), BleedId = Shader.PropertyToID("_Bleed"), StirId = Shader.PropertyToID("_Stir"), FlameId = Shader.PropertyToID("_Flame");
         static readonly string[] Names = { "Eldra", "Varr", "Moss", "Torven", "Solvi" };
 
         RawImage _wash, _echo, _figure;
-        InkSheet _back, _burstBack, _trail, _front, _burst, _title, _motto;
+        InkSheet _back, _front, _title, _motto;
         InkSheet[] _sheets = new InkSheet[0];
         TMP_Text _house, _line;
         RectTransform _words;
-        Material _marks, _burstMarks, _washInk, _echoInk, _figureInk;
+        CanvasGroup _fade;
+        Material _marks, _washInk, _echoInk, _figureInk;
         Texture2D _ink;
         RenderTexture _washPicture;
         SplashStudio _studio;
-        int _shown = -1, _acts;
-        bool _still, _landed, _failed, _leaving, _stale, _plain;
-        float _picked, _left, _act, _landedAt, _drawn = float.NegativeInfinity, _over, _room = 1, _mottoWide, _unit;
+        int _shown = -1;
+        bool _failed, _stale, _plain;
+        float _began, _last, _shade, _over, _room = 1, _mottoWide, _unit;
         Vector2 _mottoAt;
-        readonly List<Vector3> _path = new List<Vector3>();
-        readonly InkMark[] _swing = { SplashHand.Stroke(SplashHand.Sweep, SplashHand.Light, SplashHand.Body, .10f, -9, .1f, .25f, 0, 0, 0, 0) };
 
         public void Initialize(Transform parent)
         {
             Frame = HudUi.Box(parent, "ChampionSplash", HudAnchor.TopLeft, 0, 0, 100, 100);
+            _fade = Frame.gameObject.AddComponent<CanvasGroup>(); _fade.blocksRaycasts = _fade.interactable = false;
             var brush = Resources.Load<Shader>("Splash/Brush"); var picture = Resources.Load<Shader>("Splash/Picture");
             _failed = !brush || !brush.isSupported || !picture || !picture.isSupported;
             if (!_failed)
             {
-                _marks = new Material(brush) { name = "Splash marks" }; _burstMarks = new Material(brush) { name = "Splash burst" };
+                _marks = new Material(brush) { name = "Splash marks" };
                 _washInk = new Material(picture) { name = "Splash wash" }; _echoInk = new Material(picture) { name = "Splash echo" }; _figureInk = new Material(picture) { name = "Splash figure" };
                 _wash = Picture("Wash", _washInk);
                 _motto = InkSheet.Open(Frame, "InkMotto", _marks);
                 _back = InkSheet.Open(Frame, "InkBehind", _marks);
-                _burstBack = InkSheet.Open(Frame, "InkBurstBehind", _burstMarks);
                 _echo = Picture("Echo", _echoInk);
-                _trail = InkSheet.Open(Frame, "InkTrail", _marks);
                 _figure = Picture("Champion", _figureInk);
                 _front = InkSheet.Open(Frame, "InkBefore", _marks);
-                _burst = InkSheet.Open(Frame, "InkBurst", _burstMarks);
                 _title = InkSheet.Open(Frame, "InkName", _marks);
-                _sheets = new[] { _motto, _back, _burstBack, _trail, _front, _burst, _title };
+                _sheets = new[] { _motto, _back, _front, _title };
             }
             _words = HudUi.At(Frame, "ChampionWords", 0, 0, 100, 40);
             _house = LaunchUi.Text(_words, "ChampionHouse", 0, 0, 100, 20, "", 17f, Color.white, TextAlignmentOptions.Center, true);
@@ -120,26 +111,26 @@ namespace Roguehalla.Client
         public void Draw(float now, bool still)
         {
             if (!IsVisible || !Frame || PixelsPerUnit <= 0f) return;
-            bool relax = still != _still || Plain != _plain; _still = still; _plain = Plain;
-            if (_shown != Faction)
-            {
-                if (_shown < 0 || still || _failed) Begin(now);
-                else if (!_leaving) { _leaving = true; _left = now; }
-                else if (now - _left >= WipeTime) Begin(now);
-            }
-            else if (_leaving && now - _left >= WipeTime) Begin(now);   // changed back before the ink was gone
+            float gone = Mathf.Max(0, now - _last); _last = now;
+            if (_shown < 0) _shade = 0;
+            else if (_shown != Faction) _shade -= gone / FadeOut;
+            else _shade = Mathf.Min(1, _shade + gone / FadeIn);
+            if (_shown != Faction && (_shade <= 0 || still || _failed)) { Begin(now); _shade = 0; }
+            if (still || _failed) _shade = 1;
+            if (still) _began = now;   // the ink will set off from the picture that is shown
+            _fade.alpha = Mathf.SmoothStep(0, 1, _shade);
             if (_failed) return;
-            try { Paint(now, relax); }
+            try { Paint(Mathf.Repeat((now - _began) / LoopSeconds, 1)); }
             catch (Exception e)
             {
-                _failed = true; Release(); ShowWords(1f);
+                _failed = true; _fade.alpha = 1; Release();
                 Debug.LogWarning("The champion splash is shown without its picture. " + e.Message);
             }
         }
 
         void Begin(float now)
         {
-            _shown = Faction; _leaving = _landed = false; _picked = now; _act = now + FirstAct; _acts = 0; _landedAt = float.PositiveInfinity; Acting = false; _path.Clear();
+            _shown = Faction; _began = now;
             var hand = SplashHand.Of(_shown); var info = LaunchCopy.Champions[_shown];
             _house.text = info.House + " · " + info.Weapon; _line.text = info.Line;
             _house.color = hand.Colours[SplashHand.Paper]; _line.color = Color.Lerp(hand.Colours[SplashHand.Paper], hand.Colours[SplashHand.Light], .55f);
@@ -169,14 +160,13 @@ namespace Roguehalla.Client
             _figure.texture = Figure; _echo.texture = Painting; _wash.texture = _washPicture;
             _figure.enabled = _wash.enabled = true; _echo.enabled = hand.EchoShow > 0;
 
-            _marks.SetVectorArray(PalId, hand.Palette); _burstMarks.SetVectorArray(PalId, hand.Palette);
-            _washInk.SetVector(WayId, new Vector2(.9f, .3f)); _echoInk.SetVector(WayId, hand.Flow.normalized); _figureInk.SetVector(WayId, new Vector2(.15f, .95f));
-            _echoInk.SetVector(WetId, hand.Palette[SplashHand.Ink]); _figureInk.SetVector(WetId, hand.Palette[SplashHand.Ink]);
+            _marks.SetVectorArray(PalId, hand.Palette); _marks.SetFloat(DriftId, low ? 0 : .012f);
+            _washInk.SetFloat(BleedId, 1); _washInk.SetFloat(StirId, .05f); _echoInk.SetFloat(StirId, .012f);
             Vector4 paper = hand.Palette[SplashHand.Paper]; paper.w = hand.Bare; _figureInk.SetVector(PaperId, paper); _figureInk.SetFloat(ReachId, .0030f);
-            _back.Show(_ink, hand.Back); _burstBack.Show(_ink, hand.BurstBack); _front.Show(_ink, hand.Front); _burst.Show(_ink, hand.Burst); _trail.Show(null, null);
-            _title.Show(_ink, hand.Title(_shown)); _motto.Show(_ink, SplashHand.Motto);
+            _back.Show(_ink, hand.Back); _front.Show(_ink, hand.Front); _title.Show(_ink, hand.Title(_shown)); _motto.Show(_ink, SplashHand.Motto);
             Lay(hand, wide, high);
-            _stale = false; _drawn = float.NegativeInfinity;
+            _figureInk.SetVector(FlameId, _studio.Portrait(Figure, _plain = Plain));
+            _stale = false;
         }
 
         static RenderTexture Sized(RenderTexture picture, string name, int width, int height, int depth, int samples, out bool blank)
@@ -209,7 +199,7 @@ namespace Roguehalla.Client
             Put(_figure, rest, wide, high);
             Put(_echo, rest + hand.Echo, wide * hand.EchoSize, high * hand.EchoSize);
             Put(_wash, hand.Wash.position, hand.Wash.width * _unit, hand.Wash.height * _unit);
-            foreach (var sheet in new[] { _back, _burstBack, _trail, _front, _burst }) sheet.Fit(middle, _unit);
+            _back.Fit(middle, _unit); _front.Fit(middle, _unit);
             _motto.Fit(new Vector2(_mottoAt.x, Frame.rect.height + _mottoAt.y), _mottoWide);
 
             // The name, low on the right: letters on a black stroke, and two lines of type under them.
@@ -228,62 +218,13 @@ namespace Roguehalla.Client
             if (fit) { fit.BaseSize = size; fit.MinSize = Mathf.Min(fit.MinSize, size); fit.Refit(); } else label.fontSize = size;
         }
 
-        void Paint(float now, bool relax)
+        void Paint(float loop)
         {
-            if (_stale || _studio == null || !Figure || !Figure.IsCreated() || !Painting || !Painting.IsCreated() || !_washPicture || !_washPicture.IsCreated())
-            {
-                Prepare(); relax = true;
-            }
-            bool low = Quality.Preset == ShowcaseQuality.Low;
-            float clock = _still ? Finished : now - _picked, wipe = _leaving ? Mathf.Clamp01((now - _left) / WipeTime) : 0f, act = Act(now);
-            Acting = act >= 0;
+            if (_stale || Plain != _plain || _studio == null || !Figure || !Figure.IsCreated() || !Painting || !Painting.IsCreated() || !_washPicture || !_washPicture.IsCreated()) Prepare();
             float unit = Frame.lossyScale.x / Mathf.Max(1e-6f, _back.canvas ? _back.canvas.rootCanvas.transform.lossyScale.x : 1);
-            foreach (var material in new[] { _marks, _burstMarks })
-            {
-                material.SetFloat(DriftId, _still || low ? 0 : .012f * Frame.rect.height); material.SetFloat(UnitId, unit); material.SetFloat(LiveId, _still ? 0 : now);
-            }
-            _marks.SetFloat(ClockId, clock); _burstMarks.SetFloat(ClockId, _still ? Finished : now - _landedAt);
-            foreach (var material in new[] { _marks, _washInk, _echoInk, _figureInk }) material.SetFloat(WipeId, wipe);
-            // The last splash dries up as the next move begins.
-            _burstMarks.SetFloat(WipeId, Mathf.Max(wipe, Acting && !_landed && _acts > 0 ? Mathf.Clamp01(act / .22f) : 0));
-            _washInk.SetFloat(ShowId, Step(clock, 0, .34f)); _washInk.SetFloat(BleedId, _still ? .5f : .5f + now / 28f);
-            _echoInk.SetFloat(ShowId, Step(clock, .10f, .30f));
-            _figureInk.SetFloat(ShowId, Step(clock, .02f, .24f)); _figureInk.SetFloat(SoakId, 1 - Step(clock, .12f, .34f));
-            ShowWords(_leaving ? 1 - wipe : Step(clock, .78f, .3f));
-            float wait = _still ? float.PositiveInfinity : low ? LowInterval : Acting || Quality.Preset == ShowcaseQuality.High ? 0f : MediumInterval;
-            if (!relax && now >= _drawn && now - _drawn < wait) return;
-            var tip = _studio.Portrait(Figure, now, act, _still, Plain); _drawn = now; Draws++;
-            Trail(now, tip);
+            _marks.SetFloat(UnitId, unit); _marks.SetFloat(SizeId, unit * _unit);
+            foreach (var material in new[] { _marks, _washInk, _echoInk, _figureInk }) material.SetFloat(LoopId, loop);
         }
-
-        /// <summary>Seconds into the running move, or -1 while the pose is held.</summary>
-        float Act(float now)
-        {
-            if (_still) { _act = now + 6; _landed = false; _landedAt = float.NegativeInfinity; return -1; }
-            if (_leaving || now < _act) return -1;
-            float act = now - _act;
-            if (!_landed && act >= _studio.Lands) { _landed = true; _landedAt = now; }
-            if (act < _studio.ActTime) return act;
-            _acts++; _landed = false; _act = now + 10.5f + 3f * Mathf.Repeat(_acts * .618f, 1f);
-            return -1;
-        }
-
-        // The weapon leaves wet paint behind it, newest and thickest at its point.
-        void Trail(float now, Vector2 tip)
-        {
-            _path.RemoveAll(p => now - p.z > TrailTime);
-            if (Acting && now - _act > _studio.Gathers) _path.Insert(0, new Vector3((tip.x - .5f) * Figure.width / Figure.height, tip.y - .5f * _room, now));
-            float length = 0; for (int i = 1; i < _path.Count; i++) length += Vector2.Distance(_path[i - 1], _path[i]);
-            if (_path.Count < 3 || length < .07f) { _trail.Show(null, null); return; }
-            float scale = Frame.rect.height / _unit;
-            var line = new Vector2[Mathf.Min(6, _path.Count)];
-            for (int i = 0; i < line.Length; i++) line[i] = (Vector2)_path[i * (_path.Count - 1) / (line.Length - 1)] * scale;
-            _swing[0].Path = line; _swing[0].Width = Mathf.Min(.13f, length * .3f);
-            _trail.Show(_ink, _swing);
-        }
-
-        void ShowWords(float alpha) { _house.alpha = _line.alpha = alpha; }
-        static float Step(float clock, float start, float time) => Mathf.Clamp01((clock - start) / time);
 
         static void Free(ref RenderTexture picture)
         {
@@ -301,7 +242,7 @@ namespace Roguehalla.Client
             var painting = Painting; Free(ref painting); Painting = null;
             Free(ref _washPicture);
             if (_ink) Resources.UnloadAsset(_ink); _ink = null;
-            _shown = -1; Champion = ""; Acting = _leaving = false; _path.Clear();
+            _shown = -1; Champion = "";
         }
 
         void OnDisable() => Release();
@@ -309,7 +250,7 @@ namespace Roguehalla.Client
         void OnDestroy()
         {
             Release();
-            foreach (var material in new[] { _marks, _burstMarks, _washInk, _echoInk, _figureInk }) SculptureCache.Free(material);
+            foreach (var material in new[] { _marks, _washInk, _echoInk, _figureInk }) SculptureCache.Free(material);
         }
     }
 }
