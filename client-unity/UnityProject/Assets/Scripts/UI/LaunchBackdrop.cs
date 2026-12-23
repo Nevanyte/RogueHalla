@@ -8,7 +8,7 @@ namespace Roguehalla.Client
     /// The living backdrop behind the launch screen: the game's own region ground, walls and props (through the public
     /// <see cref="ArenaView"/> API) over a small synthetic five-region strip, with the camera drifting slowly over the region of the
     /// selected faction. It needs no server: the map is generated locally and holds only decorative terrain, so no player, rule or
-    /// hidden state is involved. It is built once, one frame after the menu first appears, and costs a single ground quad, row-batched
+    /// hidden state is involved. It is built a few frames after the menu appears, released while the menu is hidden, and costs a single ground quad, row-batched
     /// walls and a few hundred sprites sharing one atlas.
     ///
     /// Lighting: every ArenaView creates a global ambient light and URP rejects a second one (with a console error at registration). The
@@ -36,6 +36,10 @@ namespace Roguehalla.Client
         Vector2 _pos, _vel;
         float _clock, _reveal;
         Light2D[] _ownAmbient;
+        /// <summary>Test seam: called with each new backdrop arena before its map is built. Null in play.</summary>
+        internal System.Action<ArenaView> ArenaAdded = null;
+        /// <summary>Test seam: called as a backdrop arena is retired (edit mode runs no OnDestroy for it). Null in play.</summary>
+        internal System.Action<ArenaView> ArenaRetiring = null;
 
         /// <summary>0 until the vista is built and fading in, 1 once fully shown (the launch screen fades its veil with it).</summary>
         public float Reveal { get { return _reveal; } }
@@ -120,9 +124,21 @@ namespace Roguehalla.Client
 
         void Hide()
         {
-            if (_root != null) _root.SetActive(false);
+            Release();
             if (_cam != null) _cam.orthographicSize = MatchOrtho;
             _reveal = 0f;
+        }
+
+        void Release()
+        {
+            if (_root == null) return;
+            // A retiring atmosphere zeroes the shared light switches, and the match world under this menu still needs them.
+            var switches = Shader.GetGlobalVector("_RhSwitch");
+            ArenaRetiring?.Invoke(_arena);
+            _arena.ReleasePresentation();
+            DestroyImmediate(_root);
+            Shader.SetGlobalVector("_RhSwitch", switches);
+            _root = null; _arena = null; _ownAmbient = null; _built = false;
         }
 
         void LateUpdate()
@@ -132,7 +148,9 @@ namespace Roguehalla.Client
             EnsureHostArena();
             if (!_built)
             {
-                if (_framesVisible < BuildDelayFrames) return;
+                // A resume can show the menu for a few frames over a live match: a second world would take over its shared ground and fog textures.
+                // The same goes for a join under way: its arena is there before its map.
+                if (_framesVisible < BuildDelayFrames || _client != null && (_client.LaunchPending || _client.Arena.HasMap)) return;
                 Build();
             }
             if (_root != null && !_root.activeSelf) _root.SetActive(true);
@@ -154,6 +172,7 @@ namespace Roguehalla.Client
             _root = new GameObject("Launch backdrop");
             _root.transform.SetParent(transform, false);
             _arena = _root.AddComponent<ArenaView>();
+            ArenaAdded?.Invoke(_arena);
             _arena.Build(BuildMap());
             _ownAmbient = _root.GetComponentsInChildren<Light2D>(true);
             foreach (var l in _ownAmbient) if (l.lightType == Light2D.LightType.Global) l.enabled = false;
