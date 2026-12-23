@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
+using NUnit.Framework.Internal;
 using UnityEditor;
 using UnityEditor.Rendering;
 using UnityEngine;
@@ -65,7 +67,16 @@ namespace Roguehalla.Client.Tests
                 .Select(m => m.file + ":" + m.line + " " + m.message).ToArray();
         }
 
-        [TestCaseSource(nameof(RegionShaderNames))]
+        /// <summary>RegionGround's one huge fragment program takes about 160 to 180 s to compile, too near the 180 s default.</summary>
+        sealed class RegionGroundTimeoutAttribute : NUnitAttribute, IApplyToContext
+        {
+            public void ApplyToContext(ITestExecutionContext context)
+            {
+                if (context.CurrentTest.Name.Contains("\"RegionGround\"")) context.TestCaseTimeout = 420000;
+            }
+        }
+
+        [TestCaseSource(nameof(RegionShaderNames)), RegionGroundTimeout]
         public void EveryRegionShaderCompilesForTheWebWithAllShapeLights(string name)
         {
             string path = "Assets/Resources/Regions/" + name + ".shader";
