@@ -22,6 +22,7 @@ OAK = '75604F'
 IRON = np.stack([col('15141A'), col('2A2B33'), col('454852'), col('8A8580')])
 TIN = np.stack([col('23242C'), col('4A4B52'), col('77757A'), col('ABA39A')])
 SLAG = np.stack([col('1A191F'), col('33343D'), col('555560'), col('A08474')])
+GLIMMER = np.stack([col('8A5A1C'), col('D08F22'), col('F2B92E'), col('F8D878')])
 TOP = np.stack([col('4B4E59'), col('6E7079'), col('8F8D8E'), col('B7A999')])
 DUST = ('474C58', '58606C')
 
@@ -240,39 +241,59 @@ def tools():
 
 
 def heap():
-    """A low heap of slag with a tipped basket on its side. A thin light still shows in two of the stones."""
+    """A slag heap: loose grit tipped in two loads, coarse bits rolled to its foot, a tipped basket beside it. A few small bits still shine."""
     p = Piece('fire', 'FireHeap', 45, sides=GLOW)
     p.drag((-1.5, .72), (1.3, .78), .30, *DUST, 1)
     p.drag((-1.1, .60), (1.6, .63), .16, '333843', DUST[0], 2, .013)
     r = np.random.RandomState(12)
-    c = Clay(.036, .022, (.006, 5., 3))          # broken stones, piled and grown together at the foot
-    c.ball((-.18, -.22, .0), (.92, .50, .54)).ball((-.80, -.20, .14), (.50, .36, .36))
-    for k in range(34):
-        a, q = k * 2.4, np.sqrt((k + .5) / 34)
-        x, z = -.22 + np.cos(a) * q * 1.02, .02 + np.sin(a) * q * .56
-        size = r.uniform(.085, .170) * (1.15 - .35 * q)
-        y = .30 * (1 - q ** 1.7) + size * .25
-        c.block((x, y, z), np.array([1.1, .78, .95]) * size, size * .22, (r.uniform(0, 90), r.uniform(-22, 22), r.uniform(-22, 22)))
-    c.build(-.02)
-    p.clay(c, 820, lambda v, n: ramp(SLAG, .30 + .48 * p.light(n) + .26 * c.crest(v)[0] + .10 * c.crest(v)[1] + .06 * noise(v, 4, 2.2, 1)))
-    for k, (x, z, dx, dz, w) in enumerate(((-.34, .10, .15, .06, .026), (.24, .16, .12, -.06, .021))):          # a thin light in two of them
-        q = [(x + dx * t, .5, z + dz * t + .02 * np.sin(t * 4)) for t in (-1, -.3, .3, 1)]
-        q = [(a, .30, b) for a, _, b in q]
-        p.ink_on(c, q, w * 2.6, 70 + k, dry=2)
-        p.ink_on(c, q, w, 72 + k, colour=LIGHT, dry=0, lift=.018)
+
+    def tip(x, z):
+        """Height of the heap: a big load with a small one beside it, sides at the slope loose stone lies at, a flat run-out."""
+        big = .66 - .74 * np.sqrt(((x + .34) * .88) ** 2 + (z * 1.16) ** 2 + .022)
+        small = .42 - .66 * np.sqrt(((x - .52) * .95) ** 2 + ((z - .10) * 1.12) ** 2 + .014)
+        h = np.maximum(big, small)
+        h = .5 * (h + np.sqrt(h * h + .0030))
+        return np.minimum(h, .575) - .022
+
+    def ground(u, v):
+        a, q = u * 2 * np.pi, .02 + .98 * v
+        wide = np.where(np.cos(a) > 0, 1.52, .98) * (1 + .05 * np.sin(a * 5 + 1) + .04 * np.sin(a * 9))
+        x, z = -.34 + np.cos(a) * q * wide, np.sin(a) * q * .80 * (1 + .05 * np.sin(a * 7))
+        q3 = np.stack([x, 0 * x, z], -1).reshape(-1, 3)
+        slid = .040 * noise(q3, 5, 4.5, 2).reshape(np.shape(x)) + .014 * np.sin(a * 7 + .8) * np.sin(np.pi * np.clip(q * 1.2, 0, 1))          # loose, and here and there it slid
+        slid = slid * np.clip(q * 4, 0, 1)
+        return np.stack([x, np.maximum(tip(x, z) + slid, .004), z], -1)
+
+    def grit(u, v, n):
+        a = u * 2 * np.pi
+        run = .05 * np.sin(a * 7 + .8) + .04 * np.sin(a * 15 + 2.)
+        return ramp(SLAG, .26 + .62 * p.light(n) + run * (v > .1) + .16 * r.uniform(-.5, .5, len(u)) - .10 * (v > .85))
+    p.sheet(ground, 32, 8, grit, flip=True)
+    u = np.arange(16) / 16
+    p.add(ground(u, 0 * u), (-.2, 1, 0), ramp(SLAG, np.full(16, .74)), [(0, k + 1, k) for k in range(1, 15)])          # its blunt top
+    on = lambda x, z: tip(np.array([x]), np.array([z]))[0]
+    for i in range(14):          # coarse bits roll to the foot
+        a = -.45 + i * .285
+        q, s = r.uniform(.74, 1.02), r.uniform(.040, .085)
+        x, z = -.34 + np.cos(a) * q * (1.45 if np.cos(a) > 0 else .95), np.sin(a) * q * .78
+        rock(p, (x, max(on(x, z), 0) + s * .22, z), (s, s * .70, s * .9), 140 + i, 16, chisel=3)
+    for x, z, s in ((-.52, .34, .034), (.06, .50, .042), (.60, .44, .028)):          # a few small bits that still shine
+        rock(p, (x, max(on(x, z), 0) + s * .5, z), (s, s * .8, s * .9), 160, 14, tone=GLIMMER, chisel=3)
     # the basket: woven splints, a rope handle, some grit still in it
     m = p.mark()
     weave = lambda k: ramp(HIDE, np.array([(.34, .60, .42, .66, .46, .70, .82)[k]]))[0]
-    p.lathe([(.120, 0, weave(0)), (.150, .05, weave(1)), (.165, .10, weave(2)), (.180, .15, weave(3)), (.192, .20, weave(4)), (.202, .25, weave(5)), (.212, .275, weave(6)), (.190, .275, weave(4)), (.160, .12, '241A17'), (0, .12, '2E2826')], 14, shade=.22)
+    p.lathe([(.120, 0, weave(0)), (.150, .05, weave(1)), (.165, .10, weave(2)), (.180, .15, weave(3)), (.192, .20, weave(4)), (.202, .25, weave(5)), (.212, .275, weave(6)), (.190, .275, weave(4)), (.160, .12, '241A17'), (0, .10, '241A17')], 11)
     for k in range(9):
         a = .35 + k * .36
         q = [(np.cos(a) * rr, y, np.sin(a) * rr) for rr, y in ((.205, .255), (.172, .12), (.128, .01))]
         p.ink(q, (np.cos(a), 0, np.sin(a)), .020, 60 + k, dry=2)
     for s in (-1, 1):
         p.rope([(-.07, .262, s * .200), (-.05, .34, s * .215), (.05, .34, s * .215), (.07, .262, s * .200)], .013, HIDE, 5, .06, caps=False)
-    p.move(m, turn=(0, 0, -74)).move(m, (.96, .175, .02), (-26, 0, 0))
-    for i, (x, z, s) in enumerate(((1.42, .30, .070), (1.56, .10, .050), (1.34, .46, .045))):
-        rock(p, (x, s * .45, z), (s, s * .7, s * .9), 140 + i, 26, chisel=4)
+    p.move(m, turn=(0, 0, -74)).move(m, (1.30, .175, .16), (-26, 0, 0))
+    for i in range(9):          # loose bits at the foot
+        a = -.3 + i * .44
+        s = r.uniform(.035, .072)
+        rock(p, (-.24 + np.cos(a) * 1.12 * r.uniform(.95, 1.1), s * .42, .06 + np.sin(a) * .60 * r.uniform(.95, 1.15)), (s, s * .7, s * .9), 140 + i, 20, chisel=3)
     return p.done()
 
 

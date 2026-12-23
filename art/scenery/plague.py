@@ -437,7 +437,7 @@ def walk():
 
 
 def door():
-    """A front door standing in its frame with no house around it, a hand's breadth open. Blank slips stick out of the letter slot and lie on the step."""
+    """A front door in its frame between two stumps of the old wall, a hand's breadth open. Blank slips stick out of the letter slot and lie on the step."""
     p = Piece('plague', 'PlagueDoor', 38, True, DIM)
     for k, (x0, x1, z) in enumerate(((-1.2, .5, .56), (-.5, 1.3, .68), (-1.3, -.5, .06), (.5, 1.3, .02))):
         p.drag((x0, z), (x1, z + .02), .16, '2F5138', '4E7247', 70 + k)
@@ -467,6 +467,14 @@ def door():
         p.add([(x - .026, .852 + dy, .034), (x + .026, .852 + dy, .034), (x + .028, .838 + dy - L * .5, .034 + L), (x - .024, .838 + dy - L * .5, .034 + L)], (0, .8, .6), np.stack([LINEN[2], LINEN[2], LINEN[3], LINEN[3]]), [(0, 2, 1), (0, 3, 2)])
     p.calm(lock, .35)
     p.move(m, (-.42, .118, .02), (15, 0, 0))
+    # what is left of the wall on both sides
+    for s, tops in ((-1, (1.26, 1.26, 1.03, 1.03, .81, .81)), (1, (1.30, 1.30, 1.06, 1.06, .82))):
+        n = len(tops)
+        laid(p, lambda x, y, o, s=s: np.array([s * x, y, .02 + o]), lambda y, tops=tops, n=n: (.585, tops[min(n - 1, int(y / .24))]), (.24,) * n, STONE, 3 + s, None, (.26, .44), .036, .009, .52, lambda x, y: (.25 if y < .3 else .08, WET))
+        for k in range(1, n):
+            if tops[k] < tops[k - 1]:
+                p.plank((s * (tops[k] + tops[k - 1]) / 2, .24 * k - .03, -.07), ((tops[k - 1] - tops[k]) / 2, .034, .13), None, STONE, .012, .3, '-y -z', 0)
+        p.plank((s * (.585 + tops[-1]) / 2, .24 * n - .02, -.07), ((tops[-1] - .585) / 2, .034, .13), None, STONE, .012, .3, '-y -z', 0)
     # a plate for a number, with none on it
     p.plank((.50, 1.42, .050), (.046, .058, .008), None, LINEN, .008, .1, '-y -z', 0)
     r = np.random.RandomState(4)
@@ -480,101 +488,103 @@ def door():
 
 
 def floors():
-    """The corner of an old stone house, cut open: three floors, one laid over the other as the ground came up. The doorway behind is now low; a chair stands on the newest floor."""
+    """The corner of an old stone house by the water: two broken walls, a low doorway, a newer floor of boards with a chair and a mat. Where the boards end, the first floor of stone shows below, half under water."""
     p = Piece('plague', 'PlagueFloors', 39, True, DIM)
-    water(p, .05, .92, 1.75, .42, 2)
-    zb, wood = -.86, CYPRESS
+    water(p, .05, .96, 1.75, .40, 2)
+    zb, wood, y = -.86, CYPRESS, .30
     face = lambda x0, x1, y0, y1, z, c: p.add([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], (0, 0, 1), c, [(0, 1, 2), (0, 2, 3)])
+    # the back wall, broken off to the right, a doorway in it
+    top = lambda h: 1.34 if h < .58 else 1.34 - (h - .58) * 1.15
+    laid(p, lambda x, h, o: np.array([x, h + y, zb + o]), lambda h: (-1.34, top(h)), (.22, .22, .22, .22, .20, .18), STONE, 1, [(-.02, .62, 0, .86)], (.36, .60), .040, .009, .54, lambda x, h: (.14, WET))
+    face(-.05, .65, y, y + .90, zb - .05, INK['plague'])
+    p.plank((.30, y + .925, zb + .03), (.46, .065, .07), None, STONE, .020, .2, '-z', 0)
+    # the side wall, seen from above, going down in steps
+    for h, z, d in ((1.10, -.62, .24), (.86, -.20, .20), (.60, .22, .22), (.26, .66, .24)):
+        p.plank((-1.45, h / 2, z), (.125, h / 2, d), None, STONE * .96, .026, .4, '-y -z', 0)
+    # the first floor: broad stone tiles
+    for x, w in ((-.97, .34), (-.26, .35), (.45, .35), (1.05, .25)):
+        p.plank((x, .030, .78), (w - .008, .032, .19), None, STONE, .012, .3, '-y -z', 0)
     moor = [ramp(np.stack([col('1B1F1A'), col('2F342A'), col('474A38')]), np.array([k]))[0] for k in (.1, .1, .6, .6)]
-    # the wall, only the part above the newest floor
-    laid(p, lambda x, y, o: np.array([x, y + .60, zb + o]), lambda y: (-1.34, 1.34 - max(0, y - .35) * .9), (.20, .20, .20, .18, .16), STONE, 1, [(.02, .66, 0, .50)], (.40, .66), .040, .009, .52, lambda x, y: (.18, WET))
-    face(.0, .68, .60, 1.12, zb - .03, INK['plague'])
-    p.plank((.34, 1.155, zb + .03), (.46, .065, .07), None, STONE, .020, .2, '-z', 0)
-    # floors from old to new: height, front edge, back edge
-    for x, w in ((-.97, .35), (-.26, .35), (.45, .35), (1.05, .25)):          # the first: broad stone tiles, half under water
-        p.plank((x, .030, .74), (w - .010, .032, .20), (0, 0, (x * 7) % 2 - 1), STONE, .012, .3, '-y -z', 0)
-    face(-1.30, 1.30, .03, .32, .53, moor)          # what came up in between
-    face(-1.30, 1.30, .30, .61, .07, moor)
-    for i, (y, z0, z1, tone) in enumerate(((.305, .02, .56, wood * .84), (.600, zb - .02, .10, wood * 1.06))):
-        n = 2 if i == 0 else 4
-        for k in range(n):
-            z = z1 - (z1 - z0) * (k + .5) / n
-            a, b = -1.30 + .06 * ((k * 3) % 4) / 3, 1.28 - .10 * ((k * 5) % 3) / 2 - (.34 if i == 0 and k == 0 else 0)
-            p.plank(((a + b) / 2, y + .024, z), ((b - a) / 2, .024, (z1 - z0) / n / 2 - .008), None, tone, .010, .3, '-y -z', 0)
-        for x in (-.85, .80):          # beam ends under it
-            p.plank((x, y - .045, z1 - .06), (.055, .045, .07), None, tone * .8, .012, .3, '-z +y', 0)
-    for h, half, z, d in ((.82, .16, -.38, .50), (.47, .24, .34, .26), (.13, .13, .76, .20)):          # what is left of the side wall
-        p.plank((-1.43, h - half, z), (.115, half, d), None, STONE * .94, .026, .4, '-y -z', 0)
-    for y, z0, z1 in ((.604, zb - .04, .08), (.309, .0, .54)):          # the dark under the boards
-        p.add([(-1.34, y, z0), (1.27, y, z0), (1.27, y, z1), (-1.34, y, z1)], (0, 1, 0), INK['plague'], [(0, 2, 1), (0, 3, 2)])
-    p.ink([(-1.1, .632, -.10), (-.2, .632, -.10), (.4, .632, -.10)], (0, 1, 0), .022, 3, dry=3)
-    # on the first floor a jar left behind, on the second a low stool on its side
-    m = p.mark()
-    p.lathe([(.060, 0, CLAY_P[1]), (.115, .10, CLAY_P[2]), (.120, .18, CLAY_P[2]), (.070, .27, CLAY_P[2]), (.078, .30, CLAY_P[3]), (.050, .30, CLAY_P[1]), (0, .26, INK['plague'])], 8)
-    p.move(m, turn=(0, 0, 82)).move(m, (-.42, .165, .76), (24, 0, 0))
-    m = p.mark()
-    p.plank((0, .17, 0), (.15, .018, .11), None, wood, .008, .3, '', 0)
-    for x in (-.11, .11):
-        p.plank((x, .085, 0), (.018, .085, .09), None, wood * .85, .006, .2, '-y +y', 0)
-    p.move(m, turn=(0, 90, 0)).move(m, (.74, .44, .22), (-16, 0, 0))
-    # on the newest a chair with a folded blanket
-    m = p.mark()
-    for x in (-.15, .15):
-        p.plank((x, .13, .13), (.020, .13, .020), None, wood, .006, .1, '-y -z', 0)
-        p.plank((x, .30, -.14), (.020, .30, .020), (0, -5, 0), wood, .006, .1, '-y -z', 0)
-    p.plank((0, .27, 0), (.18, .018, .165), None, wood * 1.08, .008, .2, '-y', 0)
-    for y in (.44, .55):
-        p.plank((0, y, -.155), (.15, .028, .012), None, wood * 1.08, .006, .2, '-y -z', 0)
-    p.plank((.0, .315, .01), (.145, .030, .12), (4, 0, 0), QUILT['green'], .018, .5, '-y', 0)
-    p.move(m, (-.72, .645, -.42), (22, 0, 0))
-    moss_run(p, -1.3, .9, lambda x: (x, .335, .575), 6, .20, .10, 5)
-    moss_run(p, -1.30, -.4, lambda x: (x, 1.555, zb + .03), 4, .26, .12, 7)
+    face(-1.32, 1.32, .03, y, .58, moor)          # the ground that came up between the two
+    p.add([(-1.32, y - .004, zb), (1.32, y - .004, zb), (1.32, y - .004, .58), (-1.32, y - .004, .58)], (0, 1, 0), INK['plague'], [(0, 2, 1), (0, 3, 2)])
+    r = np.random.RandomState(6)
+    ends = (.56, .60, .58, .55, .60, .57, .34, .08, .24)
+    for k in range(9):          # the boards, from the back wall to the front; three have broken off
+        x, z1 = -1.17 + k * .292, ends[k]
+        p.plank((x, y + .020, (zb + z1) / 2), (.138, .022, (z1 - zb) / 2), (r.uniform(-.5, .5), 0, 0), wood * r.uniform(.94, 1.10), .010, .3, '-y -z', 0)
+    for k in (1, 3, 4):
+        x = -1.17 + k * .292
+        p.ink([(x - .04, y + .044, .40), (x - .035, y + .044, -.05), (x - .045, y + .044, -.50)], (0, 1, 0), .018, 3 + k, dry=3)
+    f = y + .044
+    mat = lambda u, v: np.stack([-.98 + u * .82, np.full(np.shape(u), f + .012), -.46 + v * .62], -1)          # a mat of reed
+    p.sheet(mat, 10, 2, lambda u, v, n: ramp(REED, .42 + .11 * np.sin(u * 31.4 * 1.0) + .05 * v), crisp=True)
+    m = p.mark()          # a chair with a folded blanket
+    for x in (-.17, .17):
+        p.plank((x, .15, .15), (.022, .15, .022), None, wood, .006, .1, '-y -z', 0)
+        p.plank((x, .36, -.16), (.022, .36, .022), (0, -5, 0), wood, .006, .1, '-y -z', 0)
+    p.plank((0, .31, 0), (.20, .020, .185), None, wood * 1.10, .008, .2, '-y', 0)
+    for h in (.50, .64):
+        p.plank((0, h, -.175), (.17, .034, .013), None, wood * 1.10, .006, .2, '-y -z', 0)
+    p.plank((.0, .360, .01), (.160, .034, .135), (4, 0, 0), QUILT['green'], .018, .5, '-y', 0)
+    p.move(m, (-.60, f + .010, -.20), (24, 0, 0))
+    moss_run(p, -1.3, .4, lambda x: (x, y - .01, .615), 5, .18, .10, 5)
+    moss_run(p, -1.30, -.4, lambda x: (x, y + 1.27, zb + .03), 4, .26, .12, 7)
     return p.done()
 
 
 def chimneys():
-    """Three chimney tops in still water, each built in another way. A plank lies from one to the next; on one a bird has begun a nest."""
+    """What still stands above the water of three houses: a ridge of split boards with a stone chimney, a ridge of reed with a chimney of posts and clay, and farther back a lone stone chimney with an old nest on it."""
     p = Piece('plague', 'PlagueChimneys', 40, True, DIM)
-    water(p, .0, .05, 1.75, .95, 4)
+    water(p, .0, .10, 1.85, .95, 4)
     dark = col(INK['plague'])
     hole = lambda x, z, w, d, y: p.add([(x - w, y, z - d), (x + w, y, z - d), (x + w, y, z + d), (x - w, y, z + d)], (0, 1, 0), dark, [(0, 2, 1), (0, 3, 2)])
-    # laid stone, square
-    x, z = -1.02, -.10
-    for k, (h, w) in enumerate(((.20, .24), (.18, .235), (.17, .23))):
-        y = (0, .20, .38)[k]
-        p.plank((x - .115 * (-1) ** k, y + h / 2 - .02, z), (w / 2 + .012 * k, h / 2 - .004, .20), (0, 0, 0), STONE if k else WET, .018, .4, '-y', 0)
-        p.plank((x + .120 * (-1) ** k, y + h / 2 - .02, z), (w / 2 - .012 * k, h / 2 - .004, .20), (0, 0, 0), STONE * (.93 + .05 * k), .018, .4, '-y', 0)
-    for s in (-1, 1):
-        p.plank((x + s * .20, .565, z), (.075, .035, .25), None, STONE, .018, .3, '-y', 0)
-        p.plank((x, .565, z + s * .195), (.14, .035, .055), None, STONE, .018, .3, '-y', 0)
-    hole(x, z, .13, .14, .56)
-    # clay pots, one in the other, a little out of plumb
+    end = lambda x, z, h, d, s: p.add([(x, h, z), (x, -.02, z + d), (x, -.02, z - d)], (s, .1, .2), ramp(CYPRESS, np.array([.34, .12, .12])), [(0, 1, 2)])
+
+    def stack(y0, y1, w, rows):
+        """A chimney of laid stone, two stones to a row, with a slab on top."""
+        t = (y1 - y0) / rows
+        for k in range(rows):
+            for s in (-1, 1):
+                b = w * (1 + .10 * s * (-1) ** k)
+                p.plank((s * (w - b / 2) + (w - b) * 0, y0 + t * (k + .5), -.02), (b / 2, t / 2 - .003, w * .85), None, STONE * (.96 + .05 * s * (-1) ** k), .018, .4, '-y -z', 0)
+        p.plank((0, y1 + .030, -.02), (w * 1.18, .032, w * 1.02), None, STONE, .016, .15, '-y', 0)
+        hole(0, -.02, w * .64, w * .50, y1 + .070)
+    # the first: boards, and laid stone
     m = p.mark()
-    for k in range(4):
-        y = -.03 + k * .20
-        rows = [(.150, y, CLAY_P[1]), (.175, y + .16, CLAY_P[2]), (.188, y + .20, CLAY_P[3])]
-        if k == 3:
-            rows += [(.150, y + .20, CLAY_P[2]), (.140, y + .10, dark), (0, y + .10, dark)]
-        p.lathe(rows, 11, (0, 0, 0))
-    p.ink([(.05, .70, .182), (.08, .52, .175), (.05, .36, .178)], (.2, 0, 1), .034, 11, dry=2)
-    p.move(m, turn=(0, 3, -6)).move(m, (.06, 0, -.46))
-    # posts and clay, broad, with the plaster half gone
-    x, z = 1.04, .12
-    for a in (-1, 1):
-        for b in (-1, 1):
-            p.plank((x + a * .25, .27, z + b * .19), (.035, .30, .035), None, CYPRESS, .010, .3, '-y', 0)
-    panel(p, x - .22, x + .22, -.02, .50, z + .20, CLAY_P, 3, [(.30, .40), (.62, .32), (.80, .58), (.60, .80), (.34, .72)])
-    p.plank((x, .52, z), (.31, .030, .25), None, CLAY_P, .016, .4, '-y', 0)
-    hole(x, z, .15, .11, .553)
-    a = np.linspace(0, 2 * np.pi, 12)          # the nest on its rim
-    for k in range(3):
-        p.rope(np.column_stack([x - .10 + np.cos(a + k) * (.135 - .02 * k), np.full(12, .575 + .022 * k), z + .02 + np.sin(a + k) * (.115 - .02 * k)]), .018, CYPRESS * (.8 + .15 * k), 4, .12, .012, caps=False, twist=False)
-    # the plank between them
-    p.plank((-.02, .615, .02), (1.02, .020, .085), (-2, 0, -1), CYPRESS * 1.08, .010, .3, '-y', 0)
-    p.ink([(-.85, .640, .0), (-.1, .637, .01), (.7, .633, .03)], (0, 1, 0), .020, 12, dry=3)
-    moss_run(p, -1.27, -.78, lambda q: (q, .610, .155), 3, .26, .12, 8)
-    moss_run(p, .80, 1.30, lambda q: (q, .10, .345), 3, .10, .12, 9)
-    for k, (cx, cz, w) in enumerate(((-1.02, .14, .34), (.06, -.26, .26), (1.04, .36, .36))):
+    h, d, a, b = .36, .52, -.66, .62
+    shingles(p, (a, -.02, d), (b, -.02, d), (b, h, 0), (a, h, 0), 3, 5, SHINGLE, 3, {(1, 3)})
+    p.add([(a, h, 0), (b, h, 0), (b, -.02, -d), (a, -.02, -d)], (0, .8, -.6), SHINGLE[2], [(0, 1, 2), (0, 2, 3)])
+    end(b - .05, 0, h - .02, d - .06, 1)
+    p.rope([(a - .02, h + .02, 0), (0, h + .015, 0), (b + .02, h + .02, 0)], .036, CYPRESS, 5, .7, twist=False)
+    q = p.mark()
+    stack(.16, .86, .195, 3)
+    p.move(q, (-.22, 0, 0))
+    moss_run(p, a + .1, b - .2, lambda q: (q, .13, d * .66), 4, .14, .11, 8, (0, .8, .6))
+    p.move(m, (-.88, 0, .16), (-6, 0, 0))
+    # the second: reed, and posts with clay
+    m = p.mark()
+    h, d, a, b = .34, .56, -.56, .62
+    up, down = unit(np.array([0, d, h])), unit(np.array([0, -h, d]))
+    reed(p, lambda s, t, o: np.array([s, h * (1 - t) + up[1] * o - .02, d * t + up[2] * o]), up, down, a, b, (0, .98), REED, 2, 26, .07)
+    p.add([(a, h, 0), (b, h, 0), (b, -.02, -d), (a, -.02, -d)], (0, .8, -.6), REED[2], [(0, 1, 2), (0, 2, 3)])
+    end(b - .03, 0, h, d - .04, 1)
+    p.rope([(a - .03, h + .045, 0), (0, h + .04, 0), (b + .03, h + .045, 0)], .070, REED[1:4], 6, .7, twist=False)
+    for s in (-1, 1):
+        p.plank((.16 + s * .165, .56, .145), (.026, .28, .026), None, CYPRESS, .008, .3, '-y -z', 0)
+    p.plank((.16, .56, .0), (.165, .28, .135), None, CLAY_P * .96, .012, .3, '-y -z', 0)
+    p.plank((.16, .86, .0), (.225, .032, .190), None, CLAY_P, .016, .4, '-y', 0)
+    hole(.16, .0, .12, .09, .903)
+    p.crack((.08, .82, .137), (.20, .52, .137), (0, 0, 1), .030, 6)
+    p.move(m, (.92, 0, .40), (7, 0, 0))
+    # the third, farther back: only its stones, and an old nest on top
+    m = p.mark()
+    stack(-.05, .72, .175, 4)
+    for k in range(9):
+        a = k * .72
+        q = [(np.cos(a + t) * (.135 + .02 * (k % 3)), .800 + .020 * (k % 4), -.02 + np.sin(a + t) * (.105 + .015 * (k % 3))) for t in (-.55, 0, .55)]
+        p.rope(q, .012, REED[1:4] if k % 3 else CYPRESS, 3, 2., caps=False, twist=False)
+    p.move(m, turn=(0, 0, -4)).move(m, (.22, 0, -.52))
+    for k, (cx, cz, w) in enumerate(((-.90, .74, .55), (.24, -.36, .26), (.95, 1.00, .55))):
         p.ink([(cx - w, .019, cz), (cx, .019, cz + .035), (cx + w, .019, cz)], (0, 1, 0), .036, 20 + k, '7FAAA0', '2F6F6C', 3)
     return p.done()
 

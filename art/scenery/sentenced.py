@@ -298,47 +298,43 @@ def tracks():
 
 
 def sticks():
-    """Notched sticks standing in two rows in a heavy beam. Every one is cut to a different number; some have been split and lie in front. One is tied with red thread."""
+    """Tally sticks on a low table: two tied bundles and a few single ones, each cut with a different number of notches. One bundle is tied with red thread. Some split sticks lie on the ground."""
     p = Piece('sentenced', 'SentencedSticks', 57, sides=EVE)
     p.drag((-1.2, .46), (1.2, .52), .26, '54443A', '65534A', 1)
     for k in range(4):          # where someone stood
         p.foot((-.42, -.24, .30, .47)[k], .50 + .02 * (k % 2), -90, '3A2E20', .25, .020, k % 2 == 0)
     r = np.random.RandomState(5)
     pale = S_('3A2C1F 7C6444 B89A6C E3CB9E')
-    for row, z in enumerate((-.07, .06)):
-        for k in range(12):
-            if (row, k) in ((1, 3), (1, 8), (1, 9), (0, 5)):
-                if row:          # an empty hole
-                    x = -.86 + k * .152 + .06 * row
-                    p.pool(x, z, .026, .018, WOOD[0], WOOD[0], .205, 7, .0, k, rings=1)
-                continue
-            x, h = -.86 + k * .152 + .06 * row + r.uniform(-.012, .012), r.uniform(.30, .385) if not row else r.uniform(.22, .31)
-            roll, pitch = r.uniform(-5, 5), r.uniform(-4, 3)
-            m = p.mark()
-            p.plank((0, h / 2, 0), (.024, h / 2 + .01, .011), None, pale * r.uniform(.80, 1.08), .005, .12, '-y -z', 0)
-            n = r.randint(3, 8)
-            for j in range(n):          # the notches, on its face near the top
-                y = h - .035 - j * .026
-                s = 1 if j % 2 or n < 5 else 1
-                p.stroke(np.array([(-.022, y, .013), (0, y - .001, .013), (.020 * s, y, .013)]), (0, 0, 1), .011, WOOD[0], .002, .02, .3)
-            if (row, k) == (1, 6):
-                p.rope([(-.028, h * .46, .013), (0, h * .47, .020), (.028, h * .46, .013)], .010, RED, 4, .03)
-                p.ink([(.01, h * .46, .024), (.03, h * .28, .030), (.05, h * .16, .034)], (0, 0, 1), .014, 90, RED[2], dry=2)
-            p.move(m, (x, .195, z), (r.uniform(-14, 14), pitch, roll))
-    p.plank((0, .10, 0), (1.05, .105, .155), None, WOOD, .018, .15, '-y', 0)
-    p.ink([(-1.0, .155, .157), (-.2, .150, .157), (.9, .156, .157)], (0, 0, 1), .030, 3, dry=4)
-    p.ink([(1.0, .060, .157), (.3, .055, .157), (-.6, .062, .157)], (0, 0, 1), .022, 4, dry=4)
-    p.crack((1.05, .15, .157), (.74, .11, .157), (0, 0, 1), .030, 5)
-    for x in (-.80, .80):          # iron bands
-        p.plank((x, .105, .0), (.030, .110, .162), None, IRON, .006, .08, '-y', 0)
-    for k, (x, z, a, L) in enumerate(((-.70, .40, 12, .16), (-.30, .32, -28, .11), (.72, .36, -9, .17), (.86, .48, 22, .10))):          # split ones on the ground
+
+    def stick(x, y, z, L, yaw, n, tone, wide=.026):
+        """A flat stick of pale wood, notched across from one end."""
         m = p.mark()
-        p.plank((0, .012, 0), (L, .009, .020), None, pale, .004, .15, '-y', 0)
-        for j in range(int(L * 30)):
-            p.stroke(np.array([(-L * .8 + j * .034, .023, -.018), (-L * .8 + j * .034, .023, 0), (-L * .8 + j * .034, .023, .018)]), (0, 1, 0), .010, WOOD[0], .001, .02, .3)
-        p.move(m, (x, 0, z), (a, 0, 0))
-    p.grass(-1.25, -.85, .18, 7, .22, DRY, 1, .8, .028, .05)
-    p.grass(.90, 1.35, .14, 7, .22, DRY, 2, .8, .028, .05)
+        p.plank((0, .012, 0), (L, .012, wide), None, pale * tone, .006, .15, '-y -z', 0)
+        for j in range(n):
+            u = -L + .04 + j * .034
+            p.add([(u - .0055, .0255, -wide * .5), (u + .0055, .0255, -wide * .5), (u + .0055, .0255, wide), (u - .0055, .0255, wide)], (0, 1, 0), WOOD[0], [(0, 2, 1), (0, 3, 2)])
+        p.move(m, (x, y, z), (yaw, 0, 0))
+    top = .345
+    for x in (-.80, .80):
+        for z in (-.17, .17):
+            p.plank((x, top / 2 - .02, z), (.035, top / 2 - .01, .035), None, WOOD, .008, .2, '-y -z', 0)
+    for z in (-.125, .125):          # two boards
+        p.plank((0, top - .025, z), (.98, .024, .120), None, WOOD * 1.25, .010, .2, '-y -z', 0)
+    p.ink([(-.95, top - .025, .247), (-.2, top - .030, .247), (.9, top - .024, .247)], (0, 0, 1), .022, 3, dry=4)
+    for b, (x, z, yaw, tie) in enumerate(((-.60, -.04, 14, RED), (-.08, -.05, -10, S_('3A2E20 6B5838 9A8450 C6AE78')))):          # the bundles
+        m = p.mark()
+        for k in range(7):
+            row = k // 4
+            stick(r.uniform(-.015, .015), .024 * row, (k - 1.5 if not row else k - 5) * .052, .20, r.uniform(-2, 2), 0 if not row and k in (1, 2) else (3, 0, 0, 6, 4, 7, 5)[k], r.uniform(.86, 1.08))
+        for u in (-.07, .10):
+            p.rope([(u, .005, -.112), (u, .034, -.108), (u, .058, -.06), (u, .060, .06), (u, .034, .108), (u, .005, .112)], .009, tie, 4, .08, caps=False)
+        p.move(m, (x, top, z), (yaw, 0, 0))
+    for k, (x, z, yaw, n) in enumerate(((.42, -.12, 4, 4), (.44, -.03, -3, 7), (.41, .06, 2, 2), (.45, .15, 5, 9))):          # the single ones
+        stick(x + .18, top, z, .22, yaw, n, .96 + .05 * (k % 2))
+    for k, (x, z, a, L) in enumerate(((-.70, .42, 12, .16), (.72, .38, -9, .17), (.90, .50, 22, .10))):
+        stick(x, .002, z, L, a, int(L * 30), .95, .018)
+    p.grass(-1.25, -.90, .20, 6, .20, DRY, 1, .8, .028, .05)
+    p.grass(.95, 1.35, .16, 6, .20, DRY, 2, .8, .028, .05)
     return p.done()
 
 
@@ -385,37 +381,36 @@ def plough():
 
 
 def scale():
-    """A plain beam laid over a stone, with a board at each end. Three full sacks lie on one side, a small iron weight on the other. The weight is heavier."""
-    p = Piece('sentenced', 'SentencedScale', 59, sides=EVE)
-    p.drag((-1.35, .34), (1.35, .40), .26, '3F3324', '54452F', 1)
-    m = p.mark()
-    p.slab(np.array([(-.24, 0), (.24, 0), (.15, .16), (.045, .205), (-.045, .205), (-.15, .16)]), .34, lambda v, n: p.wash(STONE, v, n, .30, .28, .40, .62), .020)
-    for k in range(4):
-        x = (k - 1.5) * .055
-        p.stroke(np.array([(x, .15, .172), (x, .10, .172), (x, .05, .172)]), (0, 0, 1), .018, STONE[0], .002, .004, .35)
-    p.move(m, turn=(0, 0, 0))
-    m = p.mark()
-    p.plank((0, .0, 0), (1.16, .026, .062), None, WOOD, .010, .25, '-y', 0)
-    p.ink([(-.80, .028, .02), (-.1, .028, .025), (.62, .028, .02)], (0, 1, 0), .020, 3, dry=3)
-    p.ink([(-.055, .029, .0), (.0, .031, .0), (.055, .029, .0)], (0, 1, 0), .13, 4, dry=0)
-    for s in (-1, 1):
-        for k in (-1, 0, 1):
-            p.plank((s * .96 + k * .165, .045, 0), (.078, .018, .235), None, WOOD, .008, .3, '-y', 0)
+    """A big grain scale: a post, a beam, a flat pan on iron rods at each end. Three full sacks lie in the high pan, one small iron weight in the low one."""
+    p = Piece('sentenced', 'SentencedScale', 59, True, EVE)
+    p.drag((-1.35, .40), (1.35, .46), .28, '3F3324', '54452F', 1)
+    p.plank((0, .07, -.06), (.34, .075, .24), None, STONE, .026, .25, '-y', 0)
+    p.plank((0, .17, -.06), (.20, .035, .15), None, STONE, .018, .2, '-y', 0)
+    p.plank((0, .74, -.06), (.050, .56, .050), None, WOOD * 1.2, .012, .15, '-y', 0)
+    p.ink([(.030, 1.24, -.008), (.026, .75, -.008), (.032, .25, -.008)], (0, 0, 1), .034, 2, dry=3)
+    iron = S_('0A0908 1A1715 332E29 6E655A')
+    tilt, H, L = np.radians(9.5), 1.30, .82
+    p.plank((0, H, -.05), (L + .05, .040, .034), (0, 0, -np.degrees(tilt)), WOOD * 1.35, .012, .2, '-y', 0)
+    p.lathe([(.062, 0, iron[1]), (.066, .030, iron[2]), (.040, .040, iron[3]), (0, .044, iron[2])], 9, (0, H, -.018), (0, 90, 0))          # the pin it turns on
     cloth = S_('2A2118 57472F 8C7750 BFA878')
-    for i, (x, z, s, yaw) in enumerate(((-1.08, .06, 1., 10), (-.80, .05, .95, -14), (-.95, -.12, .92, 40))):          # the sacks
-        q = p.mark()
-        p.loft([(0, 0, 0, .110, .095), (0, .05, 0, .135, .115), (0, .115, 0, .118, .100), (0, .150, 0, .050, .044), (0, .166, 0, .036, .032), (.008, .190, 0, .066, .048)], 10, lambda v, n: ramp(cloth, .34 + .46 * p.light(n) + .05 * noise(v, i, 7., 1)), .06, 5, i, cap=True)
-        p.rope(np.column_stack([np.cos(np.arange(7) * np.pi / 3) * .044, np.full(7, .160), np.sin(np.arange(7) * np.pi / 3) * .039]), .009, WOOD, 4, .06, caps=False)
-        p.ink([(.02, .15, .055), (.045, .10, .108), (.040, .03, .110)], (.2, .2, 1), .022, 20 + i, cloth[0], cloth[1], 2)
-        p.move(q, (x, .062, z), (yaw, 0, 0))
-    iron = S_('0A0908 151312 26221F 5E564C')
-    p.lathe([(.092, .062, iron[0]), (.100, .080, iron[1]), (.088, .165, iron[2]), (.078, .176, iron[3]), (.070, .178, iron[1]), (0, .180, iron[1])], 8, (.96, 0, .02))
-    t = np.linspace(0, np.pi, 6)
-    p.rope(np.column_stack([.96 + np.cos(t) * .034, .172 + np.sin(t) * .042, np.full(6, .02)]), .009, iron, 4, .05, caps=False, twist=False)
-    p.move(m, turn=(0, 0, -6.6)).move(m, (0, .226, 0))
-    p.grass(-1.32, -.55, .30, 9, .16, DRY, 5, .8, .026, .04)
-    for k, (x, z) in enumerate(((-.62, .34), (-.50, .30), (-.55, .40), (-.40, .36), (-.70, .42), (-.34, .29))):          # a few grains beside it
+    for s in (-1, 1):
+        e = np.array([s * L * np.cos(tilt), H - s * L * np.sin(tilt), -.05])
+        y = e[1] - .92
+        x, z, R = e[0], -.05, .315
+        for a in (.62, np.pi - .62, 1.5 * np.pi):          # straight iron rods
+            p.rope([(e[0], e[1] - .03, e[2]), (x + np.cos(a) * R * .95, y + .035, z + np.sin(a) * R * .95)], .0105, iron, 4, 2., caps=False, twist=False)
+        p.lathe([(.12, y - .035, WOOD[1]), (R, y, WOOD[3]), (R + .012, y + .036, WOOD[4]), (R - .018, y + .036, WOOD[3]), (R - .03, y + .014, WOOD[2]), (0, y + .012, WOOD[3])], 16, (x, 0, z))
+        if s < 0:
+            for i, (dx, dz, yaw) in enumerate(((-.13, .06, 10), (.13, .07, -14), (.0, -.13, 40))):          # the sacks
+                q = p.mark()
+                p.loft([(0, 0, 0, .110, .095), (0, .05, 0, .140, .118), (0, .125, 0, .120, .100), (0, .172, 0, .050, .044), (0, .190, 0, .036, .032), (.008, .220, 0, .068, .050)], 9, lambda v, n: ramp(cloth, .36 + .46 * p.light(n) + .05 * noise(v, i, 7., 1)), .06, 5, i, cap=True)
+                p.ink([(.02, .16, .058), (.045, .10, .112), (.040, .03, .114)], (.2, .2, 1), .022, 20 + i, cloth[0], cloth[1], 2)
+                p.move(q, (x + dx, y + .014, z + dz), (yaw, 0, 0))
+        else:
+            p.lathe([(.085, y + .014, iron[0]), (.092, y + .030, iron[1]), (.080, y + .125, iron[2]), (.066, y + .136, iron[3]), (.030, y + .138, iron[1]), (.028, y + .165, iron[2]), (0, y + .168, iron[3])], 9, (x, 0, z + .02))
+    for k, (x, z) in enumerate(((-.92, .36), (-.80, .32), (-.85, .42), (-.68, .38), (-1.0, .44))):          # a few grains under the sacks
         p.stroke(np.array([(x - .020, .020, z), (x, .024, z + .004), (x + .020, .020, z + .006)]), (0, 1, 0), .022, PALE[3 + k % 2])
+    p.grass(-.55, .55, .26, 9, .17, DRY, 5, .8, .026, .04)
     return p.done()
 
 

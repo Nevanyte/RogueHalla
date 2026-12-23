@@ -256,34 +256,29 @@ def row():
 
 
 def noon():
-    """A square of marble in the sand with one straight blue line across it and a short stone post. The post's shadow is cut into the marble and lies on the line. Pebbles are laid beside it."""
-    p = Piece('holy', 'HolyNoon', 26, sides=WARM)
-    p.drag((-1.1, .66), (1.1, .70), .20, *SAND_LOW, 1)
-    y = .085
-    p.plank((0, .03, 0), (.80, .055, .56), (0, 0, 0), MARBLES, .034, .2, '-y', 0)
-    p.crack((.80, y + .001, .30), (.42, y + .001, -.10), (0, 1, 0), .036, 2)
-    p.crack((-.60, y + .001, -.56), (-.52, y + .001, -.22), (0, 1, 0), .028, 3, fork=False)
-    p.ink([(-.74, .068, .562), (0, .064, .562), (.74, .068, .562)], (0, .3, 1), .018, 4, dry=4)
-    blue = col('3E6FA8')
-    for a, b in ((-.50, .0), (.0, .51)):          # the inlaid line
-        p.add([(-.017, y + .003, a), (.017, y + .003, a), (.017, y + .003, b), (-.017, y + .003, b)], (0, 1, 0), [blue * .92, blue * .92, blue, blue], [(0, 2, 1), (0, 3, 2)])
-    zp = -.22
-    q = [(-.060, zp + .05), (.060, zp + .05), (.040, zp + .42), (-.040, zp + .42)]
-    p.shape(np.array(q), mix(col('6B5D50'), MARBLES[1], .15), y + .006)
+    """A sundial: a low marble table with a pointed pin and a fan of hour strokes. The short shadow of the pin is cut into the stone and lies on the middle stroke, which is gold."""
+    p = Piece('holy', 'HolySundial', 26, sides=WARM)
+    p.drag((-1.1, .60), (1.1, .64), .20, *SAND_LOW, 1)
+    p.plank((0, .11, 0), (.46, .11, .34), None, MARBLES, .030, .2, '-y', 0)
+    y = .335
+    p.plank((0, .275, 0), (.70, .060, .52), None, MARBLES, .030, .15, '-y', 0)
+    p.crack((.70, y + .001, -.30), (.42, y + .001, -.44), (0, 1, 0), .026, 2, fork=False)
+    p.ink([(-.62, .30, .522), (0, .296, .522), (.62, .30, .522)], (0, .3, 1), .018, 4, dry=4)
+    zp = -.26
+    for k in range(9):          # the hours
+        a = np.radians((k - 4) * 19)
+        d = np.array([np.sin(a), 0, np.cos(a)])
+        r0, r1 = .27 if k != 4 else .10, min(.60 / max(abs(d[0]), .01), .68 / max(abs(d[2]), .01), .66)
+        o = np.array([0, y + .003, zp])
+        w = .034 if k == 4 else .022
+        s = np.array([np.cos(a), 0, -np.sin(a)]) * w / 2
+        q = [o + d * r0 - s, o + d * r0 + s, o + d * r1 + s, o + d * r1 - s]
+        p.add(q, (0, 1, 0), col('D9A02A') if k == 4 else col('54483F'), [(0, 2, 1), (0, 3, 2)])
+    p.shape(np.array([(-.058, zp + .05), (.058, zp + .05), (.006, zp + .47), (-.006, zp + .47)]), col('6B5D50'), y + .006)          # the shadow
     tall = lambda v, n: ramp(MARBLES, .50 + .40 * p.light(n) + .25 * (v[:, 1] - y))
-    p.loft([(0, y, zp, .125, .125), (0, y + .030, zp, .125, .125), (0, y + .034, zp, .095, .095), (0, y + .300, zp, .062, .062), (0, y + .335, zp, .036, .036)], 4, tall, seam=np.pi / 4)
-    p.ink([(.042, y + .28, zp + .048), (.050, y + .15, zp + .056), (.058, y + .05, zp + .064)], (.2, 0, 1), .022, 30, dry=2)
-    r = np.random.RandomState(2)
-    for k in range(7):          # pebbles, one after another, with one gap
-        if k == 4:
-            continue
-        s, x, z = r.uniform(.034, .046), -.30 + r.uniform(-.01, .01), -.40 + k * .135
-        tone = (MARBLES, CLAY_H, CLOTHS['bone'], CLOTHS['dark'])[k % 4]
-        p.loft([(x, y, z, s, s * .9), (x, y + s * .6, z, s * 1.05, s * .95), (x, y + s * 1.1, z, s * .6, s * .5)], 7, lambda v, n, tone=tone: ramp(tone, .5 + .42 * p.light(n)), .06, 2, k)
-    x, z = .46, .24          # a shallow bowl of water
-    p.lathe([(.060, y, CLAY_H[0]), (.115, y + .034, CLAY_H[1]), (.140, y + .070, CLAY_H[2]), (.144, y + .078, CLAY_H[3]), (.128, y + .078, CLAY_H[2]), (.120, y + .060, col('1D6E70')), (.120, y + .060, col('1D6E70')), (0, y + .060, TURQ)], 13, (x, 0, z))
-    p.ink([(x - .07, y + .064, z - .02), (x + .05, y + .064, z - .03)], (0, 1, 0), .020, 20, 'BFE3DC', dry=0)
-    blown(p, ((-1.15, -.45, .44, .22, .100), (-1.2, -.60, .26, .16, .096), (.50, 1.25, -.46, .20, .098), (-.9, .1, -.62, .14, 0)))
+    p.loft([(0, y, zp, .105, .105), (0, y + .025, zp, .105, .105), (0, y + .030, zp, .075, .075), (0, y + .245, zp, .010, .010)], 4, tall, seam=np.pi / 4)
+    p.ink([(.014, y + .20, zp + .020), (.030, y + .12, zp + .036), (.044, y + .04, zp + .050)], (.2, 0, 1), .018, 30, dry=2)
+    blown(p, ((-1.15, -.40, .42, .22, 0), (.45, 1.15, .36, .20, 0), (-1.0, -.45, -.36, .16, 0)))
     return p.done()
 
 

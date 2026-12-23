@@ -5,12 +5,12 @@ Ten pieces per region, made by scripts. Nothing here is used by the game yet.
 | Region | Model | Pieces | Pictures |
 |---|---|---|---|
 | Frost | `models/frost.glb` | figures under snow, low rope with numbered stakes, stool with a coat, open hearth with bowls, bundles in a line, trodden line, bench with cleared seats, number board, house under snow, snow-block shelter | `sheets/frost-1.webp`, `-2`, `-3` |
-| Holy | `models/holy.glb` | mats and sandals, water jars, cloths in the wind, straw sun, row of sandals, noon line, well, walking staffs, mosaic floor with a broom, marble gate | `sheets/holy-1.webp`, `-2`, `-3` |
-| Plague | `models/plague.glb` | roof with a boat, bed under a root, steps with a lamp, house of posts and clay on old stone, bedside table, blankets, plank walk, front door, three floors one over the other, chimney tops | `sheets/plague-1.webp`, `-2`, `-3` |
+| Holy | `models/holy.glb` | mats and sandals, water jars, cloths in the wind, straw sun, row of sandals, sundial, well, walking staffs, mosaic floor with a broom, marble gate | `sheets/holy-1.webp`, `-2`, `-3` |
+| Plague | `models/plague.glb` | roof with a boat, bed under a root, steps with a lamp, house of posts and clay on old stone, bedside table, blankets, plank walk, front door in a broken wall, newer floor over an old one, chimney tops | `sheets/plague-1.webp`, `-2`, `-3` |
 | Fire | `models/fire.glb` | handcart, meal, tally stone and bell, spades, slag heap, ramp, lanterns, bench and barrel, stone hut, forge with bellows | `sheets/fire-1.webp`, `-2`, `-3` |
 | Sentenced | `models/sentenced.glb` | iron rail, wheat, headstones, coat on a stake, sheaves, cart tracks, tally sticks, plough, scale, empty barn | `sheets/sentenced-1.webp`, `-2`, `-3` |
 
-The pictures are drawn by `sheets.py`, not by the game. The ground, the rocks and the fighter in them are stand-ins for scale.
+The pictures are drawn by `sheets.py`, not by the game. The ground, the rocks and the fighter in them are stand-ins for scale. Rock is always one worn mass, never stacked blocks.
 
 ## How the buildings are made
 

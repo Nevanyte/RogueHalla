@@ -179,24 +179,25 @@ class Ground:
         return np.stack([ndimage.map_coordinates(self.c[..., i], q, order=1, mode='nearest') for i in range(3)], -1)
 
 
-def crag(region, seed, wide, high, deep, tones, cap=None, blocks=7, up=.25, h=.06, triangles=1600, moss=None):
-    """A stand-in for the game's own rock walls: chiselled blocks, pale on their edges."""
+def crag(region, seed, wide, high, deep, tones, cap=None, blocks=5, up=.25, h=.06, triangles=1600, moss=None):
+    """A stand-in for the game's own rock walls: one worn mass with a wandering back, broad planes and a wide foot."""
     r = np.random.RandomState(seed)
     p = Piece(region, 'rock', seed, True)
+    c = Clay(h, .20, (.075, 1.5, seed))
     for i in range(blocks):
         q = (i + .5) / blocks
-        x = (q - .5) * wide + r.uniform(-.1, .1)
-        w, t, d = wide / blocks * r.uniform(.75, 1.05), high * r.uniform(.62, 1.) * (1 - .35 * abs(q - .5)), deep * r.uniform(.35, .5)
-        c = Clay(h, .03, (.018, 1.6, seed + i))
-        c.block((x, t / 2 - .1, r.uniform(-.2, .1)), (w, t / 2 + .1, d), .05, (r.uniform(-14, 14), r.uniform(-7, 3), r.uniform(-6, 6)))
-        for _ in range(7):
-            a = r.uniform(0, 6.28)
-            n = np.array([math.cos(a), r.uniform(.1, 1.3), math.sin(a)])
-            e = unit(n) * np.array([w, t * .5, d]) * r.uniform(.72, .92)
-            c.cut(np.array([x, t / 2, 0]) + e, n)
-        c.build()
-        paint = lambda v, n: ramp(tones, c.tone(v, n, seed, .40, .20, .40, .15, .10, 1.4) + .10 * (v[:, 1] / high - .5))
-        p.clay(c, triangles // blocks, paint)
-        if cap is not None:
-            p.skin(c, lambda v, n: n[:, 1] - .62 + .22 * noise(v, seed + 2, 2.2, 2), triangles // blocks // 3, lambda v, n: ramp(cap, .45 + .5 * n[:, 1] + .3 * c.crest(v)[1]), .05, .01)
+        x = (q - .5) * wide * .80 + r.uniform(-.12, .12)
+        t = high * (1 - .9 * abs(q - .5) ** 1.3) * r.uniform(.82, 1.)
+        c.ball((x, -.1 * high, r.uniform(-.12, .10)), (wide / blocks * .92, t * 1.1, deep * r.uniform(.52, .62)))
+    for k in range(16):          # broad planes along the front, the back and the top, worn into one another
+        side = 1 if k % 3 else -1
+        n = unit(np.array([r.uniform(-.62, .62), r.uniform(.10, 1.2), side]))
+        x = r.uniform(-.38, .38) * wide
+        t = high * (1 - .9 * abs(x / wide) ** 1.3)
+        ridge = np.array([x, t * r.uniform(.55, .80), side * deep * r.uniform(.26, .42)])
+        c.cut(ridge + n * abs(n[0]) * wide * .26, n, .045)
+    c.build()
+    p.clay(c, triangles, lambda v, n: ramp(tones, c.tone(v, n, seed, .40, .20, .30, .22, .10, 1.1) + .12 * (v[:, 1] / high - .5)))
+    if cap is not None:
+        p.skin(c, lambda v, n: n[:, 1] - .62 + .22 * noise(v, seed + 2, 1.4, 2), triangles // 3, lambda v, n: ramp(cap, .45 + .5 * n[:, 1] + .3 * c.crest(v)[1]), .05, .01)
     return p.done(.5)
