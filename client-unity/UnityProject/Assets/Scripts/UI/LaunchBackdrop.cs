@@ -24,7 +24,7 @@ namespace Roguehalla.Client
     {
         public const int RegionWidth = 64, RegionCount = 5, MapHeight = 44;
         const float Ortho = 10f, MatchOrtho = 9f, CentreY = 22f;
-        const float DriftX = 7f, DriftY = 2.4f, DriftSpeed = .055f, GlideSeconds = 1.1f;
+        const float DriftX = 7f, DriftY = 2.4f, DriftSpeed = .0275f, GlideSeconds = 1.1f;
         const int BuildDelayFrames = 3;
 
         Camera _cam;

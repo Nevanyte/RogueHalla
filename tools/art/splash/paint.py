@@ -265,7 +265,7 @@ def spline(points, n):
     return q, d / d[-1]
 
 
-def write(rng, sheet, pool, order, points, press, wet, ox, oy, size, first, last, nib):
+def write(rng, sheet, pool, points, press, wet, ox, oy, size, nib):
     """One stroke of a letter, laid down hair by hair along its curve."""
     q, knots = spline(points, 1400)
     q = q * size + [ox, oy]
@@ -289,11 +289,9 @@ def write(rng, sheet, pool, order, points, press, wet, ox, oy, size, first, last
     flat = (iy * W + ix).ravel()
     now = np.zeros(H * W, np.float32); np.maximum.at(now, flat, cover.ravel())
     p = np.zeros(H * W, np.float32); np.maximum.at(p, flat, (cover * thick).ravel())
-    o = np.zeros(H * W, np.float32); np.maximum.at(o, flat, (np.ones_like(cover) * (first + (last - first) * s)).ravel())
-    now, p, o = (nd.grey_closing(a.reshape(H, W), 3) for a in (now, p, o))
-    # Where strokes cross the ink is thicker, and the later one lies on top.
+    now, p = (nd.grey_closing(a.reshape(H, W), 3) for a in (now, p))
+    # Where strokes cross the ink is thicker.
     pool[:] = np.where(now > .3, np.clip(p + .25 * sheet, 0, 1), pool)
-    order[:] = np.where((sheet < .4) & (now > .02), o, order)
     sheet[:] = np.maximum(sheet, now)
 
 
@@ -301,7 +299,7 @@ NAMES = ["ELDRA", "VARR", "MOSS", "TORVEN", "SOLVI"]
 
 
 def names(rng):
-    """The five names, one above the other in 1024 by 204. Blue is when each part is written, 0..1 along the name."""
+    """The five names, one above the other in 1024 by 204."""
     W, H, k = 1024, 204, 3
     out = np.zeros((W, W, 3), np.float32)
     for row, name in enumerate(NAMES):
@@ -309,21 +307,17 @@ def names(rng):
         wide = sum(LETTERS[c][0] for c in name) + gap * (len(name) - 1)
         size = min(H * k * .70, W * k * .93 / wide)
         x, base = (W * k - wide * size) / 2, (H * k - size) / 2
-        sheet, pool, order = (np.zeros((H * k, W * k), np.float32) for _ in range(3))
-        count = sum(len(LETTERS[c][1]) for c in name); done = 0
+        sheet, pool = (np.zeros((H * k, W * k), np.float32) for _ in range(2))
         for j, c in enumerate(name):
             adv, parts = LETTERS[c]
             rise = rng.normal(0, .03) * size; grow = 1 + rng.normal(0, .025)
             for points, press, wet in parts:
                 wob = [(a + rng.normal(0, .008), b + rng.normal(0, .008)) for a, b in points]
-                write(rng, sheet, pool, order, wob, press, wet, x, base + rise, size * grow, done / count, (done + 1.) / count, size * .142)
-                done += 1
+                write(rng, sheet, pool, wob, press, wet, x, base + rise, size * grow, size * .142)
             x += (adv + gap) * size
         c = sheet.reshape(H, k, W, k).mean((1, 3))
         out[row * H:(row + 1) * H, :, 0] = c
         out[row * H:(row + 1) * H, :, 1] = pool.reshape(H, k, W, k).mean((1, 3))
-        o = order.reshape(H, k, W, k).max((1, 3))
-        out[row * H:(row + 1) * H, :, 2] = nd.grey_dilation(o, 5) * .98
     return out
 
 
