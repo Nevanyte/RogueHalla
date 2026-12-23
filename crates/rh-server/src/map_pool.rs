@@ -86,6 +86,11 @@ mod natural;
 pub use natural::NaturalMaker;
 pub mod atlas;
 pub mod review;
+pub mod touch;
+#[cfg(test)]
+mod touch_guard_tests;
+#[cfg(test)]
+mod touch_tests;
 
 /// The generator as the server runs it: legacy `certifiedMap(seed, { decor: false })`, the complete styled pipeline. The
 /// generator builds no decor; the server dresses the finished map with `rh_mapdress` (P-DRESS-BAKE-1,

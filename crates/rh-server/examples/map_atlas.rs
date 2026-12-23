@@ -6,18 +6,22 @@
 //!   go on: seeds already in `scores.csv` are skipped.
 //! * `sheet <dir> <seed>... [--threads N]`: a large picture of each seed (`close/`) and contact sheets of the list.
 //! * `save <candidates-dir> <dir> <seed>...`: write the saved-map folder from these seeds, numbered in the order given. A
-//!   seed whose map differs from the one `candidates` pictured (its content hash) is refused.
-//! * `check [dir]`: open the folder against its manifest; generates nothing.
+//!   seed whose map differs from the one `candidates` pictured (its content hash) is refused. Each `<seed>.touch` in the
+//!   folder is replayed; `--drop-touch <seed>` allows losing that seed's earlier touch-up.
+//! * `touch <candidates-dir> <seed> <file>`: try a touch-up file (P-MAP-ATLAS-2) on a passing candidate: print the
+//!   measures and checks before and after and the one-tile passages it makes, and draw `touched/<seed>.png`.
+//! * `check [dir]`: open the folder against its manifest and replay its `.touch` files; generates nothing.
 use rh_server::map_pool::{
     admit,
     atlas::{content_hash, Atlas},
     review::{self, Measures, Print},
+    touch::{self, Change, TouchUp},
     NaturalMaker,
 };
-use rh_sim::mapdata::{MapExport, Zone};
+use rh_sim::mapdata::{FeatureKind, MapExport, Zone};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -42,7 +46,7 @@ content_hash";
 // Pictures: a palette canvas, a 3x5 font and a PNG writer (fixed-Huffman deflate with run and row matches).
 // ---------------------------------------------------------------------------------------------------------------------
 
-const PALETTE: [[u8; 3]; 22] = [
+const PALETTE: [[u8; 3]; 24] = [
     [196, 180, 150], // 0 ground of no region
     [222, 140, 118], // 1 fire
     [164, 130, 196], // 2 sentenced
@@ -65,6 +69,8 @@ const PALETTE: [[u8; 3]; 22] = [
     [200, 0, 0],     // 19 camp
     [30, 30, 34],    // 20 page
     [220, 220, 225], // 21 page text
+    [0, 255, 0],     // 22 touched
+    [0, 128, 112],   // 23 bush
 ];
 const ROCK: u8 = 6;
 const LOW: u8 = 7;
@@ -75,6 +81,9 @@ const SPAWN: u8 = 18;
 const CAMP: u8 = 19;
 const PAGE: u8 = 20;
 const TEXT: u8 = 21;
+/// Outlines a touch-up's changed tiles; no map, mark or page uses it.
+const TOUCHED: u8 = 22;
+const BUSH: u8 = 23;
 
 /// 3x5 glyphs, one row per three bits, top row first.
 fn glyph(c: char) -> u16 {
@@ -121,6 +130,19 @@ fn glyph(c: char) -> u16 {
         '#' => 0b101_111_101_111_101,
         '/' => 0b001_001_010_100_100,
         '%' => 0b101_001_010_100_101,
+        ',' => 0b000_000_000_010_100,
+        ';' => 0b000_010_000_010_100,
+        '(' => 0b001_010_010_010_001,
+        ')' => 0b100_010_010_010_100,
+        '\'' | '`' => 0b010_010_000_000_000,
+        '"' => 0b101_101_000_000_000,
+        '!' => 0b010_010_010_000_010,
+        '?' => 0b111_001_010_000_010,
+        '+' => 0b000_010_111_010_000,
+        '=' => 0b000_111_000_111_000,
+        '_' => 0b000_000_000_000_111,
+        '<' => 0b001_010_100_010_001,
+        '>' => 0b100_010_001_010_100,
         _ => 0,
     }
 }
@@ -355,7 +377,11 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64, hash: &str) -> Car
         let r = d.coliseum.rect;
         let inside = (r.x..r.x + r.w as i32).contains(&x) && (r.y..r.y + r.h as i32).contains(&y);
         let region = if inside { 0 } else { region };
+        let bush = usize::from(d.feature_grid[i])
+            .checked_sub(1)
+            .is_some_and(|k| d.features[k].kind == FeatureKind::Bush);
         let class = match (d.tiles[i], terrain) {
+            _ if bush => BUSH,
             (_, 1..=7) => 7 + terrain,
             (0, _) => region,
             (1, _) => ROCK,
@@ -533,6 +559,7 @@ fn legend(c: &mut Canvas, left: usize, top: usize) {
             (8, "LAVA"),
             (12, "BOG"),
             (13, "ICE"),
+            (BUSH, "BUSH"),
         ],
         &[
             (9, "FENCE"),
@@ -618,6 +645,297 @@ fn sheets(dir: &Path, name: &str, cards: &[&Card]) -> Result<usize, String> {
         write(&path, &sheet_png(page, i * per + 1))?;
     }
     Ok(cards.len().div_ceil(per))
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A touch-up's picture: before and after, each changed spot outlined and numbered by its line, then each line close up.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// Pixels a tile in the two whole maps and in the close-ups; tiles across a close-up.
+const WHOLE: usize = 6;
+const CLOSE: usize = 14;
+const WINDOW: usize = 22;
+
+/// One change line's outlined tiles.
+struct Spot {
+    line: usize,
+    tiles: BTreeSet<usize>,
+}
+
+/// The tiles in groups that lie within 3 of one another, each with its own number on the picture.
+fn clusters(tiles: &BTreeSet<usize>, w: usize) -> Vec<Vec<usize>> {
+    let near = |a: usize, b: usize| (a % w).abs_diff(b % w) <= 3 && (a / w).abs_diff(b / w) <= 3;
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for &i in tiles {
+        let mut joined = vec![i];
+        groups.retain_mut(|g| {
+            let touches = g.iter().any(|&j| near(i, j));
+            if touches {
+                joined.append(g);
+            }
+            !touches
+        });
+        groups.push(joined);
+    }
+    groups
+}
+
+/// Outlines outside each spot's tiles, so the change itself stays visible, with the line's number beside it.
+fn outline(c: &mut Canvas, spots: &[Spot], w: usize, s: usize) {
+    let thick = (s / 3).max(2);
+    let step = s as isize;
+    for spot in spots {
+        for &i in &spot.tiles {
+            let (x, y) = ((i % w) as isize * step, (i / w) as isize * step);
+            let t = thick as isize;
+            let has = |dx: isize, dy: isize| {
+                let (nx, ny) = ((i % w) as isize + dx, (i / w) as isize + dy);
+                nx >= 0
+                    && (nx as usize) < w
+                    && spot.tiles.contains(&(ny as usize * w + nx as usize))
+            };
+            for (dx, dy, rx, ry, rw, rh) in [
+                (0, -1, x, y - t, s, thick),
+                (0, 1, x, y + step, s, thick),
+                (-1, 0, x - t, y, thick, s),
+                (1, 0, x + step, y, thick, s),
+            ] {
+                if !has(dx, dy) {
+                    c.rect(rx, ry, rw, rh, TOUCHED);
+                }
+            }
+        }
+        let label = spot.line.to_string();
+        let scale = if s > WHOLE { 3 } else { 2 };
+        for group in clusters(&spot.tiles, w) {
+            let right = group.iter().map(|i| i % w).max().unwrap_or(0);
+            let top = group.iter().map(|i| i / w).min().unwrap_or(0);
+            let (tw, th) = (label.len() * 4 * scale + scale, 7 * scale);
+            let x = ((right + 1) * s + thick + 1).min((w * s).saturating_sub(tw));
+            let y = (top * s).saturating_sub(th + thick);
+            c.rect(x as isize, y as isize, tw, th, BLACK);
+            c.text(x + scale, y + scale, &label, scale, TOUCHED);
+        }
+    }
+}
+
+/// The map alone at `s` pixels a tile, spots outlined.
+fn outlined(card: &Card, spots: &[Spot], s: usize) -> Canvas {
+    let side = card.width * s;
+    let mut c = Canvas::new(side, side);
+    draw_map(&mut c, card, 0, 0, s);
+    outline(&mut c, spots, card.width, s);
+    c
+}
+
+/// Copy the `w` by `h` part of `from` at (`x`, `y`) to (`left`, `top`).
+fn blit(
+    c: &mut Canvas,
+    from: &Canvas,
+    (x, y): (usize, usize),
+    (w, h): (usize, usize),
+    at: (usize, usize),
+) {
+    for row in 0..h.min(from.h.saturating_sub(y)) {
+        for column in 0..w.min(from.w.saturating_sub(x)) {
+            let colour = from.px[(y + row) * from.w + x + column];
+            c.rect(
+                (at.0 + column) as isize,
+                (at.1 + row) as isize,
+                1,
+                1,
+                colour,
+            );
+        }
+    }
+}
+
+/// `text` cut at spaces into lines of at most `most` characters.
+fn wrap(text: &str, most: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match out.last_mut() {
+            Some(line) if line.len() + 1 + word.len() <= most => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => out.push(word.chars().take(most).collect()),
+        }
+    }
+    out
+}
+
+/// The window of `WINDOW` tiles round a spot's middle, as its top-left tile.
+fn window(tiles: &BTreeSet<usize>, w: usize) -> (usize, usize) {
+    // A list may name places far apart: the close-up shows the first group of them.
+    let first = clusters(tiles, w)
+        .into_iter()
+        .min_by_key(|g| g.iter().min().copied());
+    let group = first.unwrap_or_default();
+    let mid = |f: fn(usize, usize) -> usize| {
+        let values = group.iter().map(|&i| f(i, w));
+        (values.clone().min().unwrap_or(0) + values.max().unwrap_or(0)) / 2
+    };
+    let corner = |v: usize| v.saturating_sub(WINDOW / 2).min(w.saturating_sub(WINDOW));
+    (corner(mid(|i, w| i % w)), corner(mid(|i, w| i / w)))
+}
+
+/// Everything the touch-up's picture says.
+struct Sheet<'a> {
+    before: &'a Card,
+    after: &'a Card,
+    spots: Vec<Spot>,
+    head: Vec<String>,
+    changes: &'a [Change],
+}
+
+fn touch_png(sheet: &Sheet) -> Vec<u8> {
+    let side = sheet.before.width * WHOLE;
+    let wide = 2 * side + 3 * GAP;
+    let chars = (wide - 2 * GAP) / 8;
+    let head: Vec<String> = sheet.head.iter().flat_map(|l| wrap(l, chars)).collect();
+    let line = 14;
+    let part = WINDOW * CLOSE;
+    let cell = (2 * part + GAP, part + 4 * line + GAP);
+    let across = (wide / (cell.0 + GAP)).max(1);
+    let rows = sheet.changes.len().div_ceil(across);
+    let panels = LEGEND + GAP + head.len() * line + GAP;
+    let under = panels + line + side + 4 * line + 2 * GAP;
+    let mut c = Canvas::new(wide, under + rows * cell.1 + GAP);
+    legend(&mut c, GAP, GAP);
+    caption(&mut c, &head, GAP, LEGEND + GAP, 2);
+    for (k, (name, card)) in [("BEFORE", sheet.before), ("AFTER", sheet.after)]
+        .into_iter()
+        .enumerate()
+    {
+        let left = GAP + k * (side + GAP);
+        c.text(left, panels, name, 2, TEXT);
+        let map = outlined(card, &sheet.spots, WHOLE);
+        blit(&mut c, &map, (0, 0), (side, side), (left, panels + line));
+        caption(&mut c, &card.lines, left, panels + line + side + 6, 2);
+    }
+    let maps = [sheet.before, sheet.after].map(|card| outlined(card, &sheet.spots, CLOSE));
+    for (k, change) in sheet.changes.iter().enumerate() {
+        let left = GAP + k % across * (cell.0 + GAP);
+        let top = under + k / across * cell.1;
+        let spot = sheet.spots.iter().find(|s| s.line == change.line);
+        let mut text = wrap(
+            &format!("LINE {}: {} : {}", change.line, change.text, change.reason),
+            cell.0 / 8,
+        );
+        text.truncate(3);
+        if spot.is_none() {
+            text.push("NOT APPLIED".into());
+        }
+        caption(&mut c, &text, left, top, 2);
+        let Some(spot) = spot else { continue };
+        let (x, y) = window(&spot.tiles, sheet.before.width);
+        for (i, map) in maps.iter().enumerate() {
+            let at = (left + i * (part + GAP), top + 4 * line);
+            blit(&mut c, map, (x * CLOSE, y * CLOSE), (part, part), at);
+        }
+    }
+    c.png()
+}
+
+/// The measures and the check result of one map, as text; the card for its picture.
+fn judged_touch(seed: u32, name: &str, map: &MapExport) -> Result<(Card, Vec<String>), String> {
+    let measures = review::measure(map)?;
+    let hash = content_hash(map)?;
+    let card = card(seed, map, &measures, review::score(&measures), &hash);
+    let failed = touch::check(map);
+    let result = if failed.is_empty() {
+        format!("{name}: CHECKS PASS")
+    } else {
+        format!("{name}: CHECKS FAIL: {}", failed.join(", "))
+    };
+    println!("{result}");
+    for line in &card.lines {
+        println!("  {line}");
+    }
+    println!("  {:?}", measures.lake);
+    Ok((card, vec![result]))
+}
+
+fn touch_up(candidates: &Path, seed: u32, file: &Path) -> Result<(), String> {
+    let (seen, _) = reviewed(candidates)?.remove(&seed).ok_or_else(|| {
+        format!(
+            "seed {seed}: not a passing candidate in {}",
+            candidates.display()
+        )
+    })?;
+    let map = NaturalMaker
+        .export(seed)?
+        .ok_or_else(|| format!("seed {seed}: no attempt certified"))?;
+    let now = content_hash(&map)?;
+    if now != seen {
+        return Err(format!(
+            "seed {seed}: the generator now makes {now}, the reviewed map is {seen}; review it again"
+        ));
+    }
+    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let up = TouchUp::parse(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let draft = up
+        .draft(&map)
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let result = up.apply(&map);
+
+    let (before, mut head) = judged_touch(seed, "BEFORE", &map)?;
+    let (after, then) = judged_touch(seed, "AFTER", &draft.map)?;
+    head.extend(then);
+    let verdict = match &result {
+        Ok(_) => format!(
+            "SEED {seed} TOUCH-UP ACCEPTED, {} CHANGE LINES",
+            up.changes()
+        ),
+        Err(e) => format!("SEED {seed} TOUCH-UP REFUSED: {e}"),
+    };
+    println!("{verdict}");
+    head.insert(0, verdict);
+    let passages: Vec<String> = touch::new_narrow_passages(&map.map, &draft.map.map)
+        .into_iter()
+        .map(|(x, y, runs)| format!("{x},{y} {runs}"))
+        .collect();
+    let passages = if passages.is_empty() {
+        "NEW ONE-TILE PASSAGES: NONE".to_owned()
+    } else {
+        format!("NEW ONE-TILE PASSAGES: {}", passages.join("; "))
+    };
+    println!("{passages}");
+    head.push(passages);
+
+    let w = map.map.w as usize;
+    let spots = up
+        .lines()
+        .iter()
+        .enumerate()
+        .take(draft.spots.len() + usize::from(draft.error.is_some()))
+        .map(|(k, change)| Spot {
+            line: change.line,
+            // A refused line changed nothing: show the places it names.
+            tiles: draft.spots.get(k).cloned().unwrap_or_else(|| {
+                change
+                    .places()
+                    .into_iter()
+                    .filter(|&(x, y)| x >= 0 && y >= 0 && (x as usize) < w && y < map.map.h as i32)
+                    .map(|(x, y)| y as usize * w + x as usize)
+                    .collect()
+            }),
+        })
+        .collect();
+    let out = candidates.join("touched");
+    folder(&out)?;
+    let path = out.join(format!("{seed}.png"));
+    let sheet = Sheet {
+        before: &before,
+        after: &after,
+        spots,
+        head,
+        changes: up.lines(),
+    };
+    write(&path, &touch_png(&sheet))?;
+    println!("picture: {}", path.display());
+    result.map(|_| ())
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1048,7 +1366,7 @@ fn reviewed(candidates: &Path) -> Result<BTreeMap<u32, (String, bool)>, String> 
         .collect())
 }
 
-fn save(candidates: &Path, dir: &Path, seeds: &[u32]) -> Result<(), String> {
+fn save(candidates: &Path, dir: &Path, seeds: &[u32], drop: &[i64]) -> Result<(), String> {
     let commit = commit()?;
     let reviewed = reviewed(candidates)?;
     let mut maps = Vec::with_capacity(seeds.len());
@@ -1079,7 +1397,7 @@ fn save(candidates: &Path, dir: &Path, seeds: &[u32]) -> Result<(), String> {
         }
         maps.push(map);
     }
-    Atlas::save(dir, &commit, &maps)?;
+    Atlas::save_dropping(dir, &commit, &maps, drop)?;
     println!(
         "saved {} maps made by {commit} to {}",
         maps.len(),
@@ -1090,7 +1408,8 @@ fn save(candidates: &Path, dir: &Path, seeds: &[u32]) -> Result<(), String> {
 
 fn check(dir: &Path) -> Result<(), String> {
     let atlas = Atlas::open(dir)?;
-    for m in &atlas.maps {
+    let lines = atlas.check_touches(dir)?;
+    for (m, (_, changes)) in atlas.maps.iter().zip(&lines) {
         let size = std::fs::metadata(dir.join(&m.file)).map_or(0, |f| f.len());
         let zones: Vec<&str> = m
             .export
@@ -1100,7 +1419,7 @@ fn check(dir: &Path) -> Result<(), String> {
             .map(|a| Zone::as_str(a.zone))
             .collect();
         println!(
-            "#{:<3} seed {:<10} hash {:08x} {size} bytes, made by {}, landmarks {}",
+            "#{:<3} seed {:<10} hash {:08x} {size} bytes, made by {}, {changes} touch-up lines, landmarks {}",
             m.number,
             m.export.map.seed,
             m.export.legacy_map_hash_u32,
@@ -1114,7 +1433,8 @@ fn check(dir: &Path) -> Result<(), String> {
 }
 
 const USAGE: &str = "usage: map_atlas candidates <first-seed> <count> <out-dir> [--threads N] [--pick N]\n       \
-map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <candidates-dir> <dir> <seed>...\n       map_atlas check [dir]";
+map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <candidates-dir> <dir> <seed>... [--drop-touch <seed>]\n       \
+map_atlas touch <candidates-dir> <seed> <file>\n       map_atlas check [dir]";
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
     let mut option = |name: &str| -> Result<Option<usize>, String> {
@@ -1133,6 +1453,13 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         None => std::thread::available_parallelism().map_or(1, usize::from),
     };
     let want = option("--pick")?.unwrap_or(PICK);
+    // Seeds whose earlier touch-up `save` may lose; repeatable.
+    let mut drop = Vec::new();
+    while let Some(i) = args.iter().position(|a| a == "--drop-touch") {
+        let seed = args.get(i + 1).and_then(|v| v.parse::<i64>().ok());
+        drop.push(seed.ok_or("--drop-touch needs a seed")?);
+        args.drain(i..i + 2);
+    }
     let number = |s: &String| s.parse::<u32>().map_err(|_| format!("not a number: {s}"));
     let numbers = |s: &[&String]| s.iter().map(|s| number(s)).collect::<Result<Vec<_>, _>>();
     let args: Vec<&String> = args.iter().collect();
@@ -1151,6 +1478,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             Path::new(candidates.as_str()),
             Path::new(dir.as_str()),
             &numbers(seeds)?,
+            &drop,
+        ),
+        [c, candidates, seed, file] if *c == "touch" => touch_up(
+            Path::new(candidates.as_str()),
+            number(seed)?,
+            Path::new(file.as_str()),
         ),
         [c] if *c == "check" => check(&Path::new(env!("CARGO_MANIFEST_DIR")).join(MAPS_FOLDER)),
         [c, dir] if *c == "check" => check(Path::new(dir.as_str())),
