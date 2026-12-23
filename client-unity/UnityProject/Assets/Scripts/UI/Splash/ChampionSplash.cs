@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>The chosen champion over the sliding landscape: a live idle figure in front of an ink painting of the same champion
-    /// in the middle of their signature attack. It shows the choice made elsewhere and takes no clicks.</summary>
+    /// <summary>The chosen champion over the sliding landscape: live, holding the key pose of their signature attack, in the middle of
+    /// slowly moving ink. It shows the choice made elsewhere and takes no clicks.</summary>
     [DisallowMultipleComponent]
     public sealed class ChampionSplash : MonoBehaviour
     {
@@ -15,10 +15,12 @@ namespace Roguehalla.Client
         public string Champion { get; private set; } = "";
         /// <summary>The live champion, clear around the figure. Null or not created while hidden.</summary>
         public RenderTexture Figure { get; private set; }
-        /// <summary>The champion in ink at the height of the attack, clear around the figure. Null or not created while hidden.</summary>
+        /// <summary>An inked echo of the pose behind the champion, for those who have one. Null or not created while hidden.</summary>
         public RenderTexture Painting { get; private set; }
         /// <summary>True while the live champion performs the attack.</summary>
         public bool Acting { get; private set; }
+        /// <summary>For tests: the champion stands in its plain idle stance instead of the held pose.</summary>
+        public bool Plain;
 
         public void Initialize(Transform parent)
         {
