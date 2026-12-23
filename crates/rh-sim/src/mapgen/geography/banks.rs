@@ -109,8 +109,8 @@ impl Walls {
         let mut on: Vec<bool> = (0..W * H)
             .map(|t| t % W == 0 || t / W == 0 || t % W == W - 1 || t / W == H - 1)
             .collect();
-        for t in 0..W * H {
-            on[t] |= state.tiles[t] == TILE_WALL && kind_at(state, t) == Some(FeatureKind::Cave);
+        for (t, on) in on.iter_mut().enumerate() {
+            *on |= state.tiles[t] == TILE_WALL && kind_at(state, t) == Some(FeatureKind::Cave);
         }
         let (cave, mouth) = cave(state).unzip();
         let mouth = mouth.unwrap_or_default();

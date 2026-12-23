@@ -18,7 +18,8 @@ struct Rules {
     /// in tiles, then cell and swing.
     collar: f64,
     collar_noise: (f64, f64),
-    /// Contours tried, the one with the least odd borders kept; each has its own noise, and each bends `calmer` less than the one before.
+    /// Contours tried, the one with the least odd borders kept; each has its own noise, and each bends `calmer` less than
+    /// the one before.
     tries: u32,
     calmer: f64,
     /// What a tile of a thin tongue weighs against the straightness of the borders (`Borders::ruled`).
