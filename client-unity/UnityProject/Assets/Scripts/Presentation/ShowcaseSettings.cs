@@ -213,6 +213,7 @@ namespace Roguehalla.Client
                 if (_originalRenderScale < 0f) _originalRenderScale = pipeline.renderScale;
                 pipeline.renderScale = Quality.RenderScale;
             }
+            PictureSharpness.Apply(pipeline, Camera.main, Quality.Row);
 #endif
         }
 

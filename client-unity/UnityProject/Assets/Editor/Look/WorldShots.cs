@@ -44,7 +44,8 @@ namespace Roguehalla.Editor
             tex.SetPixels(flip); File.WriteAllBytes(file, tex.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(tex);
         }
         /// <summary>The target a picture is drawn into.</summary>
-        public static RenderTexture Picture(int w, int h) => new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf);
+        public static RenderTexture Picture(int w, int h) => new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf)
+            { antiAliasing = ((UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).msaaSampleCount };
         static void Inner()
         {
             typeof(Bootstrap).GetProperty("UseSculpture", Any).SetValue(null, true);
@@ -53,6 +54,8 @@ namespace Roguehalla.Editor
             var camGo = new GameObject("Camera"); var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color32(0x14, 0x17, 0x1b, 255);
             cam.allowHDR = true; camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+            PictureSharpness.Apply((UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline, cam,
+                QualityTable.For((ShowcaseQuality)Enum.Parse(typeof(ShowcaseQuality), Arg("-shotQuality", "High"), true)));
             var rt = Picture(w, h);
             string loaded = null; ArenaView arena = null; GameObject arenaGo = null;
             foreach (var shot in Arg("-shots", "").Split(';'))

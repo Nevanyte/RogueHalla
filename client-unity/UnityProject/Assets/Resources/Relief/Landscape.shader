@@ -44,6 +44,7 @@ Shader "RogueHalla/Relief/Landscape"
             TEXTURE2D_ARRAY(_Gains); TEXTURE2D_ARRAY(_Drift);
             TEXTURE2D(_RhShadowMask); SAMPLER(sampler_RhShadowMask);
             float4 _RhInkClock, _RhSwitch;
+            float _RhBrushLines; // 0 below High: the painted brush lines on dry ground, sand and snow
             float _RhGroundSteps; // 0 on Low: flat ground, light only
 
             CBUFFER_START(UnityPerMaterial)
@@ -156,6 +157,18 @@ Shader "RogueHalla/Relief/Landscape"
                 coat+=float3(.052,.038,.021)*(cloud-.42)*(1.-.6*wet);
                 coat*=1.+clamp(.24*tooth+.089*(drag.a-.51)-.194*dry,-.21,.08);
                 return coat;
+            }
+
+            // Long soft strokes of a wide brush pulled with the wind, and under them a little of the drawing's own line.
+            float Pulled(float2 p,float2 wind,float level,float own)
+            {
+                float2 q=float2(dot(p,wind),dot(p,float2(-wind.y,wind.x)));
+                // The brush swings with the gusts, and it lifts: between two pulls the wash stays bare.
+                q.y+=1.3*sin(q.x*.19+1.1*sin(q.y*.13))+.35*sin(q.x*.47-q.y*.21);
+                float lift=smoothstep(-.35,.75,sin(q.x*.23+1.7*sin(q.y*.29+.6))+.6*sin(q.y*.41-q.x*.09));
+                float2 at=q*float2(.019,.082);
+                float stroke=Ink(8.,at,level+1.7).g-Ink(8.,at,level+4.2).g;
+                return own+lift*clamp(.85*stroke,-.065,.055);
             }
 
             // Depth of a lava bed below the ground, in tiles.
@@ -319,6 +332,8 @@ Shader "RogueHalla/Relief/Landscape"
                 float2 waveTilt=0.;
                 float wetSurface=0.;
                 float clayGloss=0.;
+                // Brush lines belong to the ground, never to the player: the same place looks the same from everywhere.
+                float brushed=_RhBrushLines*(1.-smoothstep(.03,.07,max(pixel.x,pixel.y)));
                 float total=max(.001,dot(a,float4(1.,1.,1.,1.))+b.r+b.g);
                 // A brush edge on the shade behind a crest; how low the ground lies, 0 on the tops and 1 in the hollows.
                 float hill=smoothstep(.10,.86,carved.b*(1.+1.1*bristle)+.12*bristle);
@@ -474,6 +489,8 @@ Shader "RogueHalla/Relief/Landscape"
                     float ridge=frac(cutAt*.159), keel=smoothstep(.0,.55,ridge)*(1.-smoothstep(.62,.74,ridge));
                     float packed=worked*nearby*smoothstep(.36,.52,Ink(3.,blow*float2(.045,.30)+.21,level).a);
                     cold*=1.+packed*(.19*keel-.12);
+                    [branch] if(brushed>.01)
+                        cold*=1.+brushed*(.8+.6*smoothstep(.010,.05,abs(drop)))*Pulled(t,_WindWay.zw,level,clamp(.6*(HillInk(6.,lies,level-.3)-HillInk(6.,lies,level+2.2)).g,-.05,.04));
                     dry+=a.a*cold;
                 }
                 [branch] if(b.r>.001)
@@ -499,6 +516,9 @@ Shader "RogueHalla/Relief/Landscape"
                     float lee=smoothstep(.10,.55,carved.b+.10*bristle)*saturate(.30+.42*smoothstep(.018,.046,drop)+.28*smoothstep(.045,.10,drop))*smoothstep(.0,.028,broadDrop+.05*bristle);
                     dune=lerp(dune,dune*float3(.52,.38,.36),lee);
                     dune*=1.+1.7*clamp(sand.a-wide.a,-.05,.05)*worked*(1.-.6*lee);
+                    // The brush lines of the drawing, over the smooth hill.
+                    [branch] if(brushed>.01)
+                        dune*=1.+brushed*(.8+.6*smoothstep(.010,.05,abs(drop)))*Pulled(t,_WindWay.xy,level,alone*clamp(.6*(HillInk(8.,lies,level-.3)-HillInk(8.,lies,level+2.2)).g,-.05,.04));
                     float3 pearl=Ink(6.,base*.066,level-.41).rgb;
                     float3 marble=lerp(float3(.715,.636,.463),float3(.878,.819,.672),.46*pearl.r+.48*pearl.g);
                     marble=lerp(marble,stone,.14);
@@ -531,6 +551,17 @@ Shader "RogueHalla/Relief/Landscape"
                 float3 tint=lerp(1.,gain.rgb*(255./128.),gain.a*lerp(.26,.78,b.g));
                 dry*=min(255./128.,tint*soft*(255./128.));
                 dry*=1.+clamp(bristle*.22+(ribbon.a-.43)*.113,-.11,.09);
+                // A dry brush on firm ground; sand and snow have their own strokes, laid by the wind.
+                float firm=brushed*(1.-saturate((b.r*(1.-b.a)+a.a)/total))*(1.-step(.5,_PracticeCourt));
+                [branch] if(firm>.01)
+                {
+                    // Only the lower half of the sheet: long dry strokes, no bark and no veins.
+                    float2 q=Turn(t+.10*shift,float2(.42,.9075))*float2(.15,.33);
+                    q.y=.02+.23*abs(2.*frac(q.y)-1.);
+                    float4 nib=Ink(12.,q,level+1.3);
+                    float pulled=smoothstep(.38,.56,ribbon.a+.5*(grain.r-.77));
+                    dry*=1.+firm*(.13*(nib.r-.77)-.12*smoothstep(.14,.40,.77-nib.r)*pulled);
+                }
 
                 float feather=saturate(.52+2.1*bristle+.24*(ribbon.a-.38));
                 float2 ripple=shift*.27;

@@ -181,6 +181,7 @@ namespace Roguehalla.Client
             r.sortingOrder = 1100;
             r.allowOcclusionWhenDynamic = false;
             RendererCount++;
+            if (material == _stone) _stones.Add(r);
             Cast(mesh.name, r, filter);
             TrackAmbience(mesh, r, turn, scale);
             TrackGlowSite(mesh.name, r, foot, turn, scale);

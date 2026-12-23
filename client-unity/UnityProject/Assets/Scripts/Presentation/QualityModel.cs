@@ -60,7 +60,7 @@ namespace Roguehalla.Client
             return new QualityRow(row.Name,
                 RenderScale ?? row.RenderScale, Particles ?? row.Particles, DynamicLights ?? row.DynamicLights, Shadows ?? row.Shadows,
                 Bloom ?? row.Bloom, ColorGrading ?? row.ColorGrading, Vignette ?? row.Vignette,
-                AmbientParticles ?? row.AmbientParticles, PropDensity ?? row.PropDensity);
+                AmbientParticles ?? row.AmbientParticles, PropDensity ?? row.PropDensity, row.Samples, row.SmoothEdges);
         }
     }
 
@@ -68,9 +68,9 @@ namespace Roguehalla.Client
     {
         //                                                           name      scale  parts lights shadow bloom  grade  vign   ambient props
         static readonly QualityRow Low    = new QualityRow("Low",    .75f,  0f,    0,  false, false, false, false, false, .5f);
-        static readonly QualityRow Medium = new QualityRow("Medium", .9f,   .35f,  3,  false, true,  true,  false, true,  .75f);
-        static readonly QualityRow High   = new QualityRow("High",   1f,    1f,    6,  true,  true,  true,  true,  true,  1f);
-        static readonly QualityRow Ultra  = new QualityRow("Ultra",  1f,    1.5f,  12, true,  true,  true,  true,  true,  1f);
+        static readonly QualityRow Medium = new QualityRow("Medium", .9f,   .35f,  3,  false, true,  true,  false, true,  .75f, 2);
+        static readonly QualityRow High   = new QualityRow("High",   1f,    1f,    6,  true,  true,  true,  true,  true,  1f, 4, true);
+        static readonly QualityRow Ultra  = new QualityRow("Ultra",  1f,    1.5f,  12, true,  true,  true,  true,  true,  1f, 4, true);
 
         public static QualityRow For(ShowcaseQuality quality)
         {
