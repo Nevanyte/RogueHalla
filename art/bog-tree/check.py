@@ -11,9 +11,9 @@ import numpy as np
 from scipy import ndimage
 
 import look
-from wood import CLEAR, HEAD, WALL
+from wood import CLEAR, HEAD, PLAN, WALL
 
-TREES = ('split', 'lean', 'banyan')
+TREES = ('split', 'lean', 'banyan', 'gentle', 'deep', 'twisted', 'open')
 SLACK = .10             # paint may stand this far over the edge of a wall tile
 S = 16                  # samples per tile
 wide = np.kron(WALL, np.ones((S, S), bool))
@@ -43,8 +43,26 @@ def painted(uv, tex):
     return tex[np.clip((uv[:, 1] * h).astype(int), 0, h - 1), np.clip((uv[:, 0] * w).astype(int), 0, w - 1), 3] > .5
 
 
+def covered(tree):
+    """Share of the floor tiles where a fighter is mostly behind wood, or behind leaves, over the four turns."""
+    floor = np.array([(c - 14, 0, r - 14) for r in range(29) for c in range(29) if PLAN[r][c] in '.:%' and np.hypot(c - 14, r - 14) < 14], float)
+    body = np.array([(d, h, 0) for d in (-.4, 0, .4) for h in (.1, .9, 1.7)])
+    share = []
+    for k in range(4):
+        for leaf in (False, True):
+            s = look.Shot(1000, 1100, (0, 2), 26, 1)
+            s.ground(lambda x, z: np.zeros(x.shape + (3,)))
+            for p in look.placed(tree, k):
+                if look.leafy(p) == leaf:
+                    s.draw(p['v'], p['n'], p['c'], p['f'], p['uv'], p['tex'], tree['tex'], 1)
+            q = s.project(look.turn(floor, k, False)[:, None] + body)[..., :2].astype(int)
+            hid = s.tag[q[..., 1].clip(0, 1099), q[..., 0].clip(0, 999)] == 1
+            share.append((hid.mean(1) > .6).mean())
+    return f'a fighter is hidden by wood on {np.mean(share[::2]):.0%} of the floor tiles, by leaves (which fade) on {np.mean(share[1::2]):.0%}'
+
+
 def check(name):
-    path = next(p for p in (HERE / name / f'{name}.glb', HERE / 'ideas' / name / f'{name}.glb') if p.exists())
+    path = next(p for p in (HERE / d / name / f'{name}.glb' for d in ('.', 'court', 'ideas')) if p.exists())
     tree = look.load(path)
     wood = [p for p in tree['parts'] if p['mesh'] == 'Wood']
     leaves = [p for p in tree['parts'] if p['mesh'] == 'Leaves']
@@ -88,6 +106,7 @@ def check(name):
         s.draw(pieces[2]['v'], pieces[2]['n'], pieces[2]['c'], pieces[2]['f'], pieces[2]['uv'], pieces[2]['tex'], tree['tex'], 2)
         seen.append((s.tag == 1).sum() / whole)
     out.append((min(seen) > .3, 'trunk in view, four turns: ' + ', '.join(f'{x:.0%}' for x in seen)))
+    out.append((True, covered(tree)))
     print(name)
     for ok, text in out:
         print('  ok  ' if ok else '  BAD ', text)

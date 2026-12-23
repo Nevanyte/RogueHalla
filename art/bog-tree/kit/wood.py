@@ -215,6 +215,7 @@ def frames(P):
 class Wood:
     def __init__(self):
         self.chains, self.cuts, self.tubes = [], [], []
+        self.batter = .52       # tiles that the wood steps back from the edge of the plan by two tiles up
 
     def add(self, pts, k=.45, flute=.0, lobes=7, twist=.1, fin=0., seed=0, wiggle=0., guide=True, step=.35):
         """One tapered chain of (x, y, z, radius). fin > 0 makes a wall that stands on the ground, like a buttress."""
@@ -281,7 +282,7 @@ class Wood:
                 if y > CLEAR + 1.2:
                     break
                 # Roots slope into the mud at the edge of the plan instead of ending in a wall.
-                slope = .52 * float(ease(.02, 2.1, y)) * (1 + .55 * edge_noise)
+                slope = self.batter * float(ease(.02, 2.1, y)) * (1 + .55 * edge_noise)
                 d = (slope - M) * .9 - 9 * max(0., (y - CLEAR - .15)) ** 1.5
                 f = F[:, j]
                 e = np.maximum(.22 - np.abs(f - d), 0) / .22

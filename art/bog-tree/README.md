@@ -1,4 +1,4 @@
-# Bog tree: three designs for the Plague swamp
+# Bog tree: designs for the Plague swamp
 
 Three candidates for the giant tree in the middle of the Plague swamp, plus two sketches that were tried and set aside.
 Nothing here is used by the game yet. `three.webp` shows the three side by side from the game camera.
@@ -10,6 +10,21 @@ Nothing here is used by the game yet. `three.webp` shows the three side by side 
 | `banyan/` The Banyan Court | Thick limbs that walk away from a trunk of fused columns, each on its own pillar root | banyan, strangler fig | 56,519 |
 | `ideas/cypress/`, `ideas/mangrove/` | Sketches four and five; `ideas/five-ideas.webp` shows all five | bald cypress, red mangrove | about 38,000 |
 
+## The Banyan Court, again
+
+The Banyan Court was chosen; `court/` holds four leaning variations of it, grown by `court/grow.py`. `court/court.webp` shows
+them beside the original. The open crown is the current favourite and the one with a full set of pictures.
+
+| Tree | Lean | What differs | Triangles |
+|---|---|---|---|
+| `court/open/` Open crown | left, 21 degrees | leaf pads with sky between them, long moss, limbs in full view | 53,784 |
+| `court/gentle/` Gentle lean | left and back, 19 degrees | the original with a settled trunk | 55,925 |
+| `court/deep/` Deep lean | right, 25 degrees | half fallen, struts under the lean, a root pulled tight behind it | 53,492 |
+| `court/twisted/` Twisted | right, 18 degrees | columns wound round the trunk like a wrung rope | 57,195 |
+
+Their roots wander on purpose: `stray()` in `grow.py` bends, swells and shifts every root and limb in uneven steps, limbs
+split and join again, and each pillar is several roots wound round each other.
+
 Each folder holds the script, the `.glb` and its pictures: game camera, trunk and roots, see-through crown, eight turns.
 
 ## Use in the game
@@ -20,7 +35,8 @@ Each folder holds the script, the `.glb` and its pictures: game camera, trunk an
   `Bark` is opaque. `Brush` is cut out at alpha 0.5 and drawn from both sides. Two 512 px textures per tree.
 - For the see-through crown draw `Leaves` in two passes: depth only first, then colour at 20 to 30% where the depth is
   equal. Only the nearest leaf is seen, so the crown becomes one soft veil. The pictures are drawn that way.
-- Wood does not fade. Limbs and props can still cover a fighter, most of all on the banyan.
+- Wood does not fade. Limbs and props can still cover a fighter, most of all on the banyan and its variations: a fighter is
+  behind wood on about a quarter of the floor tiles (`check.py` prints the share).
 - No collision mesh: the tile plan already decides where a fighter can stand.
 
 ## Build
