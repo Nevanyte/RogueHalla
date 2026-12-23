@@ -28,8 +28,9 @@ namespace Roguehalla.Client
 
         bool BuildRelief(MapBlob map)
         {
-            if (!_useRelief || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null ||
-                !SystemInfo.supports2DArrayTextures || !SystemInfo.SupportsTextureFormat(TextureFormat.R8)) return false;
+            // An installed test fault attempts the load without a graphics device too: the gate's EditMode run has none.
+            if (!_useRelief || (ReliefFault == null && (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null ||
+                !SystemInfo.supports2DArrayTextures || !SystemInfo.SupportsTextureFormat(TextureFormat.R8)))) return false;
             var regional = map.Regions != null && map.Regions.Length == map.W * map.H;
             var temple = regional ? TempleLayout.For(map) : null;
             var fen = regional ? PlagueGround.Build(map) : null;
