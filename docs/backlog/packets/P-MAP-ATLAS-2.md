@@ -27,6 +27,9 @@ touched map, and a touch-up that would break the map is refused with the line th
   and `crate_spots`; a moved spawn's `spawn_pool`, `regions[].spawns` and interleaved `spawns` (`mapdata/validate.rs`).
 - Natural maps have LOW tiles only as fence or lava; no plain LOW and no crevasse. Every lava and ember tile belongs to
   the volcano.
+- Some generated maps refuse a board with no touch-up at all (seed 1 refuses board 2 of the 64). `apply` requires 64,
+  like `candidates`, so only maps that pass `candidates` can be touched.
+- The oracle was run once against a throwaway prototype (not committed): 9 of 9 passed, so it is satisfiable as written.
 - About 85% of single wall tiles beside rock pass. Ice, bog, fence additions and removals, region edits and moves of a
   chest, spawn or camp by 1 to 2 tiles all have passing candidates. Fire camps with a crater cannot move (the crater
   is pinned to the camp centre); the refusal says so.
