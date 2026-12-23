@@ -21,11 +21,13 @@ namespace Roguehalla.Client.Tests
             for (int i=0;i<1000;i++)
             {
                 float x=(float)random.NextDouble()*4-2, h=(float)random.NextDouble()*3,
-                    z=(float)random.NextDouble()*4-2, length=(float)random.NextDouble()*1.5f;
+                    z=(float)random.NextDouble()*4-2;
+                // The sun's ray over the ground, in tiles per tile of height: it turns with the region.
+                var ray=new Vector2((float)random.NextDouble()*2-1,(float)random.NextDouble()*2-1);
                 var relative=pitch*new Vector3(x,h,z);
-                var projected=(Vector3)project.Invoke(null,new object[] { relative,length });
-                Assert.That(projected.x,Is.EqualTo(x+.85f*h*length).Within(.0001f));
-                Assert.That(projected.y,Is.EqualTo(z-(.45f/.78f)*h*length).Within(.0001f));
+                var projected=(Vector3)project.Invoke(null,new object[] { relative,ray });
+                Assert.That(projected.x,Is.EqualTo(x+ray.x*h).Within(.0001f));
+                Assert.That(projected.y,Is.EqualTo(z-ray.y*h).Within(.0001f));
                 Assert.That(projected.z,Is.EqualTo(h).Within(.0001f));
             }
         }

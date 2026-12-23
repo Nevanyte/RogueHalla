@@ -128,7 +128,7 @@ namespace Roguehalla.Client
                 bool below = false;
                 for (int j = 0; j < points.Length; j++)
                 {
-                    var p = ProjectedFigureShadow.Project(m.MultiplyPoint3x4(points[j]), 0);
+                    var p = ProjectedFigureShadow.Project(m.MultiplyPoint3x4(points[j]), Vector2.zero);
                     if (p.z < lamp.z) below = true;
                     _dots[j] = FloorRay(offset + new Vector2(p.x, -p.y), p.z, lamp);
                 }

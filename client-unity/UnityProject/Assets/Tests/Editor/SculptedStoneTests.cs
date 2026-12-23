@@ -35,13 +35,12 @@ namespace Roguehalla.Client.Tests
             void Field(string name, object value) => type.GetField(name, Hidden).SetValue(world, value);
             type.GetProperty("Root").SetValue(world, new GameObject("Four chunks"));
             var tiles = new byte[32 * 32];
-            var regions = new byte[tiles.Length];
+            var regions = new byte[tiles.Length];       // built stone; natural rock has its own tests
             int written = 0;
             for (int y = 13; y < 19; y++)
             for (int x = 13; x < 19; x++)
             {
                 tiles[y * 32 + x] = x % 2 == 0 ? MapBlob.Wall : MapBlob.Low;
-                regions[y * 32 + x] = (byte)(y - 12);
                 written++;
             }
             Field("_map", new MapBlob(32, 32, tiles, new byte[tiles.Length], regions));
