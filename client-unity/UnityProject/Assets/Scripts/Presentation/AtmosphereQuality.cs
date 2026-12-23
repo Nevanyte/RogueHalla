@@ -99,6 +99,9 @@ namespace Roguehalla.Client
         // render-pass overrides, indexed like the Pass enum below
         enum Pass { LocalLights, Relief, LShadows, Cookies, Gloss, Wind, Clouds, Water, Fireflies, EmberLight, FxLights, Sparks, ActorLights, Painterly, Tonemap, Count }
         internal static int ProjectedFigures { get; private set; } = 12;
+        /// <summary>Steps of the look down into the carved ground (Landscape.shader). 0 draws the ground flat, with its light only.
+        /// Stub of P-WORLD-DEPTH-1: always 0.</summary>
+        public static int GroundSteps => 0;
         static readonly bool?[] _ovPass = new bool?[(int)Pass.Count]; static int? _ovMaxLocal;
 
         /// <summary>Per-preset defaults of the render-pass switches (Ultra: everything).</summary>
