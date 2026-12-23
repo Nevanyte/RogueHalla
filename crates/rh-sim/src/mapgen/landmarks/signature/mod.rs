@@ -27,6 +27,7 @@ mod bog_tree;
 mod cave;
 mod church;
 mod definition;
+mod flow;
 pub mod frame;
 mod site;
 pub mod spec;
@@ -54,7 +55,7 @@ use blueprint::{Blueprint, Legality, Orientation, Placement, Target, Write};
 use self::definition::{axis, fan_rect, slot_of};
 pub use self::definition::{
     band, landmark_kind, relabel_sites, relabelled_zones, reserved_zones, t5_exempt, Band,
-    Definition, ReservedSite,
+    Definition, LavaField, ReservedSite,
 };
 pub(crate) use self::site::{at, front, Built, Piece, Site};
 use self::site::{
@@ -71,14 +72,38 @@ pub const DEFAULT_DEFINITION: Definition = Definition {
     ice: 6,
     outer_slack: 2.0,
     back_slack: 2.0,
-    stream_min: 4,
-    stream_start: 1,
-    stream_bend: 2,
-    front_max: 3,
-    stream_gap: 3,
-    start_d2: 20,
-    pool_d2: &[4, 2],
-    lava_budget: (200, 270),
+    lava_budget: (200, 310),
+    field: LavaField {
+        tries: 40,
+        depth: 24,
+        back: 9,
+        side: 28,
+        camp_gap: 4,
+        reach: 0.68,
+        shares: [0.62, 0.45],
+        lead: 1.3,
+        least: 7.5,
+        join: 0.35,
+        main_half: (0.85, 2.05),
+        side_half: (0.75, 1.55),
+        fork_half: (0.7, 1.35),
+        fork_reach: (6.0, 9.5),
+        dry: 0.25,
+        soft: 1.4,
+        rough: 0.9,
+        thin: 0.7,
+        island: 0.7,
+        island_gap: (5.8, 7.8),
+        arm_half: (0.7, 1.2),
+        island_most: 34,
+        crust: (0.9, 0.3),
+        crust_gap: 2.7,
+        crust_most: 4,
+        banks: 7,
+        scorch: (1.2, 4.2),
+        detour: 50,
+        spawn_clear: 5,
+    },
     doorway: 2,
     lake_reach: 8,
     lake_tries: 8,
@@ -705,7 +730,14 @@ impl<'f> SignatureContext<'f> {
                 ..site
             };
             let bp = drawing.as_ref()?;
-            volcano::streams(&open, &mut rng, bp, spec, &landing, &mut built)?;
+            // Everything about the field that is not one of the stream's draws is keyed on the attempt.
+            let key = hash_seed(
+                prefix.seed as u32,
+                prefix.attempt as u32,
+                u32::from(slot),
+                0x6c61_7661,
+            );
+            volcano::streams(&open, &mut rng, bp, spec, &landing, &mut built, key)?;
         }
         let landing = Some(landing);
         let mut features = Vec::with_capacity(built.pieces.len());
@@ -748,6 +780,22 @@ impl<'f> SignatureContext<'f> {
             stage.state.tiles[i] = tile;
             terrain[i] = kind;
             stage.state.feature_owner[i] = id;
+        }
+        // Spawn points keep `spawn_clear` tiles between them and lava.
+        let clear = self.rules.field.spawn_clear;
+        for &(i, _, _) in p
+            .cells
+            .iter()
+            .filter(|c| (c.1, c.2) == (TILE_LOW, self.codes.lava))
+        {
+            let (cx, cy) = ((i % W) as i32, (i / W) as i32);
+            for y in cy - clear..=cy + clear {
+                for x in cx - clear..=cx + clear {
+                    if let Some(j) = at(x, y) {
+                        stage.masks.near1[j] = 1;
+                    }
+                }
+            }
         }
         let b = self.rules.bands[0];
         let entry = self.entry(zone);
