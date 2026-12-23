@@ -6,7 +6,7 @@ from nave import (EDGE, HERE, INK, IRON, LIGHT, OAK, SIDE, SLATE, STONE, TURN, c
                   stains)
 from bits import books, lantern
 from clay import WASH, Model, Plan, X, Y, Z, noise, ramp, unit
-from gothic import UP, arch_y, basis, box, brush, bud, courses, ink, lancet, pier, pinnacle, ridge, slates, spire, strip, wall, wedges
+from gothic import UP, Look, arch_y, basis, box, brush, bud, courses, ink, lancet, pier, pinnacle, ridge, shaft, slates, spire, strip, wall, wedges
 from palette import SENTENCED as P
 
 EAVE, TOP = 4.30, 8.70                                      # hall: its eave and its ridge
@@ -14,6 +14,7 @@ Z1, Z0 = 3.34, -3.40
 MID = (Z1 + Z0) / 2
 TX0, TX1, TZ0, TZ1 = 1.72, 3.98, 1.12, 3.40                 # the tower stands on this corner
 HEAD = 9.05
+LOOK = Look(STONE, SLATE, OAK, IRON, LIGHT, INK, EDGE)
 
 
 def furnish(m):
@@ -105,11 +106,11 @@ def tower(m):
             if sx > 0:
                 pier(m, (x - .04, 0, z - sz * .20), X, .38, UP, [(4.6, .26), (6.9, .16)], STONE, .10)
             pinnacle(m, (x - sx * .16, HEAD + .14, z - sz * .16), .34, 1.95, STONE, SLATE, INK, EDGE, sz > 0 and sx < 0)
-    spire(m, (cx, HEAD + .14, cz), w * 1.10, 5.6, SLATE, INK, EDGE, 4, .10, np.pi / 4, .17, IRON)
+    spire(m, (cx, HEAD + .14, cz), w * 1.02, 5.6, SLATE, INK, EDGE, 8, .10, None, .17, IRON)
     with m.at((cx, HEAD + .14, cz)):                        # small gabled lights at the foot of the spire
         for n in (Z, X, -X, -Z):
             with m.at((0, 0, 0), basis(n)):
-                r = w * 1.10 * .72
+                r = w * .96
                 box(m, (-.24, .0, r - .45), (.24, .62, r - .02), STONE, .05)
                 v = [(-.32, .60, r + .04), (.32, .60, r + .04), (0, 1.22, r + .04), (0, 1.22, r - .85)]
                 m.add(v, [(0, 1, 2)], ramp(STONE, np.array([.45, .45, .75, .5])), crease=20)
@@ -150,14 +151,12 @@ def porch(m):
 
 
 def chimney(m, x, z):
-    """A plain stone stack, narrower at the top, with one long flue."""
-    y0, y1 = slope(z) - .5, TOP + 1.15
-    box(m, (x - .44, y0, z - .30), (x + .44, TOP + .20, z + .30), STONE, .0)
-    box(m, (x - .50, TOP + .16, z - .36), (x + .50, TOP + .28, z + .36), STONE, .14, '')
-    box(m, (x - .34, TOP + .28, z - .22), (x + .34, y1, z + .22), STONE, .04)
-    box(m, (x - .44, y1, z - .32), (x + .44, y1 + .12, z + .32), STONE, .10, '')
-    strip(m, [(x - .30, y1 + .125, z - .13), (x + .30, y1 + .125, z - .13)], [(x - .30, y1 + .125, z + .13), (x + .30, y1 + .125, z + .13)], Y, INK, INK)      # the flue, open to the sky
-    brush(m, (x + .12, TOP + .12, z + .31), Z, (0, -1, 0), 1.0, .42, INK, .02)
+    """A plain stone stack with worn corners and one long flue."""
+    y1 = TOP + 1.25
+    shaft(m, LOOK, (x, 0, z), [(slope(z) - .5, TOP + .15, .48, .34), (TOP + .15, y1, .36, .26)], 4, (.34, .62), .02, worn=.07)
+    box(m, (x - .46, y1 - .02, z - .36), (x + .46, y1 + .14, z + .36), STONE, .08, '')
+    strip(m, [(x - .26, y1 + .145, z - .11), (x + .26, y1 + .145, z - .11)], [(x - .26, y1 + .145, z + .11), (x + .26, y1 + .145, z + .11)], Y, INK, INK)
+    brush(m, (x + .08, TOP + .10, z + .35), Z, (0, -1, 0), 1.0, .42, INK, .02)
 
 
 def dormer(m, x, y):
@@ -185,9 +184,9 @@ def valley(m, n):
         a, b = on(s * .16, 7.12), on(s * 1.72, 4.55)
         brush(m, a, n, b - a, l, .46, INK, .06, cell=0 if s < 0 else 2)
     for x, y, l, w, c in ((-3.42, 8.72, 3.8, .56, 0), (-1.95, 8.72, 1.9, .66, 1), (.62, 8.72, 1.3, .52, 2), (1.44, 8.72, 3.4, .58, 1)):
-        brush(m, on(x, y), n, (0, -k, 1), l, w, INK, .06, cell=c)
-    for x, y, l, w in ((-3.3, 5.0, 1.9, .30), (-1.75, 4.62, -1.2, .24), (-.75, 7.55, -1.3, .26)):
-        brush(m, on(x, y), n, (np.sign(l), 0, 0), abs(l), w, INK, .06, start=.06)
+        brush(m, on(x, y), n, (0, -k, 1), l, w, INK, .06, cell=c, first=1.)
+    for x, y, l, w in ((-3.5, 4.55, 1.9, .30),):
+        brush(m, on(x, y), n, (np.sign(l), 0, 0), abs(l), w, INK, .06, start=.06, first=.3)
 
 
 def roof(m):
@@ -235,7 +234,7 @@ def roof(m):
     ridge(m, (-3.62, TOP + .02, MID), (3.62, TOP + .02, MID), SLATE, EDGE)
     for e, x0, x1 in ((1, -3.6, -1.7), (-1, -3.6, 3.6)):    # the eave catches the sky
         z = Z1 + over if e > 0 else Z0 - over
-        ink(m, [(x0, EAVE - drop + .08, z), ((x0 + x1) / 2, EAVE - drop + .08, z), (x1, EAVE - drop + .08, z)], unit(np.array([0, .6, e])), [.03, .075, .03], EDGE, .02, 7)
+        ink(m, [(x0, EAVE - drop + .08, z), ((x0 + x1) / 2, EAVE - drop + .08, z), (x1, EAVE - drop + .08, z)], unit(np.array([0, .6, e])), [.05, .11, .05], EDGE, .02, 5)
     porch(m)
     tower(m)
     chimney(m, -2.55, MID - .55)

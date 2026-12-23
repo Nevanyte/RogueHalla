@@ -13,7 +13,7 @@ from gothic import (UP, Look, base, box, brush, courses, doors, facade, ink, lan
 from palette import FIRE as P
 
 L = Look(stone='101112 25282a 43484a 6b7070 a29f97', roof='0d0908 1d1410 33241b 4f382a 785c48', oak='0f0b08 1f150e 36251a 543b28 7a5a40',
-         iron='0e0d0d 1b1a1a 302e2d 54504c', light='5a1604 c2480c ff9a38 ffdc92', ink='090807', edge='c9b8a0')
+         iron='0e0d0d 1b1a1a 302e2d 54504c', light='5a1604 c2480c ff9a38 ffdc92', ink='090807', edge='b3a28c')
 TURN = rot('y', 180)                                        # the plan has its big door at the back; here it is in front
 Z1, Z0 = 3.34, -3.38
 DOOR = .5
@@ -76,7 +76,7 @@ def stack(m):
     """The great stack: three stages with sloping shoulders, soot down its faces, a glow far down in its mouth."""
     top = 13.6
     stages = [(UP, 4.9, 1.36, .88), (4.9, 10.0, .86, .74), (10.0, top, .68, .62)]
-    shaft(m, L, (0, 0, -.5), stages, 3, (.46, .90), .02)
+    shaft(m, L, (0, 0, -.5), stages, 3, (.46, .90), .02, closed=False)
     with m.at((0, 0, -.5)):
         for s in (-1, 1):                                   # the hood stands on arches over the hearth
             wedges(m, (0, UP, s * .89), Z * s, .95, L.stone, .8, 0., .26, .04, 7, tone=.06, hood=False)
@@ -159,7 +159,7 @@ def roof(m):
         long_side(m, s)
     pitched(m, L, **MAIN, z0=Z0 + .24, z1=Z1 - .24, rows=11, cols=11, seed=21, lo=.34, hi=.78, gone=1, strokes=6, heavy=.56)
     pitched(m, L, **WEST, z0=Z0 + .22, z1=Z1 - .30, rows=7, cols=11, seed=31, lo=.30, hi=.66, gone=1, strokes=5, heavy=.42, over=.16)
-    lean(m, L, (4.62, 2.92), (2.88, 4.30), Z0 + .22, Z1 - .30, (.8, 1, 0), 5, 10, 41, .28, .56)
+    lean(m, L, (4.62, 2.98), (2.88, 4.34), Z0 + .22, Z1 - .30, (.8, 1, 0), 5, 10, 41, .28, .56)
     for a, b in ((Z0 + .1, -1.2), (.2, Z1 - .3)):
         ridge(m, (MAIN['c'], MAIN['top'] + .02, a), (MAIN['c'], MAIN['top'] + .02, b), L.roof, L.edge)
     ridge(m, (WEST['c'], WEST['top'] + .02, Z0 + .1), (WEST['c'], WEST['top'] + .02, Z1 - .3), L.roof, L.edge, .16)

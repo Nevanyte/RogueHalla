@@ -22,9 +22,9 @@ from wood import ease, noise, unit
 EYE, UP = look.EYE, look.UP
 SS = 2
 
-# bearing and reach of the shadow, sun and sky hue: the game's numbers, except sentenced: there a proposal, nearly
-# neutral with a trace of purple (the game has (1.00, .95, 1.12), (.88, .92, 1.26))
-SUNS = dict(fire=(27, 1.22, (1.22, .93, .70), (1.00, .90, 1.14)), sentenced=(22, 1.45, (1.04, .98, 1.00), (.95, .93, 1.09)),
+# bearing and reach of the shadow, sun and sky hue: the game's numbers, except sentenced: there a proposal: a soft
+# purple sun over natural stone (the game has (1.00, .95, 1.12), (.88, .92, 1.26))
+SUNS = dict(fire=(27, 1.22, (1.22, .93, .70), (1.00, .90, 1.14)), sentenced=(22, 1.45, (1.06, .95, 1.12), (.93, .91, 1.15)),
             plague=(41, .92, (1.08, 1.05, .74), (.84, 1.03, 1.10)), frost=(30, 1.50, (1.10, 1.00, .86), (.78, .97, 1.28)),
             holy=(45, .86, (1.13, 1.00, .78), (.92, .96, 1.18)))
 

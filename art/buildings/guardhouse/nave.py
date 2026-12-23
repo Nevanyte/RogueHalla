@@ -17,7 +17,7 @@ STONE = '1e1811 392e22 5b4b39 83715a b5a486'
 IRON = '100e0c 1d1a17 332e29 575048'
 RED = '22090a 420f12 751E1f 9a4438'
 LIGHT = '1e1409 4a3014 96682a d9ae62'
-INK, EDGE = '0a0a0a', 'c9bea6'
+INK, EDGE = '0a0a0a', 'b3a993'
 TURN = rot('y', 180)                                        # the plan has its door at the back; here it is in front
 
 
@@ -45,13 +45,13 @@ SIDE = (3.22, 1.05, -1.05, -3.22)
 def piers(m, door=(-2.5, -.5)):
     """Everything of the piers that stands below head height, on the wall tiles."""
     for x in FRONT:
-        m.chunk((x, UP / 2, 3.12), (.50, UP, .70), STONE, .03, .004, skip='d', tone=.08)
+        m.chunk((x, UP / 2, 3.12), (.50, UP, .70), STONE, .065, .004, skip='d', tone=.08)
         m.chunk((x, .20, 3.18), (.62, .40, .60), STONE, .04, .004, skip='d', tone=.10)
     for x in (-3.72, -1.25, 1.25, 3.72):
-        m.chunk((x, UP / 2, -3.12), (.50, UP, .70), STONE, .03, .004, skip='d', tone=.08)
+        m.chunk((x, UP / 2, -3.12), (.50, UP, .70), STONE, .065, .004, skip='d', tone=.08)
     for s in (-1, 1):
         for z in SIDE[1:-1] if s > 0 else (1.05, -.28, -2.72):
-            m.chunk((s * 3.62, UP / 2, z), (.70, UP, .46), STONE, .03, .004, skip='d', tone=.08)
+            m.chunk((s * 3.62, UP / 2, z), (.70, UP, .46), STONE, .065, .004, skip='d', tone=.08)
 
 
 def stains(m):
@@ -251,7 +251,7 @@ def sides(m, s, z0, z1):
     n = unit(np.array([s * (b[1] - a[1]), abs(a[0] - b[0]), 0]))
     S = lambda u, v: a + np.multiply.outer(np.asarray(v, float), b - a) + np.multiply.outer(z0 + .3 + (z1 - z0 - .62) * np.asarray(u, float), Z)
     slates(m, S, n, SLATE, INK, 5, 12, 11 + s, .30, .58, 2, 4, .38)
-    ink(m, [a + Z * (z0 + .35) + n * .09, a + Z * z1 * .0 + n * .09, a + Z * (z1 - .35) + n * .09], unit(n + out * .5), [.03, .075, .03], EDGE, .012, 7)
+    ink(m, [a + Z * (z0 + .35) + n * .09, a + Z * z1 * .0 + n * .09, a + Z * (z1 - .35) + n * .09], unit(n + out * .5), [.05, .11, .05], EDGE, .012, 5)
     # the high wall with its windows
     x = np.linspace(z0 + .3, z1 - .3, 9)
     v = np.vstack([np.column_stack((np.full(9, s * NAVE), np.full(9, y), x)) for y in (4.1, EAVE + .15)])

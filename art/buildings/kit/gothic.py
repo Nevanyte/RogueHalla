@@ -1,6 +1,6 @@
 """Straight, quiet building parts: cut stone, pointed arches, buttresses, slate planes, spires, and the ink lines on them.
 
-Few large planes in soft paint. Edges that catch the sky get a thin pale line, edges in the shade a dark brush line of
+Few large masses with worn, rounded edges in soft paint. Edges that catch the sky get a thin pale line, edges in the shade a dark brush line of
 changing width. Nothing here depends on where the sun stands, so a building can be turned.
 """
 import numpy as np
@@ -79,17 +79,52 @@ def lancet(m, c, n, a, h, stone, light, k=1.25, frame=.11, deep=.12, bar=True, g
             m.beam((0, -h, .04), (0, P[:, 1].max() * .96, .04), .045, .05, stone, .0, 2, tone=-.15)
 
 
-def box(m, lo, hi, col, tone=0., skip='d'):
-    """A sharp block, darker at its foot."""
+def loft(m, rings, lum, col, crease=50, top=True, bottom=False, closed=True):
+    """One continuous body through rings of points, lowest first. lum: its tone at every ring.
+
+    Narrow worn edges between large faces share their normals with them, so they catch the light as if rounded."""
+    R = np.asarray(rings, float)
+    q, k = R.shape[:2]
+    v = R.reshape(-1, 3)
+    c = np.vstack([ramp(col, np.broadcast_to(np.asarray(l, float), (k,))) for l in lum])
+    f = []
+    for i in range(q - 1):
+        for j in range(k if closed else k - 1):
+            A, B, C, D = i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j
+            f += [(A, B, C), (A, C, D)]
+    for i, on in ((q - 1, top), (0, bottom)):
+        if on:
+            g = [(i * k, i * k + j, i * k + j + 1) for j in range(1, k - 1)]
+            f += g if i else [t[::-1] for t in g]
+    f = np.array(f)
+    t = v[f]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    side = slice(0, 2 * (q - 1) * (k if closed else k - 1))
+    mid = np.repeat(R[:-1].mean(1) + R[1:].mean(1), 2 * (k if closed else k - 1), 0) / 2
+    if not closed:
+        mid = mid - (R[0, k // 2] - (R[0, 0] + R[0, -1]) / 2) * .5
+    if (n[side] * (t[side].mean(1) - mid)).sum() < 0:
+        f = f[:, ::-1]
+    m.add(v, f[np.linalg.norm(n, axis=1) > 1e-8], c, WASH, crease=crease)
+
+
+def oblong(c, wx, wz, y, b):
+    """Eight points: a rectangle with its corners worn off by b."""
+    q = np.array([(wx, wz - b), (wx - b, wz), (-wx + b, wz), (-wx, wz - b), (-wx, -wz + b), (-wx + b, -wz), (wx - b, -wz), (wx, -wz + b)])
+    return np.column_stack((c[0] + q[:, 0], np.full(8, y), c[2] + q[:, 1]))
+
+
+def box(m, lo, hi, col, tone=0., skip='d', worn=.045):
+    """A cut block with worn edges, darker at its foot."""
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
-    x0, y0, z0 = lo
-    x1, y1, z1 = hi
-    a, b = ramp(col, .30 + tone), ramp(col, .54 + tone)
-    for n, p, q in ((Z, (x0, z1), (x1, z1)), (-Z, (x0, z0), (x1, z0)), (X, (x1, z0), (x1, z1)), (-X, (x0, z0), (x0, z1))):
-        strip(m, [(p[0], y0, p[1]), (q[0], y0, q[1])], [(p[0], y1, p[1]), (q[0], y1, q[1])], n, a, b)
-    strip(m, [(x0, y1, z0), (x1, y1, z0)], [(x0, y1, z1), (x1, y1, z1)], Y, ramp(col, .74 + tone), ramp(col, .70 + tone))
-    if 'd' not in skip:
-        strip(m, [(x0, y0, z0), (x1, y0, z0)], [(x0, y0, z1), (x1, y0, z1)], -Y, a * .5, a * .5)
+    c, h = (lo + hi) / 2, (hi - lo) / 2
+    if h.min() < .062:                                      # small things: a plain block will do
+        q = lambda y: [(lo[0], y, lo[2]), (lo[0], y, hi[2]), (hi[0], y, hi[2]), (hi[0], y, lo[2])]
+        return loft(m, [q(lo[1]), q(hi[1])], [.34 + tone, .62 + tone], col, 20, bottom='d' not in skip)
+    b = min(worn, .45 * h.min())
+    low = [oblong(c, h[0] - b, h[2] - b, lo[1], b * .6), oblong(c, h[0], h[2], lo[1] + b, b)] if 'd' not in skip else [oblong(c, h[0], h[2], lo[1], b)]
+    loft(m, low + [oblong(c, h[0], h[2], hi[1] - b, b), oblong(c, h[0] - b, h[2] - b, hi[1], b * .6)],
+         ([.12 + tone, .32 + tone] if 'd' not in skip else [.30 + tone]) + [.56 + tone, .74 + tone], col, bottom='d' not in skip)
 
 
 def courses(m, n, at, x0, x1, y0, y1, inside, col, tone, height=.36, length=.80, lift=.014, seed=2, joint=.012, missing=.012):
@@ -159,37 +194,31 @@ def wedges(m, c, n, a, col, k=1.15, f=.0, w=.20, z=.05, count=7, legs=0., tone=0
             strip(m, to(B, z), to(B, 0.), out[:-1], ramp(col, .70 + tone), ramp(col, .40))
 
 
-def brush(m, at, n, d, length, w, col, lift=.03, bend_=.0, cell=None, start=.30):
+def brush(m, at, n, d, length, w, col, lift=.03, bend_=.0, cell=None, start=.30, first=.82):
     """One heavy stroke of ink: a dark core that runs out dry. at: where it starts, d: which way it goes."""
     at, n = np.asarray(at, float), unit(np.asarray(n, float))
     d = unit(np.asarray(d, float) - n * (np.asarray(d, float) @ n))
     s = np.cross(n, d)
     t = np.linspace(0, 1, 5)
     q = at + np.outer(t * length, d) + np.outer(bend_ * np.sin(t * np.pi), s)
-    m.stroke(q, n, np.array([1., .96, .74, .46, .20]) * w, col, cell, lift, 5, start=start)
+    m.stroke(q, n, np.array([first, 1., .80, .48, .18]) * w, col, cell, lift, 5, start=start)
 
 
 def pier(m, c, n, w, y0, stages, col, tone=0., cap=True):
-    """A buttress. stages: (height it goes to, how far it stands out); each step is a sloping stone."""
-    pro = [(stages[0][1], y0)]
+    """A buttress in one piece. stages: (height it goes to, how far it stands out); each step is a sloping stone over a lip."""
+    rows = [(stages[0][1], y0, w / 2, .34 + tone)]
     for i, (y, d) in enumerate(stages):
-        nxt = stages[i + 1][1] if i + 1 < len(stages) else 0.
-        pro += [(d, y), (nxt, y + (d - nxt) * 1.25)]
-    pro = np.array(pro)
+        nxt = stages[i + 1][1] if i + 1 < len(stages) else .02
+        up = y + (d - nxt) * 1.25
+        rows += [(d, y - .10, w / 2, .54 + tone), (d + .04, y - .07, w / 2 + .035, .50 + tone), (d + .04, y - .01, w / 2 + .035, .72 + tone), (nxt, up, w / 2, .82 + tone)]
+        if i + 1 < len(stages):
+            rows.append((nxt, up + .01, w / 2, .40 + tone))
+    rings = []
+    for d, y, h, _ in rows:
+        b = min(.06, d * .45)
+        rings.append([(-h, y, 0), (-h, y, d - b), (-h + b, y, d), (h - b, y, d), (h, y, d - b), (h, y, 0)])
     with m.at(c, basis(n)):
-        for i in range(len(pro) - 1):
-            (d0, a), (d1, b) = pro[i], pro[i + 1]
-            slope = i % 2 == 1
-            if b - a < 1e-6:
-                continue
-            q0, q1 = [(-w / 2, a, d0), (w / 2, a, d0)], [(-w / 2, b, d1), (w / 2, b, d1)]
-            nn = np.array([0, d0 - d1 + .001, b - a])
-            t0, t1 = (.72, .86) if slope else (.34 + tone, .56 + tone)
-            strip(m, q0, q1, nn, ramp(col, t0), ramp(col, t1), crease=20)
-            for s in (-1, 1):
-                strip(m, [(s * w / 2, a, 0), (s * w / 2, a, d0)], [(s * w / 2, b, 0), (s * w / 2, b, d1)], X * s, ramp(col, .26 + tone), ramp(col, .46 + tone), crease=20)
-            if slope:                                       # a lip under every sloping stone
-                m.chunk((0, a - .03, d0 / 2 + .02), (w + .07, .07, d0 + .06), col, .015, .003, tone=.16)
+        loft(m, rings, [r[3] for r in rows], col, top=False, closed=False)
 
 
 def bud(m, c, s, col):
@@ -201,7 +230,7 @@ def spire(m, c, r, h, col, line, edge, n=8, flare=.16, turn=None, top=None, base
     """A slender pyramid with a small kick at its foot. Dark lines run down its edges."""
     c = np.asarray(c, float)
     a = (np.arange(n) + .5) * 2 * np.pi / n if turn is None else np.arange(n) * 2 * np.pi / n + turn
-    rows = [(r * (1 + flare), 0.), (r * .97, h * .07), (r * .52, h * .48), (r * .02 + .015, h)]
+    rows = [(r * (1 + flare), 0.), (r * .97, h * .07), (r * .53, h * .48), (r * .04 + .035, h)]
     ring = [c + np.column_stack((np.cos(a) * q, np.full(n, y), np.sin(a) * q)) for q, y in rows]
     lum = [.22, .34, .50, .74]
     for i in range(n):
@@ -221,33 +250,12 @@ def spire(m, c, r, h, col, line, edge, n=8, flare=.16, turn=None, top=None, base
 
 
 def pinnacle(m, c, s, h, stone, dark, line, edge, full=True):
-    """A square little tower on a buttress: a shaft, a moulding, a thin spire."""
+    """A stout little tower on a buttress: a worn shaft, a moulding, a steep cap that the weather has blunted."""
     c = np.asarray(c, float)
-    t = h * .34
-    box(m, c - [s / 2, 0, s / 2], c + [s / 2, t, s / 2], stone)
-    box(m, c + [-s * .64, t - .03, -s * .64], c + [s * .64, t + .05, s * .64], stone, .12, '')
-    if full:
-        for n in (X, -X, Z, -Z):
-            with m.at(c + [0, t, 0], basis(n)):
-                v = [(-s * .55, .05, s * .60), (s * .55, .05, s * .60), (0, s * 1.15, s * .60), (0, s * 1.0, 0)]
-                m.add(v, [(0, 1, 2), (0, 2, 3), (2, 1, 3)], ramp(stone, np.array([.35, .35, .85, .6])), crease=20)
-    top = c + [0, h, 0]
-    a = np.pi / 4 + np.arange(4) * np.pi / 2
-    R = lambda r, y: c + np.column_stack((np.cos(a) * r, np.full(4, y), np.sin(a) * r))
-    A, B = R(s * .72, t + .05), R(s * .34, t + (h - t) * .50)
-    for i in range(4):
-        j = (i + 1) % 4
-        out = A[i] + A[j] - 2 * c
-        out[1] = .2
-        strip(m, [A[i], A[j]], [B[i], B[j]], out, ramp(dark, .24), ramp(dark, .52), crease=20)
-        strip(m, [B[i], B[j]], [top, top], out, ramp(dark, .52), ramp(dark, .84), crease=20)
-    q = s * .20
-    for i in range(4):                                      # a small stone bud
-        j = (i + 1) % 4
-        P0, P1 = top + [np.cos(a[i]) * q, -q * .2, np.sin(a[i]) * q], top + [np.cos(a[j]) * q, -q * .2, np.sin(a[j]) * q]
-        for e, l in ((q * 2.2, .9), (-q * 1.6, .3)):
-            o = (P0 + P1) / 2 - top + [0, .1 * np.sign(e), 0]
-            strip(m, [P0, P1], [top + Y * e] * 2, o, ramp(stone, .6), ramp(stone, l), crease=20)
+    t, h, s = h * .36, h * .90, s * 1.06
+    ring = lambda r, y: oblong(c, r, r, c[1] + y, r * .30)
+    loft(m, [ring(s * .50, 0), ring(s * .50, t - .05), ring(s * .64, t), ring(s * .64, t + .06), ring(s * .54, t + .12)], [.32, .56, .54, .78, .80], stone, top=False)
+    loft(m, [ring(s * .56, t + .10), ring(s * .33, t + (h - t) * .52), ring(s * .12, h), ring(s * .04, h + .07)], [.26, .50, .74, .88], dark)
 
 
 def wall(m, n, at, x, low, high, paint, thick=.30, rows=5, coping=None, lip=.10, soffit=None):
@@ -256,6 +264,7 @@ def wall(m, n, at, x, low, high, paint, thick=.30, rows=5, coping=None, lip=.10,
     k = len(x)
     with m.at(at, basis(n)):
         for z, s in ((0., 1), (-thick, -1)):
+            rows = min(rows, 3) if s > 0 else 1
             g = [np.column_stack((x, low + (high - low) * t, np.full(k, z))) for t in np.linspace(0, 1, rows + 1)]
             v = np.vstack(g)
             f = []
@@ -306,7 +315,7 @@ def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3,
     q0 = P([0, 1, 1, 0], [0, 0, 1, 1]) - n * .03
     g = np.array([(0, 1, 2), (0, 2, 3)])
     turned = np.cross(q0[1] - q0[0], q0[2] - q0[0]) @ n < 0
-    m.add(q0, g[:, ::-1] if turned else g, m.gap * .6, WASH)
+    m.add(q0, g[:, ::-1] if turned else g, ramp(col, .13), WASH)
     W = np.linalg.norm(P(1., 0.) - P(0., 0.))
     lost = {(r.randint(2, rows - 1), r.randint(1, cols - 1)) for _ in range(gone)}
     for i in range(rows):
@@ -323,7 +332,7 @@ def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3,
             p = P([a, b, b, a], [v0, v0, v1, v1])
             p[:2] += n * lift * r.uniform(.85, 1.2)
             h = p[:2] - n * lift * 1.1
-            t = lo + (hi - lo) * (i + .5) / rows + .16 * (noise(p[:1], seed, .5, 2)[0] - .5) + r.normal() * .035
+            t = lo + (hi - lo) * (i + .5) / rows + .18 * (noise(p[:1], seed, .5, 2)[0] - .5) + r.normal() * .024
             k = len(v) * 1
             v += [*p, *h]
             c += [*ramp(col, np.array([.05, .05, -.03, -.03]) + t), *ramp(col, np.array([.0, .0]))]
@@ -337,19 +346,17 @@ def slates(m, S, n, col, line, rows=12, cols=15, seed=3, lo=.30, hi=.66, gone=3,
         u = (i + r.uniform(.2, .8)) / strokes
         near = abs(2 * u - 1)
         L = H * r.uniform(.22, .46) * (1. + .5 * near)
-        brush(m, P(u, 1.0), n, down + side * r.uniform(-.05, .05), min(L, H * .8), heavy * r.uniform(.65, 1.1), line, lift + .02)
-    for i in range(max(2, strokes // 2)):                   # along the rows, low on the slope
-        u0, w = r.uniform(0, .6), r.uniform(.25, .4)
-        vv = r.randint(1, max(2, rows // 2)) / rows
-        s = 1 if r.rand() < .5 else -1
-        brush(m, P(u0 if s > 0 else u0 + w, vv), n, side * s, w * W, heavy * r.uniform(.45, .7), line, lift + .02, start=.06)
+        brush(m, P(u, 1.0), n, down + side * r.uniform(-.05, .05), min(L, H * .8), heavy * r.uniform(.65, 1.1), line, lift + .02, first=1.)
+    if strokes:                                             # one long dry stroke along the eave
+        u0, w, s = r.uniform(.04, .3), r.uniform(.45, .62), 1 if r.rand() < .5 else -1
+        brush(m, P(u0 if s > 0 else u0 + w, .06), n, side * s, w * W, heavy * .5, line, lift + .02, start=.06, first=.3)
 
 
 def ridge(m, a, b, col, edge, w=.20):
     """A plain roll of lead along the ridge, bright on top."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     m.tube([a, (a + b) / 2, b], w / 2, col, 6, 3, mat=WASH, wob=.0, tone=.12)
-    ink(m, [a + Y * w * .45, b + Y * w * .45], Y, [.02, .08, .05, .02], edge, .02, 6)
+    ink(m, [a + Y * w * .45, b + Y * w * .45], Y, [.03, .11, .08, .03], edge, .02, 5)
 
 
 def ashlar(m, face, y, col, inset=.05, height=.36, length=.84, tone=.0, y0=0., seed=None):
@@ -462,8 +469,8 @@ def pitched(m, L, c, half, eave, top, z0, z1, rows=11, cols=12, seed=1, lo=.32, 
         S = lambda u, v, a=a, b=b: a + np.multiply.outer(np.asarray(v, float), b - a) + np.multiply.outer(z0 + (z1 - z0) * np.asarray(u, float), Z)
         slates(m, S, n, L.roof, L.ink, rows, cols, seed + s, lo, hi, gone, strokes, heavy)
         if rim:                                             # the eave catches the sky
-            q = [a + (b - a) * .015 + Z * z + n * .055 for z in (z0 + .05, (z0 + z1) / 2, z1 - .05)]
-            ink(m, q, unit(n + X * s * .5), [.03, .075, .03], L.edge, .012, 7)
+            q = [a + (b - a) * .015 + Z * z + n * .085 for z in (z0 + .05, (z0 + z1) / 2, z1 - .05)]
+            ink(m, q, unit(n + X * s * .5), [.05, .11, .05], L.edge, .012, 5)
 
 
 def lean(m, L, a, b, z0, z1, n, rows=5, cols=12, seed=1, lo=.30, hi=.60, gone=1, strokes=4, heavy=.36):
@@ -472,29 +479,33 @@ def lean(m, L, a, b, z0, z1, n, rows=5, cols=12, seed=1, lo=.30, hi=.60, gone=1,
     n = unit(np.asarray(n, float))
     S = lambda u, v: a + np.multiply.outer(np.asarray(v, float), b - a) + np.multiply.outer(z0 + (z1 - z0) * np.asarray(u, float), Z)
     slates(m, S, n, L.roof, L.ink, rows, cols, seed, lo, hi, gone, strokes, heavy)
-    q = [a + (b - a) * .015 + Z * z + n * .055 for z in (z0 + .05, (z0 + z1) / 2, z1 - .05)]
-    ink(m, q, unit(n + [np.sign(n[0]) * .5, 0, 0]), [.03, .075, .03], L.edge, .012, 7)
+    q = [a + (b - a) * .015 + Z * z + n * .085 for z in (z0 + .05, (z0 + z1) / 2, z1 - .05)]
+    ink(m, q, unit(n + [np.sign(n[0]) * .5, 0, 0]), [.05, .11, .05], L.edge, .012, 5)
 
 
-def shaft(m, L, c, stages, seed=1, size=(.40, .80), tone=.0, faces=(Z, -Z, X, -X)):
-    """A square stack or tower in stages: (from, to, half width, half depth). Every step back is a sloping stone."""
+def shaft(m, L, c, stages, seed=1, size=(.40, .80), tone=.0, faces=(Z, -Z, X, -X), worn=.10, closed=True):
+    """A square stack or tower in one piece: (from, to, half width, half depth). Every step back is a sloping stone over a lip.
+
+    closed=False leaves its mouth open."""
     c = np.asarray(c, float)
-    for i, (y0, y1, wx, wz) in enumerate(stages):
+    y0, y9 = stages[0][0], stages[-1][1]
+    lum = lambda y: .30 + tone + .24 * (y - y0) / (y9 - y0)
+    rings, tones = [oblong(c, *stages[0][2:], c[1] + y0, worn)], [lum(y0)]
+    for i, (a, b, wx, wz) in enumerate(stages):
+        if i + 1 == len(stages):
+            rings.append(oblong(c, wx, wz, c[1] + b, worn))
+            tones.append(lum(b))
+            break
+        nx, nz = stages[i + 1][2:]
+        h = max(wx - nx, wz - nz) * 1.3
+        rings += [oblong(c, wx, wz, c[1] + b - .12, worn), oblong(c, wx + .05, wz + .05, c[1] + b - .08, worn), oblong(c, wx + .05, wz + .05, c[1] + b, worn), oblong(c, nx, nz, c[1] + b + h, worn), oblong(c, nx, nz, c[1] + b + h + .01, worn)]
+        tones += [lum(b), .42 + tone, .58 + tone, .60 + tone, lum(b)]
+    loft(m, rings, tones, L.stone, top=closed)
+    for i, (a, b, wx, wz) in enumerate(stages):
+        a = a if not i else a + max(stages[i - 1][2] - wx, stages[i - 1][3] - wz) * 1.3
         for n in faces:
             w, d = (wx, wz) if abs(n[2]) else (wz, wx)
-            at = c + n * d
-            with m.at(at, basis(n)):
-                g = [np.array([(-w, y, 0), (0, y, 0), (w, y, 0)]) for y in np.linspace(y0, y1, 4)]
-                for a, b in zip(g[:-1], g[1:]):
-                    lum = lambda y: .30 + tone + .22 * (y - stages[0][0]) / (stages[-1][1] - stages[0][0])
-                    strip(m, a, b, Z, ramp(L.stone, lum(a[0, 1])), ramp(L.stone, lum(b[0, 1])), crease=20)
-                if i + 1 < len(stages):
-                    nx, nz = stages[i + 1][2:]
-                    w2, d2 = (nx, nz) if abs(n[2]) else (nz, nx)
-                    h = max(d - d2, w - w2) * 1.3
-                    strip(m, [(-w - .05, y1, .05), (w + .05, y1, .05)], [(-w2, y1 + h, d2 - d), (w2, y1 + h, d2 - d)], [0, .6, 1], ramp(L.stone, .44 + tone), ramp(L.stone, .60 + tone), crease=20)
-                    strip(m, [(-w - .05, y1 - .10, .05), (w + .05, y1 - .10, .05)], [(-w - .05, y1, .05), (w + .05, y1, .05)], Z, ramp(L.stone, .40 + tone), ramp(L.stone, .66 + tone), crease=20)
-            courses(m, n, at, -w, w, y0, y1 - .1, lambda u, v: np.ones(np.shape(u), bool), L.stone, lambda u, v: .46 + tone + .24 * (v - stages[0][0]) / (stages[-1][1] - stages[0][0]), *size, seed=seed * 10 + i * 4 + int(n[0] + 2 * n[2]) + 3)
+            courses(m, n, c + n * d, -w + worn, w - worn, a, b - .14, lambda u, v: np.ones(np.shape(u), bool), L.stone, lambda u, v: lum(v) + .15, *size, seed=seed * 10 + i * 4 + int(n[0] + 2 * n[2]) + 3)
 
 
 def base(m, plan, L, joint, floor, top=1.45, tone=.0, skip=lambda r, c: False):
@@ -512,7 +523,7 @@ def base(m, plan, L, joint, floor, top=1.45, tone=.0, skip=lambda r, c: False):
 def posts(m, L, spots, tone=.08):
     """Piers below head height, on the wall tiles: (x, z, wide, deep)."""
     for x, z, w, d in spots:
-        m.chunk((x, UP / 2, z), (w, UP, d), L.stone, .03, .004, skip='d', tone=tone)
+        m.chunk((x, UP / 2, z), (w, UP, d), L.stone, .065, .004, skip='d', tone=tone)
 
 
 def doors(m, L, x, a, z0, z1):
