@@ -1,0 +1,1166 @@
+diff --git a/client-unity/UnityProject/Assets/Resources/Relief/Landscape.shader b/client-unity/UnityProject/Assets/Resources/Relief/Landscape.shader
+index 4765453d2..2e3c5d9c2 100644
+--- a/client-unity/UnityProject/Assets/Resources/Relief/Landscape.shader
++++ b/client-unity/UnityProject/Assets/Resources/Relief/Landscape.shader
+@@ -15,8 +15,9 @@ Shader "RogueHalla/Relief/Landscape"
+         _TerrainA("Lava ice bog ember", 2D) = "black" {}
+         _TerrainB("Light and crevasse", 2D) = "black" {}
+         [NoScaleOffset] _Gains("Cell and soft pigment", 2DArray) = "" {}
+-        [NoScaleOffset] _Drift("Wind and plough", 2D) = "black" {}
++        [NoScaleOffset] _Drift("Wind, plough and depth", 2DArray) = "" {}
+         [HideInInspector] _WindWay("Sand and snow wind", Vector) = (0,1,0,1)
++        [HideInInspector] _Cone("Middle of the volcano", Vector) = (0,0,0,0)
+         [HideInInspector] _Windy("Loose ground", Float) = 0
+     }
+     SubShader
+@@ -40,13 +41,14 @@ Shader "RogueHalla/Relief/Landscape"
+             TEXTURE2D(_Cell); SAMPLER(sampler_Cell);
+             TEXTURE2D(_TerrainA); TEXTURE2D(_TerrainB); TEXTURE2D(_Reeds);
+             // The Web build stops at 16 textures and this shader uses all of them: share a slice or a channel before adding one.
+-            TEXTURE2D_ARRAY(_Gains); TEXTURE2D(_Drift);
++            TEXTURE2D_ARRAY(_Gains); TEXTURE2D_ARRAY(_Drift);
+             TEXTURE2D(_RhShadowMask); SAMPLER(sampler_RhShadowMask);
+             float4 _RhInkClock, _RhSwitch;
++            float _RhGroundSteps; // 0 on Low: flat ground, light only
+ 
+             CBUFFER_START(UnityPerMaterial)
+                 float _PracticeCourt, _Windy;
+-                float4 _WindWay;
++                float4 _WindWay, _Cone;
+                 float4 _World, _Arena;
+                 float4 _RhLiquidInvSize;
+             CBUFFER_END
+@@ -82,6 +84,28 @@ Shader "RogueHalla/Relief/Landscape"
+                 return lerp(left,right,blend);
+             }
+ 
++            // The sand and snow sheets carry the height of what is drawn on them in their alpha. The hills under the paint
++            // are baked from it (WashHeights.cs repeats this function): drawing and hill share one address. Of two turned
++            // copies the higher one wins, so crests meet crests and no ghost of a second hill shows through.
++            struct Hill { float2 one, two; float win; };
++            Hill DrawnHill(float slot,float2 p,float2 turn,float2 scale)
++            {
++                Hill o;
++                float2 q=p+1.3*float2(sin(p.y*.13+.7*sin(p.x*.071)),sin(p.x*.11+1.9+.6*sin(p.y*.063)));
++                o.one=Turn(q,turn)*scale;
++                o.two=Turn(o.one,float2(.758,-.652))*.713+float2(.17,.35);
++                float lean=.5*sin(p.x*.17+1.3*sin(p.y*.11))+.5*sin(p.y*.19-1.1*sin(p.x*.083)+2.);
++                o.win=smoothstep(-.02,.02,Ink(slot,o.two,5.).a-Ink(slot,o.one,5.).a+.30*lean);
++                return o;
++            }
++            float4 HillInk(float slot,Hill o,float level)
++            {
++                float4 ink=0.;
++                [branch] if(o.win<.999) ink+=Ink(slot,o.one,level)*(1.-o.win);
++                [branch] if(o.win>.001) ink+=Ink(slot,o.two,level-.48)*o.win;
++                return ink;
++            }
++
+             float3 Temper(float3 colour, float3 pool, float strength)
+             {
+                 // Leave edge pigment visible but contain paper-white highlights behind the actors.
+@@ -134,6 +158,72 @@ Shader "RogueHalla/Relief/Landscape"
+                 return coat;
+             }
+ 
++            // Depth of a lava bed below the ground, in tiles.
++            // Deepest bed in tiles. The lava line may move south by at most CARVED*.802, a third of a tile, so a lava tile still shows lava at its middle.
++            #define CARVED .41
++            // Level of standing water below the plane, and how far south a point moves on screen for each tile it lies deeper.
++            #define WATERLINE .10
++            #define FALL .8023
++
++            float4 Carving(float2 p)
++            {
++                return SAMPLE_TEXTURE2D_ARRAY_LOD(_Drift,sampler_RegA,p*_World.xy,1,0.);
++            }
++
++            float BankIn(float4 g) { return (g.g*255.-127.5)*(3./255.); }
++
++            // The channel wall stands in broken posts: a ledge of its own height and width, then the drop to the melt.
++            float DepthOf(float4 g,float2 post)
++            {
++                float within=BankIn(g);
++                float cut=smoothstep(0.,.035,within)*lerp(post.y,CARVED,smoothstep(post.x,post.x+.05,within));
++                return max(g.r*.5,cut);
++            }
++
++            // Looks down along the camera ray from the plane the game is played on. Ground that touches the plane
++            // stops it at once, so feet, walls and every hazard edge stay where they are.
++            float LookDown(float2 from,float2 post,float steps)
++            {
++                float over=DepthOf(Carving(from),post), at=0.;
++                [branch] if(over>.002)
++                {
++                    float pace=.5/steps, near=0., far=.5;
++                    [loop] for(int i=1;i<=12;i++)
++                    {
++                        at=min(.5,i*pace);
++                        if(DepthOf(Carving(from-float2(0.,at*FALL)),post)<=at) { far=at; break; }
++                        near=at;
++                        if(at>=.5) break;
++                    }
++                    [unroll] for(int j=0;j<4;j++)
++                    {
++                        at=.5*(near+far);
++                        if(DepthOf(Carving(from-float2(0.,at*FALL)),post)<=at) far=at; else near=at;
++                    }
++                    at=far;
++                }
++                return at;
++            }
++
++            float2 Scatter(float2 p)
++            {
++                float3 q=frac(p.xyx*float3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33);
++                return frac((q.xx+q.yz)*q.zy);
++            }
++
++            // Cracked slabs. x: tiles to the crack, y: tiles to the middle of the slab, zw: the slab's own chance.
++            float4 Slabs(float2 p,out float2 to)
++            {
++                to=0.;
++                float2 c=floor(p); float a=9., b=9.; float2 own=0.;
++                for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++)
++                {
++                    float2 k=c+float2(i,j), h=Scatter(k), way=k+.12+.76*h-p; float d=length(way);
++                    if(d<a) { b=a; a=d; own=h; to=way; } else b=min(b,d);
++                }
++                return float4(b-a,a,own);
++            }
++
+             // The existing wave normal drives a broad reflection of the same sun
+             // used for diffuse lighting. The sun is distant and the camera is
+             // orthographic, so the light, view and half vectors are constant.
+@@ -160,14 +250,30 @@ Shader "RogueHalla/Relief/Landscape"
+                 return min(float3(.075,.075,.075),sun*response);
+             }
+ 
+-            // Depth of a lava bed below the ground, in tiles.
+-            // Deepest bed in tiles. The lava line may move south by at most CARVED*.802, a third of a tile, so a lava tile still shows lava at its middle.
+-            #define CARVED .41
+-
+             float4 Wash(Varying v):SV_Target
+             {
+                 float2 t=v.tile, at=t*_World.xy;
+                 float2 pixel=fwidth(t);
++                // How far below the plane this point of the ground lies (GroundDepth.cs), and the point the eye meets there.
++                float fallen=0.;
++                float2 post=0.;
++                float4 carved=float4(0.,0.,0.,0.);
++                [branch] if(_Windy>.5 && min(at.x,at.y)>0. && max(at.x,at.y)<1.)
++                {
++                    float along=t.x*2.3+.55*sin(t.x*1.37)+.4*sin(t.x*3.1), split=frac(along), n=floor(along);
++                    float2 chance=frac(sin(float2(n,n+.5)*12.9898)*4375.85453);
++                    post=float2(.02+.15*chance.x*smoothstep(0.,.10,split)*(1.-smoothstep(.90,1.,split)),CARVED*(.12+.5*chance.y));
++                    // Too small to see from far off: the look down fades out and stops.
++                    float worth=1.-smoothstep(.05,.09,max(pixel.x,pixel.y));
++                    [branch] if(_RhGroundSteps>.5 && worth>.01)
++                    {
++                        fallen=LookDown(t,post,_RhGroundSteps)*worth;
++                        t.y-=fallen*FALL; at=t*_World.xy;
++                    }
++                    carved=Carving(t);
++                    if(fallen<=0.) fallen=DepthOf(carved,post);
++                }
++                float bank=_Windy>.5 ? BankIn(carved) : -1.5;
+                 float level=log2(max(.06, max(pixel.x,pixel.y)*51.2));
+                 float4 cell=floor(255.*SAMPLE_TEXTURE2D_LOD(_Cell,sampler_Cell,at,0.)+.5);
+                 float4 grain=Ink(12.,t*.152,level+.53);
+@@ -213,22 +319,43 @@ Shader "RogueHalla/Relief/Landscape"
+                 float wetSurface=0.;
+                 float clayGloss=0.;
+                 float total=max(.001,dot(a,float4(1.,1.,1.,1.))+b.r+b.g);
++                // A brush edge on the shade behind a crest; how low the ground lies, 0 on the tops and 1 in the hollows.
++                float hill=smoothstep(.10,.86,carved.b*(1.+1.1*bristle)+.12*bristle);
++                float low=saturate(carved.r*2.), worked=carved.a;
+                 float3 stone=Ink(10.,t*float2(.2222,.16),level+1.05).rgb;
+                 // Loose ground (WindGround.cs): slope, what was laid down, what was carried off.
+                 float4 drift=float4(0.,0.,0.,0.);
+                 float2 combed=0.;
+                 [branch] if(_Windy>.5)
+                 {
+-                    drift=SAMPLE_TEXTURE2D_LOD(_Drift,sampler_RegA,at+.12*shift*_World.xy,0);
++                    drift=SAMPLE_TEXTURE2D_ARRAY_LOD(_Drift,sampler_RegA,at+.05*shift*_World.xy,0,0.);
+                     drift.xy=(drift.xy*255.-128.)*(.8/127.);
+                 }
+ 
+                 [branch] if(a.r>.001)
+                 {
+                     float4 p=Layer(0.,Turn(base,float2(.9511,.309))*float2(.1,.0909),level,weave);
++                    p.rgb*=1.+1.1*(p.a-.48);
+                     float3 iron=Temper(p.rgb,float3(.082,.073,.117),.52);
+                     iron+=float3(.065,.028,.011)*smoothstep(.48,.79,ribbon.a);
+                     iron=lerp(iron,float3(.205,.182,.205)*(.86+.42*ribbon.a+.5*bristle),.80*drift.z);
++                    // Old flows: pale ash on their backs, soot where the next one hides. Slabs cracked as they cooled;
++                    // close to the fronts the skin was dragged into ropes.
++                    float2 core;
++                    float4 slab=Slabs(t*float2(.62,.74)+.22*air+.34*shift,core);
++                    float crack=(1.-smoothstep(.010,.030+.05*slab.w,slab.x+.10*bristle))*smoothstep(.30,.46,ribbon.a+.35*slab.z-.1);
++                    float bevel=smoothstep(.02,.20,slab.x);
++                    iron*=lerp(1.24,.66,smoothstep(.05,.42,low));
++                    iron*=lerp(1.,(.80+.42*slab.z)*lerp(.80,1.06,bevel)*(1.-.62*crack),worked);
++                    // Lobes of dragged skin, each bowed the way it ran: down from the cone.
++                    float2 run=t-_Cone.xy, lobeTo; float gone=length(run); run/=max(.1,gone);
++                    float4 lobe=Slabs(t*.30+.10*air+17.,lobeTo);
++                    lobeTo/=.30;
++                    float across=dot(lobeTo,float2(-run.y,run.x));
++                    float rope=sin(9.5*gone+1.15*across*across+6.*lobe.z+3.5*(ribbon.a-.43)+2.*bristle);
++                    float dragged=(1.-.8*worked)*step(.56,lobe.w)*smoothstep(.06,.34,lobe.x)*(1.-smoothstep(.05,.09,max(pixel.x,pixel.y)));
++                    iron*=1.+(.20*rope+.05)*dragged;
++                    iron*=lerp(1.,float3(.40,.36,.50),hill);
+                     dry+=a.r*iron;
+                 }
+                 [branch] if(a.g>.001)
+@@ -239,12 +366,17 @@ Shader "RogueHalla/Relief/Landscape"
+                     if(abs(cell.a-2.)<.5) paving=lerp(.74,1.,paving);
+                     float3 dusk=Temper(lerp(heath,p.rgb,paving),float3(.109,.091,.158),.59);
+                     dusk=lerp(dusk,dusk*float3(.46,.45,.60)+float3(.008,.003,.012),.85*drift.w);
++                    // Furrows and graves hold the dusk; a trodden lane is worn to pale clay.
++                    dusk=lerp(dusk,float3(.225,.176,.196)*(.86+.5*ribbon.a+.6*bristle),.72*worked);
++                    dusk*=lerp(1.14,.60,smoothstep(.04,.26,low)*(1.-.75*worked));
++                    dusk*=lerp(1.,float3(.44,.44,.62),.85*hill);
+                     dry+=a.g*dusk;
+                 }
+                 [branch] if(a.b>.001)
+                 {
+                     float2 p=Turn(base,float2(.96,.28))*.11765;
+-                    float3 leaf=Layer(4.,p,level+.2,weave).rgb;
++                    float4 leafy=Layer(4.,p,level+.2,weave);
++                    float3 leaf=leafy.rgb*(1.+1.2*(leafy.a-.37));
+                     float3 marsh=Temper(leaf,float3(.048,.116,.136),.47);
+                     marsh=lerp(marsh,float3(.16,.114,.072),saturate(.29-.32*reeds.g+.08*bristle));
+                     // Warm, damp silt lies between the sage leaves. The public
+@@ -276,7 +408,17 @@ Shader "RogueHalla/Relief/Landscape"
+                     // the damp earth. No extra surface height or wake samples.
+                     float damp=saturate(1.24*reeds.r+.31*softEdge);
+                     marsh*=lerp(1.,float3(.62,.81,.91),damp*(1.-.55*grassCover));
++                    // Hags of peat: moss on the heads, black wet soil between them.
++                    float sunk=smoothstep(.05,.17,low);
++                    marsh=lerp(marsh*float3(1.62,1.60,1.02)+float3(.012,.030,.004)*grassCover,lerp(marsh,float3(.085,.070,.046),.40)*(.95+.6*ribbon.a),sunk);
++                    marsh*=lerp(1.,float3(.48,.60,.70),hill);
+                     clayGloss=a.b*(1.-grassCover)*(1.-flow)*smoothstep(.39,.70,silt);
++                    // Water stands only where the floor lies below its level: the rest of a wet strip is bare mud.
++                    float stood=smoothstep(-.004,.012,carved.a*.5-WATERLINE+.03*bristle);
++                    if(_Windy>.5) { marsh=lerp(marsh,lerp(float3(.070,.052,.032),float3(.150,.112,.064),saturate(.5+1.5*(ribbon.a-.43)+1.2*bristle)),.85*flow*(1.-stood)); flow*=stood; }
++                    // The bank of a bog stands up in cushions of moss, so a puddle beside it never runs into it.
++                    float cushion=smoothstep(.12,.62,drift.z*(1.+1.3*(ribbon.a-.43))+.35*bristle);
++                    if(_Windy>.5) { marsh=lerp(marsh,float3(.225,.315,.085)*(.62+.85*ribbon.a+.9*bristle),.82*cushion); flow*=1.-cushion; }
+                     [branch] if(flow>.001)
+                     {
+                         float4 current=LiquidCurrent(t);
+@@ -298,34 +440,64 @@ Shader "RogueHalla/Relief/Landscape"
+                     }
+                     float3 shallows=Temper(pond,float3(.032,.161,.194),.64);
+                     shallows*=lerp(1.,float3(.84,1.06,.75),.38*bank+.46*softEdge);
++                    // A puddle: the mud shows through a hand of water.
++                    float hand=max(0.,carved.a*.5-WATERLINE);
++                    float3 mud=lerp(float3(.105,.082,.052),float3(.205,.165,.098),saturate(.5+1.4*(ribbon.a-.43)+1.1*bristle));
++                    shallows=lerp(mud*float3(.95,1.02,.92),mud*float3(.34,.62,.60)+.52*shallows,smoothstep(.005,.075,hand));
+                     dry+=a.b*lerp(marsh,shallows,flow);
+                 }
+                 [branch] if(a.a>.001)
+                 {
+-                    float2 uv=Turn(base,float2(.9877,-.1564))*float2(.08333,.1);
+-                    float3 snow=Layer(6.,uv,level,weave).rgb;
+-                    float3 cold=Temper(snow,float3(.457,.592,.688),.49);
++                    Hill lies=DrawnHill(6.,t,float2(.9877,-.1564),float2(.0606,.0728));
++                    float4 snow=HillInk(6.,lies,level);
++                    float3 cold=Temper(snow.rgb,float3(.457,.592,.688),.49);
+                     // Fresh snow lies bright behind the rocks. In front of them the wind has packed a grey crust:
+                     // never the blue of real ice, which is slippery.
+                     float2 blow=float2(dot(t,_WindWay.zw),dot(t,float2(-_WindWay.w,_WindWay.z)));
+                     float streak=Ink(3.,blow*float2(.021,.155)+.03*air,level-1.1).a-.43;
+                     float fresh=saturate(drift.z+.9*streak*drift.z), old=saturate(drift.w*(1.1+1.6*streak));
++                    cold*=1.+1.5*(snow.a-HillInk(6.,lies,3.4).a)*worked;
+                     cold=lerp(cold,float3(.415,.452,.488)*(.9+.4*ribbon.a+.4*bristle),.72*old);
+                     cold=lerp(cold,float3(.735,.835,.925)*(.96+.16*bristle),.86*fresh);
+                     combed+=a.a*_WindWay.wz*float2(-1.,1.)*(.55*streak);
++                    cold=lerp(cold*float3(1.09,1.07,1.03)+float3(.030,.026,.018),cold*float3(.60,.745,.90),smoothstep(.10,.40,low));
++                    // Bluffs: the drawn drift breaks off in a blue face on the side away from the sun, under a white lip.
++                    float2 sunward=Turn(SunWay().xy*1.25,float2(.9877,-.1564))*float2(.0606,.0728);
++                    Hill higher=lies; higher.one+=sunward; higher.two+=Turn(sunward,float2(.758,-.652))*.713;
++                    float drop=HillInk(6.,higher,2.1).a-HillInk(6.,lies,2.1).a;
++                    float face=max(smoothstep(.10,.50,carved.b+.10*bristle)*(.12+.88*smoothstep(.028,.060,drop)),hill*step(.15,drift.z));
++                    cold=lerp(cold,cold*float3(.42,.57,.84),.95*face);
++                    cold+=float3(.13,.12,.10)*smoothstep(-.030,-.085,drop)*worked*(1.-face);
++                    // Ridges the wind has cut into packed snow, all one way.
++                    float cutAt=blow.y*7.2+1.7*sin(blow.x*.9+2.*air.x)+3.*(ribbon.a-.43), nearby=1.-smoothstep(.05,.09,max(pixel.x,pixel.y));
++                    float ridge=frac(cutAt*.159), keel=smoothstep(.0,.55,ridge)*(1.-smoothstep(.62,.74,ridge));
++                    float packed=worked*nearby*smoothstep(.36,.52,Ink(3.,blow*float2(.045,.30)+.21,level).a);
++                    cold*=1.+packed*(.19*keel-.12);
+                     dry+=a.a*cold;
+                 }
+                 [branch] if(b.r>.001)
+                 {
+-                    float3 sand=Layer(8.,base*.08333,level-.23,weave).rgb;
+-                    float3 dune=Temper(sand,float3(.681,.42,.211),.68);
+-                    // Wind-laid sand is pale and clean; the ground it left behind is dark, hard and red.
+-                    float2 blown=float2(dot(t,_WindWay.xy),dot(t,float2(-_WindWay.y,_WindWay.x)));
+-                    dune=lerp(dune,float3(.480,.275,.150)*(.88+.45*ribbon.a+.5*bristle),.72*drift.w*(1.-drift.z));
+-                    dune=lerp(dune,float3(.800,.555,.315)*(.97+.12*bristle),.60*drift.z);
+-                    float comb=blown.x*10.6+1.5*sin(blown.y*.83+.7*sin(blown.x*.37))+2.2*air.x+5.*(ribbon.a-.43);
+-                    float seen=(1.-smoothstep(.10,.26,max(pixel.x,pixel.y)))*(1.-b.a)*b.r;
+-                    combed+=_WindWay.xy*cos(comb)*(.045+.085*drift.z)*seen;
++                    Hill lies=DrawnHill(8.,t,float2(1.,0.),float2(.0571,.0571));
++                    float4 sand=HillInk(8.,lies,level-.23);
++                    float4 wide=HillInk(8.,lies,3.4);
++                    // Ripples run one way: where one copy gives way to the other only the hill is left of either.
++                    float alone=smoothstep(.55,1.,abs(2.*lies.win-1.));
++                    sand=lerp(wide,sand,alone);
++                    // The drawing keeps its lines and its grain; its broad light and dark come from the hill below it.
++                    float3 drawing=sand.rgb*lerp(float3(1.,1.,1.),float3(.74,.45,.19)/max(.05,HillInk(8.,lies,4.3).rgb),.72);
++                    float3 dune=Temper(drawing,float3(.681,.42,.211),.80);
++                    float3 plain=float3(.735,.468,.232)*(1.+.30*(ribbon.a-.43)+.30*bristle);
++                    dune=lerp(plain,dune,.80*smoothstep(.02,.55,worked));
++                    dune=lerp(dune,float3(.480,.275,.150)*(.88+.45*ribbon.a+.5*bristle),.55*drift.w);
++                    // Crests pale, hollows burnt orange. The slope that looks away from the sun starts at a crisp crest.
++                    dune=lerp(dune,lerp(float3(.930,.690,.395),float3(.560,.290,.130),smoothstep(.04,.42,low)),.62*worked);
++                    float2 sunward=SunWay().xy*.0571*1.25;
++                    Hill higher=lies; higher.one+=sunward; higher.two+=Turn(sunward,float2(.758,-.652))*.713;
++                    float drop=HillInk(8.,higher,2.7).a-HillInk(8.,lies,2.7).a, broadDrop=HillInk(8.,higher,4.3).a-HillInk(8.,lies,4.3).a;
++                    // The drawing gives the face its crisp edge; the map says which faces hang on a crest (GroundDepth.Hills).
++                    float lee=smoothstep(.10,.55,carved.b+.10*bristle)*saturate(.30+.42*smoothstep(.018,.046,drop)+.28*smoothstep(.045,.10,drop))*smoothstep(.0,.028,broadDrop+.05*bristle);
++                    dune=lerp(dune,dune*float3(.52,.38,.36),lee);
++                    dune*=1.+1.7*clamp(sand.a-wide.a,-.05,.05)*worked*(1.-.6*lee);
+                     float3 pearl=Ink(6.,base*.066,level-.41).rgb;
+                     float3 marble=lerp(float3(.715,.636,.463),float3(.878,.819,.672),.46*pearl.r+.48*pearl.g);
+                     marble=lerp(marble,stone,.14);
+@@ -375,33 +547,43 @@ Shader "RogueHalla/Relief/Landscape"
+                     sanct=SAMPLE_TEXTURE2D_LOD(_TerrainB,sampler_RegA,margin,0).rg;
+                     // The outline is drawn once, in GroundEdges.cs. The middle of a cell always shows its own kind.
+                     float4 wA=smoothstep(.12,.68,surface+tooth);
++                    // The cut is a hard edge: it stands exactly where the bank breaks from the plane.
++                    if(_Windy>.5) wA.r=smoothstep(-.03,.02,bank);
+                     float2 wB=smoothstep(.12,.68,sanct+tooth);
+                     if(wA.r>.001)
+                     {
+                         // The flow has cut its bed. Looking north into the trench, the camera sees the far
+                         // bank first and the lava lying below it.
+                         // The bank stands in broken columns of unequal height, so the lava line steps along it.
+-                        float post=t.x*1.75+1.15*sin(t.y*.83+t.x*.61)+.8*sin(t.x*1.37)+1.3*ribbon.a;
+-                        float column=frac(sin(floor(post)*12.9898)*4375.85453);
+-                        float split=frac(post);
+-                        float seam=smoothstep(0.,.13,split)*(1.-smoothstep(.86,1.,split));
++                        float column=saturate(post.y/CARVED*1.9), broad=saturate(bank);
+                         float sink=CARVED*saturate(.42+.72*column+.4*bristle);
+-                        float deep=SAMPLE_TEXTURE2D_LOD(_TerrainA,sampler_RegA,at-float2(0.,sink*.802)*_World.xy,0).r;
+-                        float molten=smoothstep(.30,.52,deep+tooth);
+-                        float3 river=LavaPigment(t-float2(0.,sink*.802),level+.8,0.,0.);
++                        float drop=saturate(fallen/CARVED), molten=smoothstep(.90,.985,drop);
++                        float3 river=LavaPigment(t,level+.8,0.,0.);
++                        // Plates of crust ride on the melt. Past the edge of a plate the eye looks under it, so the
++                        // melt lies a hand deeper. Cold skins cling to the banks; the middle runs open and hot.
++                        float middle=smoothstep(.12,.72,broad+.5*bristle);
++                        float2 rift=lerp(float2(.30,.80),float2(.045,.21),middle);
++                        float open=smoothstep(rift.x,rift.y,river.r);
++                        float3 under=LavaPigment(t-float2(0.,.07),level+.8,0.,0.);
++                        float side=open*(1.-smoothstep(rift.x,rift.y,under.r));
++                        float warm=saturate(.20+.62*middle+.42*river.r+.30*(ribbon.a-.43));
++                        float3 melt=lerp(lerp(float3(.52,.030,.006),float3(1.,.215,.014),smoothstep(.10,.55,warm)),float3(1.,.70,.20),smoothstep(.62,1.05,warm));
++                        float3 plate=lerp(float3(.030,.020,.028),float3(.115,.036,.026),middle)*(.7+.9*ribbon.a+1.2*bristle);
++                        plate+=float3(.34,.045,.006)*smoothstep(rift.x*.25,rift.x,river.r);
++                        river=lerp(plate,lerp(melt,melt*float3(.50,.22,.15)*(.45+1.3*ribbon.a+1.1*bristle),side),open);
+                         // How far down the bank this point is: 0 at the lip, 1 at the lava.
+-                        float drop=saturate((surface.r-.26)/max(.05,surface.r-deep+.24));
+-                        float bedding=.5+.5*sin(9.*drop+4.*ribbon.a+7.*bristle+1.3*sin(t.x*1.7));
+-                        float3 bank=lerp(float3(.098,.074,.088),float3(.036,.024,.036),drop)*(.60+.70*column)*(.82+.24*bedding+.5*bristle)*lerp(.42,1.,seam);
+-                        bank+=float3(.62,.150,.022)*drop*drop*(.42+.30*ribbon.a)*_RhInkClock.z;
+-                        river=lerp(bank,river,molten);
+-                        // A lip of broken crust catches the sun.
+-                        float lip=smoothstep(.16,.30,surface.r+tooth)*(1.-smoothstep(.32,.46,surface.r+tooth))*smoothstep(.42,.78,column+.5*tooth);
++                        float bedding=.5+.5*sin(26.*drop+4.*ribbon.a+7.*bristle+1.3*sin(t.x*1.7));
++                        // Joints between the columns run down the face: some wide apart, some close, some only half way.
++                        float shaft=t.x*2.9+1.3*sin(t.x*1.9+t.y)+.75*sin(t.x*4.7+1.)+.4*bristle, own=frac(sin(floor(shaft)*12.71)*917.3);
++                        float edgeOf=min(frac(shaft),1.-frac(shaft));
++                        float joints=lerp(1.,smoothstep(0.,.05+.10*own,edgeOf),smoothstep(.75*own-.2,.75*own+.15,drop+.3*bristle))*(.80+.28*own);
++                        float3 wall=lerp(float3(.088,.060,.072),float3(.030,.016,.022),drop)*(.60+.80*column)*(.78+.34*bedding+.5*bristle)*(.35+.65*joints);
++                        wall+=float3(1.05,.235,.022)*drop*(.12+.88*drop)*(.45+.55*joints);
++                        river=lerp(wall,river,molten);
+                         col=lerp(col,river,wA.r);
+-                        col+=float3(.13,.075,.045)*lip*(.2+.8*saturate(feather));
+                         incandescent=river;
+                         float cover=max(max(wA.a,wA.b),max(wA.g,max(wB.r,wB.g)));
+-                        heat=saturate(wA.r*(1.-cover))*(.55+.43*smoothstep(.03,.71,river.r))*lerp(.16,1.,molten);
++                        heat=saturate(wA.r*(1.-cover))*lerp(.40+.4*drop,1.,molten);
+                     }
+                     if(wA.a>.001)
+                     {
+@@ -410,6 +592,12 @@ Shader "RogueHalla/Relief/Landscape"
+                         float rust=saturate(.10+.42*smoothstep(.0,.36,surface.r)+.34*surface.a*smoothstep(.36,.56,ribbon.a+.12*bristle)+.27*bristle+.30*(ribbon.a-.42));
+                         float3 cinder=lerp(ash*float3(1.13,.65,.51),float3(.278,.054,.023),rust);
+                         float ember=pow(feather,6.)*smoothstep(.35,.53,ribbon.a);
++                        // Cooled crust in slabs, with the last heat in the joints near the melt.
++                        float2 core;
++                        float4 slab=Slabs(t*1.05+.22*shift,core);
++                        float joint=1.-smoothstep(.02,.10,slab.x+.12*bristle);
++                        cinder*=(.72+.50*slab.z)*lerp(1.,.45,joint);
++                        cinder+=float3(.80,.150,.012)*joint*smoothstep(-.75,-.05,bank)*smoothstep(.25,.7,slab.w+.2*bristle);
+                         col=lerp(col,cinder+float3(.37,.079,.01)*ember,wA.a);
+                     }
+                     if(wA.b>.001)
+@@ -429,15 +617,43 @@ Shader "RogueHalla/Relief/Landscape"
+                         wet.rgb=WaterWash(t,wet.rgb,1.,current,wake,bristle,bogTilt);
+                         waveTilt=lerp(waveTilt,bogTilt*wetBloom,wA.b);
+                         float3 pool=Temper(wet.rgb,float3(.064,.152,.133),.70);
+-                        float3 bog=lerp(float3(.227,.294,.053)*(.9+.24*feather),pool*float3(.72,1.,.71),bloom);
+-                        col=lerp(col,bog,wA.b);
++                        // The water stands at one level over a floor of many: brown mud under a hand of it, then tea,
++                        // then black holes. Tussocks and the moss of the rim stand clear of it.
++                        float reach=max(0.,carved.a*.5-WATERLINE);
++                        float bed=max(0.,Carving(t-float2(0.,.75*FALL*reach)).a*.5-WATERLINE);
++                        float stain=saturate(.5+1.5*(ribbon.a-.43)+1.3*bristle+.24*weave.x);
++                        float3 floorMud=lerp(float3(.066,.050,.024),float3(.190,.140,.062),stain);
++                        float3 tea=lerp(floorMud*float3(.92,1.16,.74),float3(.016,.150,.118)*(.8+.55*stain),smoothstep(.015,.10,bed));
++                        tea=lerp(tea,float3(.003,.022,.034),smoothstep(.12,.25,bed));
++                        float3 sheet=tea+pool*lerp(.18,.42,smoothstep(.01,.10,bed))*(1.-.66*smoothstep(.13,.25,bed));
++                        // The sky in the black holes.
++                        sheet+=float3(.30,.50,.46)*smoothstep(.10,.19,dot(bogTilt,float2(-.62,-.78))+.05*bristle)*smoothstep(.12,.25,bed)*_RhInkClock.z*.75;
++                        float dryTop=1.-smoothstep(.0,.018,reach);
++                        float3 moss=lerp(float3(.075,.066,.030),float3(.300,.430,.095),smoothstep(.095,.02,fallen))*(.78+.5*feather);
++                        float3 bog=lerp(sheet,moss,dryTop);
++                        wetSurface*=lerp(1.,1.-dryTop,wA.b); waveTilt*=lerp(1.,1.-dryTop,wA.b);
++                        bog*=lerp(1.,float3(.50,.62,.66),.8*hill*dryTop);
++                        // The line of the hazard: the bank breaks off, black water right under it. No outline is drawn:
++                        // cushions of moss, bare mud and roots change along it, all of them lighter than the water.
++                        float verge=surface.b+.25*tooth;
++                        bog*=1.-.72*smoothstep(.40,.50,verge)*(1.-smoothstep(.56,.74,verge))*(1.-dryTop);
++                        float grown=smoothstep(.15,.65,drift.z+.8*bristle), hang=.11*(grown-.35)+.16*(ribbon.a-.43);
++                        float3 soil=lerp(float3(.205,.158,.092),float3(.285,.390,.110),grown)*(.60+.62*feather+.7*bristle);
++                        float vein=Ink(3.,Turn(t,float2(.8,.6))*float2(.31,.12),level).a;
++                        soil*=1.-.55*(1.-grown)*(1.-smoothstep(.012,.045,abs(vein-.43)));
++                        col=lerp(col,bog,smoothstep(.28,.42,verge));
++                        col=lerp(col,soil,(.35+.45*grown)*smoothstep(.10,.30,verge+hang)*(1.-smoothstep(.39,.46,verge-.35*hang)));
+                     }
+                     if(wA.g>.001)
+                     {
+                         float4 ice=Ink(7.,(t+ripple)*.1282,level+.35);
+                         float3 blue=Temper(ice.rgb,float3(.046,.29,.537),.78);
++                        blue*=1.+1.3*(ice.a-.52);
+                         blue+=float3(.193,.201,.24)*(1.-smoothstep(.34,.64,surface.g+.11*bristle));
+-                        col=lerp(col,blue,wA.g);
++                        // The ice lies lower than the snow: a cut face of blue snow above it, its shade along the bank.
++                        float under=saturate(carved.r*.5/.13), step1=1.-smoothstep(.55,.95,under);
++                        blue=lerp(blue,lerp(float3(.62,.78,.90),float3(.20,.42,.66),smoothstep(.1,.7,under)),step1*.9);
++                        col=lerp(col,blue,smoothstep(.30,.50,surface.g+.5*tooth));
+                     }
+                     if(wB.r>.001)
+                     {
+@@ -482,12 +698,19 @@ Shader "RogueHalla/Relief/Landscape"
+                 // Keep the cool sky in shadow. Nearby lanterns can still pool under a roof.
+                 float2 ridges=float2(.118*bristle,.08*(ribbon.a-.43));
+                 float2 capillary=float2(.042*air.x,.038*air.y);
+-                float loose=(1.-smoothstep(.10,.42,coast))*(1.-step(.5,_PracticeCourt));
++                float loose=(1.-smoothstep(.10,.42,max(surface.r,max(sanct.r,sanct.g))))*(1.-saturate(wetSurface))*(1.-step(.5,_PracticeCourt));
+                 float3 sn=normalize(float3(ridges+wetSurface*capillary+waveTilt+.73*wakeSlope.xy-(drift.xy+combed)*loose,1.));
+                 // A dry brush edge, not a ruled one.
+                 float4 cast=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,
+                     at+float2(.11*bristle,.09*(ribbon.a-.43))*_World.xy,0)*saturate(_RhSwitch.y);
+                 float shadow=cast.r;
++                // The same sun over the edge of the cut: ground lying low is dark where its ray came through the bank.
++                [branch] if(fallen>.03 && heat<.5)
++                {
++                    float3 way=SunWay();
++                    float4 up=Carving(t+way.xy/way.z*fallen*1.5);
++                    shadow=max(shadow,.85*saturate((fallen-.02-max(up.r*.5,step(0.,BankIn(up))*CARVED))*16.));
++                }
+                 float3 day=SculptedDay(a,b.rg,sn,shadow,cast.b*_RhShade.x);
+                 col*=day;
+                 float contact=SAMPLE_TEXTURE2D_LOD(_Contact,sampler_RegA,at+.016*bristle*_World.xy,0).r;
+@@ -513,6 +736,16 @@ Shader "RogueHalla/Relief/Landscape"
+                     col+=WaterSunReflection(sn,a,b.rg,total)*saturate(wetSurface)*
+                         (1.-saturate(shadow))*(1.-saturate(contact))*(1.-saturate(heat));
+                 col=lerp(col,incandescent,heat);
++                // The melt lights its own banks, most of all the edges that look at it.
++                [branch] if(bank>-1.45 && bank<.02)
++                {
++                    float close=saturate(1.+bank*.6667);
++                    float facing=saturate((BankIn(Carving(t+float2(0.,-.16)))-bank)*4.)+.55*saturate((BankIn(Carving(t+float2(.12,.0)))-bank)*5.);
++                    float breath=.90+.10*sin(_RhInkClock.x*step(.5,_RhInkClock.y)*1.1+t.x*.7);
++                    float glow=close*close*close*breath;
++                    col+=(col*2.2+float3(.060,.012,.001))*float3(1.,.34,.07)*glow*1.15;
++                    col+=float3(.95,.30,.045)*smoothstep(-.115,-.02,bank+.25*tooth)*(.22+.78*saturate(facing))*.75;
++                }
+                 return float4(max(.001,col*_World.z),1.);
+             }
+             ENDHLSL
+diff --git a/client-unity/UnityProject/Assets/Scripts/Presentation/AtmosphereQuality.cs b/client-unity/UnityProject/Assets/Scripts/Presentation/AtmosphereQuality.cs
+index acf03a76f..a20f4ccf8 100644
+--- a/client-unity/UnityProject/Assets/Scripts/Presentation/AtmosphereQuality.cs
++++ b/client-unity/UnityProject/Assets/Scripts/Presentation/AtmosphereQuality.cs
+@@ -99,9 +99,8 @@ namespace Roguehalla.Client
+         // render-pass overrides, indexed like the Pass enum below
+         enum Pass { LocalLights, Relief, LShadows, Cookies, Gloss, Wind, Clouds, Water, Fireflies, EmberLight, FxLights, Sparks, ActorLights, Painterly, Tonemap, Count }
+         internal static int ProjectedFigures { get; private set; } = 12;
+-        /// <summary>Steps of the look down into the carved ground (Landscape.shader). 0 draws the ground flat, with its light only.
+-        /// Stub of P-WORLD-DEPTH-1: always 0.</summary>
+-        public static int GroundSteps => 0;
++        /// <summary>Steps of the look down into the carved ground (Landscape.shader). 0 draws the ground flat, with its light only.</summary>
++        public static int GroundSteps { get; private set; } = 12;
+         static readonly bool?[] _ovPass = new bool?[(int)Pass.Count]; static int? _ovMaxLocal;
+ 
+         /// <summary>Per-preset defaults of the render-pass switches (Ultra: everything).</summary>
+@@ -111,6 +110,7 @@ namespace Roguehalla.Client
+             LocalLights = !low; Relief = !low; LocalShadows = ultra || high; Cookies = high || ultra; Gloss = high || ultra;
+             ActorLights = !low; Painterly = false; Tonemap = false; Wind = !low; Clouds = !low; Water = high || ultra; Fireflies = ultra; EmberLight = ultra || high; FxLights = !low; Sparks = !low;
+             ProjectedFigures = low ? 0 : med ? 6 : 12;
++            GroundSteps = low ? 0 : med ? 7 : 12;
+             MaxLocalLights = low ? 0 : med ? 6 : high ? 12 : 20;
+             for (int i = 0; i < _ovPass.Length; i++) if (_ovPass[i].HasValue) SetPass((Pass)i, _ovPass[i].Value);
+             if (_ovMaxLocal.HasValue) MaxLocalLights = Mathf.Clamp(_ovMaxLocal.Value, 0, HardMaxLocalLights);
+diff --git a/client-unity/UnityProject/Assets/Scripts/View/Atmosphere/RegionAtmosphere.cs b/client-unity/UnityProject/Assets/Scripts/View/Atmosphere/RegionAtmosphere.cs
+index 137a48bb0..1a8c34f02 100644
+--- a/client-unity/UnityProject/Assets/Scripts/View/Atmosphere/RegionAtmosphere.cs
++++ b/client-unity/UnityProject/Assets/Scripts/View/Atmosphere/RegionAtmosphere.cs
+@@ -95,6 +95,7 @@ namespace Roguehalla.Client
+         {
+             Shader.SetGlobalVector("_RhSwitch", new Vector4(AtmosphereQuality.SunLighting ? 1f : 0f, AtmosphereQuality.Shadows ? 1f : 0f,
+                 AtmosphereQuality.IceTranslucency ? 1f : 0f, AtmosphereQuality.HeatShimmer ? 1f : 0f));
++            Shader.SetGlobalFloat("_RhGroundSteps", AtmosphereQuality.GroundSteps);
+         }
+ 
+         void OnQualityChanged()
+diff --git a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/GroundDepth.cs b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/GroundDepth.cs
+index 60b87d100..190bed728 100644
+--- a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/GroundDepth.cs
++++ b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/GroundDepth.cs
+@@ -1,11 +1,14 @@
++using System;
+ using Roguehalla.Net.Protocol;
++using Roguehalla.Net.Ui;
+ using UnityEngine;
+ 
+ namespace Roguehalla.Client
+ {
+     /// <summary>How far the painted ground lies below the plane the game is played on, in tiles. The plane is the top:
+     /// everything is carved down from it, so whatever stands on the plane, every telegraph and every hazard edge keeps its
+-    /// place on screen. Presentation only: no step, shot or hit reads it. Stub of P-WORLD-DEPTH-1: the ground is flat.</summary>
++    /// place on screen. Lava lies in a cut channel, bog in basins of several depths, ice below the snow round it; sand and
++    /// snow lie in hills whose tops touch the plane. Presentation only: no step, shot or hit reads it.</summary>
+     public static class GroundDepth
+     {
+         public const int Texels = WindGround.Texels;
+@@ -18,28 +21,404 @@ namespace Roguehalla.Client
+         /// <summary>Tiles to each side of a lava bank that the bank channel tells apart.</summary>
+         public const float BankReach = 1.5f;
+ 
++        const float Middle = .40f, Steep = 1.3f;    // how GroundEdges writes a shore
++
+         /// <summary>Two pictures of the map, <see cref="Texels"/> to a tile.</summary>
+         public struct Picture
+         {
+             /// <summary>r, g: slope east and south for the light, around 128. b: laid down. a: carried off (WindGround).</summary>
+             public Color32[] Light;
+             /// <summary>r: depth of the ground or the water on it. g: tiles inside (over 128) or outside a lava bank.
+-            /// b: shadow the hills throw; on sand and snow, the faces that fall away from the sun.
+-            /// a: in the wetlands the depth of the bed, elsewhere how worked the surface is.</summary>
++            /// b: shadow the hills throw; on sand and snow, the faces that fall away from the sun. a: in the wetlands the depth of the bed, elsewhere how worked the surface is.</summary>
+             public Color32[] Depth;
+         }
+ 
+         /// <summary>Depth in tiles at a texel of <see cref="Picture.Depth"/>.</summary>
+         public static float Of(byte channel) => channel * (Deepest / 255f);
+ 
++        /// <summary>A placement that is a shape of the ground itself: every snow drift (frost.drift, frost.snowbank,
++        /// frost.flurry, and the second drift) and fire.ashheap. It gets a mound here and no mesh in RegionRelief.</summary>
++        internal static bool Lies(RegionProps.Placement pl) => pl.Art == "frost.drift" || pl.Art == "frost.drift2" ||
++            pl.Shipped && (pl.Flags & MapBlob.PropFlagLegacy) == 0 && DecorationKinds.TryGet(pl.Kind, out var kind) && kind.Name == "fire.ashheap";
++
+         /// <param name="cover">Lava, ice, bog and ember as GroundEdges.Terrain painted them, 4 texels to a tile.</param>
+         /// <param name="pits">Light and crevasse, from the same place.</param>
+-        /// <param name="banks">Shallow pools of the wetlands (GroundEdges.Banks), or null.</param>
+         /// <param name="drawn">Heights of the painted sheets: the drawn dunes and drifts are the hills.</param>
++        /// <param name="banks">Shallow pools of the wetlands (GroundEdges.Banks), or null.</param>
+         public static Picture Bake(MapBlob map, byte[] region, byte[] codes, float[] built, Color32[] cover, Color32[] pits, Color32[] banks, WashHeights drawn)
+         {
+-            var light = WindGround.Bake(map, region, codes, built);
+-            return new Picture { Light = light, Depth = new Color32[light.Length] };
++            int w = map.W, h = map.H, tw = w * Texels, th = h * Texels, n = tw * th;
++            var lift = new float[n];
++            var light = WindGround.Bake(map, region, codes, built, lift);
++            var firm = new bool[n];
++            for (int y = 0; y < th; y++)
++            for (int x = 0; x < tw; x++)
++            {
++                int tile = y / Texels * w + x / Texels;
++                firm[y * tw + x] = map.Tiles[tile] != MapBlob.Floor || built[tile] > .99f || codes != null && codes[tile] != 0 ||
++                    region[tile] == (byte)RegionId.Coliseum || region[tile] == (byte)RegionId.None;
++            }
++            foreach (var anchor in map.Anchors ?? Array.Empty<MapAnchor>())
++            {
++                var box = anchor.Footprint;
++                for (int y = Mathf.Max(0, box.Y * Texels); y < Mathf.Min(th, (box.Y + box.H) * Texels); y++)
++                for (int x = Mathf.Max(0, box.X * Texels); x < Mathf.Min(tw, (box.X + box.W) * Texels); x++) firm[y * tw + x] = true;
++            }
++            for (int y = 0; y < h; y++)
++            for (int x = 0; x < w; x++)
++            {
++                byte own = region[y * w + x];
++                if ((x + 1 == w || region[y * w + x + 1] == own) && (y + 1 == h || region[(y + 1) * w + x] == own)) continue;
++                for (int j = 0; j < Texels * 2; j++)
++                for (int i = 0; i < Texels * 2; i++)
++                    if (y * Texels + j < th && x * Texels + i < tw) firm[(y * Texels + j) * tw + x * Texels + i] = true;
++            }
++            var solid = Away(firm, tw, th);
++            var lava = Inside(cover, 0, tw, th); var ice = Inside(cover, 1, tw, th); var bog = Inside(cover, 2, tw, th);
++            var pit = pits == null ? null : Inside(pits, 1, tw, th);
++
++            var down = new float[n]; var bed = new float[n]; var tall = new float[n];
++            var rays = new Vector2[7];
++            for (int r = 0; r < rays.Length; r++) { var sky = new AtmosphereParams(); WorldSun.Place(ref sky, (RegionId)r); rays[r] = WorldSun.RayOf(sky.SunBearing, sky.SunReach); }
++            Hills(region, w, tw, th, drawn, rays, out var hills, out var faces);
++            var paths = Paths(map, region);
++            var mound = new float[n]; var moat = new float[n];
++            Heap(map, region, mound, moat);
++            for (int y = 0; y < th; y++)
++            for (int x = 0; x < tw; x++)
++            {
++                int i = y * tw + x, tile = y / Texels * w + x / Texels;
++                var p = new Vector2((x + .5f) / Texels, (y + .5f) / Texels);
++                // The ground sinks away from walls, paving and borders, sooner here and later there, never along a ruled line.
++                float shy = 1.9f * WindGround.Noise(p.x * .30f + 50, p.y * .30f) * (1 - .8f * moat[i]);
++                float open = Smooth(.27f + .4f * shy, Mathf.Lerp(1.3f, .75f, moat[i]) + 1.3f * shy, solid[i]), deep = 0, work = 0, lit = 5;
++                switch ((RegionId)region[tile])
++                {
++                    case RegionId.Holy:
++                    {
++                        open = Smooth(.2f, 3.6f + 2.4f * shy, solid[i] + .6f * (shy - 1)) * Smooth(.27f, .8f, solid[i]);
++                        // Great dunes here, low ones there, and flat sand over a third of the land.
++                        work = open * Swell(p, 0);
++                        deep = Walked * (1 - Mathf.Lerp(.42f, hills[i], work)) * open; lit = 5.6f;
++                        break;
++                    }
++                    case RegionId.Frost:
++                    {
++                        work = open * Mathf.Lerp(.55f, 1, Swell(p, 40)) * (1 - moat[i]);
++                        float tail = Mathf.Clamp01(lift[i] / WindGround.DriftTop);
++                        float top = Mathf.Max(Mathf.Lerp(.45f, hills[i], work) * (1 - .5f * moat[i]), Mathf.Max(mound[i], tail));
++                        deep = .23f * (1 - top) * open; lit = 9f;
++                        light[i].b = (byte)(255 * Mathf.Clamp01(Mathf.Max(mound[i], tail) * open));
++                        break;
++                    }
++                    case RegionId.Fire:
++                    {
++                        // Old flows lie over each other: each ends in a low lobed front.
++                        float flow = WindGround.Noise(p.x * .105f + 21, p.y * .105f + 8) * .72f + WindGround.Noise(p.x * .31f, p.y * .31f + 40) * .28f;
++                        float step = flow * 6.5f, on = step - Mathf.Floor(step);
++                        float shelf = (Mathf.Floor(step) + Smooth(.0f, .16f, on) * .8f + .2f * on) / 6.5f;
++                        open = Smooth(.27f, 2.4f + 1.6f * shy, solid[i]);
++                        shelf = Mathf.Max(shelf * (1 - .45f * moat[i]), .83f * mound[i]);
++                        deep = .20f * Mathf.Clamp01(1.45f - 1.75f * shelf) * open * (1 - .8f * light[i].b / 255f); lit = 6f;
++                        work = open * Smooth(.40f, .56f, WindGround.Noise(p.x * .13f + 77, p.y * .13f + 31));
++                        break;
++                    }
++                    case RegionId.Sentenced:
++                    {
++                        float furrow = light[i].a / 255f, trod = 0;
++                        foreach (var path in paths) if (path.Zone == region[tile]) trod = Mathf.Max(trod, path.At(p));
++                        float sag = Smooth(.40f, .85f, WindGround.Noise(p.x * .17f + 13, p.y * .17f + 90));
++                        deep = Mathf.Max(.085f * furrow * (1 - trod), Mathf.Max(.075f * trod, .06f * sag)) * open; lit = 4.2f;
++                        work = trod * open;
++                        break;
++                    }
++                    case RegionId.Plague:
++                    {
++                        float hag = WindGround.Noise(p.x * .34f + 3, p.y * .30f + 7) * .62f + WindGround.Noise(p.x * .95f, p.y * .95f + 60) * .38f;
++                        deep = .092f * Smooth(.62f, .34f, hag) * open; lit = 6f;
++                        bed[i] = deep;
++                        float pool = banks == null ? 0 : banks[i].b / 255f;
++                        if (pool > .02f) bed[i] = Mathf.Max(deep, Mathf.Lerp(deep, .012f + .185f * (.7f * WindGround.Noise(p.x * .42f + 6, p.y * .42f) + .3f * WindGround.Noise(p.x * 1.2f, p.y * 1.2f + 8)), Smooth(.30f, .72f, pool) * Smooth(.36f, .8f, solid[i])));
++                        break;
++                    }
++                }
++                if ((RegionId)region[tile] == RegionId.Plague && bog[i] > -2)
++                {
++                    // Moss on the bank of a bog: a wide cushion here, a narrow one there, bare mud between.
++                    float grown = WindGround.Noise(p.x * .37f + 61, p.y * .37f + 23) * .6f + WindGround.Noise(p.x * 1.05f + 4, p.y * 1.05f + 37) * .4f;
++                    float broad = 1.5f * Smooth(.36f, .72f, grown);
++                    light[i].b = (byte)(255 * Smooth(.36f, .50f, grown) * Smooth(broad + .25f, .3f * broad, -bog[i]));
++                }
++                if (lava[i] > -.1f) deep = 0;
++                if (ice[i] > 0) { deep = Mathf.Max(deep, Ice * Smooth(0, .20f, ice[i])); work = 0; lit = 2; }
++                if (pit != null && pit[i] > 0) { deep = Mathf.Max(deep, .48f * Smooth(0, .26f, pit[i])); lit = 0; }
++                if (bog[i] > 0) { bed[i] = Bed(p, bog[i]); lit = 6; }
++                else if ((RegionId)region[tile] != RegionId.Plague) bed[i] = Deepest * work;
++                if (bed[i] > deep && (bog[i] > 0 || (RegionId)region[tile] == RegionId.Plague)) deep = Mathf.Min(bed[i], Mathf.Max(deep, Water));
++                down[i] = deep; tall[i] = -deep * lit;
++            }
++
++            var depth = new Color32[n];
++            for (int y = 0; y < th; y++)
++            for (int x = 0; x < tw; x++)
++            {
++                int i = y * tw + x, e = x + 1 < tw ? i + 1 : i, l = x > 0 ? i - 1 : i, s = y + 1 < th ? i + tw : i, u = y > 0 ? i - tw : i;
++                var ray = rays[Mathf.Min(6, region[y / Texels * w + x / Texels])];
++                float hidden = 0;
++                float faint = (RegionId)region[y / Texels * w + x / Texels] switch { RegionId.Holy => .8f, RegionId.Fire => .55f, RegionId.Sentenced => .7f, _ => 1f };
++                bool drawnFace = faces != null && ((RegionId)region[y / Texels * w + x / Texels] == RegionId.Holy || (RegionId)region[y / Texels * w + x / Texels] == RegionId.Frost);
++                if (down[i] > .004f && !(drawnFace && light[i].b <= 40))
++                    for (float high = .16f; high < 1.5f; high += .19f)
++                    {
++                        int fx = Mathf.RoundToInt(x - ray.x * high * Texels), fy = Mathf.RoundToInt(y - ray.y * high * Texels);
++                        if (fx < 0 || fy < 0 || fx >= tw || fy >= th) break;
++                        hidden = Mathf.Max(hidden, faint * Mathf.Clamp01((tall[fy * tw + fx] - tall[i] - high) * 3.2f));
++                    }
++                if (drawnFace) hidden = Mathf.Max(hidden, faces[i] * bed[i] / Deepest);
++                light[i].r = Slope(tall[e] - tall[l]); light[i].g = Slope(tall[s] - tall[u]);
++                depth[i] = new Color32(Unit(down[i] / Deepest), Unit(.5f + lava[i] / (2 * BankReach)), Unit(hidden), Unit(bed[i] / Deepest));
++            }
++            return new Picture { Light = light, Depth = depth };
++        }
++
++        // The drawn hills of the sand and the snow, and the faces of them that fall away from the sun. A face hangs on a
++        // crest and runs along it; a dark patch that does neither would read as a stain and is left out.
++        const float Fall = .020f;
++        // The sheet's hills are no finer than two texels to a tile, so they are worked out on that grid and spread.
++        const int Coarse = 2;
++
++        static void Hills(byte[] region, int w, int fullW, int fullH, WashHeights drawn, Vector2[] rays, out float[] hills, out float[] faces)
++        {
++            int tw = fullW * Coarse / Texels, th = fullH * Coarse / Texels, n = tw * th; hills = null; faces = null;
++            var kind = new byte[n]; bool any = false;
++            for (int i = 0; i < n; i++)
++            {
++                var own = (RegionId)region[i / tw / Coarse * w + i % tw / Coarse];
++                kind[i] = own == RegionId.Holy ? (byte)WashHeights.Sand : own == RegionId.Frost ? (byte)WashHeights.Snow : (byte)0; any |= kind[i] != 0;
++            }
++            if (!any) return;
++            hills = new float[n]; faces = new float[n]; var steep = new float[n];
++            var sand = -.75f * rays[(int)RegionId.Holy].normalized; var snow = -.75f * rays[(int)RegionId.Frost].normalized;
++            for (int i = 0; i < n; i++)
++                if (kind[i] != 0) hills[i] = drawn.Drawn(kind[i], (i % tw + .5f) / Coarse, (i / tw + .5f) / Coarse, kind[i] == WashHeights.Sand ? sand : snow, out steep[i]);
++            hills = Comb(hills, kind, tw, th);
++            // A face is a band. Where the dark spreads wider than a stride it is a hollow, and what is left of it is judged alone.
++            var off = new bool[n]; for (int i = 0; i < n; i++) off[i] = kind[i] != WashHeights.Sand || steep[i] < Fall;
++            var within = Away(off, tw, th, Coarse); bool wide = false;
++            for (int i = 0; i < n; i++) { off[i] = within[i] > .80f; wide |= off[i]; }
++            if (wide) { within = Away(off, tw, th, Coarse); for (int i = 0; i < n; i++) if (kind[i] == WashHeights.Sand && within[i] < 1.2f) steep[i] = 0; }
++            var seen = new bool[n]; var patch = new System.Collections.Generic.List<int>();
++            for (int from = 0; from < n; from++)
++            {
++                if (seen[from] || steep[from] < Fall) continue;
++                patch.Clear(); patch.Add(from); seen[from] = true;
++                int x0 = tw, x1 = 0, y0 = th, y1 = 0; float crest = 0;
++                for (int k = 0; k < patch.Count; k++)
++                {
++                    int i = patch[k], x = i % tw, y = i / tw; x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
++                    crest = Mathf.Max(crest, Above(hills, tw, th, x, y, kind[i] == WashHeights.Sand ? sand : snow));
++                    if (x > 0) Join(i - 1); if (x + 1 < tw) Join(i + 1); if (y > 0) Join(i - tw); if (y + 1 < th) Join(i + tw);
++                }
++                float longest = new Vector2(x1 - x0 + 1, y1 - y0 + 1).magnitude / Coarse;
++                float slim = longest * longest * Coarse * Coarse / patch.Count;
++                float keep = Smooth(2.6f, 4.2f, longest) * Smooth(2.6f, 5f, slim) * Smooth(.55f, .80f, crest);
++                if (keep > 0) foreach (int i in patch) faces[i] = keep * Smooth(.38f, .66f, Above(hills, tw, th, i % tw, i / tw, kind[i] == WashHeights.Sand ? sand : snow));
++            }
++            faces = Spread(Soften(faces, tw, th), tw, th); hills = Spread(hills, tw, th);
++            void Join(int i) { if (!seen[i] && steep[i] >= Fall) { seen[i] = true; patch.Add(i); } }
++        }
++
++        // Sand runs out thin: each dune is drawn out along its own crest, so no lobe ends in a round lump.
++        static float[] Comb(float[] of, byte[] kind, int w, int h)
++        {
++            int n = of.Length; var xx = new float[n]; var xy = new float[n]; var yy = new float[n]; var to = (float[])of.Clone();
++            for (int y = 1; y + 1 < h; y++)
++            for (int x = 1; x + 1 < w; x++)
++            {
++                int i = y * w + x; if (kind[i] != WashHeights.Sand) continue;
++                float gx = of[i + 1] - of[i - 1], gy = of[i + w] - of[i - w]; xx[i] = gx * gx; xy[i] = gx * gy; yy[i] = gy * gy;
++            }
++            for (int k = 0; k < 2; k++) { xx = Soften(xx, w, h); xy = Soften(xy, w, h); yy = Soften(yy, w, h); }
++            var along = new Vector2[n];
++            for (int i = 0; i < n; i++)
++                if (kind[i] == WashHeights.Sand) { float turn = .5f * Mathf.Atan2(2 * xy[i], xx[i] - yy[i]); along[i] = new Vector2(-Mathf.Sin(turn), Mathf.Cos(turn)); }
++            for (int i = 0; i < n; i++)
++            {
++                if (kind[i] != WashHeights.Sand) continue;
++                float sum = of[i], all = 1;
++                for (int end = -1; end <= 1; end += 2)
++                {
++                    var p = new Vector2(i % w, i / w); var way = along[i] * end; float weight = 1;
++                    for (int step = 0; step < 4; step++)
++                    {
++                        p += way * 1.1f; int x = Mathf.RoundToInt(p.x), y = Mathf.RoundToInt(p.y);
++                        if (x < 0 || y < 0 || x >= w || y >= h || kind[y * w + x] != WashHeights.Sand) break;
++                        weight *= .82f; sum += of[y * w + x] * weight; all += weight;
++                        var next = along[y * w + x]; way = Vector2.Dot(next, way) < 0 ? -next : next;
++                    }
++                }
++                to[i] = sum / all;
++            }
++            return to;
++        }
++
++        // Highest ground on the way to the sun, two steps of it.
++        static float Above(float[] hills, int w, int h, int x, int y, Vector2 step)
++        {
++            float top = 0;
++            for (int k = 0; k <= 2; k++) top = Mathf.Max(top, hills[Mathf.Clamp(Mathf.RoundToInt(y + step.y * Coarse * k), 0, h - 1) * w + Mathf.Clamp(Mathf.RoundToInt(x + step.x * Coarse * k), 0, w - 1)]);
++            return top;
++        }
++
++        static float[] Soften(float[] of, int w, int h)
++        {
++            var to = new float[of.Length];
++            for (int y = 1; y + 1 < h; y++)
++            for (int x = 1; x + 1 < w; x++)
++            {
++                int i = y * w + x;
++                to[i] = .25f * of[i] + .125f * (of[i - 1] + of[i + 1] + of[i - w] + of[i + w]) + .0625f * (of[i - w - 1] + of[i - w + 1] + of[i + w - 1] + of[i + w + 1]);
++            }
++            return to;
++        }
++
++        static float[] Spread(float[] of, int w, int h)
++        {
++            const int by = Texels / Coarse; var to = new float[of.Length * by * by];
++            for (int y = 0; y < h * by; y++)
++            {
++                float v = Mathf.Max(0, (y + .5f) / by - .5f); int y0 = (int)v, y1 = Mathf.Min(h - 1, y0 + 1); v -= y0;
++                for (int x = 0; x < w * by; x++)
++                {
++                    float u = Mathf.Max(0, (x + .5f) / by - .5f); int x0 = (int)u, x1 = Mathf.Min(w - 1, x0 + 1); u -= x0;
++                    float a = of[y0 * w + x0], b = of[y1 * w + x0];
++                    a += (of[y0 * w + x1] - a) * u; b += (of[y1 * w + x1] - b) * u; to[y * w * by + x] = a + (b - a) * v;
++                }
++            }
++            return to;
++        }
++
++        // How much of the drawn hill stands up at a place.
++        static float Swell(Vector2 p, float away) => .10f + .90f * Smooth(.36f, .60f, .75f * WindGround.Noise(p.x * .075f + 3 + away, p.y * .075f + 71) + .25f * WindGround.Noise(p.x * .21f, p.y * .21f + 9 + away));
++
++        // The floor of a bog: a shelf where the mud shows, a middle and black holes, with tussocks between them.
++        static float Bed(Vector2 p, float within)
++        {
++            float wide = WindGround.Noise(p.x * .26f + 9, p.y * .33f + 51), fine = WindGround.Noise(p.x * .8f + 2, p.y * .8f + 14);
++            float place = wide * .74f + fine * .26f + .20f * (Mathf.Clamp01(within / 2.2f) - .5f);
++            float bed = .145f + .13f * Smooth(.36f, .46f, place) + .19f * Smooth(.54f, .63f, place);
++            // Tussocks stand in the shallows, a stride from the bank, where they cannot be taken for the shore.
++            var c = new Vector2(Mathf.Floor(p.x / 1.35f), Mathf.Floor(p.y / 1.35f));
++            for (int j = -1; j <= 1; j++)
++            for (int i = -1; i <= 1; i++)
++            {
++                int cx = (int)c.x + i, cy = (int)c.y + j;
++                if (WindGround.Hash(cx, cy + 300) > .42f) continue;
++                var at = new Vector2(cx + .25f + .5f * WindGround.Hash(cx, cy), cy + .25f + .5f * WindGround.Hash(cx + 70, cy)) * 1.35f;
++                float size = .24f + .22f * WindGround.Hash(cx, cy + 90);
++                float knoll = 1 - Smooth(.45f * size, 1.25f * size, Vector2.Distance(p, at) * (1 + .5f * (fine - .5f)));
++                bed = Mathf.Lerp(bed, .015f, knoll * Smooth(.62f, .40f, place) * Smooth(.45f, .75f, within));
++            }
++            return bed * Smooth(0, .22f, within);
++        }
++
++        // Wind-laid heaps: blunt toward the wind, a tail away from it. Neighbours of a group run together into one drift,
++        // and the ground round them is scooped, so the plane stays the top.
++        static void Heap(MapBlob map, byte[] region, float[] mound, float[] moat)
++        {
++            int w = map.W, h = map.H, tw = w * Texels, th = h * Texels;
++            foreach (var pl in RegionProps.Scatter(map))
++            {
++                if (!Lies(pl) || (uint)pl.Tx >= (uint)w || (uint)pl.Ty >= (uint)h) continue;
++                var zone = (RegionId)region[pl.Ty * w + pl.Tx];
++                if (zone != RegionId.Frost && zone != RegionId.Fire) continue;
++                var way = WindGround.Way(map, zone); var side = new Vector2(-way.y, way.x);
++                float grow = 1.22f * Mathf.Clamp(pl.Scale, .75f, 1.35f) * (zone == RegionId.Fire ? .8f : 1f) * (.88f + .3f * WindGround.Hash(pl.Tx, pl.Ty + 17));
++                float bend = .5f * (WindGround.Hash(pl.Tx + 5, pl.Ty) - .5f);
++                const float reach = 3.4f;
++                for (int y = Mathf.Max(0, (int)((pl.Y - reach) * Texels)); y < Mathf.Min(th, (int)((pl.Y + reach) * Texels)); y++)
++                for (int x = Mathf.Max(0, (int)((pl.X - reach) * Texels)); x < Mathf.Min(tw, (int)((pl.X + reach) * Texels)); x++)
++                {
++                    var d = new Vector2((x + .5f) / Texels - pl.X, (y + .5f) / Texels - pl.Y) / grow;
++                    float u = Vector2.Dot(d, way) + .25f, v = Vector2.Dot(d, side); v -= bend * u * u * .35f;
++                    float far = u < 0 ? new Vector2(u / .62f, v / .66f).magnitude : new Vector2(u / 1.65f, v / Mathf.Lerp(.66f, .30f, Mathf.Clamp01(u / 1.6f))).magnitude;
++                    int i = y * tw + x;
++                    float up = 1 - Smooth(.16f, 1.12f, far), dug = 1 - Smooth(.70f, 1.9f, far);
++                    mound[i] = 1 - (1 - mound[i]) * (1 - up);
++                    if (dug > moat[i]) moat[i] = dug;
++                }
++            }
++        }
++
++        // A lane trodden from the middle of the map to the door of a landmark.
++        struct Path
++        {
++            internal byte Zone; Vector2 _a, _b, _c;
++            internal Path(byte zone, Vector2 a, Vector2 b, Vector2 c) { Zone = zone; _a = a; _b = b; _c = c; }
++            internal float At(Vector2 p)
++            {
++                float best = 99;
++                for (int k = 0; k < 12; k++) { var a = Curve(k / 12f); var d = Curve((k + 1) / 12f) - a; best = Mathf.Min(best, (a + d * Mathf.Clamp01(Vector2.Dot(p - a, d) / Mathf.Max(.01f, d.sqrMagnitude)) - p).magnitude); }
++                best += 1.1f * (WindGround.Noise(p.x * .4f, p.y * .4f + 5) - .5f);
++                return Smooth(2.5f, 1.0f, best);
++            }
++            Vector2 Curve(float t) => Vector2.Lerp(Vector2.Lerp(_a, _b, t), Vector2.Lerp(_b, _c, t), t);
+         }
++
++        static Path[] Paths(MapBlob map, byte[] region)
++        {
++            var found = new System.Collections.Generic.List<Path>();
++            foreach (var anchor in map.Anchors ?? Array.Empty<MapAnchor>())
++            {
++                if (anchor.Zone != (byte)RegionId.Sentenced) continue;
++                float turn = anchor.Front * Mathf.PI / 8;
++                var box = anchor.Footprint; var middle = new Vector2(box.X + box.W * .5f, box.Y + box.H * .5f);
++                var way = new Vector2(Mathf.Cos(turn), Mathf.Sin(turn)); var door = middle + way * (.5f * Mathf.Max(box.W, box.H));
++                var arena = new Vector2(map.W * .5f, map.H * .5f);
++                found.Add(new Path(anchor.Zone, door, door + way * 14, arena));
++            }
++            return found.ToArray();
++        }
++
++        // Tiles to the nearest marked texel (a chamfer walk, 8% long at worst).
++        static float[] Away(bool[] marked, int w, int h, int per = Texels)
++        {
++            float side = 1f / per, slant = side * 1.41421f;
++            var to = new float[marked.Length];
++            for (int i = 0; i < to.Length; i++) to[i] = marked[i] ? 0 : 99;
++            for (int y = 0; y < h; y++)
++            for (int x = 0; x < w; x++)
++            {
++                int i = y * w + x; float d = to[i]; if (d == 0) continue;
++                if (x > 0) d = Math.Min(d, to[i - 1] + side);
++                if (y > 0) { d = Math.Min(d, to[i - w] + side); if (x > 0) d = Math.Min(d, to[i - w - 1] + slant); if (x + 1 < w) d = Math.Min(d, to[i - w + 1] + slant); }
++                to[i] = d;
++            }
++            for (int y = h - 1; y >= 0; y--)
++            for (int x = w - 1; x >= 0; x--)
++            {
++                int i = y * w + x; float d = to[i]; if (d == 0) continue;
++                if (x + 1 < w) d = Math.Min(d, to[i + 1] + side);
++                if (y + 1 < h) { d = Math.Min(d, to[i + w] + side); if (x > 0) d = Math.Min(d, to[i + w - 1] + slant); if (x + 1 < w) d = Math.Min(d, to[i + w + 1] + slant); }
++                to[i] = d;
++            }
++            return to;
++        }
++
++        // Tiles inside a painted shore, negative outside it. Between full and no cover the paint itself is the ruler.
++        static float[] Inside(Color32[] cover, int channel, int w, int h)
++        {
++            var some = new bool[cover.Length]; var less = new bool[cover.Length]; var to = new float[cover.Length]; bool any = false;
++            for (int i = 0; i < cover.Length; i++) { byte c = channel == 0 ? cover[i].r : channel == 1 ? cover[i].g : cover[i].b; some[i] = c > 0; less[i] = c < 255; any |= c > 0; to[i] = c / 255f; }
++            if (!any) { for (int i = 0; i < to.Length; i++) to[i] = -99; return to; }
++            var outside = Away(some, w, h); var inside = Away(less, w, h);
++            for (int i = 0; i < to.Length; i++)
++                to[i] = !some[i] ? -Middle / Steep - outside[i] : !less[i] ? (1 - Middle) / Steep + inside[i] : (to[i] - Middle) / Steep;
++            return to;
++        }
++
++        static float Smooth(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
++        static byte Slope(float over) => (byte)Mathf.Clamp(Mathf.RoundToInt(128 + 127 * Mathf.Clamp(over * Texels * .5f / WindGround.Steepest, -1, 1)), 0, 255);
++        static byte Unit(float x) => (byte)(255 * Mathf.Clamp01(x) + .5f);
+     }
+ }
+diff --git a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/RegionGround.Relief.cs b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/RegionGround.Relief.cs
+index dffa89060..6d7b25eeb 100644
+--- a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/RegionGround.Relief.cs
++++ b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/RegionGround.Relief.cs
+@@ -101,8 +101,9 @@ namespace Roguehalla.Client
+             Shader.SetGlobalTexture("_RhRegB", zonesB);
+             Shader.SetGlobalVector("_RhMapInfo", new Vector4(w, h, ArenaView.GroundSquash,
+                 temple != null && temple.Found ? 1 : 0));
+-            Material.SetTexture("_Reeds", fen == null ? Texture2D.blackTexture :
+-                Tex("Wetlands", w * GroundEdges.BankTexels, h * GroundEdges.BankTexels, GroundEdges.Banks(fen)));
++            var banks = fen == null ? null : GroundEdges.Banks(fen);
++            Material.SetTexture("_Reeds", banks == null ? Texture2D.blackTexture :
++                Tex("Wetlands", w * GroundEdges.BankTexels, h * GroundEdges.BankTexels, banks));
+ 
+             var types = new Color32[tiles];
+             for (int i = 0; i < tiles; i++)
+@@ -131,10 +132,20 @@ namespace Roguehalla.Client
+             Material.SetTexture("_TerrainA", Tex("Lava ice bog ember", tw, th, wet));
+             Material.SetTexture("_TerrainB", Tex("Light and crevasse", tw, th, glow));
+             bool windy = hasZones && map.Tiles != null;
+-            if (windy) Material.SetTexture("_Drift", Tex("Wind and plough", w * WindGround.Texels, h * WindGround.Texels,
+-                WindGround.Bake(map, region, hasSurface ? codes : null, built)));
++            if (windy)
++            {
++                var ground = GroundDepth.Bake(map, region, hasSurface ? codes : null, built, wet, glow, banks, new WashHeights(paint, PaintHeader, side));
++                var carved = new Texture2DArray(w * GroundDepth.Texels, h * GroundDepth.Texels, 2, TextureFormat.RGBA32, false, true)
++                    { name = "Wind, plough and depth", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
++                carved.SetPixels32(ground.Light, 0); carved.SetPixels32(ground.Depth, 1);
++                carved.Apply(false, true); _owned.Add(carved);
++                Material.SetTexture("_Drift", carved);
++            }
+             Vector2 sand = WindGround.Way(map, RegionId.Holy), snow = WindGround.Way(map, RegionId.Frost);
+             Material.SetVector("_WindWay", new Vector4(sand.x, sand.y, snow.x, snow.y));
++            // The slope of the fire land: away from the cone.
++            foreach (var anchor in map.Anchors ?? Array.Empty<MapAnchor>())
++                if (anchor.Zone == (byte)RegionId.Fire) Material.SetVector("_Cone", new Vector4(anchor.Centre.X + .5f, anchor.Centre.Y + .5f, 0, 0));
+             Material.SetFloat("_Windy", windy ? 1 : 0);
+             var flow = StormBoundCurrent.ReliefMap(map, fen ?? PlagueGround.Build(map),
+                 hasSurface ? codes : null, out var liquidDomain);
+diff --git a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/ReliefGarden.cs b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/ReliefGarden.cs
+index 6c3974440..4988d8626 100644
+--- a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/ReliefGarden.cs
++++ b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/ReliefGarden.cs
+@@ -66,6 +66,8 @@ namespace Roguehalla.Client
+                 if ((uint)pl.Tx >= (uint)_w || (uint)pl.Ty >= (uint)_h) continue;
+                 int at = pl.Ty * _w + pl.Tx;
+                 if (Quiet(pl, at)) continue;
++                // Drifts and ash heaps are part of the ground (GroundDepth.cs), not things standing on it.
++                if (GroundDepth.Lies(pl)) continue;
+                 int zone = _map.Regions == null ? 0 : _map.Regions[at];
+                 string key = Foliage(pl, zone);
+                 string borderKey = AmbienceBorderKey(key, pl);
+diff --git a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WashHeights.cs b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WashHeights.cs
+index a5d737c53..19cc4b35f 100644
+--- a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WashHeights.cs
++++ b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WashHeights.cs
+@@ -1,18 +1,75 @@
++using UnityEngine;
++
+ namespace Roguehalla.Client
+ {
+     /// <summary>The heights painted into the alpha of the landscape sheets, read where the ground shader reads the drawing:
+-    /// a drawn crest, its shaded side and its ripples and the hill under them are one thing. Stub of P-WORLD-DEPTH-1.</summary>
++    /// a drawn crest, its shaded side and its ripples and the hill under them are one thing. <see cref="Drawn"/> repeats
++    /// DrawnHill of Landscape.shader number for number; change both together.</summary>
+     public sealed class WashHeights
+     {
+         /// <summary>Sheets of the snow and of the sand in the wash book.</summary>
+         public const int Snow = 6, Sand = 8;
+         /// <summary>Sheets to a tile: one drawing covers about seventeen tiles.</summary>
+         public const float SandScale = .0571f, SnowScaleX = .0606f, SnowScaleY = .0728f;
++        const int Hill = 4, Choice = 5;    // mip levels: the shape of a hill, and what decides between two copies
++
++        readonly int _side; readonly float[][] _hill = new float[2][], _choice = new float[2][];
+ 
+         /// <param name="book">The wash book as loaded, header included.</param>
+-        public WashHeights(byte[] book, int header, int side) { }
++        public WashHeights(byte[] book, int header, int side)
++        {
++            _side = side;
++            for (int k = 0; k < 2; k++)
++            {
++                int at = header + side * side * 4 * (k == 0 ? Snow : Sand);
++                var level = new float[side * side];
++                for (int i = 0; i < level.Length; i++) level[i] = book[at + i * 4 + 3] / 255f;
++                for (int mip = 1, size = side / 2; mip <= Choice; mip++, size /= 2)
++                {
++                    var half = new float[size * size];
++                    for (int y = 0; y < size; y++)
++                    for (int x = 0; x < size; x++)
++                    {
++                        int i = y * 2 * size * 2 + x * 2;
++                        half[y * size + x] = .25f * (level[i] + level[i + 1] + level[i + size * 2] + level[i + size * 2 + 1]);
++                    }
++                    level = half;
++                    if (mip == Hill) _hill[k] = level; else if (mip == Choice) _choice[k] = level;
++                }
++            }
++        }
++
++        float Read(float[] level, int mip, Vector2 uv)
++        {
++            int size = _side >> mip;
++            // The offset keeps the cast a floor; the mask takes it out again.
++            float x = uv.x * size - .5f, y = uv.y * size - .5f;
++            int ix = (int)(x + 65536f) - 65536, iy = (int)(y + 65536f) - 65536; float fx = x - ix, fy = y - iy; int wrap = size - 1;
++            int r0 = (iy & wrap) * size, r1 = (iy + 1 & wrap) * size, c0 = ix & wrap, c1 = ix + 1 & wrap;
++            return Mathf.Lerp(Mathf.Lerp(level[r0 + c0], level[r0 + c1], fx), Mathf.Lerp(level[r1 + c0], level[r1 + c1], fx), fy);
++        }
++
++        static Vector2 Turn(Vector2 p, float c, float s) => new Vector2(p.x * c - p.y * s, p.x * s + p.y * c);
+ 
+         /// <summary>Height of the drawn hill at a place, 0 in the hollows and 1 on the crests.</summary>
+-        public float Drawn(int sheet, float x, float y) => 0;
++        public float Drawn(int sheet, float x, float y) => Drawn(sheet, x, y, Vector2.zero, out _);
++
++        /// <summary>The same, and how much higher the hill stands a step toward the sun: over 0 the ground falls away from it.</summary>
++        internal float Drawn(int sheet, float x, float y, Vector2 step, out float over)
++        {
++            int k = sheet == Snow ? 0 : 1;
++            var q = new Vector2(x + 1.3f * Mathf.Sin(y * .13f + .7f * Mathf.Sin(x * .071f)), y + 1.3f * Mathf.Sin(x * .11f + 1.9f + .6f * Mathf.Sin(y * .063f)));
++            var a = Uv(k, q); var b = Other(a);
++            float lean = .5f * Mathf.Sin(x * .17f + 1.3f * Mathf.Sin(y * .11f)) + .5f * Mathf.Sin(y * .19f - 1.1f * Mathf.Sin(x * .083f) + 2f);
++            float win = Mathf.Clamp01((Read(_choice[k], Choice, b) - Read(_choice[k], Choice, a) + .30f * lean + .02f) / .04f);
++            win = win * win * (3 - 2 * win);
++            float h = Mix(k, a, b, win); over = 0;
++            if (step != Vector2.zero) { a = Uv(k, q + step); over = Mix(k, a, Other(a), win) - h; }
++            return k == 0 ? Mathf.Clamp01((h - .38f) / .28f) : Mathf.Clamp01((h - .43f) / .24f);
++        }
++
++        static Vector2 Uv(int k, Vector2 q) => k == 0 ? Vector2.Scale(Turn(q, .9877f, -.1564f), new Vector2(SnowScaleX, SnowScaleY)) : q * SandScale;
++        static Vector2 Other(Vector2 a) => Turn(a, .758f, -.652f) * .713f + new Vector2(.17f, .35f);
++        float Mix(int k, Vector2 a, Vector2 b, float win) => win <= 0 ? Read(_hill[k], Hill, a) : win >= 1 ? Read(_hill[k], Hill, b) : Mathf.Lerp(Read(_hill[k], Hill, a), Read(_hill[k], Hill, b), win);
+     }
+ }
+diff --git a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WindGround.cs b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WindGround.cs
+index ec961bb49..1baee2890 100644
+--- a/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WindGround.cs
++++ b/client-unity/UnityProject/Assets/Scripts/View/Regions/Relief/WindGround.cs
+@@ -12,6 +12,8 @@ namespace Roguehalla.Client
+         public const int Texels = 4;
+         /// <summary>Steepest slope the picture can hold (rise over run).</summary>
+         public const float Steepest = .8f;
++        /// <summary>Height of a full dune and a full drift, before the light exaggerates it.</summary>
++        internal const float DuneTop = 1.75f, DriftTop = 1.3f;
+         const int DefaultFront = 4;
+ 
+         /// <summary>The DIR16 step the wind blows toward. rh-sim's wind_dir16 is the same rule.</summary>
+@@ -32,7 +34,7 @@ namespace Roguehalla.Client
+         static Vector2 Step(int dir) => new Vector2(Mathf.Cos(dir * Mathf.PI / 8), Mathf.Sin(dir * Mathf.PI / 8));
+ 
+         /// <summary>R, G: slope east and south around 128. B: how much was laid down. A: how much was carried off.</summary>
+-        public static Color32[] Bake(MapBlob map, byte[] region, byte[] codes, float[] built)
++        public static Color32[] Bake(MapBlob map, byte[] region, byte[] codes, float[] built, float[] lifts = null)
+         {
+             int w = map.W, h = map.H, tw = w * Texels, th = h * Texels;
+             var wind = new Vector2[7];
+@@ -57,7 +59,8 @@ namespace Roguehalla.Client
+                     case RegionId.Holy:
+                     {
+                         float room = Mathf.Clamp01(1 - 1.25f * land.Crowd(p));
+-                        lift = Dune(u, v, out more) * room;
++                        // GroundDepth takes its dunes from the painted sand and wants only what lies behind the rocks.
++                        lift = lifts != null ? 0 : Dune(u, v, out more) * room;
+                         more *= room;
+                         float tail = Lee(land, p, way, side, 4.2f);
+                         lift = Mathf.Max(lift, .8f * tail); more = Mathf.Max(more, tail);
+@@ -68,9 +71,8 @@ namespace Roguehalla.Client
+                     {
+                         float tail = Lee(land, p, way, side, 7.5f);
+                         // Between the rocks the wind only combs the snow into long low backs.
+-                        float comb = Noise(u * .085f + 31, v * .42f) * Noise(u * .05f, v * .13f + 9);
+-                        lift = 1.05f * tail + .62f * Smooth(.16f, .62f, comb);
+-                        more = Mathf.Max(tail, .75f * Smooth(.20f, .55f, comb));
++                        lift = 1.05f * tail;
++                        more = tail;
+                         less = Scour(land, p, way);
+                         break;
+                     }
+@@ -83,6 +85,7 @@ namespace Roguehalla.Client
+                         less *= Mathf.Clamp01(1 - 1.6f * land.Crowd(p));
+                         break;
+                 }
++                if (lifts != null) lifts[i] = lift;
+                 height[i] = lift * keep; laid[i] = more * keep; bare[i] = less * keep;
+             }
+             var pixels = new Color32[height.Length];
+@@ -109,7 +112,7 @@ namespace Roguehalla.Client
+             float s = at - Mathf.Floor(at);
+             float rise = s < Crest ? Mathf.SmoothStep(0, 1, s / Crest) * .55f + .45f * s / Crest : 1 - Mathf.SmoothStep(0, 1, (s - Crest) / (1 - Crest));
+             cover = field * body * Smooth(.05f, .6f, rise);
+-            return 1.75f * field * body * rise;
++            return DuneTop * field * body * rise;
+         }
+ 
+         // Loose stuff settles behind an obstacle in a streak that narrows downwind.
+@@ -157,7 +160,7 @@ namespace Roguehalla.Client
+ 
+         static float Smooth(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
+ 
+-        static float Hash(int x, int y)
++        internal static float Hash(int x, int y)
+         {
+             unchecked
+             {
+@@ -166,7 +169,7 @@ namespace Roguehalla.Client
+             }
+         }
+ 
+-        static float Noise(float x, float y)
++        internal static float Noise(float x, float y)
+         {
+             int ix = Mathf.FloorToInt(x), iy = Mathf.FloorToInt(y); float fx = x - ix, fy = y - iy;
+             fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
