@@ -66,10 +66,15 @@ namespace Roguehalla.Client
                 row.MobType != art.MobType || row.Faction != art.Faction || row.Weapon != art.WeaponId ||
                 Indicators.HiddenAlpha(row.Effects, false) <= 0f)
                 return false;
+            return !BeyondSuccessorRadius(art, row.X, row.Y);
+        }
+
+        static bool BeyondSuccessorRadius(Art art, float x, float y)
+        {
             Vector3 drawn = art.Root.transform.position;
-            float dx = row.X - drawn.x / ArenaView.Scale;
-            float dy = row.Y + drawn.y / (ArenaView.Scale * ArenaView.GroundSquash);
-            return dx * dx + dy * dy <= SuccessorRadius * SuccessorRadius;
+            float dx = x - drawn.x / ArenaView.Scale;
+            float dy = y + drawn.y / (ArenaView.Scale * ArenaView.GroundSquash);
+            return dx * dx + dy * dy > SuccessorRadius * SuccessorRadius;
         }
     }
 }

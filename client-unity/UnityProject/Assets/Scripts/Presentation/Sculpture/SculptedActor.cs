@@ -272,6 +272,8 @@ namespace Roguehalla.Client
                     _phase = Mathf.Repeat(_phase + dt * Mathf.Clamp(_velocity.magnitude / 2.86f, 0, 1.78f), _step.duration);
             }
             if (!_ready || dt > .0001f || cut) { _prior = origin; _lastTime = now; }
+            // A fall or a reduced-motion frame ends the walk: nothing is held over it.
+            if (dead || reduced) _movedAt = float.NegativeInfinity;
             _ready = true; _held = held;
             if (dead && _deathAt < 0)
             {

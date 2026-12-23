@@ -186,6 +186,12 @@ namespace Roguehalla.Client
                     BeginEnter(a, local, kind, IsCreature(kind) ? VisionFade.EnterStartAlpha(status) : 0f);
                 }
             }
+            else if (!local && kind != ActorKind.Player && BeyondSuccessorRadius(a, x, y))
+            {
+                // The limit of CarrySuccessors, for a row that kept its id: a cue does not travel with a jump.
+                a.Figure?.Cancel();
+                ClearWeaponMotion(a);
+            }
             if (!local && a.Gesture >= InkMove.WardensCage)
             {
                 a.Gesture = InkMove.None;
