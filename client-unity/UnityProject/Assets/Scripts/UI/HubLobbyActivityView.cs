@@ -70,27 +70,51 @@ namespace Roguehalla.Client
 
         /// <summary>Card size and right/top inset in HUD units (legacy stage): the empty top-right floor of the hub room.</summary>
         public const float CardWidth = 300f, CardHeight = 150f, InsetRight = 12f, InsetTop = 122f;
+        // On a compact stage the card is one line (the player count) in the room's free top right corner, clear of every station.
+        const float StripWidth = 150f, StripInsetRight = 20f, StripInsetTop = 124f;
+
+        /// <summary>Screen (CSS) pixels per unit of the card's canvas, which is not the HUD stage: the CanvasScaler's own formula.</summary>
+        float PixelsPerUnit(HudViewport viewport)
+        {
+            var canvas = _panel.GetComponentInParent<Canvas>();
+            var scaler = canvas != null ? canvas.rootCanvas.GetComponent<UnityEngine.UI.CanvasScaler>() : null;
+            if (scaler == null || scaler.uiScaleMode != UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize) return 1f;
+            return HudLayout.CanvasScalerFactor(viewport.StageWidth, viewport.StageHeight,
+                scaler.referenceResolution.x, scaler.referenceResolution.y, scaler.matchWidthOrHeight);
+        }
 
         /// <summary>Places the card for the stage <paramref name="viewport"/> (HUD units) clear of the hub room's tiles, top right under the wordmark row.</summary>
         public void ApplyViewport(HudViewport viewport)
         {
             if (_panel == null) return;
             float w = Mathf.Max(viewport.UiWidth, 320f), h = Mathf.Max(viewport.UiHeight, 320f);
-            float width = Mathf.Min(CardWidth, w - 2f * InsetRight), height = Mathf.Min(CardHeight, h - InsetTop - InsetRight);
-            _panel.anchorMin = new Vector2(1f - (InsetRight + width) / w, 1f - (InsetTop + height) / h);
-            _panel.anchorMax = new Vector2(1f - InsetRight / w, 1f - InsetTop / h);
+            bool compact = viewport.UiHeight < LaunchScreenView.CompactBelow;
+            float right = compact ? StripInsetRight : InsetRight, top = compact ? StripInsetTop : InsetTop;
+            float width = compact ? StripWidth : Mathf.Min(CardWidth, w - 2f * InsetRight);
+            float height = compact ? MapMarkScale.MinLabelPx / viewport.Scale * 1.4f + 8f : Mathf.Min(CardHeight, h - InsetTop - InsetRight);
+            _panel.anchorMin = new Vector2(1f - (right + width) / w, 1f - (top + height) / h);
+            _panel.anchorMax = new Vector2(1f - right / w, 1f - top / h);
             _panel.offsetMin = _panel.offsetMax = Vector2.zero;
+            float floor = MapMarkScale.MinLabelPx / PixelsPerUnit(viewport), size = 15f;
+            _body.maxVisibleLines = compact ? 1 : 99999;
+            _body.rectTransform.anchorMin = new Vector2(.02f, .02f);
+            _body.rectTransform.anchorMax = new Vector2(.98f, .98f);
             if (_wash != null)
             {
                 // In narrow stages the arena approaches from the left and Training from below.
                 // Keep the same reservation, and put the paint and its content in the free corner.
-                float narrow = Mathf.InverseLerp(1184f, 800f, w);
+                float narrow = compact ? 0f : Mathf.InverseLerp(1184f, 800f, w);
                 float inset = .51f * narrow;
                 _wash.anchorMin = new Vector2(inset, 0f);
                 if (_edge != null) _edge.anchorMin = _wash.anchorMin;
                 _body.rectTransform.anchorMin = new Vector2(inset + .02f, .02f + .37f * narrow);
-                if (_scale != null) _scale.BaseSize = Mathf.Lerp(15f, 23.25f, narrow);
+                size = Mathf.Lerp(15f, 23.25f, narrow);
                 _paintedText = null;
+            }
+            if (_scale != null)
+            {
+                _scale.BaseSize = Mathf.Max(size, floor);
+                _scale.MinSize = Mathf.Max(11f, floor);
             }
             if (_scale != null && _panel.gameObject.activeInHierarchy) _scale.Refit();   // the box changed with the window
         }
@@ -114,6 +138,7 @@ namespace Roguehalla.Client
                     _opened = Time.unscaledTime;
                     UpdateArrival(0f, UiMotion.Reduced);
                     Render();
+                    if (_scale != null) _scale.Refit();
                 }
             }
         }

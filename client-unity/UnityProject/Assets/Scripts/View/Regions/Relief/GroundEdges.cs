@@ -5,7 +5,8 @@ namespace Roguehalla.Client
 {
     /// <summary>Turns the square cells of the map into shores and borders that wander. A cell says what the ground is; the
     /// painted edge between two kinds of ground bends within a third of a tile of the real one, and the middle of every
-    /// cell always shows its own kind. Presentation only: the server decides by the cells.</summary>
+    /// cell always shows its own kind. Borders between regions decide nothing, so they wander for several tiles.
+    /// Presentation only: the server decides by the cells.</summary>
     public static class GroundEdges
     {
         /// <summary>Furthest a painted shore is pushed sideways, in tiles, before its corners are rounded.</summary>
@@ -81,7 +82,7 @@ namespace Roguehalla.Client
 
         // What hurts or slows is never painted smaller than it is.
         static float Threshold(int kind) => kind == (int)TerrainKind.Lava || kind == (int)TerrainKind.Crevasse ||
-            kind == (int)TerrainKind.Bog ? .46f : .5f;
+            kind == (int)TerrainKind.Bog || kind == (int)TerrainKind.Ember ? .46f : .5f;
 
         /// <summary>Cover of lava, ice, bog and ember, and of light and crevasse, for the ground shader.</summary>
         public static void Terrain(byte[] kinds, int w, int h, int texels, float[] built, Color32[] a, Color32[] b)

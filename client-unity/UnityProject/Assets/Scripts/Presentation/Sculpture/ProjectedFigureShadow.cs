@@ -24,8 +24,6 @@ namespace Roguehalla.Client
         }
 
         // Recover the same floor point and height as Figure.shader before its camera depth offset.
-        internal static Vector3 Project(Vector3 relative, float length) => Project(relative, new Vector2(.85f, .45f / Squash) * length);
-
         internal static Vector3 Project(Vector3 relative, Vector2 ray)
         {
             float h = Mathf.Max(0f, PitchSin * relative.y - Squash * relative.z);

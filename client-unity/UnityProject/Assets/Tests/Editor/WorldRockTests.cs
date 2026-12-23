@@ -160,5 +160,41 @@ namespace Roguehalla.Client.Tests
             }
             Assert.That(painted, Is.InRange((int)(danger * .97f), (int)(danger * 1.2f)), "lava is painted at least as large as it is");
         }
+
+        static float Number(string shader, string pattern)
+        {
+            var found = System.Text.RegularExpressions.Regex.Match(System.IO.File.ReadAllText("Assets/Resources/" + shader), pattern);
+            Assert.That(found.Success, shader + " no longer holds " + pattern);
+            return float.Parse(found.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        [Test]
+        public void TheLavaBankHidesAtMostAThirdOfATile()
+        {
+            // The bank moves the lava line south inside the shader, after the baked shore the other test reads.
+            float deepest = Number("Relief/Landscape.shader", @"#define CARVED (\.\d+)");
+            Number("Relief/Landscape.shader", @"float sink=CARVED\*saturate\((\.\d+)\+");
+            Assert.That(deepest * .802f, Is.InRange(.2f, .334f));
+        }
+
+        [Test]
+        public void AFighterKeepsMostOfItsColourInAnyShade()
+        {
+            float reach = Number("Sculpture/Figure.shader", @"SculptedDayAt\(i\.lightPoint\.xy,sn,hidden,0\.\),(\.\d+)\)");
+            foreach (RegionId region in Enum.GetValues(typeof(RegionId)))
+            {
+                float share = Mathf.Lerp(.38f, .54f, RegionAtmosphereTable.Get(region).Params.SunStrength);
+                // SculptedDay for a surface that faces down in full shade: the least light any part of a figure gets.
+                float day = (1 - share) * .80f + share * .34f * .4f;
+                Assert.That(1 - reach * (1 - day), Is.GreaterThanOrEqualTo(.72f), region.ToString());
+            }
+        }
+
+        [Test]
+        public void WallsKeepTheirContactWhenShadowsAreOff()
+        {
+            // Low and Medium switch the sun shadow off, so the old contact wash must stay at full strength there.
+            StringAssert.Contains("contact*=1.-.74*_RhShade.x*saturate(_RhSwitch.y);", System.IO.File.ReadAllText("Assets/Resources/Relief/Landscape.shader"));
+        }
     }
 }

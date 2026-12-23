@@ -20,6 +20,10 @@ namespace Roguehalla.Client
         public const float PanelX = 12f, PanelY = 12f, PanelW = 330f, PanelH = 640f, Pad = 14f, Inner = PanelW - 2f * Pad;
         public const float Gutter = 12f, HeroH = 104f;
         const float SplitPlayWidth = 190f;
+        // A stage too short for the full panel (with its tallest record card) rearranges it: everything a run needs comes first and
+        // fits the window; the record and the links scroll below. Positions are the only change, so every control stays the same object.
+        internal const float CompactBelow = PanelH + 50f + 2f * PanelY;
+        const float CompactH = 532f, CompactCardH = 38f, MaskSlack = 64f;
         internal const string FirstRunCallsignHint = "Choose a callsign.\nThen select Start Run.";
 
         public RectTransform Root { get; private set; }
@@ -52,8 +56,16 @@ namespace Roguehalla.Client
         VictoryCoin _victoryCoin;
         float _recordExtra, _recordScale = 1f;
         bool _hasAccount;
-        readonly System.Collections.Generic.List<(RectTransform item, Vector2 origin)> _following =
-            new System.Collections.Generic.List<(RectTransform, Vector2)>();
+        /// <summary>A placed child: its top in the full panel and in the compact one, and whether a taller record card pushes it down.</summary>
+        readonly System.Collections.Generic.List<(RectTransform item, float top, float compactTop, bool follows)> _rows =
+            new System.Collections.Generic.List<(RectTransform, float, float, bool)>();
+        /// <summary>Labels held at the screen-pixel floor, with the minimum they had before.</summary>
+        readonly System.Collections.Generic.Dictionary<MythicTextScale, float> _floored =
+            new System.Collections.Generic.Dictionary<MythicTextScale, float>();
+        ScrollRect _scroll;
+        RectMask2D _mask;
+        bool _compact;
+        GameObject _followed;
         Image[] _houseRule, _houseCheck;
         int _house = 4;
         bool _cancelMode;
@@ -130,31 +142,51 @@ namespace Roguehalla.Client
 
         void BuildPanel(UiTheme theme)
         {
-            Panel = HudUi.Box(Stage, "LaunchPanel", HudAnchor.TopLeft, PanelX, PanelY, PanelW, PanelH);
+            var holder = HudUi.Box(Stage, "LaunchScroll", HudAnchor.TopLeft, PanelX, PanelY, PanelW, PanelH);
+            Panel = HudUi.Box(holder, "LaunchPanel", HudAnchor.TopLeft, 0, 0, PanelW, PanelH);
+            _mask = holder.gameObject.AddComponent<RectMask2D>();
+            _scroll = holder.gameObject.AddComponent<ScrollRect>();
+            _scroll.viewport = holder; _scroll.content = Panel; _scroll.horizontal = false;
+            _scroll.movementType = ScrollRect.MovementType.Clamped; _scroll.scrollSensitivity = 36f;
+            _scroll.enabled = false;
             HudUi.Surface(Panel, UiTheme.With(theme.Surface, .90f), theme.CornerRadiusLarge, theme.Border, true, true);
             HubPaint.Wash(Panel, "screen:plate.profile");
 
             float y = 14f;
+            int placed = Panel.childCount;
+            // Records the children added since the last call, which keep their offsets within the section.
+            void Section(float top, float compactTop, bool follows = false)
+            {
+                for (; placed < Panel.childCount; placed++)
+                    if (Panel.GetChild(placed) is RectTransform child)
+                    {
+                        float own = -child.anchoredPosition.y;
+                        _rows.Add((child, own, own - top + compactTop, follows));
+                    }
+            }
             LaunchUi.Text(Panel, "CallsignLabel", Pad, y, Inner, 14f, "CALLSIGN", 11f, theme.TextSecondary, TextAlignmentOptions.MidlineLeft, true).characterSpacing = 1.5f;
             y += 18f;
             Callsign = LaunchUi.Input(Panel, "Nickname", "", "type a name to play as", Pad, y, 232f, 36f, 16);
             Load = LaunchUi.Button(Panel, "LoadProfile", Pad + 240f, y, Inner - 240f, 36f, LaunchUi.Look.Raised, () => LoadRequested?.Invoke());
             HubPaint.Control(Load);
             LaunchUi.Text(Load.transform, "Label", 0, 0, Inner - 240f, 36f, "LOAD", 13f, theme.TextPrimary, TextAlignmentOptions.Center, true);
+            Section(14f, 8f);
             y += 46f;
 
             BuildRecord(theme, y);
-            int afterCard = Panel.childCount;
+            Section(y, 364f);
             y += 64f;
 
             Profile = Pill(Panel, "OpenProfileRecords", Pad, y, 172f, "PROFILE & RECORDS", LaunchIcon.Profile, () => ProfileRequested?.Invoke());
             Resume = Pill(Panel, "ResumeRun", Pad + 180f, y, Inner - 180f, "RESUME…", LaunchIcon.Resume, () => ResumeRequested?.Invoke());
+            Section(y, 424f, true);
             y += 42f;
 
             LaunchUi.Text(Panel, "FactionLabel", Pad, y, Inner, 14f, "CHOOSE YOUR FACTION", 11f, theme.TextSecondary, TextAlignmentOptions.MidlineLeft, true).characterSpacing = 1.5f;
+            Section(y, 62f, true);
             y += 18f;
             Houses = new Button[5]; _houseRule = new Image[5]; _houseCheck = new Image[5];
-            for (int i = 0; i < 5; i++) { BuildHouseCard(theme, i, y + i * 52f); }
+            for (int i = 0; i < 5; i++) { BuildHouseCard(theme, i, y + i * 52f); Section(y + i * 52f, 78f + i * 40f, true); }
             y += 5 * 52f + 4f;
 
             Play = LaunchUi.Button(Panel, "Join", Pad, y, SplitPlayWidth, 48f, LaunchUi.Look.Primary, () => { if (!_cancelMode) PlayRequested?.Invoke(); });
@@ -166,14 +198,17 @@ namespace Roguehalla.Client
             HubPaint.Control(Training);
             Training.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
             TrainingLabel = LaunchUi.Text(Training.transform, "Label", 0, 0, Inner - 198f, 48f, "TRAINING", 13f, theme.TextPrimary, TextAlignmentOptions.Center, true);
+            Section(y, 280f, true);
             y += 56f;
 
             Reason = LaunchUi.Text(Panel, "LaunchAvailability", Pad, y, Inner, 34f, "", 12f, theme.TextSecondary, TextAlignmentOptions.TopLeft, false, UiFontRole.Body, true);
             Status = LaunchUi.Text(Panel, "AccountStatus", Pad, y, Inner, 34f, "", 12f, theme.Warning, TextAlignmentOptions.TopLeft, false, UiFontRole.Body, true);
+            Section(y, 330f, true);
             y += 40f;
 
             Guide = Pill(Panel, "OpenGuide", Pad, y, 196f, "CHAMPIONS & WEAPONS", LaunchIcon.Guide, () => GuideRequested?.Invoke(), 11.5f);
             SignIn = Pill(Panel, "SignInOptions", Pad + 204f, y, Inner - 204f, "SIGN-IN", LaunchIcon.Key, () => SignInRequested?.Invoke(), 11.5f);
+            Section(y, 460f, true);
             // Attribution (CC BY and licence notices ship under Licenses/ in the build): a quiet link under the last row.
             // New players: the controls and run basics (the H guide) sit beside the credits link on the last row.
             float half = (Inner - 8f) * .5f;
@@ -183,13 +218,10 @@ namespace Roguehalla.Client
             Credits = LaunchUi.Button(Panel, "CreditsAndLicences", Pad + half + 8f, 600f, half, 28f, LaunchUi.Look.Quiet, () => OpenCredits());
             HubPaint.Control(Credits);
             LaunchUi.Text(Credits.transform, "Label", 0f, 0f, half, 28f, "Credits and licences", 11f, theme.TextSecondary, TextAlignmentOptions.Center, false, UiFontRole.Body, true);
+            Section(600f, 496f, true);
             SetFaction(_house);
             if (HubPaint.Enabled)
             {
-                for (int i = afterCard; i < Panel.childCount; i++)
-                {
-                    if (Panel.GetChild(i) is RectTransform child) _following.Add((child, child.anchoredPosition));
-                }
                 RefreshRecordFit(ShowcaseSettings.Current != null ? ShowcaseSettings.Current.TextScale : 1f);
             }
         }
@@ -375,9 +407,7 @@ namespace Roguehalla.Client
                 Place(_recordBig, large ? 142f : 155f, 4f, Inner - (large ? 160f : 173f), large ? 39f : 30f);
                 Place(_recordSmall, 12f, large ? 44f : 36f, Inner - 24f, large ? 56f : 42f);
             }
-            foreach (var row in _following)
-                if (row.item) row.item.anchoredPosition = row.origin - new Vector2(0, extra);
-            Panel.sizeDelta = new Vector2(PanelW, PanelH + extra);
+            PlaceRows();
             if (_viewport.UiHeight > 0f) ApplyViewport(_viewport);
         }
 
@@ -387,17 +417,87 @@ namespace Roguehalla.Client
             float x0 = PanelX + PanelW + Gutter;
             float width = Mathf.Max(300f, viewport.UiWidth - x0 - Gutter);
             float titleScale = 1f;
+            _compact = viewport.UiHeight < CompactBelow;
+            PlaceRows();
             if (HubPaint.Enabled)
             {
-                // Below the stage's minimum scale keep the final two rows of controls on screen.
-                float fit = Mathf.Clamp((viewport.UiHeight - 2 * PanelY) / (PanelH + _recordExtra), .55f, 1f);
-                Panel.localScale = new Vector3(fit, fit, 1);
                 titleScale = Mathf.Min(1f, width / 600f);
                 HeroBlock.localScale = new Vector3(titleScale, titleScale, 1);
             }
             HudUi.Place(HeroBlock, HudAnchor.TopLeft, x0 + (width - 600f * titleScale) * .5f, 14f, 600f, HeroH);
             float top = 14f + HeroH + 2f;
+            Atrium.TextFloor = MapMarkScale.MinLabelPx / viewport.Scale;
             Atrium.ApplyArea(x0, top, width, Mathf.Max(300f, viewport.UiHeight - top - Gutter));
+            FloorText(viewport.Scale);
+        }
+
+        /// <summary>Puts the panel's children at their full or compact positions and sizes the panel and its viewport.</summary>
+        void PlaceRows()
+        {
+            foreach (var row in _rows)
+            {
+                if (!row.item) continue;
+                var at = row.item.anchoredPosition;
+                row.item.anchoredPosition = new Vector2(at.x, -((_compact ? row.compactTop : row.top) + (row.follows ? _recordExtra : 0f)));
+            }
+            if (Houses != null)
+                for (int i = 0; i < Houses.Length; i++) ShapeHouseCard((RectTransform)Houses[i].transform);
+            float height = (_compact ? CompactH : PanelH) + _recordExtra;
+            Panel.sizeDelta = new Vector2(PanelW, height);
+            // The viewport reaches the window's foot, so what is scrolled out of it is out of the window too.
+            ((RectTransform)Panel.parent).sizeDelta = new Vector2(PanelW, _compact ? Mathf.Min(height, _viewport.UiHeight - PanelY) : height);
+            // The mask stays on: switching a RectMask2D off leaves what it had culled undrawn. A full-size panel pushes its edges out
+            // past every shadow and focus ring instead.
+            _mask.padding = _compact ? Vector4.zero : new Vector4(-MaskSlack, -MaskSlack, -MaskSlack, -MaskSlack);
+            _scroll.enabled = _compact;
+            if (!_compact) Panel.anchoredPosition = Vector2.zero;
+        }
+
+        void ShapeHouseCard(RectTransform card)
+        {
+            card.sizeDelta = new Vector2(Inner, _compact ? CompactCardH : 48f);
+            void Top(string child, float full, float compact)
+            {
+                if (!(card.Find(child) is RectTransform item)) return;
+                item.anchoredPosition = new Vector2(item.anchoredPosition.x, -(_compact ? compact : full));
+            }
+            Top("Rule", 9f, 4f);
+            Top("Shape", 6f, 1f);
+            Top("NameBox", 5f, 0f);
+            Top("RegionBox", HubPaint.Enabled ? 27f : 25f, 19f);
+            Top("Selected", 7f, 3f);
+            Top("WeaponPill", 12f, 7f);
+        }
+
+        /// <summary>The lobby's one size rule: no label is drawn under <see cref="MapMarkScale.MinLabelPx"/>, whatever the window.</summary>
+        void FloorText(float pixelsPerUnit)
+        {
+            foreach (var fit in Stage.GetComponentsInChildren<MythicTextScale>(true))
+            {
+                var label = fit.GetComponent<TMP_Text>();
+                if (label == null || Atrium.OwnsFloor(label)) continue;
+                float own = label.transform.lossyScale.y / Stage.lossyScale.y;
+                float floor = MapMarkScale.MinLabelPx / (pixelsPerUnit * Mathf.Max(.01f, own)) + .01f;
+                bool held = _floored.TryGetValue(fit, out float before);
+                // A full-size window leaves a label that already reads exactly as it was.
+                if (!held && pixelsPerUnit >= 1f && label.fontSize >= floor) continue;
+                if (!held) _floored.Add(fit, before = fit.MinSize);
+                fit.MinSize = Mathf.Max(before, floor);
+                fit.Refit();
+            }
+        }
+
+        /// <summary>Keyboard focus on a control scrolled out of the compact panel brings it into view.</summary>
+        void LateUpdate()
+        {
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected == _followed) return;
+            _followed = selected;
+            if (!_compact || selected == null || !selected.transform.IsChildOf(Panel)) return;
+            var view = (RectTransform)Panel.parent;
+            var box = RectTransformUtility.CalculateRelativeRectTransformBounds(view, selected.transform);
+            float move = box.min.y < view.rect.yMin ? view.rect.yMin - box.min.y : box.max.y > view.rect.yMax ? view.rect.yMax - box.max.y : 0f;
+            if (move != 0f) Panel.anchoredPosition += new Vector2(0f, move);
         }
     }
 }

@@ -54,6 +54,20 @@ namespace Roguehalla.Client
             turn = Rotation(start + (clip.n + 1) * size * 3 + 4 * i);
         }
 
+        // Object.name makes a new string on every read.
+        Transform[] _namedParts;
+        string[] _partNames;
+        string PartName(int k)
+        {
+            if(_namedParts!=equipment)
+            {
+                _namedParts=equipment;
+                _partNames=new string[equipment.Length];
+                for(int i=0;i<equipment.Length;i++) if(equipment[i]) _partNames[i]=equipment[i].name;
+            }
+            return _partNames[k];
+        }
+
         public void Show(Exposure a,float seconds)
         {
             float tick=Mathf.Clamp(30f*seconds,0f,a.n);
@@ -76,7 +90,7 @@ namespace Roguehalla.Client
                 {
                     var part=equipment[k];
                     if(!part) continue;
-                    bool on=part.name==a.arm;
+                    bool on=PartName(k)==a.arm;
                     if(part.gameObject.activeSelf!=on)part.gameObject.SetActive(on);
                 }
             if(flame)

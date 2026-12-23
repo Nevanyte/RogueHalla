@@ -481,6 +481,7 @@ namespace Roguehalla.Client
                 var inv = view.Inventory.Value; _inventoryShown = inv;
             }
             UpdateInventoryHints(view.Inventory);
+            RefreshSwapLock(view);
             if (view.Focus.HasValue != _focusShown.HasValue || view.Focus.HasValue &&
                 (!view.Focus.Value.Handle.Equals(_focusShown.Value.Handle) || view.Focus.Value.Weapon != _focusShown.Value.Weapon || view.Focus.Value.Kind != _focusShown.Value.Kind))
             {

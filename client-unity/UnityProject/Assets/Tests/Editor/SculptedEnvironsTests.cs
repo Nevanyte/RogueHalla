@@ -174,61 +174,59 @@ namespace Roguehalla.Client.Tests
             }
         }
 
-        [Test]
-        public void RingOfHolesKeepsOneCoreAndItsFourExposedSidesAtEitherHeight()
+        [TestCase(MapBlob.Wall)]
+        [TestCase(MapBlob.Low)]
+        public void RingOfHolesLeavesTheStoneInItsMiddleStanding(byte tile)
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supports2DArrayTextures ||
                 !SystemInfo.SupportsTextureFormat(TextureFormat.R8)) return;
-            foreach (byte tile in new[] { MapBlob.Wall, MapBlob.Low })
+            byte[] tiles = new byte[400];
+            for (int y = 3; y < 17; y++)
+            for (int x = 3; x < 17; x++) tiles[y * 20 + x] = tile;
+            var map = new MapBlob(20, 20, tiles, new byte[400],
+                Enumerable.Repeat((byte)4, 400).ToArray(), MapBlob.GroundTerrainMap);
+            var root = new GameObject("Broken glacier");
+            RegionGround ground = null;
+            RegionRelief relief = null;
+            try
             {
-                byte[] tiles = new byte[400];
-                for (int y = 3; y < 17; y++)
-                for (int x = 3; x < 17; x++) tiles[y * 20 + x] = tile;
-                var map = new MapBlob(20, 20, tiles, new byte[400],
-                    Enumerable.Repeat((byte)4, 400).ToArray(), MapBlob.GroundTerrainMap);
-                var root = new GameObject("Broken glacier");
-                RegionGround ground = null;
-                RegionRelief relief = null;
-                try
+                ground = RegionGround.CreateRelief(root.transform, map, 1);
+                relief = RegionRelief.Create(root.transform, map, ground);
+                // Rock over the middle of a tile: x and z are tiles, y is the height.
+                bool Stands(float x, float y)
                 {
-                    ground = RegionGround.CreateRelief(root.transform, map, 1);
-                    relief = RegionRelief.Create(root.transform, map, ground);
-                    var cut = map.WithDestroyedTerrain(new uint[] { 190, 209, 211, 230 });
-                    var before = relief.Root;
-                    Assert.IsTrue(relief.Refresh(cut));
-                    Assert.AreEqual(4, relief.OpenCells);
-                    Assert.AreSame(before, relief.Root);
-                    MeshFilter[] Ledges() => before.GetComponentsInChildren<MeshFilter>().Where(f =>
-                        f.sharedMesh.name.StartsWith("Natural/Glacier/RevealCap_") &&
-                        f.GetComponent<MeshRenderer>().enabled).ToArray();
-                    var lips = Ledges();
-                    Assert.AreEqual(16, lips.Length);
-                    int aroundCentre = 0;
-                    foreach (var f in lips)
+                    var rock = relief.RockSurface();
+                    for (int i = 0; i < rock.Length; i += 3)
                     {
-                        var p = f.transform.TransformPoint(new Vector3(.5f, 0, .5f));
-                        Assert.AreEqual(tile == MapBlob.Wall ? 1f : .44f / 1.07f, f.transform.localScale.y, .001f);
-                        // WorldPoint describes the projected feet. The pitched 3D tile
-                        // also has depth, which changes sign when the return is turned.
-                        float depth = .5f * Mathf.Sqrt(1 - ArenaView.GroundSquash * ArenaView.GroundSquash);
-                        Assert.AreEqual(depth, Mathf.Abs(p.z), .001f);
-                        if (Vector2.Distance(p, ArenaView.WorldPoint(10.5f * 32, 10.5f * 32)) < .001f) aroundCentre++;
+                        Vector2 A(int k) => new Vector2(rock[i + k].x - x, rock[i + k].z - y);
+                        Vector2 a = A(0), b = A(1), c = A(2);
+                        float u = a.x * b.y - a.y * b.x, v = b.x * c.y - b.y * c.x, w = c.x * a.y - c.y * a.x;
+                        if ((u > 0 && v > 0 && w > 0) || (u < 0 && v < 0 && w < 0)) return true;
                     }
-                    Assert.AreEqual(4, aroundCentre);
-                    int count = relief.RendererCount;
-                    Assert.IsTrue(relief.Refresh(cut));
-                    Assert.AreEqual(count, relief.RendererCount);
-                    Assert.True(relief.Refresh(map));
-                    Assert.IsEmpty(Ledges());
-                    Assert.IsEmpty(before.GetComponentsInChildren<Collider>());
-                    Assert.AreEqual(tile, map.Tiles[210]);
+                    return false;
                 }
-                finally
-                {
-                    relief?.Dispose();
-                    ground?.Dispose();
-                    Object.DestroyImmediate(root);
-                }
+                var cut = map.WithDestroyedTerrain(new uint[] { 190, 209, 211, 230 });
+                var before = relief.Root;
+                Assert.IsTrue(Stands(10.47f, 9.53f), "rock before the breach");
+                Assert.IsTrue(relief.Refresh(cut));
+                Assert.AreEqual(4, relief.OpenCells);
+                Assert.AreSame(before, relief.Root);
+                Assert.IsTrue(Stands(10.47f, 10.53f), "the stone in the middle still stands");
+                foreach (var hole in new[] { new Vector2(10.47f, 9.53f), new Vector2(9.47f, 10.53f), new Vector2(11.47f, 10.53f), new Vector2(10.47f, 11.53f) })
+                    Assert.IsFalse(Stands(hole.x, hole.y), "open at " + hole);
+                int count = relief.RendererCount;
+                Assert.IsTrue(relief.Refresh(cut));
+                Assert.AreEqual(count, relief.RendererCount);
+                Assert.True(relief.Refresh(map));
+                Assert.IsTrue(Stands(10.47f, 9.53f), "closed again");
+                Assert.IsEmpty(before.GetComponentsInChildren<Collider>());
+                Assert.AreEqual(tile, map.Tiles[210]);
+            }
+            finally
+            {
+                relief?.Dispose();
+                ground?.Dispose();
+                Object.DestroyImmediate(root);
             }
         }
     }

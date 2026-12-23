@@ -98,6 +98,8 @@ namespace Roguehalla.Client
             SweepShade(new Rect(0, 0, _w, _h));
         }
 
+        CommandBuffer _sweep;
+
         // Follow the sun ray through the heights inside this part of the map (in tiles).
         void SweepShade(Rect view)
         {
@@ -112,7 +114,7 @@ namespace Roguehalla.Client
             var to = RenderTexture.GetTemporary(size);
             from.filterMode = to.filterMode = FilterMode.Bilinear;
             from.wrapMode = to.wrapMode = TextureWrapMode.Clamp;
-            var cb = new CommandBuffer { name = "Sun shadow of the scenery" };
+            var cb = _sweep ??= new CommandBuffer { name = "Sun shadow of the scenery" }; cb.Clear();
             cb.SetGlobalMatrix(IdView, FromAbove);
             cb.SetGlobalVector(IdMap, new Vector4(1f / _w, 1f / _h, 1f / ShadeTop, 0));
             cb.SetGlobalVector(IdTexel, new Vector4(1f / _sun.width, 1f / _sun.height, 0, 0));
@@ -139,7 +141,6 @@ namespace Roguehalla.Client
             cb.SetGlobalTexture(IdHeights, _tall);
             Draw(from, _sun, 3, 0, false);
             Graphics.ExecuteCommandBuffer(cb);
-            cb.Release();
             RenderTexture.ReleaseTemporary(from);
             RenderTexture.ReleaseTemporary(to);
         }

@@ -15,6 +15,7 @@ using ArenaView = Roguehalla.Client.ArenaView;
 
 namespace Roguehalla.Editor
 {
+    /// <summary>Renders chosen spots of exported maps with the 3D art, for before and after pictures (arguments above).</summary>
     public static class WorldShots
     {
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;

@@ -305,6 +305,7 @@ namespace Roguehalla.Client
             _casters.Clear();
             foreach (var patch in _rocks) if (patch.Mesh) RegionUtil.Kill(patch.Mesh);
             _rocks.Clear();
+            _sweep?.Release(); _sweep = null;
             _sun = _tall = null;
             _reveals.Clear();
             _sides.Clear();

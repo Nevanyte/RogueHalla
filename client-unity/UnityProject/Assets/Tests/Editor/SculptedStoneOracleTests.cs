@@ -17,7 +17,8 @@ namespace Roguehalla.Client.Tests
             var tiles = new byte[64];
             tiles[27] = MapBlob.Wall;
             tiles[28] = MapBlob.Low;
-            var map = new MapBlob(8, 8, tiles, new byte[64], Enumerable.Repeat((byte)4, 64).ToArray());
+            // Built stone. The natural rock of the five regions is one landform with its own tests (WorldRockTests).
+            var map = new MapBlob(8, 8, tiles, new byte[64], new byte[64]);
             using var world = new RegionRelief();
             var type = typeof(RegionRelief);
             const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
