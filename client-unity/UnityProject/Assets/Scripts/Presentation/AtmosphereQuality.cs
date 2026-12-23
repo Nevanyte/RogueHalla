@@ -101,6 +101,8 @@ namespace Roguehalla.Client
         internal static int ProjectedFigures { get; private set; } = 12;
         /// <summary>Steps of the look down into the carved ground (Landscape.shader). 0 draws the ground flat, with its light only.</summary>
         public static int GroundSteps { get; private set; } = 12;
+        /// <summary>Strength of the brush lines on dry ground, sand and snow (Landscape.shader): 0 none, 1 as painted.</summary>
+        public static float BrushLines { get; private set; }
         static readonly bool?[] _ovPass = new bool?[(int)Pass.Count]; static int? _ovMaxLocal;
 
         /// <summary>Per-preset defaults of the render-pass switches (Ultra: everything).</summary>
@@ -111,6 +113,7 @@ namespace Roguehalla.Client
             ActorLights = !low; Painterly = false; Tonemap = false; Wind = !low; Clouds = !low; Water = high || ultra; Fireflies = ultra; EmberLight = ultra || high; FxLights = !low; Sparks = !low;
             ProjectedFigures = low ? 0 : med ? 6 : 12;
             GroundSteps = low ? 0 : med ? 7 : 12;
+            BrushLines = low || med ? 0 : 1;
             MaxLocalLights = low ? 0 : med ? 6 : high ? 12 : 20;
             for (int i = 0; i < _ovPass.Length; i++) if (_ovPass[i].HasValue) SetPass((Pass)i, _ovPass[i].Value);
             if (_ovMaxLocal.HasValue) MaxLocalLights = Mathf.Clamp(_ovMaxLocal.Value, 0, HardMaxLocalLights);

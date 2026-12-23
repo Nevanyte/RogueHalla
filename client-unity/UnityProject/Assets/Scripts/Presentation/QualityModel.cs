@@ -24,12 +24,18 @@ namespace Roguehalla.Client
         public readonly bool AmbientParticles;
         /// <summary>Prop density multiplier for decorative props (1 = authored density).</summary>
         public readonly float PropDensity;
+        /// <summary>Samples per pixel along the edges of shapes (1 = none).</summary>
+        public readonly int Samples;
+        /// <summary>SMAA over the finished picture, for edges drawn inside a shader.</summary>
+        public readonly bool SmoothEdges;
 
         public QualityRow(string name, float renderScale, float particles, int dynamicLights, bool shadows,
-            bool bloom, bool colorGrading, bool vignette, bool ambientParticles, float propDensity)
+            bool bloom, bool colorGrading, bool vignette, bool ambientParticles, float propDensity,
+            int samples = 1, bool smoothEdges = false)
         {
             Name = name; RenderScale = renderScale; Particles = particles; DynamicLights = dynamicLights; Shadows = shadows;
             Bloom = bloom; ColorGrading = colorGrading; Vignette = vignette; AmbientParticles = ambientParticles; PropDensity = propDensity;
+            Samples = samples; SmoothEdges = smoothEdges;
         }
     }
 
@@ -54,7 +60,7 @@ namespace Roguehalla.Client
             return new QualityRow(row.Name,
                 RenderScale ?? row.RenderScale, Particles ?? row.Particles, DynamicLights ?? row.DynamicLights, Shadows ?? row.Shadows,
                 Bloom ?? row.Bloom, ColorGrading ?? row.ColorGrading, Vignette ?? row.Vignette,
-                AmbientParticles ?? row.AmbientParticles, PropDensity ?? row.PropDensity);
+                AmbientParticles ?? row.AmbientParticles, PropDensity ?? row.PropDensity, row.Samples, row.SmoothEdges);
         }
     }
 
@@ -62,9 +68,9 @@ namespace Roguehalla.Client
     {
         //                                                           name      scale  parts lights shadow bloom  grade  vign   ambient props
         static readonly QualityRow Low    = new QualityRow("Low",    .75f,  0f,    0,  false, false, false, false, false, .5f);
-        static readonly QualityRow Medium = new QualityRow("Medium", .9f,   .35f,  3,  false, true,  true,  false, true,  .75f);
-        static readonly QualityRow High   = new QualityRow("High",   1f,    1f,    6,  true,  true,  true,  true,  true,  1f);
-        static readonly QualityRow Ultra  = new QualityRow("Ultra",  1f,    1.5f,  12, true,  true,  true,  true,  true,  1f);
+        static readonly QualityRow Medium = new QualityRow("Medium", .9f,   .35f,  3,  false, true,  true,  false, true,  .75f, 2);
+        static readonly QualityRow High   = new QualityRow("High",   1f,    1f,    6,  true,  true,  true,  true,  true,  1f, 4, true);
+        static readonly QualityRow Ultra  = new QualityRow("Ultra",  1f,    1.5f,  12, true,  true,  true,  true,  true,  1f, 4, true);
 
         public static QualityRow For(ShowcaseQuality quality)
         {

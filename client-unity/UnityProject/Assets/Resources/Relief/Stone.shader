@@ -14,6 +14,9 @@ Shader "RogueHalla/Relief/Stone"
         _Footing("Wall and floor ownership", 2D) = "black" {}
         _Coverage("Roof coverage", Range(0,1)) = 1
         [HideInInspector] _TempleBase("Temple base", Float) = 0
+        // 0 solid stone only. Stone that opens over a fighter is drawn after all of it: 1 its nearest surface into the depth, 2 its colour as glass.
+        [HideInInspector] _Sheet("Solid, depth, glass", Float) = 0
+        [HideInInspector] _SheetMask("Colour written", Float) = 15
     }
     SubShader
     {
@@ -23,7 +26,7 @@ Shader "RogueHalla/Relief/Stone"
         {
             Name "Relief"
             Tags { "LightMode"="SRPDefaultUnlit" }
-            Cull Off ZWrite On ZTest LEqual Blend [_LipSource] [_LipTarget], One OneMinusSrcAlpha
+            Cull Off ZWrite On ZTest LEqual ColorMask [_SheetMask] Blend [_LipSource] [_LipTarget], One OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma target 3.5
             #pragma require 2darray
@@ -43,7 +46,7 @@ Shader "RogueHalla/Relief/Stone"
                 float _PracticeCourt;
                 float4 _MapSize;
                 float _Coverage;
-                float _TempleBase;
+                float _TempleBase, _Sheet;
                 float4 _RhLiquidInvSize;
             CBUFFER_END
             #include "LiquidPigment.hlsl"
@@ -178,26 +181,32 @@ Shader "RogueHalla/Relief/Stone"
             // The top of a wall projects north of its foot. Reveal only the part
             // over observed floor immediately behind a visible actor. The cell
             // beneath the wall, gate thresholds and the contact line stay solid.
-            void ShowFooting(Wash i,float clear,float2 owner)
+            float ShowFooting(Wash i,float clear,float2 owner)
             {
-                if(i.model.y<.08) return;
+                if(i.model.y<.02) return 1.;
                 if(_TempleBase>.5)
                 {
-                    if(i.labels.z<.76) return;
+                    if(i.labels.z<.76) return 1.;
                     owner=i.model.xz;
                 }
-                else if(clear<.02 || (i.labels.w<0. && i.labels.z>=0.)) return;
-                float under=SAMPLE_TEXTURE2D_LOD(_Footing,sampler_Footing,i.page,0.).r;
-                if(under>.25) return;
+                else if(clear<.02 || (i.labels.w<0. && i.labels.z>=0.)) return 1.;
+                // How much floor lies under this point: worked out between the middles of the tiles, so no tile edge shows.
+                float2 spot=i.page*_MapSize.zw-.5+.16*sin(i.page.yx*_MapSize.wz*2.3+float2(.4,1.9)), low=floor(spot), part=smoothstep(0.,1.,spot-low);
+                float4 rock=step(.25,float4(
+                    SAMPLE_TEXTURE2D_LOD(_Footing,sampler_Footing,(low+.5)*_MapSize.xy,0.).r,
+                    SAMPLE_TEXTURE2D_LOD(_Footing,sampler_Footing,(low+float2(1.5,.5))*_MapSize.xy,0.).r,
+                    SAMPLE_TEXTURE2D_LOD(_Footing,sampler_Footing,(low+float2(.5,1.5))*_MapSize.xy,0.).r,
+                    SAMPLE_TEXTURE2D_LOD(_Footing,sampler_Footing,(low+1.5)*_MapSize.xy,0.).r));
+                float under=lerp(lerp(rock.x,rock.y,part.x),lerp(rock.z,rock.w,part.x),part.y);
+                if(_TempleBase>.5 && under>.5) return 1.;
                 float solid=SAMPLE_TEXTURE2D_LOD(_Footing,sampler_Footing,owner*_MapSize.xy,0.).r;
-                if(solid<.75) return;
+                if(solid<.75) return 1.;
                 if(_TempleBase>.5) clip(-1.);
                 // NoteActor offsets the existing clearing by .86 tiles towards the head.
                 float2 feet=i.page-float2(0.,.86*_MapSize.y);
                 float at=SAMPLE_TEXTURE2D_LOD(_People,sampler_People,feet,0.).r;
-                float see=.91*smoothstep(.68,1.,at)*smoothstep(.04,.76,clear);
-                float grain=frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
-                clip(1.-see-grain);
+                float see=.91*smoothstep(.04,1.,at)*smoothstep(.04,.76,clear)*(1.-smoothstep(.12,.92,under))*smoothstep(.02,.12,i.model.y);
+                return 1.-see;
             }
 
             // Broken, low-value washes on the recessed natural returns. The
@@ -271,14 +280,13 @@ Shader "RogueHalla/Relief/Stone"
                 float gone=SAMPLE_TEXTURE2D_LOD(_Openings,sampler_Openings,cell*_MapSize.xy,0.).r;
                 float cut=lerp(step(.069,height),joined,step(0.,owner.y));
                 clip(.5-gone*cut);
-                ShowFooting(i,clear,cell);
+                float fade=ShowFooting(i,clear,cell);
                 // Only whole cover groups dissolve. Keep the paving and stone edges continuous.
-                float visible=_Coverage;
-                if(visible<.9999)
-                {
-                    float seed=frac(52.982*frac(dot(floor(i.pos.xy),float2(.06711056,.00583715))));
-                    clip(visible-seed-.0001);
-                }
+                fade*=_Coverage;
+                // Glass, never a dot pattern: solid pixels here, then the nearest see-through surface, then its colour.
+                clip(_Sheet<.5 ? fade-.995 : min(.995-fade,fade-.02)-.00001);
+                [branch] if(_Sheet>.5 && _Sheet<1.5) return 0.;
+                if(_Sheet<.5) fade=1.;
                 float kind=i.labels.x, tag=i.labels.y;
                 if(_TempleBase>.5) { kind=0.; tag=0.; }
                 float3 p=i.model;
@@ -421,9 +429,9 @@ Shader "RogueHalla/Relief/Stone"
                     float depth=max(0.,height);
                     float lip=smoothstep(.025,.52,depth*(1.+.37*stroke+.18*(dry.a-.45)));
                     clip(lip-.008);
-                    return float4(color,lip);
+                    return float4(color,lip*fade);
                 }
-                return float4(color,1.);
+                return float4(color,fade);
             }
             ENDHLSL
         }

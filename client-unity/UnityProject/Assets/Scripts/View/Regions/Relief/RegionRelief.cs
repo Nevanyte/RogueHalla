@@ -162,6 +162,7 @@ namespace Roguehalla.Client
         public void NoteActor(Vector3 foot)
         {
             NoteAmbienceActor(foot);
+            _behind.Add(foot);
             float y = -foot.y / ArenaView.GroundSquash;
             foreach (var roof in _roofs)
                 if (roof.Shape.Covers(foot.x, y)) roof.Reveal = true;
@@ -186,6 +187,7 @@ namespace Roguehalla.Client
                 roof.Reveal = false;
                 if (Mathf.Approximately(opacity, roof.Opacity)) continue;
                 roof.Opacity = opacity;
+                foreach (var r in roof.Parts) if (opacity > 0 && opacity < 1) _fading.Add(r); else _fading.Remove(r);
                 roof.Settings.SetFloat("_Coverage", opacity);
                 foreach (var r in roof.Parts)
                 {
@@ -196,6 +198,7 @@ namespace Roguehalla.Client
             }
             KeepShade();
             TickAmbience(dt, AtmosphereQuality.ReducedMotion);
+            Glaze(); // after the moving parts have their places
         }
 
         void FitLandmark(Site site)

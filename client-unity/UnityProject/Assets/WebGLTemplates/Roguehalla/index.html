@@ -200,6 +200,17 @@
         return Math.min(2, nativeRatio, Math.sqrt(MAX_BACKBUFFER_PIXELS / cssPixels));
       }
 
+      // Unity copies the settings once and then reads Module.devicePixelRatio every frame.
+      function refreshDevicePixelRatio() {
+        if (window.unityInstance) window.unityInstance.Module.devicePixelRatio = recommendedDevicePixelRatio();
+      }
+
+      // Another screen or a zoom changes the ratio without a resize. The query names one ratio, so ask again after each change.
+      function watchDevicePixelRatio() {
+        const query = window.matchMedia("(resolution: " + (window.devicePixelRatio || 1) + "dppx)");
+        query.addEventListener("change", () => { refreshDevicePixelRatio(); watchDevicePixelRatio(); }, { once: true });
+      }
+
       function reportFailure(details) {
         console.error("Roguehalla WebGL startup failed:", details);
         loadingBar.classList.add("is-failed");
@@ -249,6 +260,9 @@
         devicePixelRatio: recommendedDevicePixelRatio()
       };
 
+      window.addEventListener("resize", refreshDevicePixelRatio);
+      watchDevicePixelRatio();
+
       document.querySelector("#unity-loading-bar").style.display = "grid";
 
       const script = document.createElement("script");
@@ -260,6 +274,7 @@
           progressTrack.setAttribute("aria-valuenow", String(percent));
         }).then((unityInstance) => {
           window.unityInstance = unityInstance;
+          refreshDevicePixelRatio();
           loadingBar.style.display = "none";
 #if SHOW_DIAGNOSTICS
           document.getElementById("diagnostics-icon").onclick = () => {
