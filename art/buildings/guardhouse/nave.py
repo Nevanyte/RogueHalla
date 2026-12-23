@@ -11,13 +11,13 @@ from clay import BRUSH, GRAIN, WASH, Model, Plan, X, Y, Z, bend, ease, noise, ra
 from gothic import UP, arch, arch_y, ashlar, basis, box, brush, bud, courses, foot, ink, lancet, mist, pier, pinnacle, ridge, slates, spire, strip, wall, wedges
 from palette import SENTENCED as P
 
-SLATE = '0c0d12 181a21 282b34 3b3f4a 5a5f6c'
-OAK = '0d0c0f 191619 282325 3d3535 5d5250'
-STONE = '26262b 454448 6b6866 95908a bfb8ad'
-IRON = '0d0e13 191b22 2b2e38 4a4e5b'
-RED = '20080c 3d0f16 751E26 964343'
-LIGHT = '1d1830 372b55 5b4688 8d74bd'
-INK, EDGE = '08090d', 'b4aeac'
+SLATE = '0f0f0f 1c1b1a 2f2e2c 454340 676460'
+OAK = '120e0b 211914 36291f 503d2e 745c49'
+STONE = '29251f 4a4236 726755 9c8f78 c8bb9f'
+IRON = '0f0f0f 1b1b1b 2f2e2d 504e4b'
+RED = '22090a 420f12 751E1f 9a4438'
+LIGHT = '1e1409 4a3014 96682a d9ae62'
+INK, EDGE = '0a0a0a', 'c9bea6'
 TURN = rot('y', 180)                                        # the plan has its door at the back; here it is in front
 
 
@@ -34,8 +34,8 @@ def hall(m, p, top=1.45):
         if out:
             foot(m, f, STONE)
     m.caps(p, lambda q: np.full(len(np.atleast_2d(q)), top + .06), STONE, .16, 2.2, 0., .004, batter=.10, bevel=.03, tone=lambda q: .10)
-    mist(m, p, '86858f')
-    flags(m, p, '5c5a5a 757270 908c86', '3a393c', wob=.01, tone=lambda q: .04)
+    mist(m, p, '8f887a')
+    flags(m, p, '645b4d 7e7462 9a8f7b', '3b362e', wob=.01, tone=lambda q: .04)
 
 
 FRONT = (-3.72, -2.45, -1.22, 1.22, 2.45, 3.72)             # piers along the front
@@ -68,7 +68,7 @@ def stains(m):
 
 def furnish(m):
     """Account books, small and in the shade."""
-    dark = ('14151c 23262f 3a3e4b', '1d0a0d 3d0f16 6d2a2e', '1a1613 332b25 54483c', '15161a 2a2c33 474a53', '101116 1e2028 343743')
+    dark = ('161514 292826 45423d', '1d0a0a 3d1011 6d2c28', '1c1611 382c21 5c4a38', '191a18 30322d 4f5148', '241c12 43341f 6b5636')
     for a, b, n in (((2.9, 1.53, -3.05), (-2.9, 1.53, -3.05), Z), ((3.55, 1.53, 1.9), (3.55, 1.53, -2.4), -X)):
         books(m, np.array(a), np.array(b), n, h=.34, cols=dark, lean=.0, deep=.28)
 
@@ -153,7 +153,7 @@ def leaves(m):
 
 def build():
     p = Plan('guardhouse')
-    m = Model('GuardHouse', 31, P)
+    m = Model('GuardHouse', 31, dict(P, shade='35332f'))      # plain grey in the corners: the light brings its own hue
     hall(m, p)
     with m.at((0, 0, 0), TURN):
         piers(m)
@@ -164,8 +164,8 @@ def build():
         keyboard(m, (1.84, 1.05, 3.25), Z)
         for x in (-1.22, 1.22):
             lantern(m, (x, 1.62, 3.58), .13, 'd9c48e', IRON, reach=1.9, hang=0, light='D8C49A')
-        m.lamp((0, 2.2, 0), 'cfc6d8', 3.6)
-        m.lamp((0, 1.5, 3.8), '8f80b0', 2.0)
+        m.lamp((0, 2.2, 0), 'ead9b4', 3.6)
+        m.lamp((0, 1.5, 3.8), 'a8895a', 2.0)
         m.part = 'Roof'
         roof(m)
     m.finish(HERE / 'nave.glb')
