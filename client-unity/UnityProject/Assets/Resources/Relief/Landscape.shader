@@ -271,7 +271,8 @@ Shader "RogueHalla/Relief/Landscape"
                         t.y-=fallen*FALL; at=t*_World.xy;
                     }
                     carved=Carving(t);
-                    if(fallen<=0.) fallen=DepthOf(carved,post);
+                    // The fade only shortens the look down. What lies here keeps its real depth, or lava far off turns to rock.
+                    fallen=max(fallen,DepthOf(carved,post));
                 }
                 float bank=_Windy>.5 ? BankIn(carved) : -1.5;
                 float level=log2(max(.06, max(pixel.x,pixel.y)*51.2));
@@ -555,9 +556,9 @@ Shader "RogueHalla/Relief/Landscape"
                         // The flow has cut its bed. Looking north into the trench, the camera sees the far
                         // bank first and the lava lying below it.
                         // The bank stands in broken columns of unequal height, so the lava line steps along it.
-                        float column=saturate(post.y/CARVED*1.9), broad=saturate(bank);
+                        float column=saturate(post.y/CARVED*1.9), broad=_Windy>.5 ? saturate(bank) : .5;
                         float sink=CARVED*saturate(.42+.72*column+.4*bristle);
-                        float drop=saturate(fallen/CARVED), molten=smoothstep(.90,.985,drop);
+                        float drop=_Windy>.5 ? saturate(fallen/CARVED) : 1., molten=smoothstep(.90,.985,drop);
                         float3 river=LavaPigment(t,level+.8,0.,0.);
                         // Plates of crust ride on the melt. Past the edge of a plate the eye looks under it, so the
                         // melt lies a hand deeper. Cold skins cling to the banks; the middle runs open and hot.
@@ -619,8 +620,13 @@ Shader "RogueHalla/Relief/Landscape"
                         float3 pool=Temper(wet.rgb,float3(.064,.152,.133),.70);
                         // The water stands at one level over a floor of many: brown mud under a hand of it, then tea,
                         // then black holes. Tussocks and the moss of the rim stand clear of it.
-                        float reach=max(0.,carved.a*.5-WATERLINE);
-                        float bed=max(0.,Carving(t-float2(0.,.75*FALL*reach)).a*.5-WATERLINE);
+                        // A map without regions is not carved: one shallow sheet of tea.
+                        float reach=.07, bed=.07;
+                        [branch] if(_Windy>.5)
+                        {
+                            reach=max(0.,carved.a*.5-WATERLINE);
+                            bed=max(0.,Carving(t-float2(0.,.75*FALL*reach)).a*.5-WATERLINE);
+                        }
                         float stain=saturate(.5+1.5*(ribbon.a-.43)+1.3*bristle+.24*weave.x);
                         float3 floorMud=lerp(float3(.066,.050,.024),float3(.190,.140,.062),stain);
                         float3 tea=lerp(floorMud*float3(.92,1.16,.74),float3(.016,.150,.118)*(.8+.55*stain),smoothstep(.015,.10,bed));
