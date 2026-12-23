@@ -4,10 +4,10 @@ Background for the Sanctum and the Gallows, and a brief for the modeller. It cha
 
 ## 1. The short version
 
-The sun has not moved in living memory. It is always noon over the Sanctum and always dusk over the Gallows. Life is light
-lent by the sun, and your shadow is what you owe on it. The temple prays at noon, when the shadow is shortest, and calls
-the debt forgiven. The church waits for dusk, when the shadow is longer than you are, and collects. Each is hiding
-something that belongs to the other.
+The sun has not moved in living memory. It is always noon over the Sanctum and always dusk over the Gallows, and the walk
+between them is an afternoon. Life is light lent by the sun, and your shadow is what you owe on it. The temple prays at
+noon, when the shadow is shortest, and calls the debt forgiven. The church waits for dusk, when the shadow is longer than
+you are, and collects. Each is hiding something that belongs to the other.
 
 ## 2. The two faiths
 
@@ -22,6 +22,9 @@ something that belongs to the other.
 | In a fight | Light shafts heal. Fighters mend by striking, and nobody asks where that life comes from. | Accused, Charged, Convicted, Sentenced: the last four hours of the day. |
 
 Both have a point. People who never see the bill are ruined by it. People who see nothing else stop living.
+
+A Pardoner in the Gallows can grant more time. He cannot strike out a name. The Rime's shadows are longer than the church's,
+and the Owing say that is only winter.
 
 ## 3. The two hearts
 
@@ -93,7 +96,7 @@ outline for the rest. Keep the joint straight. A curved one would be the Taoist 
 
 Church plan, in tiles from the camp's centre, z toward the front door: rear wall at z -3.5, front door at z 8.5. Nave piers
 cover x 4.5 to 6.5 on each side, wall piers 8.5 to 10.5. The rear pairs cover z -1.5 to 1.5, the front pairs 3.5 to 6.5. The
-building is placed in eight turns, so a wall may face away from the camera. The floor and the piers always show.
+building is placed in eight turns and a wall may face away from the camera, so the main pieces are on the floor or a pier.
 
 | In the church | In the temple | Meaning |
 |---|---|---|
