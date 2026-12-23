@@ -22,7 +22,8 @@ namespace Roguehalla.Client
         const float SplitPlayWidth = 190f;
         // A stage too short for the full panel (with its tallest record card) rearranges it: everything a run needs comes first and
         // fits the window; the record and the links scroll below. Positions are the only change, so every control stays the same object.
-        const float CompactBelow = PanelH + 50f + 2f * PanelY, CompactH = 532f, CompactCardH = 38f, MaskSlack = 64f;
+        internal const float CompactBelow = PanelH + 50f + 2f * PanelY;
+        const float CompactH = 532f, CompactCardH = 38f, MaskSlack = 64f;
         internal const string FirstRunCallsignHint = "Choose a callsign.\nThen select Start Run.";
 
         public RectTransform Root { get; private set; }

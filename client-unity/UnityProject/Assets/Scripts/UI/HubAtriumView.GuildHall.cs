@@ -82,9 +82,6 @@ namespace Roguehalla.Client
                 // The bottom half of the pedestal is reserved for the two lines.
                 HudUi.Place((RectTransform)face.transform.parent, HudAnchor.TopLeft, 0, 34, s.W, 15);
                 HudUi.Place((RectTransform)s.HintText.transform.parent, HudAnchor.TopLeft, 0, 51, s.W, 13);
-                face.fontSizeMax = 13;
-                face.fontSize = 13;
-                s.HintText.fontSize = 11;
                 s.HintText.fontStyle |= TMPro.FontStyles.Bold;
             }
             if (arena)
@@ -93,8 +90,20 @@ namespace Roguehalla.Client
                 HudUi.Place((RectTransform)s.HintText.transform.parent, HudAnchor.TopLeft, 24, enamel ? 26 : 22, s.W - 48, enamel ? 16 : 18);
                 face.alignment = s.HintText.alignment = TMPro.TextAlignmentOptions.Center;
             }
-            if (_smallStations) ShapeStation(s, true);
-            else if (_crowded && s.Kind == Kind.Training) ShapeStation(s, false);
+            ShapeStation(s);
+            if (s.Kind == Kind.Pedestal)
+            {
+                // Re-lettering a pedestal (a faction pick, start-up) sizes its words again, floor included.
+                Resize(face, 13f);
+                Resize(s.HintText, 11f);
+            }
+        }
+
+        static void Resize(TMPro.TMP_Text label, float size)
+        {
+            var fit = label.GetComponent<MythicTextScale>();
+            fit.BaseSize = size;
+            fit.Refit();
         }
 
         void ClearAisle()
