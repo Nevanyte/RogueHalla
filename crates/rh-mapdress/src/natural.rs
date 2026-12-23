@@ -4,8 +4,8 @@
 //! Per zone, in this order: the Holy green pockets, the lantern line, each rule's `atLeast` groups, then one group per
 //! cell of a jittered grid (some cells left empty). A rule's `site` facts hold at a group's centre and its `member`
 //! facts at every member; facts are `[min, max]` Chebyshev distances in tiles, or 0 or 1 for `lee` and `behind`.
-//! Every group is listed nearest to its centre first, because the client draws the first members larger. All draws are
-//! hash noise from the map hash and a rule name.
+//! Every group is listed nearest to its centre first; the wire sorts props by place, so the client reads the groups again
+//! from closeness. All draws are hash noise from the map hash and a rule name.
 use crate::{chebyshev_field, class_of, hash, jitter, push, DressProp, Grid, Rules, TileClass};
 use rh_sim::mapdata::{Zone, ZoneAnchor};
 use rh_sim::mapgen::landmarks::recipe_support::DIR16;

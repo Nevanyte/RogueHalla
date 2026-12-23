@@ -29,8 +29,8 @@ cause (`src/natural.rs`, `rules/natural.json`): pine groves in the lee of rock a
 downwind, wet plants at the bog's edge, groves on dry ground, grave rows, lanterns from the church gate to the arena and
 green pockets in the Holy region. A rule names a leading kind, at most one accent, the facts its centre and members must
 meet (tile distances to rock, bog, ice, lava and the rim; lee of rock) and how many groups it gets at least. Members are
-listed nearest the group's centre first; the client draws the first ones larger. `tests/natural_scenery.rs` measures the
-result on eight maps.
+listed nearest the group's centre first; the wire sorts props by place, so the client reads the groups again from
+closeness (`SceneryGroups`). `tests/natural_scenery.rs` measures the result on eight maps.
 
 ## Test
 

@@ -14,7 +14,8 @@ tile rolls on its own, so props lie as an even sprinkle.
 ## Scope
 - Write: `crates/rh-mapdress/src/**`, a new rule file `crates/rh-mapdress/rules/natural.json`, `crates/rh-mapdress/tests/**`,
   `crates/rh-mapdress/README.md`, one call-site line in `crates/rh-server/src/map_pool.rs` only if the signature must change,
-  and `crates/rh-server/examples/world_survey.rs` (it asserts `dress` and `dress_natural` give the same prop count).
+  `crates/rh-server/examples/world_survey.rs` (it asserts `dress` and `dress_natural` give the same prop count) and
+  `crates/rh-server/tests/world_natural.rs` (WORLD-03's even border scatter, which this packet replaces).
 - Not: `rules/zones.json`, `dress` and its pinned output, the wire format (kind, x, y, variant 0..3, flags 1 and 2 stay as they
   are), `rh-sim`, Unity.
 - No new art: kinds that exist in `zones.json`.
@@ -29,7 +30,8 @@ Every step is seeded from the map hash and a stage name by the crate's hash nois
 3. **Group centres**, not single rolls: a jittered grid (cell 9 to 12 tiles); a cell's best tile by suitability becomes a
    centre; about 30% of the cells stay empty on purpose.
 4. **Groups** of 3 to 9 members within 2 to 4 tiles of the centre, uneven spacing, one leading kind and at most one accent kind.
-   Members nearer the centre come first in the list (the client draws the first ones larger).
+   Members nearer the centre come first in the list. The wire sorts props by place, so the client
+   reads the groups again from closeness (P-WORLD-GROVES-1).
 5. **Causes** (kind: where):
    - Fire: `fire.rocks`, `fire.boulder` at rock feet, most on the side away from the volcano; `fire.stump` is not a server kind;
      `fire.spire`, `fire.basalt` only beside high rock; `fire.vent`, `fire.crystal`, `fire.crust` near lava or ember;
