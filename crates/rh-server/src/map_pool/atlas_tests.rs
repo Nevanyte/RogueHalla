@@ -441,30 +441,9 @@ fn the_live_generator_is_reachable_only_by_its_own_flag() {
 #[ignore = "reports stale saved maps after a generator change"]
 fn saved_maps_match_the_generator() {
     let atlas = Atlas::embedded().unwrap();
-    let style = NaturalMaker.quest_map_style();
-    let stale: Vec<u32> = thread::scope(|scope| {
-        let workers: Vec<_> = atlas
-            .maps
-            .chunks(atlas.maps.len().div_ceil(6).max(1))
-            .map(|chunk| {
-                scope.spawn(move || {
-                    let differs = |m: &&SavedMap| {
-                        let seed = u32::try_from(m.export.map.seed).unwrap();
-                        style.generate(seed, true).unwrap().as_ref() != Some(&m.export)
-                    };
-                    chunk
-                        .iter()
-                        .filter(differs)
-                        .map(|m| m.number)
-                        .collect::<Vec<_>>()
-                })
-            })
-            .collect();
-        workers
-            .into_iter()
-            .flat_map(|w| w.join().unwrap())
-            .collect()
-    });
+    // A touched map is compared with its regenerated seed and its `.touch` file replayed (P-MAP-ATLAS-2).
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("maps/natural");
+    let stale = atlas.stale(&folder).unwrap();
     assert!(
         stale.is_empty(),
         "{} of {} saved maps (numbers {stale:?}) no longer match the generator. They still serve as saved. To remake: \
