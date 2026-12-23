@@ -24,12 +24,18 @@ namespace Roguehalla.Client
         public readonly bool AmbientParticles;
         /// <summary>Prop density multiplier for decorative props (1 = authored density).</summary>
         public readonly float PropDensity;
+        /// <summary>Samples per pixel along the edges of shapes (1 = none).</summary>
+        public readonly int Samples;
+        /// <summary>SMAA over the finished picture, for edges drawn inside a shader.</summary>
+        public readonly bool SmoothEdges;
 
         public QualityRow(string name, float renderScale, float particles, int dynamicLights, bool shadows,
-            bool bloom, bool colorGrading, bool vignette, bool ambientParticles, float propDensity)
+            bool bloom, bool colorGrading, bool vignette, bool ambientParticles, float propDensity,
+            int samples = 1, bool smoothEdges = false)
         {
             Name = name; RenderScale = renderScale; Particles = particles; DynamicLights = dynamicLights; Shadows = shadows;
             Bloom = bloom; ColorGrading = colorGrading; Vignette = vignette; AmbientParticles = ambientParticles; PropDensity = propDensity;
+            Samples = samples; SmoothEdges = smoothEdges;
         }
     }
 

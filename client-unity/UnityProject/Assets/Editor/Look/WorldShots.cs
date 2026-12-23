@@ -43,6 +43,8 @@ namespace Roguehalla.Editor
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { var c = px[y * w + x]; flip[(h - 1 - y) * w + x] = new Color(c.r, Mathf.Min(1, c.a * 3), c.b, 1); }
             tex.SetPixels(flip); File.WriteAllBytes(file, tex.EncodeToPNG()); UnityEngine.Object.DestroyImmediate(tex);
         }
+        /// <summary>The target a picture is drawn into.</summary>
+        public static RenderTexture Picture(int w, int h) => new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf);
         static void Inner()
         {
             typeof(Bootstrap).GetProperty("UseSculpture", Any).SetValue(null, true);
@@ -51,7 +53,7 @@ namespace Roguehalla.Editor
             var camGo = new GameObject("Camera"); var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color32(0x14, 0x17, 0x1b, 255);
             cam.allowHDR = true; camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
-            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf);
+            var rt = Picture(w, h);
             string loaded = null; ArenaView arena = null; GameObject arenaGo = null;
             foreach (var shot in Arg("-shots", "").Split(';'))
             {

@@ -102,6 +102,8 @@ namespace Roguehalla.Client
         /// <summary>Steps of the look down into the carved ground (Landscape.shader). 0 draws the ground flat, with its light only.
         /// Stub of P-WORLD-DEPTH-1: always 0.</summary>
         public static int GroundSteps => 0;
+        /// <summary>Strength of the brush lines on dry ground, sand and snow (Landscape.shader): 0 none, 1 as painted.</summary>
+        public static float BrushLines { get; private set; }
         static readonly bool?[] _ovPass = new bool?[(int)Pass.Count]; static int? _ovMaxLocal;
 
         /// <summary>Per-preset defaults of the render-pass switches (Ultra: everything).</summary>
