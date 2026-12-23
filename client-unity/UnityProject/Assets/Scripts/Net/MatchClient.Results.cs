@@ -29,13 +29,18 @@ namespace Roguehalla.Client
 
         internal void JoinFromResults(Session session, WireResult shown, ResultSeat seat, int faction)
         {
-            if (session == null || !CurrentLaunchSession(session, _sessionGeneration) ||
-                !ReferenceEquals(shown, session.LastResult) || Spectator.Active) return;
+            if (session == null || !ReferenceEquals(shown, session.LastResult) || Spectator.Active) return;
 
             // A closed session, including a connection failure with no result,
-            // continues through the existing launch and ownership checks.
-            if (session.State == SessionState.Ended || session.State == SessionState.Failed ||
-                session.State == SessionState.Rejected)
+            // continues through the existing launch and ownership checks. A rejoin
+            // that failed left it in place under a newer join generation, so only
+            // a rejoin still being prepared holds the button back.
+            bool closed = session.State == SessionState.Ended || session.State == SessionState.Failed ||
+                session.State == SessionState.Rejected;
+            if (closed ? _destroying || !ReferenceEquals(Session, session) ||
+                    AccountFlow?.Snapshot.State == AccountHubState.PreparingJoin
+                : !CurrentLaunchSession(session, _sessionGeneration)) return;
+            if (closed)
             {
                 Join(Profile, faction);
                 return;

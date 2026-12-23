@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>Small generated soft-particle textures shared by every screen-particle layer (created once, no imported art).</summary>
+    /// <summary>
+    /// Small generated soft-particle textures shared by every screen-particle layer (created once, no imported art). They are kept
+    /// for good: several atmospheres can be alive (match and menu backdrop), so no one of them may destroy another's textures.
+    /// </summary>
     public static class AtmosphereTextures
     {
         static readonly Dictionary<string, Texture2D> Cache = new Dictionary<string, Texture2D>();
@@ -59,12 +62,6 @@ namespace Roguehalla.Client
             }
             tex.SetPixelData(px, 0); tex.Apply(false, true);
             Cache[key] = tex; return tex;
-        }
-
-        public static void Release()
-        {
-            foreach (var t in Cache.Values) if (t != null) { if (Application.isPlaying) Object.Destroy(t); else Object.DestroyImmediate(t); }
-            Cache.Clear();
         }
     }
 
@@ -313,7 +310,6 @@ namespace Roguehalla.Client
             foreach (var o in _owned) if (o != null) { if (Application.isPlaying) Object.Destroy(o); else Object.DestroyImmediate(o); }
             _owned.Clear();
             if (_root != null) { if (Application.isPlaying) Object.Destroy(_root.gameObject); else Object.DestroyImmediate(_root.gameObject); }
-            AtmosphereTextures.Release();
         }
     }
 }

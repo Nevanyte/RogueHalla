@@ -709,7 +709,6 @@ namespace Roguehalla.Client
         {
             if (AtmosphereQuality.AnalyticLights && AtmosphereQuality.FxLights) LocalLightField.StageWorld(p, .6f, arrow ? 2.0f : 2.6f, arrow ? new Color(1f, .75f, .4f) : new Color(.7f, .4f, 1f), arrow ? .55f : 1.1f);
         }
-        bool MarkVisible(float x, float y) { var f = _visionFog != null ? _visionFog.Field : null; return f == null || !f.HasSample || !f.IsFogged((int)(x / 32f), (int)(y / 32f)); }
         /// <summary>Where a projectile with ground position (x, y) and height h (sim units) is drawn: the ground point raised h toward screen-up.</summary>
         public static Vector3 ProjectileDrawPoint(float x, float y, float height) { return WorldPoint(x, y - height); }
         /// <summary>Screen rotation of a sprite that points along the ground heading (sim radians, +y south): the ground is drawn squashed.</summary>
@@ -774,6 +773,7 @@ namespace Roguehalla.Client
             if (presentationReleased) return;
             presentationReleased = true;
             _actors?.DisposeSculpture();
+            _surfaceFx?.Dispose(); _surfaceFx = null;
             _fieldwork?.Dispose();
             _fieldwork = null;
             DisposeBrush(); DisposeAtmosphericInk();
