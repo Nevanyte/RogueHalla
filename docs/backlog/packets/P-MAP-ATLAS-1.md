@@ -1,7 +1,8 @@
 # P-MAP-ATLAS-1: natural matches play saved maps
 
 - **Serves:** not in the plan: owner approval 2026-12-22 (chat): "Instead of generating a new "perfect map" each game,
-  just make 50 perfected maps right now and save them."
+  just make 50 perfected maps right now and save them." Confirmed 2026-12-23 (chat): "Ideally I just want 50 curated
+  random maps that can be saved and picked at random at the start of each lobby".
 - **Implementer tier:** implementer-sonnet
 - **Reviewer:** reviewer-opus (room-open path, a new committed data format)
 - **Integration base:** tmp/world-merge-1222c
@@ -92,6 +93,12 @@ Not `rh-sim`. Nothing needed from it has to become public. Not `hosting/` or `.g
   named constant with no rejection until the coordinator has looked at the sheets.
 - Measures (`review::Measures`): floor share; each region's share; best-to-worst spawn spread of the walk to camps, to
   chests and to the centre; longest straight border between regions; add rock formations per region.
+- Frost lake, for the owner's lake rule (OWNER_DECISIONS 2026-11-14): tiles of the ice lake nearest the Frost mouth
+  anchor, dry tiles between them, number and size of the other lakes, and one column "lake rule met" (340 to 460 tiles,
+  3 dry tiles, one second lake of 60 to 200). Port the measure from `crates/rh-sim/tests/mapgen_land_frost.rs`
+  (`size_rule`, `gap_rule`, `second_rule`); the dry way may be left out. A column, not a rejection: the coordinator
+  picks only maps that meet it for the final 50, so expect about one candidate in five to pass and make several
+  hundred candidates practical (print the time per seed).
 - `review::likeness` in 0..=1 from the order of the regions round the centre, landmark places and rock overlap.
   `pick_spread` uses score and likeness; the tool prints its suggested 50.
 - `save <dir> <seed>...`: writes the folder; `commit` is `git rev-parse --short HEAD`, with `-dirty` if the tree is.
@@ -145,7 +152,7 @@ branch and the bounded board search. The tool's pictures and scores are the larg
 - A test build reads the folder through `build.rs`; `save` in tests writes only to temporary folders.
 
 ## Proposed DEVIATIONS row
-`DEV-048 | world | legacy generates a fresh map per match | natural matches play a committed set of generated maps |
+`DEV-049 | world | legacy generates a fresh map per match | natural matches play a committed set of generated maps |
 owner direction 2026-12-22`.
 
 ## Later, outside this packet (owner approval)
