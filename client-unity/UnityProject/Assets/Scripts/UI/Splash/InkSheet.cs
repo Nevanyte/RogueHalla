@@ -28,6 +28,11 @@ namespace Roguehalla.Client
         internal float Loads = 1f, Start, Bare;
         internal bool Loose;            // each load is a ribbon of its own with open air behind it; on a full ring Loads is a whole number
         internal Vector2 Travel;
+        internal bool Widens;           // a ring that grows from its pivot to its full size and fades, Passes times in a loop
+        // A crack that light runs along Passes times in a loop, or a soft glow beside it: where the mark begins and ends along the crack, and how
+        // much of the crack is open at rest (below zero when the light runs from its end to its root).
+        internal bool Spark, Glow;
+        internal float From, To, Open;
         internal bool Print;            // left on the ground once in a loop, from Start on, and dries
         internal InkLimb Limb;          // part of a running animal; Pivot is its joint
     }
@@ -91,11 +96,12 @@ namespace Roguehalla.Client
             var v = UIVertex.simpleVert;
             Vector2 pivot = rectTransform.rect.min + _origin + mark.Pivot * _unit, arm = at - pivot;
             v.position = pivot + new Vector2(arm.x, arm.y * mark.Squash); v.color = new Color(1, 1, 1, mark.Alpha);
-            bool runs = mark.Passes != 0 && mark.Path.Length > 1, travels = mark.Passes != 0 && !runs;
+            bool spark = mark.Spark || mark.Glow, own = spark || mark.Widens, runs = mark.Passes != 0 && mark.Path.Length > 1 && !own, travels = mark.Passes != 0 && !runs && !own;
             if (mark.Limb != null) { Limb(mesh, mark, v, arm, uv, along); return; }
+            if (spark) fold = new Vector2(Mathf.Lerp(mark.From, mark.To, along), mark.Open);
             if (runs) fold = new Vector2(mark.Loads, mark.Bare + (mark.Loose ? 2 : 0)); else if (travels) fold = mark.Travel;
-            v.uv0 = new Vector4(uv.x, uv.y, mark.Fixed ? 0 : mark.Print ? 5 : runs ? 3 : travels ? 2 : 1, mark.Passes);
-            v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, runs || travels ? mark.Start : mark.Drift);
+            v.uv0 = new Vector4(uv.x, uv.y, mark.Fixed ? 0 : mark.Print ? 5 : mark.Spark ? 6 : mark.Glow ? 7 : mark.Widens ? 8 : runs ? 3 : travels ? 2 : 1, mark.Passes);
+            v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, runs || travels || own ? mark.Start : mark.Drift);
             v.uv2 = new Vector4(arm.x, arm.y, mark.Turned, mark.Swaying + 1000 * mark.Turns);
             v.uv3 = new Vector4(mark.Squash, mark.Half, fold.x, fold.y);
             mesh.AddVert(v);
@@ -120,7 +126,7 @@ namespace Roguehalla.Client
             {
                 float u = i == 1 || i == 2 ? 1 : 0, w = i > 1 ? 1 : 0;
                 Vertex(mesh, mark, centre + x * ((u - .5f) * wide) + y * ((w - .5f) * high * (mark.Flip ? -1 : 1)),
-                    Sheet(mark.Cut.x + 1 + u * (mark.Cut.width - 2), mark.Cut.yMax - 1 - w * (mark.Cut.height - 2)), mark.Winged ? y * ((w - .5f) * high) : default);
+                    mark.Glow ? new Vector2(2 * u - 1, 2 * w - 1) : Sheet(mark.Cut.x + 1 + u * (mark.Cut.width - 2), mark.Cut.yMax - 1 - w * (mark.Cut.height - 2)), mark.Winged ? y * ((w - .5f) * high) : default);
             }
             mesh.AddTriangle(n, n + 1, n + 2); mesh.AddTriangle(n, n + 2, n + 3);
         }

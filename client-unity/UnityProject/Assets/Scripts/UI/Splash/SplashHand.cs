@@ -171,8 +171,9 @@ namespace Roguehalla.Client
             }
         }
 
-        /// <summary>A crack in ice: short straight breaks that change direction at each knot and throw off smaller cracks.</summary>
-        static void Crack(List<InkMark> to, float x, float y, float angle, float length, float width, int seed, int ink = Paper)
+        /// <summary>A crack in ice: short straight breaks that change direction at each knot and throw off smaller cracks. Light runs along it
+        /// some times in a loop, and a glow goes with the light; the crack draws back to the open share between two of them.</summary>
+        static void Crack(List<InkMark> to, List<InkMark> glow, float x, float y, float angle, float length, float width, int seed, int ink, int passes, float start, float open, float root = 0)
         {
             int breaks = Mathf.Max(3, Mathf.RoundToInt(length / .035f)); float turn = angle;
             for (int i = 0; i < breaks; i++)
@@ -180,9 +181,13 @@ namespace Roguehalla.Client
                 float a = Mathf.Repeat((seed * 7 + i) * .618f, 1), b = Mathf.Repeat((seed * 3 + i) * .755f, 1), step = length / breaks * (.6f + .8f * b), left = 1 - i / (float)breaks;
                 turn = angle + (i % 2 == 0 ? 1 : -1) * (14 + 30 * a);
                 Vector2 next = On(x, y, turn, step, 0);
-                to.Add(Stroke(i == breaks - 1 ? Point : Bar, ink, ink, width * (.25f + .75f * left), (.25f + .75f * (left - 1f / breaks)) / (.25f + .75f * left), x, y, next.x, next.y));
+                // The ribbon is twice as wide as the crack at rest: the light swells it.
+                var line = Stroke(i == breaks - 1 ? Point : Bar, ink == Paper ? Light : Body, ink, 2 * width * (.25f + .75f * left), (.25f + .75f * (left - 1f / breaks)) / (.25f + .75f * left), x, y, next.x, next.y);
+                line.Spark = true; line.Passes = passes; line.Start = start; line.Open = open;
+                line.From = Mathf.Lerp(root, 1, i / (float)breaks); line.To = Mathf.Lerp(root, 1, (i + 1f) / breaks); to.Add(line);
+                glow.Add(new InkMark { Glow = true, Cut = Cell(Drops), Path = new[] { (new Vector2(x, y) + next) * .5f }, Width = 5.5f * width * (.5f + .5f * left), Thin = Body, Thick = Light, Alpha = .24f, Passes = passes, Start = start, Open = open, From = line.From, To = line.From });
                 x = next.x; y = next.y;
-                if (length > .12f && i % 3 == 1) Crack(to, x, y, turn + (a > .5f ? 48 : -52), length * .34f * left + .03f, width * .55f * left + .003f, seed + 5 + i, ink);
+                if (length > .12f && i % 3 == 1) Crack(to, glow, x, y, turn + (a > .5f ? 48 : -52), length * .34f * left + .03f, width * .55f * left + .003f, seed + 5 + i, ink, passes, start, open, Mathf.Sign(open) * line.To);
             }
         }
 
@@ -394,7 +399,9 @@ namespace Roguehalla.Client
                 h.Back.AddRange(Run(2, 1.1f, .60f + .31f * i, .30f, Stroke(Sweep, Deep, Ink, w * 1.28f, .62f, x, y - .10f, x + lean, y + tall)));
                 h.Back.AddRange(Run(2, 1.05f, .80f + .31f * i, .95f, Stroke(kind == 1 ? Dry : Sweep, kind == 0 ? Body : Light, kind == 0 ? Deep : Body, w, .5f, x + .02f, y - .08f, x + .02f + lean * .9f, y + tall * .86f)));
                 h.Back.AddRange(Run(2, 1.2f, .15f + .31f * i, .5f, Stroke(Dry, Paper, Light, w * .42f, .4f, x - w * .28f, y, x - w * .22f + lean * .9f, y + tall * .80f)));
-                Crack(h.Back, x + lean * .75f - w * .12f, y + tall * .74f, -100 + 24 * (i % 2), tall * .42f, .034f, i);
+                // The light climbs the slabs one after the other, the ones next to the fist first.
+                var sparks = new List<InkMark>(); var shine = new List<InkMark>(); Crack(sparks, shine, x + lean * .75f - w * .12f, y + tall * .74f, -100 + 24 * (i % 2), tall * .42f, .034f, i, Paper, 2, .62f - .16f * i, -.74f);
+                h.Back.AddRange(shine); h.Back.AddRange(sparks);
             }
             // One great stroke sets off from the fist, runs along the foot of the wall and climbs it.
             h.Back.AddRange(Run(2, 1.25f, .55f, .35f, Stroke(Sweep, Deep, Ink, .22f, .55f, -.40f, -.34f, -.05f, -.36f, .26f, -.31f, .46f, -.12f, .47f, .12f, .41f, .30f, .45f, .43f)));
@@ -409,11 +416,23 @@ namespace Roguehalla.Client
             }
             // A cold ribbon goes round him on the ground, behind him and before his boots, under the rim of the shield.
             h.Wisp(Line, Light, Body, .095f, -.10f, -.262f, .55f, .236f, 0, -1, .30f);
-            // The cracks in the ground stay.
+            // From each blow a ring of ink widens over the ground, clear of the shield, and is gone before the next.
+            for (int half = 1; half >= -1; half -= 2)
+                foreach (var wave in new[] { Ring(Dry, Body, Deep, .052f, .6f, fx, fy, .285f, 118, -228), Ring(Line, Light, Body, .040f, .8f, fx, fy, .255f, -60, -400) })
+                {
+                    wave.Widens = true; wave.Passes = 3; wave.Start = .45f; wave.Pivot = new Vector2(fx, fy); wave.Squash = .40f; wave.Half = half; (half > 0 ? h.Back : h.Front).Add(wave);
+                }
+            // Drops slide outward with it.
+            for (int i = 0; i < 8; i++)
+            {
+                float a = 184 + 23 * i; Vector2 near = On(fx, fy, a, .13f + .05f * (i % 3), 0), way = On(0, 0, a, .15f, 0); near.y = fy + (near.y - fy) * .6f;
+                h.Front.Add(Adrift(3, .62f + .382f * i, way.x, way.y * .5f, Dab((i * 3) % 8, i % 3 == 0 ? Light : Body, i % 3 == 0 ? Body : Deep, near.x, near.y, .018f + .007f * (i % 3), a)));
+            }
+            // The cracks spread from under the fist one after the other and draw back.
             for (int i = 0; i < 9; i++)
             {
-                var ground = new List<InkMark>(); Crack(ground, fx, fy, 8 + 40 * i + 9 * (i % 2), .17f + .05f * (i % 3), .046f, 20 + i, i % 3 == 2 ? Light : Paper);
-                Round(h.Front, fx, fy, 0, 0, .36f, 0, ground.ToArray());
+                var ground = new List<InkMark>(); var shine = new List<InkMark>(); Crack(ground, shine, fx, fy, 8 + 40 * i + 9 * (i % 2), .18f + .055f * (i % 3), .046f, 20 + i, i % 3 == 2 ? Light : Paper, 3, .30f + .382f * i, .58f);
+                Round(h.Back, fx, fy, 0, 0, .36f, 0, shine.ToArray()); Round(h.Front, fx, fy, 0, 0, .36f, 0, ground.ToArray());
             }
             for (int i = 0; i < 2; i++)
             {

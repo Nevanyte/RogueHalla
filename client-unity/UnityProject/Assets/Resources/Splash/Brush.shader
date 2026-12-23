@@ -3,10 +3,12 @@
 // Everything moves with _Loop, the share of one slow loop that has passed, and with nothing else: each motion goes round a whole number of
 // times, so the end joins the beginning and any moment can be drawn at any time.
 // texcoord0: sheet position, how the mark moves (0 not at all, 1 it swells in place, 2 it travels and comes again, 3 paint runs along it,
-// 4 a limb of an animal that runs across the picture, 5 a print that is left and dries), and how many times in a loop. texcoord1: thin colour, thick colour, hardness, drift or the share of a round it begins with.
+// 4 a limb of an animal that runs across the picture, 5 a print that is left and dries, 6 a crack that light runs along, 7 the glow beside it,
+// 8 a ring that widens), and how many times in a loop. texcoord1: thin colour, thick colour, hardness, drift or the share of a round it begins with.
 // texcoord2: arm from the point it turns about, degrees it is turned, degrees it sways plus 1000 for each full turn in a loop.
 // texcoord3: squash of its circle, half to keep, then by the kind of motion: how far this corner folds in at a beat of the wings; how far
 // the mark travels; or how many brush loads lie on the stroke at once and how bare it runs between them (2 more for loose ribbons).
+// For a crack and its glow: where this corner lies along the crack, and how much of it is open at rest (below zero: light runs to its root).
 // For a limb: texcoord2 is the arm from its joint, the width it crosses and its strides in a loop; texcoord3 the beat of the stride it moves
 // on, how far it swings, and how far it is lifted.
 Shader "RogueHalla/Splash/Brush"
@@ -36,12 +38,12 @@ Shader "RogueHalla/Splash/Brush"
             float4 _Pal[6];
             float _Loop, _Drift, _Unit, _Size;
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float4 uv : TEXCOORD0; float4 ink : TEXCOORD1; float4 arm : TEXCOORD2; float4 lay : TEXCOORD3; };
-            struct v2f { float4 pos : SV_POSITION; float2 alpha : TEXCOORD2; float3 uv : TEXCOORD0; nointerpolation float3 ink : TEXCOORD1; nointerpolation float4 flow : TEXCOORD3; };
+            struct v2f { float4 pos : SV_POSITION; float3 alpha : TEXCOORD2; float3 uv : TEXCOORD0; nointerpolation float3 ink : TEXCOORD1; nointerpolation float4 flow : TEXCOORD3; };
             v2f vert(appdata v)
             {
                 v2f o; float turn=6.2831853*_Loop;
                 float2 lie=float2(v.arm.x,v.arm.y*v.lay.x);
-                float3 kind=step(float3(.5,1.5,2.5),v.uv.z); bool travels=kind.y>kind.z, limb=v.uv.z>3.5&&v.uv.z<4.5, print=v.uv.z>4.5, runs=kind.z>0.&&!limb&&!print;
+                float3 kind=step(float3(.5,1.5,2.5),v.uv.z); bool travels=kind.y>kind.z, limb=v.uv.z>3.5&&v.uv.z<4.5, print=v.uv.z>4.5&&v.uv.z<5.5, crack=v.uv.z>5.5&&v.uv.z<7.5, widens=v.uv.z>7.5, runs=kind.z>0.&&v.uv.z<3.5;
                 float seen=1.; float2 gone=0.;
                 if (travels)
                 {
@@ -50,12 +52,13 @@ Shader "RogueHalla/Splash/Brush"
                     v.arm.xy*=.45+.55*seen; gone=v.lay.zw*(p-.5);
                 }
                 else if (print) { float p=frac(v.uv.w*_Loop+v.ink.w); seen=smoothstep(0.,.012,p)*smoothstep(.26,.03,p); }
+                else if (widens) { float p=frac(v.uv.w*_Loop+v.ink.w); seen=smoothstep(0.,.18,p)*smoothstep(.95,.4,p); v.arm.xy*=lerp(.2,1.,1.-(1.-p)*(1.-p)); }
                 else if (limb)
                 {
                     float beat=turn*v.arm.w+v.lay.y; gone=float2(v.arm.z*(frac(v.uv.w*_Loop+v.ink.w)-.5),v.lay.w*sin(beat));
                     v.arm.zw=float2(degrees(v.lay.z*sin(beat)),0.); v.lay.y=0.;
                 }
-                else if (!runs)
+                else if (!runs&&!crack)
                 {
                     float beats=1.+floor(3.*frac(v.ink.w*7.));
                     v.arm.xy-=v.lay.zw*(.27-.27*cos(turn*beats+v.ink.w*40.));
@@ -71,10 +74,10 @@ Shader "RogueHalla/Splash/Brush"
                 if (runs) swell+=.017*v.uv.x*sin(6.2831853*(1.3*v.uv.x-2.*_Loop)+5.*v.ink.w)*float2(.35,1.);
                 float t=v.ink.w*17.;
                 if (kind.y<.5) swell+=_Drift*(v.ink.w>0. ? 1. : 0.)*float2(sin(turn+t),.7*cos(turn+t*.83)+.3*sin(2.*turn+t*2.1));
-                v.vertex.xy+=_Size*(limb||print ? gone : kind.x*swell+gone);
+                v.vertex.xy+=_Size*(limb||print||crack||widens ? gone : kind.x*swell+gone);
                 o.pos=UnityObjectToClipPos(v.vertex);
-                o.uv=float3(v.uv.xy,runs ? 3. : limb||print ? 0. : v.uv.z); o.ink=v.ink.xyz; o.alpha=float2(v.color.a*seen,v.lay.y==0. ? 1. : v.lay.y*now.y);
-                o.flow=runs ? float4(v.uv.w,v.ink.w,v.lay.zw) : 0.;
+                o.uv=float3(v.uv.xy,runs ? 3. : limb||print||widens ? 0. : v.uv.z); o.ink=v.ink.xyz; o.alpha=float3(v.color.a*seen,v.lay.y==0. ? 1. : v.lay.y*now.y,v.lay.z);
+                o.flow=runs ? float4(v.uv.w,v.ink.w,v.lay.zw) : crack ? float4(frac(v.uv.w*_Loop+v.ink.w),abs(v.lay.w),v.lay.w<0. ? 1. : 0.,0.) : 0.;
                 return o;
             }
             // Bright and dark hairs along a stroke, moved on by a share of the loop.
@@ -110,8 +113,26 @@ Shader "RogueHalla/Splash/Brush"
                 float2 shape=loose ? 1. : tex2D(_MainTex,i.uv.xy).rg;
                 return float4(shape.r*lerp(1.,paint.r,bare),lerp(shape.g,paint.g,loose ? 1. : .75),0.,0.);
             }
+            // Light goes along a crack and dies away behind it. The crack opens to its full length for it and draws back afterwards.
+            float4 Lightning(v2f i)
+            {
+                float p=i.flow.x, s=i.alpha.z, x=1.8*p-(i.flow.z>0. ? 1.-s : s), lit=smoothstep(0.,.16,x)*smoothstep(.78,.14,x);
+                float open=lerp(i.flow.y,1.,smoothstep(0.,.34,p)*smoothstep(1.,.55,p)), a=smoothstep(open+.03,open-.13,s);
+                float3 colour=lerp(_Pal[(int)(i.ink.x+.5)].rgb,_Pal[(int)(i.ink.y+.5)].rgb,.35+.65*lit);
+                if (i.uv.z>6.5)
+                {
+                    // The glow falls on whatever is beside the crack: it adds light and covers little.
+                    float far=saturate(1.-dot(i.uv.xy,i.uv.xy)); a*=far*far*(.10+.90*lit)*i.alpha.x;
+                    return float4(colour*a,a*.2);
+                }
+                float2 dx=ddx(i.uv.xy), dy=ddy(i.uv.xy); float sheet=(1.-i.uv.y)*8., row=floor(sheet), wide=.5+.5*lit;
+                float y=(sheet-row-.5)/wide+.5; dx.y/=wide; dy.y/=wide;
+                a*=tex2Dgrad(_MainTex,float2(i.uv.x,1.-(row+clamp(y,.01,.99))*.125),dx,dy).r*saturate(min(y,1.-y)*40.)*(.75+.25*lit)*i.alpha.x;
+                return float4(colour*a,a);
+            }
             float4 frag(v2f i) : SV_Target
             {
+                if (i.uv.z>5.5) return Lightning(i);
                 float4 t; float run=0.;
                 UNITY_BRANCH if (i.uv.z>2.5) t=Running(i);
                 else
