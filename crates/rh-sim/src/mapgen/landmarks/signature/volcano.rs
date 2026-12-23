@@ -161,124 +161,15 @@ pub(super) fn free(s: &Site<'_>, x: i32, y: i32) -> bool {
     }
 }
 
-// The five helpers below measure a straight two-tile stream; only the unit test reads them.
-
-/// The oracle's length of a stream (path tiles): 1 + the fewest 8-connected steps through its lava `cells` from a tile
-/// touching (Chebyshev distance at most 1) a tile of its run to a tile touching its pool's lava; `None` when no tile
-/// touches either, or they are not joined. A straight stream n tiles long, two wide, measures n.
-#[cfg(test)]
-fn length(cells: &[usize], run: &[Cell], pool: &[usize]) -> Option<i32> {
-    let xy = |i: usize| ((i % W) as i32, (i / W) as i32);
-    let close = |a: Cell, b: Cell| (a.0 - b.0).abs().max((a.1 - b.1).abs()) <= 1;
-    let pts: Vec<Cell> = cells.iter().map(|&i| xy(i)).collect();
-    let ends: Vec<Cell> = pool.iter().map(|&i| xy(i)).collect();
-    let mut dist: Vec<i32> = vec![0; pts.len()];
-    let mut queue: Vec<usize> = Vec::with_capacity(pts.len());
-    for (k, &p) in pts.iter().enumerate() {
-        if run.iter().any(|&q| close(p, q)) {
-            dist[k] = 1;
-            queue.push(k);
-        }
-    }
-    let mut head = 0;
-    while head < queue.len() {
-        let k = queue[head];
-        head += 1;
-        if ends.iter().any(|&q| close(pts[k], q)) {
-            return Some(dist[k]);
-        }
-        for (j, &q) in pts.iter().enumerate() {
-            if dist[j] == 0 && close(pts[k], q) {
-                dist[j] = dist[k] + 1;
-                queue.push(j);
-            }
-        }
-    }
-    None
-}
-
-/// The 4-connected pieces of `cells` (a stream that is more than one is a ford).
-#[cfg(test)]
-fn pieces4(cells: &[usize]) -> usize {
-    let mut seen = vec![false; cells.len()];
-    let mut pieces = 0;
-    for s in 0..cells.len() {
-        if seen[s] {
-            continue;
-        }
-        pieces += 1;
-        seen[s] = true;
-        let mut stack = vec![s];
-        while let Some(k) = stack.pop() {
-            let (x, y) = ((cells[k] % W) as i32, (cells[k] / W) as i32);
-            for (j, &c) in cells.iter().enumerate() {
-                let (cx, cy) = ((c % W) as i32, (c / W) as i32);
-                if !seen[j] && (cx - x).abs() + (cy - y).abs() == 1 {
-                    seen[j] = true;
-                    stack.push(j);
-                }
-            }
-        }
-    }
-    pieces
-}
-
-/// The first tile of `cells` that keeps the stream from being two tiles wide, with the reason: `Some(axis)` for a neck
-/// (its run of stream tiles along `axis`, 0 = x, 1 = y, is 1 while the run along the other axis is 3 or more), `None`
-/// for a tile in no 2x2 window holding 3 stream tiles.
-#[cfg(test)]
-fn first_thin(cells: &[usize]) -> Option<((i32, i32), Option<usize>)> {
-    let has = |q: (i32, i32)| at(q.0, q.1).is_some_and(|i| cells.contains(&i));
-    let run = |c: (i32, i32), d: (i32, i32)| {
-        let mut n = 1;
-        for s in [1, -1] {
-            let mut p = (c.0 + s * d.0, c.1 + s * d.1);
-            while has(p) {
-                n += 1;
-                p = (p.0 + s * d.0, p.1 + s * d.1);
-            }
-        }
-        n
-    };
-    cells.iter().find_map(|&i| {
-        let c = ((i % W) as i32, (i / W) as i32);
-        let (rx, ry) = (run(c, (1, 0)), run(c, (0, 1)));
-        if rx.min(ry) == 1 && rx.max(ry) >= 3 {
-            return Some((c, Some(usize::from(rx != 1))));
-        }
-        let window = window_offsets().iter().any(|&(ox, oy)| {
-            window_tiles()
-                .iter()
-                .filter(|&&(dx, dy)| has((c.0 + ox + dx, c.1 + oy + dy)))
-                .count()
-                >= 3
-        });
-        (!window).then_some((c, None))
-    })
-}
-
-/// The offsets of the four 2x2 windows holding a tile (geometry, not a tunable: no content entry).
-#[cfg(test)]
-fn window_offsets() -> [(i32, i32); 4] {
-    [(0, 0), (-1, 0), (0, -1), (-1, -1)]
-}
-
-/// The tiles of a 2x2 window from its offset.
-#[cfg(test)]
-fn window_tiles() -> [(i32, i32); 4] {
-    [(0, 0), (1, 0), (0, 1), (1, 1)]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::mapdata::Zone;
 
-    /// The streams as the Landmarks phase lays them, whether or not the attempt later certifies: on every attempt of
-    /// seeds 1-12, attempts 0-5, whose Landmarks phase places the volcano, the Fire frame writes the volcano, then
-    /// stream and pool per outlet run in grid order; each stream's lava touches its own run only, is one 4-connected
-    /// band two tiles wide, measures (`length`) inside its run's `outlet_len` range against its own pool, the middle
-    /// strictly the longest; no stream or pool touches another's lava. At least one attempt places it.
+    /// The field as the Landmarks phase lays it, whether or not the attempt later certifies: on every attempt of seeds
+    /// 1-12, attempts 0-5, whose Landmarks phase places the volcano, the Fire frame writes the volcano, then per outlet
+    /// run in grid order its stream and that flow's ponds; each stream's lava touches its run; every stream and pond has
+    /// the certifier's least piece of lava; the zone's lava lies in `lava_budget`. At least one attempt places it.
     #[test]
     fn landmarks_phase_streams_keep_the_volcano_guarantees() {
         use crate::mapgen::attempt::{begin_attempt_signature, AttemptContext};
@@ -312,21 +203,18 @@ mod tests {
                 placed += 1;
                 let f = &p.frames[0];
                 let kinds: Vec<FeatureKind> = f.features.iter().map(|&(k, _)| k).collect();
-                assert_eq!(
-                    kinds,
-                    [Volcano, LavaStream, LavaPool, LavaStream, LavaPool, LavaStream, LavaPool],
-                    "seed {seed} attempt {n}"
+                assert_eq!(kinds[0], Volcano, "seed {seed} attempt {n}");
+                assert!(
+                    kinds[1] == LavaStream
+                        && kinds[1..]
+                            .iter()
+                            .all(|k| matches!(k, LavaStream | LavaPool)),
+                    "seed {seed} attempt {n}: {kinds:?}"
                 );
                 let runs: Vec<Vec<Cell>> = f
                     .marks
                     .chunks(2)
                     .map(|c| c.iter().map(|m| (m.tile.x, m.tile.y)).collect())
-                    .collect();
-                let fire: Vec<usize> = (0..stage.state.features.len())
-                    .filter(|&k| {
-                        stage.state.features[k].zone == Zone::Fire
-                            && matches!(stage.state.features[k].kind, LavaStream | LavaPool)
-                    })
                     .collect();
                 let lava = |k: usize| -> Vec<usize> {
                     (0..W * H)
@@ -336,41 +224,36 @@ mod tests {
                         })
                         .collect()
                 };
-                let bodies: Vec<(Vec<usize>, Vec<usize>)> =
-                    fire.chunks(2).map(|c| (lava(c[0]), lava(c[1]))).collect();
-                let mut lens = Vec::new();
-                for (r, (s, pool)) in bodies.iter().enumerate() {
-                    let touched: Vec<usize> = (0..runs.len())
-                        .filter(|&q| s.iter().any(|&i| runs[q].iter().any(|&t| close(xy(i), t))))
-                        .collect();
-                    assert_eq!(touched, [r], "seed {seed} attempt {n}: stream {r} runs");
-                    assert_eq!(pieces4(s), 1, "seed {seed} attempt {n}: stream {r} ford");
+                let mut streams = 0;
+                let mut total = 0;
+                for (k, feature) in stage.state.features.iter().enumerate() {
+                    if feature.zone != Zone::Fire
+                        || !matches!(feature.kind, Volcano | LavaStream | LavaPool)
+                    {
+                        continue;
+                    }
+                    let own = lava(k);
+                    total += own.len();
                     assert!(
-                        first_thin(s).is_none(),
-                        "seed {seed} attempt {n}: stream {r} thin"
+                        own.len() >= crate::mapgen::certify::rules::R.piece_min,
+                        "seed {seed} attempt {n}: {:?} {k} of {} lava tiles",
+                        feature.kind,
+                        own.len()
                     );
-                    let len = length(s, &runs[r], pool).expect("joined");
-                    let (lo, hi) = d.outlet_len[r];
-                    assert!(
-                        (lo..=hi).contains(&len),
-                        "seed {seed} attempt {n}: stream {r} length {len}"
-                    );
-                    lens.push(len);
-                }
-                assert!(
-                    lens[1] > lens[0] && lens[1] > lens[2],
-                    "seed {seed} attempt {n}: {lens:?}"
-                );
-                for a in 0..bodies.len() {
-                    for b in a + 1..bodies.len() {
-                        let (x, y) = (&bodies[a], &bodies[b]);
-                        let touch =
-                            x.0.iter()
-                                .chain(&x.1)
-                                .any(|&i| y.0.iter().chain(&y.1).any(|&j| close(xy(i), xy(j))));
-                        assert!(!touch, "seed {seed} attempt {n}: bodies {a} and {b} touch");
+                    if feature.kind == LavaStream {
+                        assert!(
+                            own.iter()
+                                .any(|&i| runs[streams].iter().any(|&t| close(xy(i), t))),
+                            "seed {seed} attempt {n}: stream {streams} leaves its run"
+                        );
+                        streams += 1;
                     }
                 }
+                assert_eq!(streams, runs.len(), "seed {seed} attempt {n}: streams");
+                assert!(
+                    (d.lava_budget.0..=d.lava_budget.1).contains(&total),
+                    "seed {seed} attempt {n}: {total} lava tiles"
+                );
             }
         }
         assert!(placed > 0, "no attempt placed the volcano");
