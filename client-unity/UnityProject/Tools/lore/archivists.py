@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The five region archivists: one build function each, from the base commit.
+"""The archivists: one build function for each region and one for the ground between them, from the base commit.
 
-    archivists.py                 write the five banks
+    archivists.py                 write all six banks
     archivists.py look OUT [NAME...]   quick picture without writing anything
 """
 import sys
@@ -123,7 +123,7 @@ def stamp(f, wood, wood_low, wax):
     f.add("Elbow -1", s.move(euler(-14, 20, 10), FREE + [-.014, -.062, .036]), crease=50)
 
 
-# ---------------------------------------------------------------- the five
+# ---------------------------------------------------------------- the six
 def frost(f):
     undress(f)
     hide_legs(f, "Hip")
@@ -344,11 +344,88 @@ def sentenced(f):
     stamp(f, "6B533F", "30231A", red)
 
 
-BUILD = dict(Frost=frost, Holy=holy, Plague=plague, Fire=fire, Sentenced=sentenced)
+def bundle(f, page, low, tape):
+    """Finished sheets with uneven edges, written on, held together by one band of string."""
+    rng = np.random.default_rng(12)
+    s = None
+    for k in range(8):                                 # not one of them lies quite straight
+        t = box((.126 - .004 * (k % 3), .178 - .007 * (k % 2), .0075), mix(page, low, rng.uniform(.0, .6)), euler(0, 0, rng.uniform(-6, 6)), (rng.uniform(-.007, .007), rng.uniform(-.008, .008), (k - 3.5) * .0084), .003)
+        s = t if s is None else s + t
+    e = .036
+    for y in (-.004, .006):
+        s = s + tube([(-.066, y, e), (.066, y, e), (.068, y, -e), (-.068, y, -e)], .0045, tape, 6, closed=True)
+    for y, a, b in ((.070, -.046, .030), (.050, -.044, .044), (.030, -.046, .016), (-.026, -.044, .040), (-.046, -.046, .034), (-.066, -.044, -.004)):
+        for side in (1, -1):
+            x = np.linspace(a, b, 7)
+            s = s + ribbon(np.c_[x * side, y + .002 * np.sin(60 * x), np.full(7, side * .0345)], (0, 0, side), .0085, SOOT, .001, [.4, 1.1, .8, 1, .7, 1, .2])
+    f.add("Elbow -1", s.move(euler(-16, 14, 8), FREE + [-.018, -.040, .034]), crease=50)
+
+
+def satchel(f, leather, leather_low, page, page_low, buckle):
+    """A flat old bag on the hip, too full: rolled sheets look out at the top. Its strap runs over the shoulder and back to the bag."""
+    R, at = euler(4, -76, 0), V3(-.262, .600, -.010)
+    s = finer_bag(leather, leather_low)
+    s = s + box((.020, .034, .008), buckle, None, (0, -.046, .054), .003)
+    f.add("Clothing", s.move(R, at), crease=60)
+    for k, (x, z, L, r, a) in enumerate(((-.066, -.004, .15, .020, 7), (-.020, .010, .20, .023, -4), (.028, -.006, .13, .018, 9), (.066, .006, .17, .021, -8))):
+        roll = lathe([(0, 0), (r, 0), (r * 1.04, L * .5), (r, L), (r * .62, L), (r * .5, L - .02), (0, L - .02)], [page_low, page_low, page, page, page_low, BLACK, BLACK], 12, euler(3 * k - 5, 0, a), (x, .055, z))
+        f.add("Clothing", roll.move(R, at), crease=50)
+
+
+def finer_bag(leather, leather_low):
+    n = 24
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    sq = lambda v, p: np.sign(v) * np.abs(v) ** p
+    rows = ((-.112, .086, .026), (-.100, .106, .038), (-.050, .114, .048), (.010, .112, .046), (.060, .106, .036), (.082, .100, .028))
+    G = np.array([np.stack([w * sq(np.sin(a), .45), np.full(n, y) - .008 * np.sin(2 * a + 1), d * sq(np.cos(a), .6)], -1) for y, w, d in rows])
+    C = mix(leather_low, leather, np.clip(.55 + .30 * np.cos(a) + .18 * np.sin(5 * a) + np.linspace(-.35, .2, 6)[:, None], 0, 1))
+    s = grid(G, C, closed=True) + fan(G[0][::-1], leather_low) + fan(G[-1], BLACK)
+    x = np.linspace(-1, 1, 11)                          # the flap, bent over the front
+    flap = np.array([np.stack([.110 * q * x, y - .012 * np.abs(x) ** 3 + .006 * np.sin(4 * x), z + .010 * (1 - x ** 2)], -1) for y, z, q in ((.088, -.020, .92), (.096, .014, .97), (.078, .040, 1), (.020, .050, 1.02), (-.036, .050, .95))])
+    D = mix(leather, leather_low, np.clip(.15 + .75 * smooth(.6, 1, np.abs(x)) + np.linspace(-.1, .45, 5)[:, None], 0, 1))
+    return s + grid(flap[::-1], D[::-1]) + grid(flap, leather_low)
+
+
+def plain(f):
+    """The one who walks between the regions: an old dark coat, a rain cape of oiled linen, a full bag, and a pen stuck through the hair."""
+    undress(f)
+    hide_legs(f, "Hip", "Knee")
+    coat, coat_low, coat_light, linen, linen_low, linen_light, skin = "4C5340", "15180F", "7E8569", "6E5A3C", "2B2115", "A08A5E", "A97C5E"
+    limbs(f, coat, linen, skin, "2A2622", "2A2622", "2B211B")
+    arms(f, coat, coat_low, coat_light, (.064, .070, .062), (.060, .058, .056), .83, bell=.012, lining=linen_low, torn=.03, seed=161)
+    calm(f, skin, "2C2421", weary=.45, open_=.70, mouth=.25, eye="2A201A")
+    hair_cap(f, "4B4039", "1C1716", [(.0, .85, .07, .040, 2), (.0, .85, .21, .045, 1), (.0, .85, .79, .045, -1), (.0, .85, .93, .040, -2), (.0, .7, .5, .06, 0)], seed=162, front=.010, line=PARTED)
+    f.add("Head", blob((0, 1.440, -.122), (.050, .046, .048), "3A302B", 9, 14, bump=.06), crease=85)
+    for k, a in enumerate((-40, 25)):
+        f.add("Head", tube(ring_path((0, 1.440, -.122), euler(0, 0, a) @ V3(0, .5, 1), .047, 14), .009, ("1C1716", "5A4D44")[k], 6, closed=True), crease=85)
+    a, b = V3(-.120, 1.420, -.105), V3(.135, 1.476, -.135)      # the pen: a reed, dark where it was dipped
+    f.add("Head", tube([a, a + (b - a) * .14, a + (b - a) * .2, b], [.003, .0075, .008, .007], np.array([lin(BLACK), lin(BLACK), lin("B79A62"), lin("D2BC86")]), 7), crease=60)
+    ledger(f, "33251B", seed=11)
+    G = cloth(f, [(.08, .262, .240, .262, 0, .012), (.36, .228, .204, .218, 0, .008), (.62, .192, .172, .178, 0, .002), (.82, .172, .156, .150, 0, 0), (1.0, .182, .158, .150, 0, 0), (1.09, .174, .146, .136, 0, 0), (1.16, .114, .106, .098, 0, 0)], 22,
+              wash(coat_low, coat, coat_light, 163, 7), 60, 7, .048, torn=dict(count=34, length=(.02, .07), width=.028, tip=coat_low), seed=164, ragged=.015, trail=.02)
+    f.add("Clothing", brush(G, [(.0, .62, .075, .070, 1), (.0, .55, .20, .065, -1), (.0, .66, .46, .085, 1), (.0, .58, .70, .070, -1), (.0, .60, .925, .070, -1)], "0E100B", 165), crease=85)
+    at, n, c, _ = surface(G)
+    h = np.linspace(1.0, .10, 18)                       # where the coat closes, a little to one side
+    P, N = at(np.interp(h, G[:, 0, 1], np.arange(n)), np.interp(h, [.10, 1.0], [-2.6, -1.2]))
+    f.add("Clothing", flat(P + N * .006, N, .012, coat_low), crease=85)
+    f.add("Clothing", band([(.785, .184, .168, .162, 0, 0), (.828, .182, .166, .160, 0, 0)], "33251B", 40)); f.add("Clothing", box((.036, .046, .011), "8E7448", None, (.0, .806, .172), .004), crease=48)
+    satchel(f, "7A5636", "2B1B12", "D8CBA8", "83734F", "8E7448")
+    strap = curve([(-.268, .690, .070), (-.150, .800, .190), (-.020, .930, .186), (.080, 1.060, .160), (.112, 1.140, .040), (.060, 1.080, -.140), (-.080, .900, -.182), (-.200, .760, -.140), (-.268, .690, -.085)], 40)
+    f.add("Clothing", ribbon(strap, unit(strap * [1, 0, 1] + [0, .06 * 1, 0]), .030, "4A3222", .008), crease=60)
+    # a short cape of oiled linen over the shoulders
+    G = cloth(f, [(.865, .262, .196, .200, 0, .004), (.98, .254, .190, .190, 0, .002), (1.075, .228, .172, .168, 0, 0), (1.130, .176, .148, .138, 0, 0), (1.178, .118, .110, .100, 0, 0)], 16,
+              wash(linen_low, linen, linen_light, 166, 6, .5, .3), 60, 6, .055, gap=([.865, 1.0, 1.178], [17, 10, 5]), lining=linen_low, edge=linen_low, torn=dict(count=30, length=(.008, .035), width=.026, tip=linen_low), seed=167, ragged=.022, over=True)
+    f.add("Clothing", brush(G, [(.0, .75, .13, .045, 1), (.0, .85, .36, .060, -1), (.0, .7, .60, .060, 1), (.0, .8, .86, .045, -1)], "1E170F", 168, closed=False), crease=85)
+    collar(f, linen, linen_low, 1.222, .108, 20, .012)
+    f.add("Clothing", blob((.0, 1.128, .150), (.014, .014, .009), "8E7448", 7, 10), crease=85)
+    bundle(f, "DCCFAC", "8A7A58", "6B5230")
+
+
+BUILD = dict(Frost=frost, Holy=holy, Plague=plague, Fire=fire, Sentenced=sentenced, Plain=plain)
 
 
 def build(region):
-    f = Figure("QuestArchivist_" + region, BASE)
+    f = Figure("QuestArchivist" + ("" if region == "Plain" else "_" + region), BASE)
     BUILD[region](f)
     f.finish()
     return f

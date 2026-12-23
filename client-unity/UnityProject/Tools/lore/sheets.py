@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER | archer OUT [BEFORE.bytes] | clearer OUT COMMIT NAME... | parcel OUT"""
+"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER | plain OUT | everyone OUT | archer OUT [BEFORE.bytes] | clearer OUT COMMIT NAME... | parcel OUT"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import numpy as np
 import archivists as A
 import look
 import sculpt_bank as sb
@@ -168,6 +169,30 @@ def clearer(out, rev, *names):
     look.col(rows, 14, PAPER).convert("RGB").save(out, quality=90, subsampling=0)
 
 
+def plain(out):
+    """The archivist of the ground between the regions: today and new, large from three sides and at game size on both of its grounds."""
+    from PIL import Image
+    both = sb.parse(sb.base_bytes(A.BASE, sb.SCULPT / "QuestArchivist.bytes")), sb.load(sb.SCULPT / "QuestArchivist.bytes")
+    turns = ((-20, 24), (150, 24), (-20, look.GAME))
+    im = look.shots([look.job(b, "Coliseum", yaw=y, pitch=p, w=420, h=520, scale=290, focus=(0, .80, 0), ss=2) for b in both for y, p in turns]
+                    + [look.job(b, g, yaw=y, w=70, h=80, scale=43, focus=(0, .78, 0), ss=4) for b in both for g in ("Coliseum", "None_") for y in (-20, 35, 160)])
+    small = lambda k: look.row([q.resize((210, 240), Image.BICUBIC) for q in im[6 + 6 * k:12 + 6 * k]], 5, PAPER)
+    look.col([tag(look.row(im[:3], 6, PAPER), "today", 30), tag(look.row(im[3:6], 6, PAPER), "new", 30), tag(small(0), "game size, today", 20), tag(small(1), "game size, new", 20)], 8, PAPER).convert("RGB").save(out, quality=90, subsampling=0)
+
+
+def everyone(out):
+    """All the people of this set on one picture: six archivists above, five traders and the named archer below, each with the size they have in a match."""
+    from PIL import Image
+    import archer as B
+    who = [(("QuestArchivist_" + r), r) for r in ORDER] + [("QuestArchivist", "Coliseum")] + [(n, "Coliseum") for n in ("WanderingVillager", "BargainHag", "CoatScout", "Apothecary", "SoulBroker")]
+    banks = [(sb.load(sb.SCULPT / (n + ".bytes")), g) for n, g in who] + [(sb.load(B.OUT), "Plague")]
+    tall = [float(np.ptp(sb.posed(b)[0][np.unique(b.body().tri)][:, 1])) for b, _ in banks]
+    im = look.shots([look.job(b, g, yaw=-20, pitch=24, w=330, h=420, scale=370 / max(h, 1.5) * .86, focus=(0, h * .5, 0), ss=2) for (b, g), h in zip(banks, tall)]
+                    + [look.job(b, g, yaw=-20, w=110, h=60, scale=43 if h < 2.2 else 26, focus=(0, h * .5, 0), ss=4) for (b, g), h in zip(banks, tall)])
+    cells = [look.col([im[k], im[12 + k].resize((330, 180), Image.BICUBIC)], 0, PAPER) for k in range(12)]
+    look.col([look.row(cells[:6], 6, PAPER), look.row(cells[6:], 6, PAPER)], 10, PAPER).convert("RGB").save(out, quality=90, subsampling=0)
+
+
 def archer(out, before=None):
     """The named archer: large, aiming, from behind and at game size. before: a bank of the earlier figure, which only code used to build."""
     import archer as B
@@ -185,7 +210,6 @@ def parcel(out):
     """The parcel that is carried about: on the ground large and at game size on all five grounds, and in the hands of three heroes. Today above, new below."""
     import fieldform as F
     import holding as H
-    import numpy as np
     import parcel as P
     from PIL import Image
     today = F.read(sb.base_bytes(P.BASE, P.BOOK))["QuestParcel"], sb.parse(sb.base_bytes(P.BASE, P.CARRY))
