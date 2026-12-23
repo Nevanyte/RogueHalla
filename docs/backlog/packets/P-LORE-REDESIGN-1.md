@@ -17,7 +17,8 @@ Looks only: figures separate better from their ground and carry one clear detail
   gold and teal `279FA4` accent each, warm grey in place of lilac. BloodSaint: only its half ring turns gold and teal.
 - **C stone:** IceGolem: a large dark relief in the torso ice. MagmaBrute: an old pickaxe stuck in the shoulder rock.
   Both must read from the game camera.
-- **D moss:** a short scrap of rope, coloured as in part A (`B18B4C`, twisted, frayed end) tied on the front of the cloak near the collar.
+- **D moss:** the band that carries the bottles becomes a level length of rope, coloured as in part A. Both ends sit behind the
+  coat edges. No rope at the neck and no free end.
 - **E light:** the healing ground light in `RegionGround.shader` (terrain kind 7) gets a dark gold ring `C98A12` along
   its edge, so it stays visible on white marble. Pale gold inside, calm, never orange like lava.
 

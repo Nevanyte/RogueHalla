@@ -19,6 +19,7 @@ from lore_redesign_check import BASE      # noqa: E402
 
 WARDROBE = sb.UNITY / "Assets/Resources/Wardrobe"
 ROPE, INK, TIP = "B18B4C", "1C1109", "E3C98F"
+INK_LINE = "3A2A14"     # the brush stroke between two strands
 REACH = .115            # the check allows .12 of movement
 FOLLOW = .70            # largest difference of skin weights between a vertex and the surface it now lies on
 
@@ -263,12 +264,16 @@ class Thinner:
         return [t for i, t in enumerate(self.tri) if self.alive[i]]
 
 
-def build(fig, own, recolour=None):
+def build(fig, own, recolour=None, drop=None):
     """Give every patch vertex a figure vertex, then write it. own: components that the rope replaces.
     recolour, if given, repaints the figure around the rope (colour bytes only)."""
     f, p = fig, fig.p
     mine = f.of(*own)
-    kept = p.tri[~np.isin(p.tri, mine).any(1)]
+    gone = np.isin(p.tri, mine).any(1)
+    if drop is not None:
+        gone |= drop
+    kept = p.tri[~gone]
+    spare = np.concatenate([mine, np.setdiff1d(p.tri[gone], np.concatenate([p.tri[~gone].ravel(), mine]))])
     target = np.concatenate([x[0] for x in f.patches])
     normal = np.concatenate([x[1] for x in f.patches])
     paint = [(h, s) for x in f.patches for h, s in zip(x[2], x[3])]
@@ -281,6 +286,7 @@ def build(fig, own, recolour=None):
             k = 1 / (d[near] + .01) ** 2
             want.append(k @ f.W[surface[near]] / k.sum())
     want = np.array(want)
+    tags = np.concatenate([np.repeat(p.tag[x[5][:1]], len(x[0]), axis=0) for x in f.patches])
     homo = np.c_[target, np.ones(len(target))]
 
     def fits(donors):
@@ -288,14 +294,15 @@ def build(fig, own, recolour=None):
         dist = np.linalg.norm(local - p.pos[donors][:, None], axis=2)
         differ = np.stack([np.abs(f.W[donors] - w).sum(1) for w in want], 1)
         cost = dist + .06 * differ
-        cost[(dist > REACH) | (differ > FOLLOW)] = np.inf
+        other = (p.tag[donors][:, None] != tags[None]).any(2)          # a vertex keeps its tag
+        cost[(dist > REACH) | (differ > FOLLOW) | other] = np.inf
         return cost
 
-    thin = Thinner(f, kept, mine)
-    pool = list(mine)
+    thin = Thinner(f, kept, spare)
+    pool = list(spare)
     cost = fits(np.array(pool, int))
     near = np.where((np.linalg.norm(f.P[:, None, :] - target[::7][None], axis=2).min(1) < REACH + .03)
-                    & ~np.isin(np.arange(len(p.pos)), mine))[0]
+                    & ~np.isin(np.arange(len(p.pos)), spare))[0]
     points = sorted({int(w) for w in f.weld[near]})
     limit, queue = .0015, []
 
@@ -355,13 +362,12 @@ def build(fig, own, recolour=None):
     p.nrm[ids] = np.round(n * 127).astype("i1")
     for i, (h, s) in zip(ids, paint):
         p.set_hex(i, h, s)
-    p.tag[ids] = p.tag[mine[0]] if len(mine) else p.tag[f.patches[0][5][0]]
     tris, base = thin.result(), 0
     for x in f.patches:
         tris += [[ids[base + v] for v in t] for t in x[4]]
         base += len(x[0])
     p.tri = np.array(tris, int)
-    print(f"{f.name}: {len(ids)} rope vertices, {len(pool) - len(mine)} freed elsewhere, limit {limit:.4f}")
+    print(f"{f.name}: {len(ids)} rope vertices, {len(pool) - len(spare)} freed elsewhere, limit {limit:.4f}")
 
     if recolour:
         recolour(f, ids)
@@ -369,8 +375,8 @@ def build(fig, own, recolour=None):
     old_mask = sb.base_bytes(BASE, mask_path)
     mask = np.frombuffer(old_mask, "u1").copy()
     mask[ids] &= 0xFC
-    mask_path.write_bytes(mask.tobytes())
     path = sb.SCULPT / f"{f.name}.bytes"
+    mask_path.write_bytes(mask.tobytes())
     f.bank.save(path)
     swap_digest(sb.base_bytes(BASE, path), path.read_bytes(), old_mask, mask.tobytes(), f.name)
 
@@ -494,58 +500,53 @@ def varr():
     build(f, (sash, tail, trim_a, trim_b) + marks, ink_and_turquoise)
 
 
-def front(fig, points, lift, reach=.0):
-    """Put path points (x, y) just in front of what the figure already shows there."""
-    tri = fig.P[fig.p.tri]
+def stripes(start, stop, pitch):
+    """Where to put rings of vertices on inked rope: (distance, radius, colour, light)."""
     out = []
-    for x, y in points:
-        best = .0
-        for dx, dy in ((0, 0), (reach, 0), (-reach, 0), (0, reach), (0, -reach)):
-            q = np.array([x + dx, y + dy])
-            a, b, c = tri[:, 0, :2], tri[:, 1, :2], tri[:, 2, :2]
-            d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
-            ok = np.abs(d) > 1e-9
-            d = np.where(ok, d, 1)
-            u = ((q[0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (q[1] - a[:, 1])) / d
-            v = ((b[:, 0] - a[:, 0]) * (q[1] - a[:, 1]) - (q[0] - a[:, 0]) * (b[:, 1] - a[:, 1])) / d
-            hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1)
-            if hit.any():
-                z = tri[hit, 0, 2] + u[hit] * (tri[hit, 1, 2] - tri[hit, 0, 2]) + v[hit] * (tri[hit, 2, 2] - tri[hit, 0, 2])
-                best = max(best, z.max())
-        out.append([x, y, best + lift])
-    return out
+    for i in range(int(np.floor(start / pitch)) - 1, int(np.ceil(stop / pitch)) + 1):
+        out += [((i + f) * pitch, fat, hexed, light) for f, fat, hexed, light in
+                ((0.0, .91, INK_LINE, 1.0), (.13, .93, INK_LINE, 1.0), (.32, 1.05, ROPE, 1.47), (.76, 1.0, ROPE, 1.12))]
+    return [o for o in out if start - pitch * .3 < o[0] < stop + pitch * .3]
+
+
+def inked(fig, path, radius, pitch, angles, surface, flat=.8, twist=.8):
+    """Rope drawn in the brush style: broad calm strands parted by one dark slanting stroke."""
+    phi, k = np.radians(angles), twist * radius
+    lines = stripes(-k, path.L + k, pitch)
+    pos, nrm, hexes, shade = [], [], [], []
+    for s0, fat, hexed, light in lines:
+        for f in phi:
+            s = float(np.clip(s0 + k * np.sin(f), 0, path.L))
+            c, t, side, up = path.at(s)
+            pos.append(c + radius * fat * (side * np.sin(f) + up * np.cos(f) * flat))
+            nrm.append(side * np.sin(f) * flat + up * np.cos(f))
+            hexes.append(hexed)
+            shade.append(light * (.62 if abs(f) > 1.5 else 1))
+    fig.add(pos, nrm, hexes, shade, grid(len(lines), len(phi)), surface)
+
+
+def strap(f):
+    """The bar the bottles hang from: a level length of rope between the two coat edges."""
+    belt = f.of(7062)
+    centre = f.P[f.p.tri].mean(1)
+    front = (np.abs(centre[:, 0]) < .105) & (centre[:, 2] > .1)
+    drop = front & np.isin(f.part[f.p.tri[:, 0]], (7062, 7042))       # the two old gold lines
+    y = .894
+    level = Path3([[x, y, z] for x, z in ((-.136, .188), (-.104, .226), (-.060, .238), (0, .243),
+                                          (.060, .238), (.104, .226), (.136, .188))])
+    inked(f, level, .024, .048, [-105, -52, 0, 52, 105], belt)
+    for x, z in ((-.108, .224), (-.038, .241), (.038, .241), (.108, .224)):   # a hitch on each bottle collar
+        rows = ((.027, .006, 1.3), (0, .029, 1.0), (-.031, .005, .8))           # height, forward, light
+        hitch = [[x + dx, y + dy, z + dz + bulge] for dy, dz, _ in rows for dx, bulge in ((-.008, 0), (0, .004), (.008, 0))]
+        f.add(hitch, [[n, .2, 1] for _ in rows for n in (-.8, 0, .8)], [INK_LINE, ROPE, INK_LINE] * 3,
+              [light * side for _, _, light in rows for side in (1, 1.45, 1)], grid(3, 3), belt)
+    return (), drop
 
 
 def moss():
     f = Figure("Moss")
-    cape = f.of(4167)
-
-    def smooth(points, lift):
-        q = np.array(front(f, points, lift, .012))
-        z = q[:, 2].copy()
-        q[1:-1, 2] = np.maximum(z[1:-1], (z[:-2] + 2 * z[1:-1] + z[2:]) / 4)
-        return Path3(q)
-
-    # a short length running from the clasp to a knot on the cloak, and one end hanging from the knot
-    lead = smooth([(.028, 1.094), (.062, 1.128), (.098, 1.158), (.130, 1.176)], .020)
-    rope(f, lead, .028, .042, [-100, 0, 100], cape, twist=.8)
-    drop = smooth([(.138, 1.172), (.150, 1.140), (.158, 1.106), (.162, 1.074)], .024)
-    rope(f, drop, .030, .042, [-110, -38, 38, 110], cape, twist=.8)
-
-    knot = smooth([(.106, 1.188), (.130, 1.174), (.152, 1.166), (.174, 1.168)], .032)
-    rope(f, knot, .043, .037, [-110, -38, 38, 110], cape, twist=-.8,
-         taper=lambda s: .55 + .45 * np.sin(np.pi * np.clip(s / knot.L, .08, .92)))
-
-    band(f, drop, drop.L - .022, drop.L, .030, [-110, -38, 38, 110], "4A3318", 1.0, cape, flat=.8)
-    ex, ey, ez = drop.p[-1]
-    for dx, dy, tip_x, tip_y, w in ((-.014, 0, -.044, -.076, .013), (.0, .002, .002, -.098, .014),
-                                    (.014, 0, .046, -.066, .012)):
-        start = [ex + dx, ey + .006, ez + .006]
-        xy = [(ex + (dx + tip_x) / 2, ey + tip_y * .45), (ex + tip_x, ey + tip_y)]
-        middle, tip = front(f, xy, .022, .008)
-        middle[2], tip[2] = max(middle[2], ez), max(tip[2], ez - .004)
-        tongue(f, start, middle, tip, w, cape)
-    build(f, ())
+    own, drop = strap(f)
+    build(f, own, drop=drop)
 
 
 if __name__ == "__main__":
