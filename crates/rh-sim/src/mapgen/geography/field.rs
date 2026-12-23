@@ -103,3 +103,37 @@ pub fn pieces(tiles: &[usize]) -> Vec<Vec<usize>> {
 pub fn beside(tile: usize) -> impl Iterator<Item = usize> {
     around(tile, 1).filter(move |&j| j != tile && (j % W == tile % W || j / W == tile / W))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every tile reads inside the turned lattice, neighbours never jump, and the same key gives the same noise.
+    #[test]
+    fn noise_is_smooth_and_bounded_over_the_whole_map() {
+        for cell in [3.0, 6.0, 36.0] {
+            let (a, b) = (Noise::new(7, cell), Noise::new(7, cell));
+            for t in 0..W * H {
+                let v = a.at(t);
+                assert!(v.abs() <= 1.0 && v == b.at(t), "cell {cell} tile {t}: {v}");
+                if t % W > 0 {
+                    // The steepest ease is 1.5 across a swing of 2, on each of the two turned axes.
+                    let step = (v - a.at(t - 1)).abs();
+                    assert!(
+                        step <= 1.4 * 3.0 / cell,
+                        "cell {cell} tile {t}: step {step}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn pieces_join_over_edges_only() {
+        let t = 40 * W + 40;
+        let found = pieces(&[t, t + 1, t + W + 2, t + 2 * W + 2]);
+        assert_eq!(found, [vec![t, t + 1], vec![t + W + 2, t + 2 * W + 2]]);
+        assert_eq!(extent(&found[1]), [42, 41, 42, 42]);
+        assert_eq!(around(0, 1).collect::<Vec<_>>(), [0, 1, W, W + 1]);
+    }
+}

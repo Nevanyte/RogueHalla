@@ -25,8 +25,9 @@ struct Rules {
     camp_halo: usize,
     /// A region's reach round its camps stays this far inside the camp rules' limit.
     reach_slack: f64,
-    /// Alternations of spur clearing and area levelling.
+    /// Alternations of spur clearing and area levelling: the most, and how many come before the borders may be done.
     rounds: usize,
+    settling: usize,
     /// Levelling: cell of the noise that places the bays, how much a tile hemmed in by the gaining region is preferred,
     /// and how much each further step into a bay costs (noise units).
     bay_cell: f64,
@@ -45,12 +46,13 @@ const RULES: Rules = Rules {
     calmer: 0.03,
     camp_halo: 4,
     reach_slack: 1.0,
-    rounds: 3,
-    bay_cell: 9.0,
+    rounds: 8,
+    settling: 2,
+    bay_cell: 11.0,
     bay_hemmed: 0.35,
     bay_depth: 0.12,
     even: 2,
-    sliver_slack: 4,
+    sliver_slack: 2,
 };
 
 /// Swap border tiles between neighbouring regions along a smooth noise contour, in the partition and the territories.
@@ -83,12 +85,13 @@ pub(in crate::mapgen) fn contour_borders(
         let mut b = old.clone();
         b.bend(&land, key, 1.0 - RULES.calmer * f64::from(n));
         let bays = Noise::new(hash_seed(key, 3, 0, 0), RULES.bay_cell);
-        for _ in 0..RULES.rounds {
+        let holds = (0..RULES.rounds).any(|round| {
             b.clear_spurs(&land);
             b.level(&land, &bays);
-        }
-        b.trim(&land);
-        if !b.hold(&land) {
+            b.trim(&land);
+            round >= RULES.settling && b.hold(&land)
+        });
+        if !holds {
             continue;
         }
         let ruled = b.ruled();
@@ -201,30 +204,23 @@ impl Borders {
             })
         };
         let (across, down) = (axis(0), axis(1));
-        let collar = Noise::new(hash_seed(key, 2, 0, 0), RULES.collar_noise.0);
         let moved = |v: usize, by: &[(Noise, f64)], t: usize, side: usize| {
             let by: f64 = by.iter().map(|(noise, reach)| reach * noise.at(t)).sum();
             (v as f64 + by).round().clamp(0.0, side as f64 - 1.0) as usize
         };
+        let collar = self.collar(land, hash_seed(key, 2, 0, 0));
         let wish: Vec<(usize, u8)> = land
             .fixed
             .painted
             .iter()
-            .filter_map(|&t| {
-                let (x, y) = (t % W, t / W);
-                let held = RULES.collar + RULES.collar_noise.1 * collar.at(t);
-                let site = land.sites.iter().find(|[x0, y0, x1, y1]| {
-                    let dx = x0.saturating_sub(x).max(x.saturating_sub(*x1)) as f64;
-                    let dy = y0.saturating_sub(y).max(y.saturating_sub(*y1)) as f64;
-                    dx * dx + dy * dy <= held.max(0.0) * held.max(0.0)
-                });
-                let from = site.map_or_else(
-                    || moved(y, &down, t, H) * W + moved(x, &across, t, W),
-                    |[x0, y0, _, _]| y0 * W + x0,
-                );
-                let z = self.zone[from];
-                (z != 0 && z != self.zone[t]).then_some((t, z))
+            .map(|&t| match collar[t] {
+                0 => {
+                    let (x, y) = (moved(t % W, &across, t, W), moved(t / W, &down, t, H));
+                    (t, self.zone[y * W + x])
+                }
+                z => (t, z),
             })
+            .filter(|&(t, z)| z != 0 && z != self.zone[t])
             .collect();
         loop {
             let mut moved = false;
@@ -235,6 +231,25 @@ impl Borders {
                 break;
             }
         }
+    }
+
+    /// The ground each landmark's region holds round its site and fan, uneven in width: the region by tile, 0 elsewhere.
+    fn collar(&self, land: &Land<'_>, key: u32) -> Vec<u8> {
+        let noise = Noise::new(key, RULES.collar_noise.0);
+        let mut out = vec![0; W * H];
+        for &t in &land.fixed.painted {
+            let (x, y) = (t % W, t / W);
+            let width = (RULES.collar + RULES.collar_noise.1 * noise.at(t)).max(0.0);
+            let site = land.sites.iter().find(|[x0, y0, x1, y1]| {
+                let dx = x0.saturating_sub(x).max(x.saturating_sub(*x1)) as f64;
+                let dy = y0.saturating_sub(y).max(y.saturating_sub(*y1)) as f64;
+                dx * dx + dy * dy <= width * width
+            });
+            if let Some([x0, y0, x1, y1]) = site {
+                out[t] = self.zone[(y0 + y1) / 2 * W + (x0 + x1) / 2];
+            }
+        }
+        out
     }
 
     /// Hand every spur too thin to hold a camp's clearing to the neighbour beside it.
@@ -268,26 +283,32 @@ impl Borders {
         }
     }
 
-    /// Take back every tongue one tile wide: tiles that lie in no square of four of their own region.
+    /// Take back every tongue one tile wide, tip first: tiles that lie in no square of four of their own region.
     fn trim(&mut self, land: &Land<'_>) {
-        for &t in &land.fixed.painted {
-            let z = self.zone[t];
-            let square = |across: i32, down: i32| {
-                [across, down, across + down]
+        loop {
+            let mut moved = false;
+            for &t in &land.fixed.painted {
+                let z = self.zone[t];
+                let square = |across: i32, down: i32| {
+                    [across, down, across + down]
+                        .iter()
+                        .all(|&off| self.zone[at(t, off)] == z)
+                };
+                let row = W as i32;
+                if square(1, row) || square(-1, row) || square(1, -row) || square(-1, -row) {
+                    continue;
+                }
+                let most = NB4
                     .iter()
-                    .all(|&off| self.zone[at(t, off)] == z)
-            };
-            let row = W as i32;
-            if square(1, row) || square(-1, row) || square(1, -row) || square(-1, -row) {
-                continue;
+                    .map(|&off| self.zone[at(t, off)])
+                    .filter(|&b| b != z && b != 0)
+                    .max_by_key(|&b| NB4.iter().filter(|&&o| self.zone[at(t, o)] == b).count());
+                if let Some(b) = most {
+                    moved |= self.hand_over(land, t, b);
+                }
             }
-            let most = NB4
-                .iter()
-                .map(|&off| self.zone[at(t, off)])
-                .filter(|&b| b != z && b != 0)
-                .max_by_key(|&b| NB4.iter().filter(|&&o| self.zone[at(t, o)] == b).count());
-            if let Some(b) = most {
-                self.hand_over(land, t, b);
+            if !moved {
+                break;
             }
         }
     }

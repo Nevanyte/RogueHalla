@@ -45,9 +45,14 @@ struct Rules {
     /// is felt, and the most depth it takes.
     shy: usize,
     shyness: f64,
+    /// Shares of a pond's area tried in turn, and for each how much the water shuns the spawns' walks.
+    sizes: [f64; 4],
+    shun: [f64; 4],
     /// The tiles nearest to the cave's mouth stay water: how much farther than the nearest, and how near it must be.
     landing: f64,
     mouth: f64,
+    /// Share of its area any other pond is laid with, so that the lake at the mouth stays the largest.
+    lesser: f64,
 }
 const RULES: Rules = Rules {
     landmark_room: 2,
@@ -66,9 +71,12 @@ const RULES: Rules = Rules {
     wide: (9.0, 0.35),
     fine: (4.0, 0.12),
     shy: 3,
-    shyness: 0.5,
+    shyness: 0.8,
+    sizes: [1.0, 0.9, 0.8, 0.7],
+    shun: [0.0, 0.2, 0.4, 0.8],
     landing: 1.5,
-    mouth: 24.0,
+    mouth: 12.0,
+    lesser: 0.9,
 };
 
 /// The tiles no shape may take (the landmark boxes, the protected ground and the spawns' five-tile pads), and the walks
@@ -374,11 +382,16 @@ impl<'a> Pool<'a> {
             .map(|&t| to_mouth(t))
             .fold(f64::MAX, f64::min);
         let mut walked = vec![false; W * H];
-        for t in self.kept.walks.iter().flatten().flat_map(|&t| around(t, 1)) {
+        for &t in self.kept.walks.iter().flatten() {
             walked[t] = true;
         }
+        // How close a tile lies to the walks, 0 to 1, falling off over two tiles.
+        let trodden = |t: usize| {
+            let near = around(t, 2).filter(|&q| walked[q]).count() as f64;
+            (near / 5.0).min(1.0)
+        };
         let open = |t: usize| self.inside[t] || self.free(t);
-        let mut rank: Vec<(i64, usize)> = near
+        let ground: Vec<(f64, usize)> = near
             .into_iter()
             .filter(|&t| open(t))
             .map(|t| {
@@ -390,27 +403,37 @@ impl<'a> Pool<'a> {
                     (1..=RULES.shy).find(|&r| around(t, r).any(|q| self.barred(q)))
                 {
                     let near = 1.0 - (r - 1) as f64 / RULES.shy as f64;
-                    level -= RULES.shyness * near * (0.5 + shy.at(t)).max(0.0);
+                    level -= RULES.shyness * near * (0.3 + 1.5 * shy.at(t)).max(0.0);
                 }
-                if walked[t] {
-                    level -= RULES.shyness;
-                }
-                ((-4096.0 * level) as i64, t)
+                (level, t)
             })
             .collect();
-        rank.sort_unstable();
-        // Raise the water until the pond is as large as before, not counting arms one tile wide.
-        let size = self.body.len();
-        (size..=rank.len())
-            .step_by(4)
-            .find_map(|n| {
-                let wet: Vec<usize> = rank[..n].iter().map(|&(_, t)| t).collect();
-                pieces(&broad(&wet))
-                    .into_iter()
-                    .max_by_key(Vec::len)
-                    .filter(|p| p.len() + 4 > size)
+        // The lake at the mouth stays the largest: the others give up a little.
+        let at_mouth = nearest <= RULES.mouth;
+        let most = self.body.len() as f64 * if at_mouth { 1.0 } else { RULES.lesser };
+        // Raise the water until the pond is as large as before, not counting arms one tile wide. Where that floods the
+        // walks, let the water shun them more, and then take a smaller pond.
+        RULES.sizes.iter().find_map(|&share| {
+            let size = (share * most) as usize;
+            RULES.shun.iter().find_map(|&shun| {
+                let mut rank: Vec<(i64, usize)> = ground
+                    .iter()
+                    .map(|&(level, t)| {
+                        let level = level - shun * trodden(t) * (1.0 + 1.5 * shy.at(t)).max(0.0);
+                        ((-4096.0 * level) as i64, t)
+                    })
+                    .collect();
+                rank.sort_unstable();
+                let laid = (size..=rank.len()).step_by(4).find_map(|n| {
+                    let wet: Vec<usize> = rank[..n].iter().map(|&(_, t)| t).collect();
+                    pieces(&broad(&wet))
+                        .into_iter()
+                        .max_by_key(Vec::len)
+                        .filter(|p| p.len() + 4 > size && p.len() * 10 < size * 11)
+                });
+                laid.filter(|laid| self.walks_hold(laid))
             })
-            .filter(|laid| self.walks_hold(laid))
+        })
     }
 }
 
