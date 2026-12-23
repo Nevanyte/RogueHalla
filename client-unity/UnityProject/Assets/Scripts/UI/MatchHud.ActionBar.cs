@@ -138,13 +138,34 @@ namespace Roguehalla.Client
             CombatControlInk.Swap(_swapChip);
             _swapChip.onClick.AddListener(() => { if (_inventoryShown.HasValue) Swap((byte)(_inventoryShown.Value.ActiveSlot == 0 ? 1 : 0)); });
             HudUi.Label(HudUi.At(chip, "Key", 0, 6, HudRegions.SwapWidth, 14), "Label", "Space", theme.SizeSmall, theme.TextPrimary, TextAlignmentOptions.Center, true);
-            HudUi.Label(HudUi.At(chip, "Caption", 0, 23, HudRegions.SwapWidth, 11), "Label", "SWAP", 7f, theme.TextSecondary, TextAlignmentOptions.Center);
-            HudIconHint.Attach(_swapChip, _root, "Space · Swap weapons");
+            _swapCaption = HudUi.Label(HudUi.At(chip, "Caption", 0, 23, HudRegions.SwapWidth, 11), "Label", "SWAP", 7f, theme.TextSecondary, TextAlignmentOptions.Center);
+            _swapHint = HudIconHint.Attach(_swapChip, _root, SwapWords);
 
             CreateWishTile(theme);
             CreateQuestTiles();
             CreateConsumables(theme);
             CreatePickupHint(theme);
+        }
+
+        /// <summary>The Committed card's wire id: it locks the second weapon slot.</summary>
+        const int CommittedCard = 43;
+        const string SwapWords = "Space · Swap weapons", LockedWords = "Committed · the second weapon slot is locked";
+        TMP_Text _swapCaption;
+        HudIconHint _swapHint;
+
+        /// <summary>
+        /// Offers a swap only where the server would take it (legacy swapAllowed): with Committed the second slot cannot be picked, while a
+        /// swap back to the first still can.
+        /// </summary>
+        void RefreshSwapLock(CollectionsView view)
+        {
+            if (_swapChip == null) return;
+            bool locked = view.Cards.Count > CommittedCard && view.Cards[CommittedCard] > 0;
+            bool refused = locked && view.Inventory.HasValue && view.Inventory.Value.ActiveSlot == 0;
+            _swapChip.interactable = !refused;
+            if (_slots[1] != null) _slots[1].interactable = !refused;
+            Set(_swapCaption, refused ? "LOCKED" : "SWAP");
+            if (_swapHint != null) _swapHint.Text = refused ? LockedWords : SwapWords;
         }
 
         void CreateQuestTiles()
