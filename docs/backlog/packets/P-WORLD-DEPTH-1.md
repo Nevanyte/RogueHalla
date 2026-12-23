@@ -104,7 +104,10 @@ Measured on the prototype (editor, Metal, a Mac under heavy load; "today" is the
 | Snow drift: crest / ground round it | .006 / .090 | .04 apart |
 | Ash heap: crest / ground round it | .014 / .088 | .015 apart |
 | Carving 160 × 160 tiles, sand / snow / bog | 999 / 1008 / 768 ms at a load over 100; the existing wind picture took 456 ms beside it | 4 × the wind picture, or 600 ms |
-| Frame at 1920 × 1080, High, march off / on | 5.8 to 10.3 / 6.3 to 10.9 ms | not in a test |
+| Frame at 1920 × 1080, High, five places | 6.3 to 10.9 ms; the base 4.7 to 9.1 ms at the same places, so .9 to 1.8 ms more, of which the march is .7 or less | not in a test |
+| Building the whole arena, one run each | 4857 ms; the base 4059 ms | not in a test |
+
+Frame times are the best of 6 × 40 frames in the editor with other work running. A WebGL build and a laptop GPU are not measured.
 
 ## Oracle files (read-only for implementers)
 
