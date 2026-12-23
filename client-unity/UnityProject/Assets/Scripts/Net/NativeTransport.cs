@@ -35,10 +35,12 @@ namespace Roguehalla.Client
             var ws = new ClientWebSocket();
             var cts = new CancellationTokenSource();
             _ws = ws; _cts = cts; _sendChain = Task.CompletedTask;
-            Run(ws, cts.Token, url, gen);
+            // Off the main thread: Unity resumes an await there only once a frame, so a slow frame rate would read fewer
+            // messages than the server sends and the delay would grow without end.
+            Task.Run(() => Run(ws, cts.Token, url, gen));
         }
 
-        async void Run(ClientWebSocket ws, CancellationToken ct, string url, int gen)
+        async Task Run(ClientWebSocket ws, CancellationToken ct, string url, int gen)
         {
             string reason = "closed";
             try

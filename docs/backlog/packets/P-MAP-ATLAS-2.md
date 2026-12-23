@@ -111,7 +111,7 @@ byte. A board-repaired copy of a touched map must keep the touch-up.
 `scores.csv`, print the measures (lake rule included) and check result before and after, and write
 `<candidates-dir>/touched/<seed>.png`: before and after side by side, at least 6 px a tile, changed spots outlined in a
 colour the map does not use, each labelled with its line number. On refusal print the error and still write the picture
-of the attempted map. `save` prints a warning for a `.touch` file whose seed it was not given.
+of the attempted map. `save` refuses a `.touch` file whose seed it was not given (amended after review: a warning let a touch-up vanish).
 
 ## 4. New paths
 `crates/rh-server/src/map_pool/touch.rs`, `map_pool/touch_tests.rs` (signatures stubbed).
