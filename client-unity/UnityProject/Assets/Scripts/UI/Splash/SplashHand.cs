@@ -223,7 +223,7 @@ namespace Roguehalla.Client
             // A lash of fire leaves her back, winds round before her knees and streams away under the axe.
             for (int half = 1; half >= -1; half -= 2)
             {
-                var lash = Run(3, .8f, .62f, 1, Stroke(Dry, Light, Body, .066f, .6f, .02f, -.15f, .27f, -.13f, .43f, -.19f, .36f, -.27f, .10f, -.315f, -.22f, -.30f, -.58f, -.24f, -.95f, -.16f))[0];
+                var lash = Run(2, 1.2f, .62f, 1, Stroke(Dry, Light, Body, .066f, .6f, .02f, -.15f, .27f, -.13f, .43f, -.19f, .36f, -.27f, .10f, -.315f, -.22f, -.30f, -.58f, -.24f, -.95f, -.16f))[0];
                 lash.Pivot = new Vector2(0, -.215f); lash.Half = half; (half > 0 ? h.Back : h.Front).Add(lash);
             }
             // Two of the sparks pass behind her, clear of the axe and the face.
