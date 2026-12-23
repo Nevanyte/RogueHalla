@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets of the archivists.   sheets.py archivists OUT.png | choice OUT.png | palette OUT.png | poses OUT.png"""
+"""Before-and-after sheets.   sheets.py archivists OUT | choice OUT | palette OUT | poses OUT | traders OUT [NAME...]"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -32,9 +32,9 @@ def old(name):
     return sb.parse(sb.base_bytes(A.BASE, sb.SCULPT / (name + ".bytes")))
 
 
-def small(bank, region, w, h, zoom=2):
+def small(bank, region, w, h, zoom=2, yaw=-20):
     """70 pixels high, as in a match, then simply enlarged."""
-    return look.job(bank, region, yaw=-20, w=w // zoom, h=h // zoom, scale=70 / 1.62, ss=4)
+    return look.job(bank, region, yaw=yaw, w=w // zoom, h=h // zoom, scale=70 / 1.62, ss=4)
 
 
 def archivists(out):
@@ -77,6 +77,31 @@ def palette(out):
     look.col([look.row(cells[k:k + 2], 12, PAPER) for k in range(0, 10, 2)], 8, PAPER).save(out, quality=90)
 
 
+TRADERS = dict(WanderingVillager=("Wandering villager", "Holy", ORDER), SoulBroker=("Soul broker", "Sentenced", ORDER), Apothecary=("Apothecary", "Plague", ["Plague"]),
+               BargainHag=("Bargain hag", "Fire", ORDER), CoatScout=("Coat scout", "Frost", ORDER))
+
+
+def traders(out, *names):
+    """Today and new: large on one ground, below at game size on every ground where the figure stands."""
+    import traders as T
+    W, H, S, GAP = 470, 620, 186, 4
+    jobs = []
+    for n in names or TRADERS:
+        _, ground, all_grounds = TRADERS[n]
+        pair = old(n), T.build(n).bank
+        jobs += [look.job(b, ground, yaw=19, pitch=26, w=W, h=H, scale=325, focus=(0, .85, 0), ss=2) for b in pair]
+        jobs += [small(b, g, S, S, yaw=19) for b in pair for g in all_grounds]
+    im, rows = iter(look.shots(jobs)), []
+    for n in names or TRADERS:
+        name, _, all_grounds = TRADERS[n]
+        large = look.row([tag(next(im), f"{name}, today"), tag(next(im), f"{name}, new")], GAP, PAPER)
+        strips = [look.row([next(im).resize((S, S), Image.BICUBIC) for _ in all_grounds], GAP, PAPER) for _ in range(2)]
+        for strip, text in zip(strips, ("game size, today", "game size, new")):
+            tag(strip, text, 18, (6, 4))
+        rows.append(look.col([large, *strips] if len(all_grounds) > 1 else [large, look.row(strips, GAP, PAPER)], GAP, PAPER))
+    look.col(rows, 20, PAPER).save(out, quality=90)
+
+
 def poses(out):
     jobs = []
     for r in ORDER:
@@ -87,4 +112,4 @@ def poses(out):
 
 
 if __name__ == "__main__":
-    globals()[sys.argv[1]](sys.argv[2])
+    globals()[sys.argv[1]](*sys.argv[2:])

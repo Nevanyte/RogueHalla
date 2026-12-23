@@ -273,7 +273,9 @@ def refine(rows, n):
 
 
 class Figure:
-    def __init__(self, name, rev):
+    def __init__(self, name, rev, pose=None):
+        """pose: another figure with the same limbs. Everything is then modelled in that figure's stance, and the own
+        joints carry it to where it belongs."""
         self.name = name
         self.path = sb.SCULPT / (name + ".bytes")
         self.bank = sb.parse(sb.base_bytes(rev, self.path))
@@ -282,6 +284,12 @@ class Figure:
         self.nodes = self.bank.info["nodes"]
         self.M = sb.joints(self.bank)
         self.P, self.N = sb.posed(self.bank)
+        self.own = self.M
+        if pose:
+            self.M = sb.joints(sb.parse(sb.base_bytes(rev, sb.SCULPT / (pose + ".bytes"))))
+            S = self.M[p.bone]
+            self.P = np.einsum("nij,nj->ni", S[:, :3, :3], p.pos) + S[:, :3, 3]
+            self.N = unit(np.einsum("nij,nj->ni", S[:, :3, :3], p.nrm.astype(float)))
         self.base = p.linear()
         self.lab = self._parts()
         self.hidden = np.zeros(self.n, bool)
@@ -361,8 +369,9 @@ class Figure:
         k = (L / max(np.median(L) if ref is None else ref, 1e-4)) ** depth
         self.p.set_linear(index, np.clip(lin(colour)[None] * np.clip(k, .35, 1.9)[:, None], 0, 1))
 
-    def add(self, joint, shape, crease=48, soft=None):
-        """Append a shape to a joint. Edges sharper than `crease` degrees stay sharp."""
+    def add(self, joint, shape, crease=48, glow=0., own=False):
+        """Append a shape to a joint. Edges sharper than `crease` degrees stay sharp. glow: how much of its colour shines.
+        own: the shape stands in the figure's own idle stance instead of the common one."""
         V, T, C = shape.V, shape.T, shape.C
         area = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
         T = T[area > 1e-10]
@@ -386,11 +395,13 @@ class Figure:
         key = np.c_[w, np.round(nrm * 40).astype(int), np.round(np.sqrt(np.clip(C[corner], 0, 1)) * 255).astype(int)]
         _, first, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
         bone = self.nodes.index(joint)
-        inv = np.linalg.inv(self.M[bone])
+        inv = np.linalg.inv((self.own if own else self.M)[bone])
         pos = V[corner[first]] @ inv[:3, :3].T + inv[:3, 3]
         n = unit(nrm[first] @ np.linalg.inv(inv[:3, :3]))
         i = self.bank.add(pos, n, inverse.reshape(-1, 3), bone, "FFFFFF")
         self.p.set_linear(i, C[corner[first]])
+        if glow:
+            self.p.glow[i] = np.round(np.sqrt(np.clip(C[corner[first]] * glow / 4, 0, 1)) * 255)
         return i
 
     def finish(self):
