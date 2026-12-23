@@ -1,0 +1,49 @@
+# Bog tree: three designs for the Plague swamp
+
+Three candidates for the giant tree in the middle of the Plague swamp, plus two sketches that were tried and set aside.
+Nothing here is used by the game yet. `three.webp` shows the three side by side from the game camera.
+
+| Tree | Idea | Borrowed from | Triangles |
+|---|---|---|---|
+| `split/` The Split King | A trunk torn open to the sky: two leaning halves, a dead heart and a hollow in the middle | bald cypress, water tupelo | 44,709 |
+| `lean/` The Leaning Giant | A giant that fell halfway and caught itself on its roots and props; leaves trail like a willow | crack willow, leaning cypress | 46,834 |
+| `banyan/` The Banyan Court | Thick limbs that walk away from a trunk of fused columns, each on its own pillar root | banyan, strangler fig | 56,519 |
+| `ideas/cypress/`, `ideas/mangrove/` | Sketches four and five; `ideas/five-ideas.webp` shows all five | bald cypress, red mangrove | about 38,000 |
+
+Each folder holds the script, the `.glb` and its pictures: game camera, trunk and roots, see-through crown, eight turns.
+
+## Use in the game
+
+- 1 unit = 1 tile, Y up, the origin is the middle of the 29 x 29 plan, +Z is the front (the bottom edge of `bog.txt`).
+- `Wood` and `Leaves` are separate meshes. Hanging moss belongs to `Leaves`, bracket fungus and hanging roots to `Wood`.
+- Colour is painted into the vertices (`COLOR_0`, linear) and multiplied by a texture. Draw both materials unlit.
+  `Bark` is opaque. `Brush` is cut out at alpha 0.5 and drawn from both sides. Two 512 px textures per tree.
+- For the see-through crown draw `Leaves` in two passes: depth only first, then colour at 20 to 30% where the depth is
+  equal. Only the nearest leaf is seen, so the crown becomes one soft veil. The pictures are drawn that way.
+- Wood does not fade. Limbs and props can still cover a fighter, most of all on the banyan.
+- No collision mesh: the tile plan already decides where a fighter can stand.
+
+## Build
+
+Python 3.13 with `numpy scipy scikit-image numba pillow bpy` (Blender as a module, used to thin the meshes).
+
+```bash
+python3 art/bog-tree/split/split.py
+```
+
+```bash
+python3 art/bog-tree/check.py
+```
+
+```bash
+python3 art/bog-tree/pictures.py
+```
+
+- A tree script writes the `.glb` next to itself in about ten seconds. With the same package versions two builds are
+  identical, byte for byte. Built with bpy 5.3.1, numpy 2.5.5, scipy 1.18.1, scikit-image 0.26.0, numba 0.68.1.
+- `check.py` reads the finished files and tests them against the tile plan: wood below head height only on `T` and `r`
+  tiles, wood on every one of those tiles, leaves above 6 tiles, moss, triangles, and how much trunk each turn shows.
+- `pictures.py` draws all pictures from the finished files with its own small renderer. Ground and fighter are stand-ins.
+- `kit/wood.py` grows and meshes wood, `kit/paint.py` paints it and makes leaves and moss, `kit/look.py` is the renderer.
+
+Everything is drawn by these scripts: no downloaded models or textures, no image generators.
