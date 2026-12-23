@@ -16,6 +16,7 @@ namespace Roguehalla.Client
         FieldRig _pieces;
         Transform[] _bones;
         float _strength;
+        bool _missing;
         static readonly int Coverage = Shader.PropertyToID("_Coverage");
         static readonly int Floor = Shader.PropertyToID("_Floor");
 
@@ -95,7 +96,15 @@ namespace Roguehalla.Client
                 Hide();
                 return calm ? Mathf.SmoothStep(0, 1, fade) : fade;
             }
-            if (!_surface) Open();
+            if (!_surface && !_missing)
+                try { Open(); }
+                catch (Exception error)
+                {
+                    // Reported once. The body still dissolves, without its mark.
+                    _missing = true; _surface = null;
+                    Debug.LogException(error);
+                }
+            if (_missing) return fade;
             if (!_surface.gameObject.activeSelf) _surface.gameObject.SetActive(true);
             _surface.sortingOrder = order + (_boss ? -2 : 1);
             _strength = _boss ? Mathf.SmoothStep(0, 1, (age - begin) * 4) *
