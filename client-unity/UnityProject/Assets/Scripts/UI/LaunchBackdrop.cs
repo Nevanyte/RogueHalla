@@ -149,7 +149,8 @@ namespace Roguehalla.Client
             if (!_built)
             {
                 // A resume can show the menu for a few frames over a live match: a second world would take over its shared ground and fog textures.
-                if (_framesVisible < BuildDelayFrames || _client != null && _client.Arena.HasMap) return;
+                // The same goes for a join under way: its arena is there before its map.
+                if (_framesVisible < BuildDelayFrames || _client != null && (_client.LaunchPending || _client.Arena.HasMap)) return;
                 Build();
             }
             if (_root != null && !_root.activeSelf) _root.SetActive(true);

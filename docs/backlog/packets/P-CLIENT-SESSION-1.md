@@ -129,3 +129,7 @@ Sonnet: six small, separate client fixes.
 - Fault seams: an exception from either stage must dispose what was already built.
 
 ## Notes from previous attempts
+Attempt 1 was rejected: releasing the backdrop destroyed the shared particle textures, and a resume could build the backdrop over a
+live match. Attempt 2 fixed both and needed `View/Atmosphere/AtmosphereParticles.cs` and `Tests/Editor/ClientSessionBackdropTests.cs`,
+which are added to the write scope here. The review's one note (a backdrop built during a pending join takes the match's water ripples
+away when it is released) is closed by the coordinator with `NoBackdropIsBuiltWhileAJoinIsPending`.

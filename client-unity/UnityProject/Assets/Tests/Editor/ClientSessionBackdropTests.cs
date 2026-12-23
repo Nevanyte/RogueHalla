@@ -8,6 +8,7 @@ using Roguehalla.Net.Protocol;
 using TMPro;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace Roguehalla.Client.Tests
@@ -85,6 +86,46 @@ namespace Roguehalla.Client.Tests
             {
                 if (arena != null) arena.ReleasePresentation();
                 foreach (var go in new[] { host, match, client.gameObject, camera.gameObject }) Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public async Task NoBackdropIsBuiltWhileAJoinIsPending()
+        {
+            using (var rig = await TrainingHudRig.Start(true))
+            {
+                var camera = new GameObject("Backdrop camera", typeof(Camera)).GetComponent<Camera>();
+                var host = new GameObject("Backdrop host");
+                var next = new GameObject("Next arena");
+                var before = rig.Client.Arena;
+                var confirmed = typeof(MatchClient).GetField("_modeConfirmed", Hidden);
+                try
+                {
+                    ShowcaseSprites.Initialize();
+                    // One arena carries the scene's one sun: the last match's is off before the next one's is made.
+                    foreach (var sun in before.GetComponentsInChildren<Light2D>(true)) sun.enabled = false;
+                    rig.Client.Arena = next.AddComponent<ArenaView>();
+                    Wake(rig.Client.Arena);
+                    confirmed.SetValue(rig.Client, false);
+                    Assert.That(rig.Client.LaunchPending && !rig.Client.Arena.HasMap, Is.True, "set-up: joining, the map has not arrived");
+                    var backdrop = host.AddComponent<LaunchBackdrop>();
+                    backdrop.Initialize(camera, rig.Client);
+                    int made = 0;
+                    typeof(LaunchBackdrop).GetField("ArenaAdded", Hidden).SetValue(backdrop, new Action<ArenaView>(a => { made++; Wake(a); }));
+                    void Frames() { for (int i = 0; i < 5; i++) typeof(LaunchBackdrop).GetMethod("LateUpdate", Hidden).Invoke(backdrop, null); }
+
+                    backdrop.SetVisible(true);
+                    Frames();
+                    Assert.That(made, Is.Zero, "a world built now would take the coming match's water ripples with it");
+                    confirmed.SetValue(rig.Client, true);
+                    Frames();
+                    Assert.That(made, Is.EqualTo(1), "the scenery comes when no join is pending");
+                }
+                finally
+                {
+                    rig.Client.Arena = before;
+                    foreach (var go in new[] { host, next, camera.gameObject }) Object.DestroyImmediate(go);
+                }
             }
         }
 
