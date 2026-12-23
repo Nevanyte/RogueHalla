@@ -38,6 +38,15 @@ def hide_legs(f, *joints):
             f.hide(f.find(f"{j} {s}"))
 
 
+def tuck(f, high, front=False):
+    """Drop what a skirt covers above this height, so that a swinging leg does not come through the cloth.
+    front: only the forward half, for an apron that is open behind."""
+    for s in (1, -1):
+        for j in ("Hip", "Knee"):
+            i = f.find(f"{j} {s}")
+            f.hide(i[(f.P[i, 1] > high) & ((f.N[i, 2] > .1) | (not front))])
+
+
 def sides(f, joint):
     return [f.find(f"{joint} {s}") for s in (1, -1)]
 
@@ -351,7 +360,7 @@ def parcel(size, at, paper, string, turn=0):
 
 def frost(f):
     undress(f)
-    hide_legs(f, "Hip")
+    tuck(f, .36)
     coat, coat_low, coat_light, fleece, wool, scarf = "7A4931", "482B20", "97633F", "DFC79C", "9A7B52", "BC552C"
     limbs(f, coat, fleece, "A44B2A", "33241F", "4A3228", "2C2020")
     sleeves(f, coat, (.082, .094, .082), (.078, .074, .066), .84, shade="2A1812", tone="855237")
@@ -475,14 +484,14 @@ def apple(at, r, colour="C8402F", leaf="5E8B3A"):
 
 def plague(f):
     undress(f)
-    hide_legs(f, "Hip")
+    tuck(f, .33)
     cream, oat, rose, blue, shade = "EFE3C8", "D9A95F", "B5525A", "33507F", "9C8B72"
     limbs(f, cream, rose, "D2A587", "B9A88C", "C9A08A", rose)
     sleeves(f, "E3D9C4", (.074, .082, .072), (.068, .064, .058), .86, lining=rose, shade="8C8068")
     face(f, "D9AE90", "8A6A4E", smile=.55, blush="CF7A68", blush_amount=.7, lids=1.0, brow_tilt=-.35)
     folio(f, "5E6B4A", page="E4DDBB", line="6E7F78")
     f.hide(f.find("Head", (-.09, 1.30, -.30), (.09, 1.5, -.12)))
-    base = [(.20, .268, .235, .225, 0, .02), (.45, .245, .222, .205, 0, .012), (.70, .21, .178, .18, 0, 0),
+    base = [(.20, .270, .262, .225, 0, .02), (.45, .248, .252, .205, 0, .012), (.70, .21, .182, .18, 0, 0),
             (.98, .195, .168, .16, 0, 0), (1.10, .185, .155, .145, 0, 0), (1.17, .12, .11, .105, 0, 0)]
     fold = lambda a, t: .035 * t ** 1.4 * np.sin(8 * a + np.sin(2 * a))
     shirt = shell(refine(base, 18), coat_dye("B7AC95", "E8DFCB", "F7F0DF", 8), columns=56, fold=fold)
@@ -493,7 +502,7 @@ def plague(f):
         f.add("Clothing", blob((0, h, q + .006), (.014, .014, .008), "8A6A4E", 5, 8))
 
     # the quilt round the shoulders
-    n, m = 60, 30
+    n, m = 48, 21
     quilt = refine([(.40, .345, .27, .30, 0, .0), (.60, .335, .265, .285, 0, 0), (.82, .335, .26, .27, 0, 0), (1.0, .325, .245, .245, 0, 0),
                     (1.10, .285, .21, .205, 0, 0), (1.17, .20, .165, .15, 0, 0), (1.215, .150, .155, .125, 0, .004)], m)
     gap = np.interp(quilt[:, 0], [.4, .62, .82, .95, 1.08, 1.21], [52, 52, 50, 42, 24, 12])
@@ -505,11 +514,11 @@ def plague(f):
     pick = {}
     for r in range(m - 1):
         for c in range(n):
-            cell = (r // 5, (c + 3 * (r // 5)) // 6)
+            cell = (r // 4, (c + 3 * (r // 4)) // 5)
             if cell not in pick:
                 near = [pick.get((cell[0], cell[1] - 1)), pick.get((cell[0] - 1, cell[1])), pick.get((cell[0] - 1, cell[1] + 1))]
                 pick[cell] = rng.choice([k for k in range(len(palette)) if palette[k] not in [palette[x] for x in near if x is not None]])
-            seam = r % 5 == 0 or (c + 3 * (r // 5)) % 6 == 0
+            seam = r % 4 == 0 or (c + 3 * (r // 4)) % 5 == 0
             C[r, c] = mix(palette[pick[cell]], "EFE3C8", .22 if seam else 0) * (.86 + .14 * (r / m)) * (1 + .05 * np.sin(c * 1.9 + r))
     f.add("Clothing", patches(G, C), crease=85)
     f.add("Clothing", grid(G * [.975, 1, .975], "8A3F4A"), crease=85)
@@ -541,6 +550,7 @@ def plague(f):
 
 def fire(f):
     undress(f)
+    tuck(f, .40, front=True)
     linen, linen_low, leather, leather_low, cloth, soot = "F0DFC0", "B39A78", "C9793F", "7C4425", "D9622B", "2A211F"
     skin = "B07A58"
     limbs(f, linen, linen, skin, "4A3A38", "5A3B2C", "3A2822", forearm=skin)
@@ -564,7 +574,7 @@ def fire(f):
     f.add("Clothing", shirt, crease=85)
     f.add("Clothing", tube(loop(.118, .118, .108, 1.165, .008, 30, tilt=-.03), .022, "FFF6E2", 8, closed=True), crease=85)
     # leather apron: bib, skirt and straps
-    skirt = refine([(.33, .275, .235, .235, 0, .02), (.50, .255, .215, .22, 0, .014), (.68, .228, .194, .20, 0, .004), (.82, .212, .184, .184, 0, 0)], 14)
+    skirt = refine([(.33, .278, .285, .235, 0, .02), (.50, .258, .272, .22, 0, .014), (.68, .228, .206, .20, 0, .004), (.82, .212, .184, .184, 0, 0)], 14)
     half = np.interp(skirt[:, 0], [.33, .5, .82], [88, 98, 112])
     G = shell(skirt, "FFFFFF", -half, half, 45, lambda a, t: .03 * t ** 1.3 * np.sin(6 * a)).G
     y, a = G[..., 1], np.arctan2(G[..., 0], G[..., 2])
@@ -759,9 +769,28 @@ def shared(region):
 BUILD = dict(Frost=frost, Holy=holy, Plague=plague, Fire=fire, Sentenced=sentenced)
 
 
-def build(region, one_dress=False):
+def dyes(text):
+    return dict(pair.split(">") for pair in text.split())
+
+
+# the same clothes in the palette of the whole world: bone, shadow and one accent for each region
+WORLD = dict(
+    Frost=dyes("7A4931>2A3550 482B20>151B2E 97633F>46577F 855237>324064 2A1812>0F1424 DFC79C>E6EAEC 9A7B52>94A2B2 BC552C>C0836A A44B2A>9C5F49 2F5F7A>2A3550 "
+               "2B1C18>12182A 3E281F>1B2338 5B3A2A>232D47 6A4431>2A3550 7A5038>344165 875A3F>3F4E75 33241F>1B2338 4A3228>232D47 2C2020>151B2E "
+               "E2C28C>E6EAEC EBCFA2>E6EAEC 35546E>C0836A"),
+    Holy=dyes("F5ECD9>EFE7D8 BFAE93>B9AC9A 0E9C9A>279FA4 0A6968>176A6E 35B5AF>50BABE D98C6A>8A2B34 7DD6CF>8ED3D4"),
+    Plague=dyes("EFE3C8>DCCB9A E3D9C4>DCCB9A 8C8068>857550 B7AC95>A8966A E8DFCB>DCCB9A F7F0DF>EBDFB8 33507F>3B2F24 26365C>291F18 B5525A>6BB797 7A3550>2F5F50 "
+                "3F6596>4C3D2E 8A3F4A>33291F E9D9B8>DCCB9A 9C8A68>857550 F6EDDA>EFE4C2 B5A488>A8966A 34548A>6BB797 EADCC0>EBDFB8 D8504A>6BB797 6E4A44>241C15 5E6B4A>33291F"),
+    Fire=dyes("F0DFC0>D8CDB6 F7EAD0>E4DAC6 FFF6E2>EBE3D2 B39A78>8F8570 8A6F52>6E6454 C9793F>8A5A38 7C4425>4F3220 E09A5C>A97450 5A3220>1C1A1C 8A4E2A>3A2A20 "
+              "4A3A38>1C1A1C 5A3B2C>2A2422 3A2822>1C1A1C D9622B>D8CDB6 B04A1C>8F8570 F39A58>EBE3D2 B84E20>B0A48C D69A58>8A5A38 E0A968>A97450 262C36>1C1A1C 6A3B24>8A5A38"),
+    Sentenced=dyes("EFE6D2>E4DACA F3EAD6>EDE4D6 3E3C45>24282F 201F26>14171C 5A5863>434A55 26242B>14171C 6E6B76>535B67 2B2A31>14171C 9E1B2B>751E26 4A4750>751E26"))
+
+
+def build(region, one_dress=False, world=False):
     f = Figure("QuestArchivist_" + region, BASE)
+    kit.DYES.update(WORLD[region] if world else {})
     (shared(region) if one_dress else BUILD[region])(f)
+    kit.DYES.clear()
     f.finish()
     return f
 

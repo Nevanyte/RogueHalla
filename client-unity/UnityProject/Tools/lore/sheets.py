@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets of the archivists.   sheets.py archivists OUT.png | choice OUT.png | poses OUT.png"""
+"""Before-and-after sheets of the archivists.   sheets.py archivists OUT.png | choice OUT.png | palette OUT.png | poses OUT.png"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -66,6 +66,15 @@ def choice(out):
             side.paste(big, (0, 0)); side.paste(tiny, (W + 4, (H - 200) // 2))
         rows.append(look.row([tag(left, "A"), tag(right, "B")], 14, PAPER))
     look.col(rows, 8, PAPER).save(out, quality=90)
+
+
+def palette(out):
+    """Left the colours of the banks, right the same clothes in the palette of the world."""
+    W, H, S = 350, 470, 150
+    figures = [(r, A.build(r, world=w).bank) for r in ORDER for w in (False, True)]
+    im = look.shots([look.job(b, r, yaw=-20, pitch=26, w=W, h=H, scale=262, ss=2) for r, b in figures] + [small(b, r, S, H) for r, b in figures])
+    cells = [look.row([tag(im[k], str(1 + k % 2), 34), im[10 + k].resize((S, H), Image.BICUBIC)], 0) for k in range(10)]
+    look.col([look.row(cells[k:k + 2], 12, PAPER) for k in range(0, 10, 2)], 8, PAPER).save(out, quality=90)
 
 
 def poses(out):
