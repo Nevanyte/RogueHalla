@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...]"""
+"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD]"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -76,6 +76,22 @@ def traders(out, *names):
             tag(strip, text, 18, (6, 4))
         rows.append(look.col([large, *strips] if len(all_grounds) > 1 else [large, look.row(strips, GAP, PAPER)], GAP, PAPER))
     look.col(rows, 20, PAPER).save(out, quality=90)
+
+
+SENTENCED = dict(wheat="B39C66", grass="90794A", tiles="7B6448", earth="4A3B2A")
+
+
+def sentenced(out, before=A.BASE, word="today"):
+    """The Sentenced figure on each of its ground colours, seen from the front and from behind."""
+    base = look.REGION["Sentenced"][2:]
+    look.REGION.update({k: (v, v) + base for k, v in SENTENCED.items()} | {"field": (SENTENCED["wheat"], SENTENCED["earth"]) + base})
+    a, b = old("QuestArchivist_Sentenced", before), A.build("Sentenced").bank
+    im = look.shots([look.job(q, "field", yaw=y, pitch=26, w=440, h=560, scale=300, ss=2) for q, y in ((a, -20), (b, -20), (b, 150))]
+                    + [small(q, g, 330, 280, yaw=y) for g in SENTENCED for q, y in ((a, -20), (b, -20), (a, 160), (b, 160))])
+    rows = [look.row([tag(q, t) for q, t in zip(im, ("Sentenced, " + word, "Sentenced, new", "new, from behind"))], 4, PAPER)]
+    for k, g in enumerate(SENTENCED):
+        rows.append(look.row([tag(q.resize((330, 280), Image.BICUBIC), f"{g}, {t}", 20, (8, 8)) for q, t in zip(im[3 + 4 * k:7 + 4 * k], (word, "new", word, "new"))], 4, PAPER))
+    look.col(rows, 6, PAPER).save(out, quality=90)
 
 
 def poses(out):

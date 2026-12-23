@@ -293,7 +293,7 @@ def fire(f):
 def sentenced(f):
     undress(f)
     hide_legs(f, "Hip", "Knee")
-    coat, coat_low, coat_light, bone, bone_low, red, red_low = "464B58", "121318", "7A8090", "C4BAA2", "6E675A", "6E1A25", "2C0A11"
+    coat, coat_low, coat_light, bone, bone_low, red, red_low = "464B58", "121318", "7A8090", "C4BAA2", "6E675A", "751E1F", "420F12"
     limbs(f, coat, bone, "BDA695", coat_low, coat_low, BLACK)
     arms(f, coat, coat_low, coat_light, (.058, .062, .054), (.052, .048, .046), .84, bell=.020, lining=red_low, torn=.055, seed=141)
     calm(f, "BDA695", "6E6A68", weary=.7, open_=.56, mouth=-.15, eye="33302E")
@@ -313,30 +313,35 @@ def sentenced(f):
     P, N = at(np.interp(h, G[:, 0, 1], np.arange(n)), v)
     f.add("Clothing", flat(P + N * .006, N, .011, red), crease=85); f.add("Clothing", flat(P + N * .0065 + [.012, 0, 0], N, .014, BLACK), crease=85)
     for k in (1, 3, 5, 7):
-        f.add("Clothing", box((.040, .013, .008), IRON, euler(0, P[k, 0] * 200, 24), P[k] + N[k] * .010, .003), crease=48)
+        f.add("Clothing", box((.040, .013, .008), "6E675A", euler(0, P[k, 0] * 200, 24), P[k] + N[k] * .010, .003), crease=48)
     # over it an open black mantle that falls from the shoulders, lined in dark red
     G = cloth(f, [(.04, .262, .224, .330, 0, -.010), (.34, .226, .186, .250, 0, -.006), (.62, .204, .164, .188, 0, 0), (.86, .206, .162, .166, 0, 0), (1.0, .212, .166, .160, 0, 0), (1.09, .190, .150, .140, 0, 0), (1.165, .124, .114, .104, 0, 0)], 20,
-              wash(BLACK, "2A2C34", "535764", 146, 8), 50, 8, .05, gap=([.04, .5, .9, 1.165], [62, 54, 40, 18]), lining=red_low, edge=red_low, torn=dict(count=36, length=(.02, .11), width=.030), seed=147, ragged=.02, over=True)
+              wash(BLACK, "1D1E24", "33353E", 146, 8), 50, 8, .05, gap=([.04, .5, .9, 1.165], [62, 54, 40, 18]), lining=red_low, edge=red_low, torn=dict(count=36, length=(.02, .11), width=.030), seed=147, ragged=.02, over=True)
     f.add("Clothing", brush(G, [(.0, .6, .06, .060, 1), (.05, .75, .24, .070, -1), (.0, .55, .43, .080, 1), (.0, .62, .62, .075, -1), (.05, .7, .80, .065, 1), (.0, .6, .95, .055, -1)], "0A0A0D", 148, closed=False), crease=85)
     # a collar that stands up to the ears, grey bone cloth inside it
     collar(f, bone, bone_low, 1.245, .104, 22, .010)
-    rows = refine([(1.120, .150, .136, .126, 0, 0), (1.19, .136, .118, .126, 0, -.002), (1.27, .158, .124, .158, 0, -.006), (1.335, .178, .130, .178, 0, -.010)], 9)
-    g = np.interp(rows[:, 0], [1.12, 1.19, 1.335], [20, 30, 58])
+    rows = refine([(1.120, .150, .136, .126, 0, 0), (1.19, .136, .118, .126, 0, -.002), (1.25, .150, .122, .145, 0, -.004), (1.30, .168, .128, .156, 0, -.006)], 9)
+    g = np.interp(rows[:, 0], [1.12, 1.19, 1.30], [20, 30, 58])
     K = shell(rows, "FFFFFF", g, 360 - g, 40).G
-    K[..., 1] += np.linspace(0, 1, 9)[:, None] ** 2 * (.055 * np.abs(np.cos(np.linspace(0, 2 * np.pi, 40))) ** 6 - .012)
+    K[..., 1] += np.linspace(0, 1, 9)[:, None] ** 2 * (.020 * np.abs(np.cos(np.linspace(0, 2 * np.pi, 40))) ** 6 - .012)
     C = wash(BLACK, "2C2F38", "5A5F6C", 150, 7)(K)
     f.add("Clothing", grid(K, C), crease=85); f.add("Clothing", grid(K * [.965, 1, .965], wash("2A2724", "7E7666", "9A917E", 151, 7, .8)(K)), crease=85)
-    f.add("Clothing", tube(np.vstack([K[::-1, 0], K[0], K[:, -1], K[-1, ::-1]]), .0055, BLACK, 5), crease=85)
+    f.add("Clothing", tube(np.vstack([K[::-1, 0], K[0], K[:, -1]]), .0055, BLACK, 5), crease=85)
+    o = unit(K[-1] * [1, 0, 1])                        # its bone lining is turned over the edge, so that it shows from above
+    wide = np.clip(np.sin(np.linspace(0, np.pi, 40)) * 1.5, .06, 1)[:, None] * (1 + .12 * noise(40, 6, 153, False)[:, None])
+    F = np.array([K[-1] - o * .010, K[-1] + V3(0, .006, 0), K[-1] + o * .012 + V3(0, .001, 0), K[-1] + o * .018 - wide * V3(0, .022, 0), K[-1] + o * .017 - wide * V3(0, .050, 0)])
+    fold = wash("8E8471", bone, "D8CFB8", 154, 6, .4)(F)
+    f.add("Clothing", grid(F[::-1], fold[::-1]), crease=85); f.add("Clothing", grid(F, fold), crease=85)
     f.add("Clothing", brush(dyed(K, C), [(.0, .85, .14, .045, 1), (.0, .8, .38, .055, 0), (.0, .8, .62, .055, 0), (.0, .85, .86, .045, -1)], BLACK, 152, closed=False), crease=85)
-    f.add("Clothing", band([(.792, .148, .142, .136, 0, 0), (.826, .147, .141, .135, 0, 0)], red_low, 40)); f.add("Clothing", box((.030, .036, .010), IRON, None, (0, .809, .146), .003), crease=48)
+    f.add("Clothing", band([(.792, .148, .142, .136, 0, 0), (.826, .147, .141, .135, 0, 0)], red_low, 40)); f.add("Clothing", box((.030, .036, .010), "6E675A", None, (0, .809, .146), .003), crease=48)
     # the folio on a thin chain from the belt; its ribbon and seal
     for x in (-.035, .352):
-        f.add("Held folio", box((.036, .026, .036), IRON, None, (x, .842, .550), .006))
+        f.add("Held folio", box((.036, .026, .036), "575048", None, (x, .842, .550), .006))
     r = curve([(.075, .872, .40), (.078, .876, .52), (.08, .858, .572), (.082, .79, .578), (.085, .735, .574)], 16)
     f.add("Held folio", ribbon(r, unit(curve([(0, 1, 0), (0, 1, .1), (0, .6, .8), (0, 0, 1), (0, 0, 1)], 16)), .030, red, .004)); f.add("Held folio", seal((.085, .725, .584), .034, red))
     path = curve([(.118, .800, .130), (.215, .640, .27), (.335, .640, .44), (.356, .830, .548)], 60)
-    f.add("Held folio", chain(path, 15, .0125, .0045, "9A968E", "55534F"), crease=85)
-    stamp(f, "5E4430", "2A1C14", red)
+    f.add("Held folio", chain(path, 15, .0125, .0045, "857C6C", "332E29"), crease=85)
+    stamp(f, "6B533F", "30231A", red)
 
 
 BUILD = dict(Frost=frost, Holy=holy, Plague=plague, Fire=fire, Sentenced=sentenced)
