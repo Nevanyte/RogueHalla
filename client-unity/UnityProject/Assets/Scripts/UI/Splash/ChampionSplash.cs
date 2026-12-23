@@ -2,23 +2,24 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>The chosen champion over the sliding landscape: live, holding the key pose of their signature attack, in the middle of
-    /// slowly moving ink. It shows the choice made elsewhere and takes no clicks.</summary>
+    /// <summary>The chosen champion over the sliding landscape: standing still in the key pose of their signature attack, in the middle
+    /// of ink that flows slowly in one endless loop. It shows the choice made elsewhere and takes no clicks.</summary>
     [DisallowMultipleComponent]
     public sealed class ChampionSplash : MonoBehaviour
     {
+        /// <summary>Seconds after which the ink is back where it began.</summary>
+        public const float LoopSeconds = 16f;
+
         /// <summary>The part of the stage the picture may use, right of the panel.</summary>
         public RectTransform Frame { get; private set; }
         public int Faction { get; private set; } = 4;
         public bool IsVisible { get; private set; }
         /// <summary>The model that is drawn, by its resource name.</summary>
         public string Champion { get; private set; } = "";
-        /// <summary>The live champion, clear around the figure. Null or not created while hidden.</summary>
+        /// <summary>The champion, clear around the figure. Null or not created while hidden.</summary>
         public RenderTexture Figure { get; private set; }
         /// <summary>An inked echo of the pose behind the champion, for those who have one. Null or not created while hidden.</summary>
         public RenderTexture Painting { get; private set; }
-        /// <summary>True while the live champion performs the attack.</summary>
-        public bool Acting { get; private set; }
         /// <summary>For tests: the champion stands in its plain idle stance instead of the held pose.</summary>
         public bool Plain;
 
