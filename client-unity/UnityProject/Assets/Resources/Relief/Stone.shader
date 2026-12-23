@@ -38,6 +38,7 @@ Shader "RogueHalla/Relief/Stone"
             float4 _RhInkClock;
 
             TEXTURE2D(_CourtCells);
+            TEXTURE2D(_RhShadowMask); SAMPLER(sampler_RhShadowMask);
             CBUFFER_START(UnityPerMaterial)
                 float _PracticeCourt;
                 float4 _MapSize;
@@ -47,6 +48,7 @@ Shader "RogueHalla/Relief/Stone"
             CBUFFER_END
             #include "LiquidPigment.hlsl"
             #include "SculptedLight.hlsl"
+            #include "StoneShape.hlsl"
 
             struct Paper
             {
@@ -76,31 +78,12 @@ Shader "RogueHalla/Relief/Stone"
                 float tag=(wall || _TempleBase>.5) ? 0. : v.tags.y;
                 float t=_RhInkClock.x*step(.5,_RhInkClock.y);
                 float2 tile=float2(w.x, (.6257795*h-w.y)/.78);
-                if(family>3.5)
-                {
-                    // One continuous shift at shared edges, including the exposed faces.
-                    float q=h*(.105*sin(.55*tile.x+.31*tile.y)+.065*sin(.46*tile.x-.79*tile.y));
-                    if(family>4.5)
-                    {
-                        // Sweep only the crowns. Shared points take the same offset,
-                        // independent of template rotation. Feet remain on the map.
-                        float rise=smoothstep(.10,1.07,h);
-                        float2 a=float2(dot(tile,float2(1.71,.61)),dot(tile,float2(-.69,1.37)));
-                        float2 pulse=sin(a+.46*sin(a.yx*1.62));
-                        q+=rise*(.133*pulse.x-.078*pulse.y);
-                        w.x+=rise*(.081*pulse.y+.042*sin(2.87*a.x));
-                        // Long, uneven breaks follow the same surface on both sides of a chunk.
-                        if(family>5.5 && family<7.5)
-                        {
-                            float stepEdge=sin(.83*a.x-.55*a.y+.57*pulse.y);
-                            float crestBreak=.56*pulse.x+.44*stepEdge;
-                            q+=rise*(.19*crestBreak-.067);
-                            w.x+=rise*.062*stepEdge;
-                        }
-                    }
-                    w.y+=q*.6257795;
-                    h+=q;
-                }
+                // Shared with the sun shadow, so the two never disagree.
+                float2 shift=0.;
+                float lifted=h;
+                StoneShape(family,tile,h,shift);
+                w.x+=shift.x;
+                w.y+=(h-lifted)*.6257795;
                 o.model=float3(tile.x,h,tile.y);
                 // Positive y selects an exact tile, zero is a surviving return,
                 // and negative y keeps the architectural cut and paving behaviour.
@@ -171,6 +154,12 @@ Shader "RogueHalla/Relief/Stone"
                     // Deep blue fractures under an opaque, snow-lit upper plane.
                     low=float3(.086,.189,.311); high=float3(.669,.841,.877);
                     edge=float3(.817,.971,1.);
+                }
+                else if(kind>8.5)
+                {
+                    // Violet slate of the Sentenced, with a cold edge.
+                    low=float3(.082,.070,.142); high=float3(.330,.292,.452);
+                    edge=float3(.630,.560,.850);
                 }
                 else
                 {
@@ -387,11 +376,20 @@ Shader "RogueHalla/Relief/Stone"
                 [branch] if (tag<=.974)
                 {
                     float3 sn=SculptedNormal(normal);
-                    color*=SculptedSunAt(tile,sn);
+                    // The picture holds how high the shadow reaches here. Stone above that is in the sun.
+                    float hidden=0.;
+                    [branch] if(_RhShade.x>.5 && _RhSwitch.y>.5)
+                    {
+                        float reach=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,
+                            tile*_MapSize.xy,0.).g*_RhShade.y;
+                        hidden=smoothstep(.04,.30,reach-height+.5*stroke);
+                    }
+                    float3 day=SculptedDayAt(tile,sn,hidden,.42*saturate(1.-height/.62));
+                    color*=day;
                     float3 ld,ls;
                     float gloss=abs(kind-7.)<.25 ? .215 : .059;
                     SculptedLights(float3(tile,height),sn,gloss,.86,ld,ls);
-                    color=SculptedApply(color,.76*ld,.81*ls);
+                    color=SculptedApply(color,.76*SculptedDusk(day)*ld,.81*ls);
                 }
                 color=saturate(color);
                 #if !defined(UNITY_COLORSPACE_GAMMA)

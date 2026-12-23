@@ -47,6 +47,30 @@ namespace Roguehalla.Client
             return copy ?? t;
         }
 
+        /// <summary>
+        /// Region to draw a tile in. The rim of the map belongs to no region, or keeps a stray one, so it is drawn as the land beside it.
+        /// </summary>
+        public static byte Inland(byte[] regions, int w, int h, int x, int y)
+        {
+            byte own = regions[y * w + x];
+            if (x > 0 && y > 0 && x < w - 1 && y < h - 1) return own;
+            for (int step = 1; step < 5 && step * 2 < Mathf.Min(w, h); step++)
+            {
+                byte next = regions[Mathf.Clamp(y, step, h - 1 - step) * w + Mathf.Clamp(x, step, w - 1 - step)];
+                if (next != (byte)RegionId.None && next != (byte)RegionId.Coliseum) return next;
+            }
+            return own;
+        }
+
+        /// <summary>A copy of the region plane with its rim drawn as the land beside it.</summary>
+        public static byte[] WithRim(byte[] regions, int w, int h)
+        {
+            var drawn = (byte[])regions.Clone();
+            for (int x = 0; x < w; x++) { drawn[x] = Inland(regions, w, h, x, 0); drawn[(h - 1) * w + x] = Inland(regions, w, h, x, h - 1); }
+            for (int y = 0; y < h; y++) { drawn[y * w] = Inland(regions, w, h, 0, y); drawn[y * w + w - 1] = Inland(regions, w, h, w - 1, y); }
+            return drawn;
+        }
+
         public RegionId RegionAtTile(int tx, int ty)
         {
             if (_regions == null || (uint)tx >= (uint)_w || (uint)ty >= (uint)_h) return RegionId.None;

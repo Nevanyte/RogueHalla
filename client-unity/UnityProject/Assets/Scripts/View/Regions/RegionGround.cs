@@ -246,19 +246,35 @@ namespace Roguehalla.Client
             return new Vector4((x0 + x1 + 1) * .5f, (y0 + y1 + 1) * .5f, Mathf.Max(x1 - x0 + 1, y1 - y0 + 1) * .5f, 1f);
         }
 
-        static void BakeRegions(byte[] regions, int w, int h, Color32[] a, Color32[] b, TempleLayout temple)
+        static void BakeRegions(byte[] regions, int w, int h, Color32[] a, Color32[] b, TempleLayout temple, float[] built = null)
         {
             int ow = w * RegionTexelsPerTile, oh = h * RegionTexelsPerTile;
             var valid = new float[ow * oh]; var chan = new float[ow * oh]; var tmp = new float[ow * oh];
+            // The relief ground bends the border and narrows its haze. Without a map of built places the old wash stays.
+            bool bend = built != null;
+            var source = new int[ow * oh];
             for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++)
-                valid[y * ow + x] = regions[(y / RegionTexelsPerTile) * w + x / RegionTexelsPerTile] != 0 ? 1f : 0f;
-            Blur(valid, tmp, ow, oh, 3, 3);
+            {
+                int tx = x / RegionTexelsPerTile, ty = y / RegionTexelsPerTile;
+                if (bend)
+                {
+                    float px = (x + .5f) / RegionTexelsPerTile, py = (y + .5f) / RegionTexelsPerTile;
+                    var push = GroundEdges.Meander(px, py) * (1 - built[ty * w + tx]);
+                    int bx = Mathf.Clamp(Mathf.FloorToInt(px + push.x), 0, w - 1), by = Mathf.Clamp(Mathf.FloorToInt(py + push.y), 0, h - 1);
+                    // Never borrow the floor of the arena or the temple.
+                    if (built[by * w + bx] <= 0) { tx = bx; ty = by; }
+                }
+                source[y * ow + x] = ty * w + tx;
+                valid[y * ow + x] = regions[ty * w + tx] != 0 ? 1f : 0f;
+            }
+            int soft = bend ? 2 : 3, passes = bend ? 2 : 3;
+            Blur(valid, tmp, ow, oh, soft, passes);
             for (int k = 0; k < 6; k++)
             {
                 byte id = (byte)(k + 1);
                 for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++)
-                    chan[y * ow + x] = regions[(y / RegionTexelsPerTile) * w + x / RegionTexelsPerTile] == id ? 1f : 0f;
-                Blur(chan, tmp, ow, oh, 3, 3);
+                    chan[y * ow + x] = regions[source[y * ow + x]] == id ? 1f : 0f;
+                Blur(chan, tmp, ow, oh, soft, passes);
                 for (int i = 0; i < chan.Length; i++)
                 {
                     byte v = (byte)(Mathf.Clamp01(chan[i] / Mathf.Max(valid[i], 1e-4f)) * 255f + .5f);
@@ -271,7 +287,15 @@ namespace Roguehalla.Client
             for (int y = 0; y < oh; y++) for (int x = 0; x < ow; x++)
             {
                 var c = b[y * ow + x]; c.b = (byte)(RegionPocket.At((x + .5f) / RegionTexelsPerTile, (y + .5f) / RegionTexelsPerTile) * 255f + .5f);
-                c.a = hasTemple ? (byte)(temple.WeightAt((x + .5f) / RegionTexelsPerTile, (y + .5f) / RegionTexelsPerTile) * 255f + .5f) : (byte)0; b[y * ow + x] = c;
+                float px = (x + .5f) / RegionTexelsPerTile, py = (y + .5f) / RegionTexelsPerTile;
+                float marble = hasTemple ? temple.WeightAt(px, py) : 0f;
+                if (bend && marble > 0f)
+                {
+                    // Sand drifts over the rim of the paving. The paving never leaves its own floor.
+                    var push = GroundEdges.Wander(px * .6f, py * .6f) * 4f;
+                    marble = Mathf.Min(marble, temple.WeightAt(px + push.x, py + push.y));
+                }
+                c.a = (byte)(marble * 255f + .5f); b[y * ow + x] = c;
             }
         }
 

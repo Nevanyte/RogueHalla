@@ -135,9 +135,9 @@ Shader "RogueHalla/Relief/Landscape"
             // orthographic, so the light, view and half vectors are constant.
             float3 WaterSunReflection(float3 n, float4 a, float2 b, float total)
             {
-                const float3 lightDir=float3(-.5928812,-.4024617,.6975073);
+                float3 lightDir=SunWay();
                 const float3 viewDir=float3(0.,.6257795,.78);
-                const float3 halfDir=float3(-.3687969,.1389130,.9190713);
+                float3 halfDir=normalize(lightDir+viewDir);
                 // The ground wash filters fine slopes. Recover a little relief
                 // for the reflected image, without raising the diffuse colour.
                 n=normalize(float3(1.57*n.xy,n.z));
@@ -155,6 +155,9 @@ Shader "RogueHalla/Relief/Landscape"
                     _RhSunCol[5].rgb*b.x+_RhSunCol[6].rgb*b.y)/max(.001,total);
                 return min(float3(.075,.075,.075),sun*response);
             }
+
+            // Depth of a lava bed below the ground, in tiles.
+            #define CARVED .62
 
             float4 Wash(Varying v):SV_Target
             {
@@ -333,34 +336,47 @@ Shader "RogueHalla/Relief/Landscape"
                 float heat=0.;
                 float tooth=clamp(.064*bristle+.071*(ribbon.a-.4)+.045*(feather-.5)+.024*air.y,-.066,.066);
                 float coast=max(max(max(surface.r,surface.g),max(surface.b,surface.a)),max(sanct.r,sanct.g));
-                [branch] if(coast>.016 || cell.r>.5)
+                [branch] if(coast>.016)
                 {
-                    // Paint across a border with one continuous stroke. The supplied cell
-                    // retains a small contrast step for decisions near an edge.
+                    // Paint across a border with one continuous stroke.
                     float2 margin=at+_World.xy*float2(tooth, .57*tooth+.065*bristle);
                     surface=SAMPLE_TEXTURE2D_LOD(_TerrainA,sampler_RegA,margin,0);
                     sanct=SAMPLE_TEXTURE2D_LOD(_TerrainB,sampler_RegA,margin,0).rg;
-                    float4 trueA=1.-step(.5,abs(cell.r-float4(1.,6.,5.,4.)));
-                    float2 trueB=1.-step(.5,abs(cell.r-float2(7.,3.)));
-                    float4 wA=saturate(smoothstep(.12,.68,surface+tooth)*.91+.09*trueA);
-                    float2 wB=saturate(smoothstep(.12,.68,sanct+tooth)*.91+.09*trueB);
-                    // Keep solitary tiles unmistakable even after a double blur.
-                    float2 distanceToSide=abs(frac(t)-.5);
-                    float core=1.-smoothstep(.125,.422,max(distanceToSide.x,distanceToSide.y));
-                    wA=lerp(wA,trueA,.86*core);
-                    wB=lerp(wB,trueB,.86*core);
+                    // The outline is drawn once, in GroundEdges.cs. The middle of a cell always shows its own kind.
+                    float4 wA=smoothstep(.12,.68,surface+tooth);
+                    float2 wB=smoothstep(.12,.68,sanct+tooth);
                     if(wA.r>.001)
                     {
-                        float3 river=LavaPigment(t,level+.8,0.,0.);
+                        // The flow has cut its bed. Looking north into the trench, the camera sees the far
+                        // bank first and the lava lying below it.
+                        // The bank stands in broken columns of unequal height, so the lava line steps along it.
+                        float post=t.x*1.75+1.15*sin(t.y*.83+t.x*.61)+.8*sin(t.x*1.37)+1.3*ribbon.a;
+                        float column=frac(sin(floor(post)*12.9898)*4375.85453);
+                        float split=frac(post);
+                        float seam=smoothstep(0.,.13,split)*(1.-smoothstep(.86,1.,split));
+                        float sink=CARVED*(.52+.95*column+.5*bristle);
+                        float deep=SAMPLE_TEXTURE2D_LOD(_TerrainA,sampler_RegA,at-float2(0.,sink*.802)*_World.xy,0).r;
+                        float molten=smoothstep(.30,.52,deep+tooth);
+                        float3 river=LavaPigment(t-float2(0.,sink*.802),level+.8,0.,0.);
+                        // How far down the bank this point is: 0 at the lip, 1 at the lava.
+                        float drop=saturate((surface.r-.26)/max(.05,surface.r-deep+.24));
+                        float bedding=.5+.5*sin(9.*drop+4.*ribbon.a+7.*bristle+1.3*sin(t.x*1.7));
+                        float3 bank=lerp(float3(.098,.074,.088),float3(.036,.024,.036),drop)*(.60+.70*column)*(.82+.24*bedding+.5*bristle)*lerp(.42,1.,seam);
+                        bank+=float3(.62,.150,.022)*drop*drop*(.42+.30*ribbon.a)*_RhInkClock.z;
+                        river=lerp(bank,river,molten);
+                        // A lip of broken crust catches the sun.
+                        float lip=smoothstep(.16,.30,surface.r+tooth)*(1.-smoothstep(.32,.46,surface.r+tooth))*smoothstep(.42,.78,column+.5*tooth);
                         col=lerp(col,river,wA.r);
+                        col+=float3(.13,.075,.045)*lip*(.2+.8*saturate(feather));
                         incandescent=river;
                         float cover=max(max(wA.a,wA.b),max(wA.g,max(wB.r,wB.g)));
-                        heat=saturate(wA.r*(1.-cover))*(.55+.43*smoothstep(.03,.71,river.r));
+                        heat=saturate(wA.r*(1.-cover))*(.55+.43*smoothstep(.03,.71,river.r))*lerp(.16,1.,molten);
                     }
                     if(wA.a>.001)
                     {
                         float3 ash=Ink(0.,Turn(t,float2(.9511,.309))*.091,level).rgb;
-                        float rust=saturate(.35+.21*surface.a+.27*bristle+.37*(ribbon.a-.42));
+                        // Scorched ground: hottest beside the lava, broken into soot and rust further out.
+                        float rust=saturate(.10+.42*smoothstep(.0,.36,surface.r)+.34*surface.a*smoothstep(.36,.56,ribbon.a+.12*bristle)+.27*bristle+.30*(ribbon.a-.42));
                         float3 cinder=lerp(ash*float3(1.13,.65,.51),float3(.278,.054,.023),rust);
                         float ember=pow(feather,6.)*smoothstep(.35,.53,ribbon.a);
                         col=lerp(col,cinder+float3(.37,.079,.01)*ember,wA.a);
@@ -436,11 +452,16 @@ Shader "RogueHalla/Relief/Landscape"
                 float2 ridges=float2(.118*bristle,.08*(ribbon.a-.43));
                 float2 capillary=float2(.042*air.x,.038*air.y);
                 float3 sn=normalize(float3(ridges+wetSurface*capillary+waveTilt+.73*wakeSlope.xy,1.));
-                col*=SculptedSun(a,b.rg,sn);
-                float shadow=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,at,0).r*saturate(_RhSwitch.y);
-                col*=lerp(1.,float3(.669,.741,.864),shadow);
+                // A dry brush edge, not a ruled one.
+                float4 cast=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,
+                    at+float2(.11*bristle,.09*(ribbon.a-.43))*_World.xy,0)*saturate(_RhSwitch.y);
+                float shadow=cast.r;
+                float3 day=SculptedDay(a,b.rg,sn,shadow,cast.b*_RhShade.x);
+                col*=day;
                 float contact=SAMPLE_TEXTURE2D_LOD(_Contact,sampler_RegA,at+.016*bristle*_World.xy,0).r;
                 contact*=1.-.88*SAMPLE_TEXTURE2D_LOD(_Openings,sampler_Cell,at,0.).r;
+                // The scenery picture already darkens each foot by its own shape.
+                contact*=1.-.74*_RhShade.x;
                 col*=lerp(1.,float3(.55,.57,.69),contact);
                 float3 ld,ls;
                 float gloss=saturate(.13*surface.g+.48*wetSurface+.058*sanct.r+
@@ -452,7 +473,7 @@ Shader "RogueHalla/Relief/Landscape"
                 [branch] if(lampWet>.001 && _RhLG.x>.5 && _PracticeCourt<.5)
                     lampNormal=normalize(float3(sn.xy*lerp(1.,1.57,lampWet),sn.z));
                 SculptedLights(float3(t,0.),lampNormal,gloss,1.,ld,ls);
-                col=SculptedApply(col,.84*ld,.74*ls);
+                col=SculptedApply(col,.84*SculptedDusk(day)*ld,.74*ls);
                 // Direct sun reflects only on the delivered wet surface.
                 // The sun mask, the local contact wash and molten crust occlude it.
                 [branch] if(wetSurface>.001 && _PracticeCourt<.5 &&

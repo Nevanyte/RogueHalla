@@ -131,6 +131,7 @@ namespace Roguehalla.Client
                 _leaves[i].localPosition = locked ? _closed[i] : _opened[i];
             foreach (var closed in _lockedGates) closed.SetActive(locked);
             foreach (var opened in _openGates) opened.SetActive(!locked);
+            _shadeStale = true;
         }
     }
 }

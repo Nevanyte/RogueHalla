@@ -170,7 +170,8 @@ namespace Roguehalla.Client
             tr.localPosition = foot;
             tr.localRotation = Pitch * turn;
             tr.localScale = scale;
-            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var filter = root.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
             var r = root.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
@@ -180,6 +181,7 @@ namespace Roguehalla.Client
             r.sortingOrder = 1100;
             r.allowOcclusionWhenDynamic = false;
             RendererCount++;
+            Cast(mesh.name, r, filter);
             TrackAmbience(mesh, r, turn, scale);
             TrackGlowSite(mesh.name, r, foot, turn, scale);
             return r;

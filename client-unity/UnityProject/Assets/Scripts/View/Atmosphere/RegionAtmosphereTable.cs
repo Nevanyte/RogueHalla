@@ -187,6 +187,7 @@ namespace Roguehalla.Client
                     row.Particles = ParticlePresetId.None; row.Music = "music_coliseum"; row.Ambience = null;
                     break;
             }
+            WorldSun.Place(ref p, id);
             Overrides(row.Name == "Coliseum" ? "coliseum" : row.Name.ToLowerInvariant(), ref p);
             row.Params = p;
             return row;

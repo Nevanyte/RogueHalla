@@ -60,6 +60,7 @@ namespace Roguehalla.Client
             _regionGround = ground;
             _relief = scene;
             _atmos?.Lights.UseRelief(scene);
+            _atmos?.UseScenery(scene);
             _relief.SetLocked(locked);
             RefreshCourt();
             HasMap = true;

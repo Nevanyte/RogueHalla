@@ -86,12 +86,13 @@ namespace Roguehalla.Client
             _owned.Add(Material);
             var paint = LoadWash(out int side);
             bool hasZones = map.Regions != null && map.Regions.Length == tiles;
-            byte[] region = hasZones ? map.Regions : new byte[tiles];
+            byte[] region = hasZones ? RegionMap.WithRim(map.Regions, w, h) : new byte[tiles];
             var codes = RegionMap.EffectiveTerrain(map);
             bool hasSurface = codes != null && codes.Length == tiles;
             int rw = w * RegionTexelsPerTile, rh = h * RegionTexelsPerTile;
             var a = new Color32[rw * rh]; var b = new Color32[a.Length];
-            BakeRegions(region, w, h, a, b, temple);
+            var built = GroundEdges.Built(region, w, h, temple);
+            BakeRegions(region, w, h, a, b, temple, built);
             var zonesA = Tex("Warm to cold", rw, rh, a);
             var zonesB = Tex("Sanctuary and ring", rw, rh, b);
             Material.SetTexture("_RegA", zonesA);
@@ -101,7 +102,7 @@ namespace Roguehalla.Client
             Shader.SetGlobalVector("_RhMapInfo", new Vector4(w, h, ArenaView.GroundSquash,
                 temple != null && temple.Found ? 1 : 0));
             Material.SetTexture("_Reeds", fen == null ? Texture2D.blackTexture :
-                Tex("Wetlands", rw, rh, BankColours(fen, map.GroundVariants)));
+                Tex("Wetlands", w * GroundEdges.BankTexels, h * GroundEdges.BankTexels, GroundEdges.Banks(fen)));
 
             var types = new Color32[tiles];
             for (int i = 0; i < tiles; i++)
@@ -125,7 +126,7 @@ namespace Roguehalla.Client
 
             int tw = w * TerrainTexelsPerTile, th = h * TerrainTexelsPerTile;
             var wet = new Color32[tw * th]; var glow = new Color32[wet.Length];
-            BakeTerrain(hasSurface ? codes : null, w, h, wet, glow);
+            GroundEdges.Terrain(hasSurface ? codes : null, w, h, TerrainTexelsPerTile, built, wet, glow);
             Material.SetTexture("_TerrainA", Tex("Lava ice bog ember", tw, th, wet));
             Material.SetTexture("_TerrainB", Tex("Light and crevasse", tw, th, glow));
             var flow = StormBoundCurrent.ReliefMap(map, fen ?? PlagueGround.Build(map),

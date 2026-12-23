@@ -25,7 +25,16 @@ float3 SculptedNormal(float3 worldNormal)
         dot(worldNormal, float3(0.,.6257795,.78))));
 }
 
-float3 SculptedSun(float4 a, float2 b, float3 n)
+// x = 1 when the shadow picture was drawn from the scenery (P-WORLD-LIGHT-1), y = tallest height it holds.
+// Then: red sun shadow on the ground, green height of the shadow, blue sky blocked near a foot.
+float4 _RhShade;
+// The one sun (WorldSun.cs): direction to it in tiles and height, and the hues of sun and sky where the player stands.
+float4 _RhSunWay, _RhSunHue, _RhSkyHue;
+float3 SunWay() { return _RhSunWay.w>.5 ? _RhSunWay.xyz : float3(-.5862,-.3954,.7071); }
+
+// Sun and sky on one surface. Open, level ground in the sun keeps its painted colour, so every
+// other brightness is a statement about the shape. hidden = sun blocked, closed = sky blocked.
+float3 SculptedDay(float4 a, float2 b, float3 n, float hidden, float closed)
 {
     // Single initialized result and fixed indices also suit GLES vertex code.
     float3 result=float3(1.,1.,1.);
@@ -44,20 +53,31 @@ float3 SculptedSun(float4 a, float2 b, float3 n)
             float strength=saturate((_RhAmbCol[1].a*a.r+_RhAmbCol[2].a*a.g+
                 _RhAmbCol[3].a*a.b+_RhAmbCol[4].a*a.a+
                 _RhAmbCol[5].a*b.x+_RhAmbCol[6].a*b.y)*inv);
-            float lum=dot(sun,float3(.2126,.7152,.0722));
-            float3 tint=lerp(1.,clamp(sun/max(.16,lum),.78,1.22),.16);
-            float slope=dot(n,normalize(float3(-.85,-.577,1.)))-.697;
-            float skyLum=dot(sky,float3(.2126,.7152,.0722));
-            float3 bounce=lerp(1.,clamp(sky/max(.12,skyLum),.78,1.22),
-                .14*(1.-saturate(slope+.697)));
-            result=tint*bounce*(1.+clamp(slope*.40*strength,-.26,.13));
+            float3 luma=float3(.2126,.7152,.0722);
+            float3 warm=clamp(sun/max(.16,dot(sun,luma)),.78,1.22);
+            float3 cool=clamp(sky/max(.12,dot(sky,luma)),.78,1.22);
+            // One sun lights everything in view. The ground's own region keeps a share of its colour.
+            [branch] if (_RhSunWay.w>.5) { warm=lerp(warm,_RhSunHue.rgb,.72); cool=lerp(cool,_RhSkyHue.rgb,.72); }
+            else { warm=lerp(1.,warm,.30); cool=lerp(float3(.87,.98,1.17),cool,.40); }
+            // Under ash or cloud the sky does most of the work and the shadow is fainter.
+            float share=lerp(.38,.54,strength);
+            float3 way=SunWay();
+            float face=min(1.28,saturate(dot(n,way))/max(.4,way.z));
+            float open=.5+.5*n.z;
+            float light=share*face*(1.-saturate(hidden));
+            // Lit ground throws some warm light back onto the shaded side of a stone.
+            float back=share*.34*(1.-open)*(1.-.6*saturate(hidden));
+            result=cool*((1.-share)*lerp(.80,1.,open)*(1.-.44*saturate(closed)))+warm*(light+back);
         }
     }
     return result;
 }
 
+// Nearby lamps light the painted colour, not the shadow lying on it.
+float SculptedDusk(float3 day) { return rcp(clamp(dot(day,float3(.2126,.7152,.0722)),.36,1.)); }
+
 #ifndef RH_GROUND_HAS_REGION_WEIGHTS
-float3 SculptedSunAt(float2 pt, float3 n)
+float3 SculptedDayAt(float2 pt, float3 n, float hidden, float closed)
 {
     float3 result=float3(1.,1.,1.);
     [branch] if (_RhSwitch.x >= .5 && _RhMapInfo.x >= 1. && _RhMapInfo.y >= 1.)
@@ -65,7 +85,7 @@ float3 SculptedSunAt(float2 pt, float3 n)
         float2 uv=saturate(pt/_RhMapInfo.xy);
         float4 a=SAMPLE_TEXTURE2D_LOD(_RhRegA,sampler_RhRegA,uv,0.);
         float2 b=SAMPLE_TEXTURE2D_LOD(_RhRegB,sampler_RhRegA,uv,0.).rg;
-        result=SculptedSun(a,b,n);
+        result=SculptedDay(a,b,n,hidden,closed);
     }
     return result;
 }

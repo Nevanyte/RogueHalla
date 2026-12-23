@@ -27,13 +27,11 @@ namespace Roguehalla.Client.Tests
         public void ThePeakTracksTheDiffuseSunAndProjectedCamera()
         {
             string shader = Terrain();
-            var sun = new Vector3(-.85f, -.577f, 1).normalized;
             var view = new Vector3(0, Mathf.Sqrt(1f - ArenaView.GroundSquash * ArenaView.GroundSquash), ArenaView.GroundSquash);
-            var normal = Constant(shader, "halfDir");
-            Assert.Less((Constant(shader, "lightDir") - sun).sqrMagnitude, .000001f);
             Assert.Less((Constant(shader, "viewDir") - view).sqrMagnitude, .000001f);
-            Assert.Less((normal - (sun + view).normalized).sqrMagnitude, .000001f);
-            Assert.Less((Vector3.Reflect(-sun, normal) - view).sqrMagnitude, .000001f);
+            // The glint, the painted light and the cast shadows share the sun that WorldSun places.
+            Assert.That(shader, Does.Contain("float3 lightDir=SunWay();"));
+            Assert.That(shader, Does.Contain("float3 halfDir=normalize(lightDir+viewDir);"));
         }
 
         [Test]
