@@ -99,9 +99,8 @@ namespace Roguehalla.Client
         // render-pass overrides, indexed like the Pass enum below
         enum Pass { LocalLights, Relief, LShadows, Cookies, Gloss, Wind, Clouds, Water, Fireflies, EmberLight, FxLights, Sparks, ActorLights, Painterly, Tonemap, Count }
         internal static int ProjectedFigures { get; private set; } = 12;
-        /// <summary>Steps of the look down into the carved ground (Landscape.shader). 0 draws the ground flat, with its light only.
-        /// Stub of P-WORLD-DEPTH-1: always 0.</summary>
-        public static int GroundSteps => 0;
+        /// <summary>Steps of the look down into the carved ground (Landscape.shader). 0 draws the ground flat, with its light only.</summary>
+        public static int GroundSteps { get; private set; } = 12;
         /// <summary>Strength of the brush lines on dry ground, sand and snow (Landscape.shader): 0 none, 1 as painted.</summary>
         public static float BrushLines { get; private set; }
         static readonly bool?[] _ovPass = new bool?[(int)Pass.Count]; static int? _ovMaxLocal;
@@ -113,6 +112,7 @@ namespace Roguehalla.Client
             LocalLights = !low; Relief = !low; LocalShadows = ultra || high; Cookies = high || ultra; Gloss = high || ultra;
             ActorLights = !low; Painterly = false; Tonemap = false; Wind = !low; Clouds = !low; Water = high || ultra; Fireflies = ultra; EmberLight = ultra || high; FxLights = !low; Sparks = !low;
             ProjectedFigures = low ? 0 : med ? 6 : 12;
+            GroundSteps = low ? 0 : med ? 7 : 12;
             MaxLocalLights = low ? 0 : med ? 6 : high ? 12 : 20;
             for (int i = 0; i < _ovPass.Length; i++) if (_ovPass[i].HasValue) SetPass((Pass)i, _ovPass[i].Value);
             if (_ovMaxLocal.HasValue) MaxLocalLights = Mathf.Clamp(_ovMaxLocal.Value, 0, HardMaxLocalLights);

@@ -103,6 +103,8 @@ namespace Roguehalla.Client
                 var pl = props[i];
                 if (!shown[i] || loose[i] && !members[i].Grouped && !Ringed(pl) && Thinned(pl)) continue;
                 int at = pl.Ty * _w + pl.Tx;
+                // Drifts and ash heaps are part of the ground (GroundDepth.cs), not things standing on it.
+                if (GroundDepth.Lies(pl)) continue;
                 int zone = _map.Regions == null ? 0 : _map.Regions[at];
                 string key = Foliage(pl, zone);
                 string borderKey = AmbienceBorderKey(key, pl);

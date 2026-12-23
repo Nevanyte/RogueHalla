@@ -251,13 +251,14 @@ namespace Roguehalla.Client.Tests
         [Test]
         public void KillStackGrantsCountUpInOneLine()
         {
-            string[] texts = { "Ember Imp: +1 kill stack · +1 Offense total", "Ember Imp: +2 kill stacks · +2 Offense total", "Ember Imp: +3 kill stacks · +3 Offense total" };
-            foreach (var text in texts) { Deliver(Toast(text)); Frame(); }
+            // The owner's build summary: nine Ember Imp stacks for +9% damage, so a three stack kill gave +3%.
+            _transport.Deliver(new ServerMsg.State { Tick = _tick++, Items = new StateItem[] { new BuildSummaryState { Value = new WireBuildSummary {
+                MobRows = new[] { new WireMobBonusRow { MobType = 0, Stat = 2, Stacks = 9, Total = 900 } } } } } });
+            foreach (int total in new[] { 3, 6, 9 }) { Deliver(Toast("Ember Imp: +3 kill stacks · +" + total + "% damage total")); Frame(); }
             Frames(2);
             var pills = Active("EventLane");
             Assert.AreEqual(1, pills.Count, "one line counts up");
-            Assert.AreEqual(texts[2], TextOf(pills[0]).text);
-            StringAssert.DoesNotContain(" x", TextOf(pills[0]).text);
+            Assert.AreEqual("Ember Imp: +3% damage (9% total)", TextOf(pills[0]).text);
         }
 
         [Test]
