@@ -100,6 +100,8 @@ Shader "RogueHalla/Splash/Brush"
                 {
                     bool line_=row>2.5; float x=saturate(behind/(line_ ? .62 : .88)), tip=sqrt(smoothstep(0.,line_ ? .10 : .04,x))*(1.-(line_ ? .5 : .72)*x);
                     young=Load(line_ ? .56+.44*x : .02+.55*x,row,(across-.5)/max(.05,tip)+.5,dx,dy)*float2(smoothstep(1.,line_ ? .8 : .45,x),1.);
+                    // On an open path it dries up before the path ends; a closed ring has a whole number of loads and no end.
+                    if (frac(loads)>.01) young.r*=smoothstep(1.,.86,along);
                 }
                 else { young=Load(behind/1.2,row,across,dx,dy); old=Load((behind+1.)/1.2,row,across,dx,dy); }
                 float wet=smoothstep(.30,.0,behind)*young.r;
