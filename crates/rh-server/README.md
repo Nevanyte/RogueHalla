@@ -37,14 +37,14 @@ Features: `postgres` (durable results and the account API), `bench`.
 ## Saved natural maps
 
 With `--natural-geography` each match takes one of the maps committed in `maps/natural/` and built into the binary, in
-shuffled order, each once before any repeats; no map is generated. `--natural-seed N` generates that one layout live, and
+shuffled order, each once before any repeats within one server process (a restart shuffles afresh); no map is generated. `--natural-seed N` generates that one layout live, and
 `--natural-live` (development) a random live pool.
 
 ```sh
 # Measure, draw and rank candidates (run again with the same folder to go on where it stopped).
 cargo run --release -p rh-server --example map_atlas -- candidates 1 2000 <out-dir> [--threads N]
 cargo run --release -p rh-server --example map_atlas -- sheet <dir> <seed>...        # large pictures of a shortlist
-cargo run --release -p rh-server --example map_atlas -- save crates/rh-server/maps/natural <seed>...
+cargo run --release -p rh-server --example map_atlas -- save <out-dir> crates/rh-server/maps/natural <seed>...
 cargo run --release -p rh-server --example map_atlas -- check
 # After a generator change: which saved maps no longer match it (they still serve as saved).
 cargo test --release -p rh-server --lib saved_maps_match_the_generator -- --ignored

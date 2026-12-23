@@ -1,5 +1,5 @@
 //! Builds `maps/natural/` into the binary (P-MAP-ATLAS-1), so a deploy cannot lose its maps: `OUT_DIR/atlas_files.rs`
-//! holds every file of the folder by name. A file the manifest lists and the folder lacks fails the build.
+//! holds the manifest and each file it lists, by name. A file the manifest lists and the folder lacks fails the build.
 use std::{env, fs, path::Path};
 
 fn main() {
@@ -7,24 +7,18 @@ fn main() {
     let dir = Path::new(&root).join("maps/natural");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=maps/natural");
-    let mut names: Vec<String> = fs::read_dir(&dir)
-        .map(|entries| {
-            entries
-                .map(|e| e.expect("read maps/natural").file_name())
-                .filter_map(|n| n.into_string().ok())
-                .filter(|n| !n.starts_with('.'))
-                .collect()
-        })
-        .unwrap_or_default();
-    names.sort();
+    // The manifest and the files it lists, nothing else in the folder. No JSON reader here: each `"file"` key is
+    // followed by its quoted name.
+    let mut names = Vec::new();
     if let Ok(manifest) = fs::read_to_string(dir.join("manifest.json")) {
-        // No JSON reader here: each `"file"` key is followed by its quoted name.
+        names.push("manifest.json".to_owned());
         for after in manifest.split("\"file\"").skip(1) {
             let name = after.split('"').nth(1).unwrap_or_default();
             assert!(
-                names.iter().any(|n| n == name),
+                dir.join(name).is_file(),
                 "maps/natural/manifest.json lists {name:?}, which is not in the folder"
             );
+            names.push(name.to_owned());
         }
     }
     let mut out = String::from("pub const FILES: &[(&str, &[u8])] = &[\n");

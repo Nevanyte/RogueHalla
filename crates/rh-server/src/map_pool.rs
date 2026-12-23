@@ -875,6 +875,8 @@ fn fail(s: &Shared, worker: &mut Option<Worker>, why: Failure) {
 #[cfg(test)]
 mod atlas_tests;
 #[cfg(test)]
+mod deck_tests;
+#[cfg(test)]
 mod natural_tests;
 #[cfg(test)]
 mod tests;

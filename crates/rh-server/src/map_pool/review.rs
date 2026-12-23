@@ -2,7 +2,10 @@
 use rh_sim::{
     map::{TILE_FLOOR, TILE_WALL},
     mapdata::{FeatureKind, MapExport, Zone},
-    mapgen::style_rime::lake_rule,
+    mapgen::{
+        landmarks::signature::frame::LandmarkFrame,
+        style_rime::{dry_way_holds, lake_rule, mouth_lake_holds, second_lake_holds},
+    },
     quests::board::map_admission,
     Secrets,
 };
@@ -37,14 +40,23 @@ pub struct Measures {
     pub lake: FrostLake,
 }
 
-/// The owner's Frost lake rule (2026-11-14), measured as `rh-sim/tests/mapgen_land_frost.rs` does (`size_rule`,
-/// `gap_rule`, `second_rule`; the dry way is left out). The mouth lake is the one nearest the cave's mouth.
+/// The owner's Frost lake rule (2026-11-14), the whole of it, as `rh-sim`'s `style_rime` checks it and
+/// `rh-sim/tests/mapgen_land_frost.rs` `whole_rule` states it. The mouth lake is the largest body of ice.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrostLake {
     pub tiles: usize,
     /// Dry tiles between the mouth and the lake's shore; `None` without a mouth or a lake.
     pub dry_gap: Option<u32>,
     pub other_sizes: Vec<usize>,
+    /// The parts: the lake's size; on the line from the mouth to the centre; the dry tiles before the mouth; size, line
+    /// and gap together; the dry way round it; the one smaller second lake.
+    pub size_ok: bool,
+    pub line_ok: bool,
+    pub gap_ok: bool,
+    pub mouth_ok: bool,
+    pub way_ok: bool,
+    pub second_ok: bool,
+    /// `mouth_ok`, `way_ok` and `second_ok`.
     pub rule_met: bool,
 }
 
@@ -148,12 +160,10 @@ fn frost_lake(map: &MapExport) -> FrostLake {
         .map(|p| p.y as usize * w + p.x as usize)
         .filter(|&i| i < len)
         .collect();
+    // The largest body, the first in row order on a tie.
     let bodies = groups(&ice, w, 0);
-    let nearest = (0..bodies.len()).min_by_key(|&k| {
-        let apart = chebyshev(&mouth, &bodies[k], w).unwrap_or(usize::MAX);
-        (apart, len - bodies[k].len())
-    });
-    let lake = nearest.map_or(&[][..], |k| &bodies[k]);
+    let largest = (0..bodies.len()).max_by_key(|&k| (bodies[k].len(), len - k));
+    let lake = largest.map_or(&[][..], |k| &bodies[k]);
     let mut rest = ice.clone();
     for &i in lake {
         rest[i] = false;
@@ -161,22 +171,73 @@ fn frost_lake(map: &MapExport) -> FrostLake {
     let others = groups(&rest, w, rule.spacing as usize);
     let apart = chebyshev(&mouth, lake, w);
     let want = rule.mouth_gap as usize + 1;
-    let gap_met = apart == Some(want) && {
+    let gap_ok = apart == Some(want) && {
         let walk = steps(&m.tiles, w, &mouth);
         let fewest = lake.iter().filter_map(|&i| walk[i]).min();
         let every: Vec<usize> = (0..len).filter(|&i| ice[i]).collect();
         fewest == Some(want as u32) && chebyshev(&mouth, &every, w).is_some_and(|d| d >= want)
     };
-    let second_met = others.len() == 1
-        && (rule.second.0..=rule.second.1).contains(&others[0].len())
-        && others[0].len() < lake.len()
-        && chebyshev(&others[0], lake, w).is_some_and(|d| d > rule.spacing as usize);
-    FrostLake {
+    let mut out = FrostLake {
         tiles: lake.len(),
         dry_gap: apart.map(|d| d.saturating_sub(1) as u32),
         other_sizes: others.iter().map(Vec::len).collect(),
-        rule_met: (rule.size.0..=rule.size.1).contains(&lake.len()) && gap_met && second_met,
+        size_ok: (rule.size.0..=rule.size.1).contains(&lake.len()),
+        line_ok: on_line(map, &mouth, lake),
+        gap_ok,
+        ..FrostLake::default()
+    };
+    // The sim's checks read only the anchor of a frame.
+    if let Some(anchor) = m.anchors.iter().find(|a| a.zone == Zone::Frost) {
+        let frame = LandmarkFrame {
+            anchor: anchor.clone(),
+            landing: None,
+            marks: Vec::new(),
+            features: Vec::new(),
+            cells: Vec::new(),
+        };
+        out.mouth_ok = mouth_lake_holds(m, &frame);
+        out.way_ok = dry_way_holds(m, &frame);
+        out.second_ok = second_lake_holds(m, &frame);
+        out.rule_met = out.mouth_ok && out.way_ok && out.second_ok;
     }
+    out
+}
+
+/// The line rule: the lake's centroid at most `axis_offset` off the line from the mouth to the coliseum's centre and
+/// between the two along it, and the line crosses the lake.
+fn on_line(map: &MapExport, mouth: &[usize], lake: &[usize]) -> bool {
+    let m = &map.map;
+    let w = m.w as usize;
+    if mouth.is_empty() || lake.is_empty() {
+        return false;
+    }
+    let point = |i: usize| ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+    let mean = |tiles: &[usize]| {
+        let n = tiles.len() as f64;
+        let sum = tiles
+            .iter()
+            .fold((0.0, 0.0), |s, &i| (s.0 + point(i).0, s.1 + point(i).1));
+        (sum.0 / n, sum.1 / n)
+    };
+    let origin = mean(mouth);
+    let (dx, dy) = (
+        (m.coliseum.centre.x / TILE).floor() + 0.5 - origin.0,
+        (m.coliseum.centre.y / TILE).floor() + 0.5 - origin.1,
+    );
+    let reach = (dx * dx + dy * dy).sqrt();
+    if reach <= 0.0 {
+        return false;
+    }
+    let (ux, uy) = (dx / reach, dy / reach);
+    let along = |p: (f64, f64)| (p.0 - origin.0) * ux + (p.1 - origin.1) * uy;
+    let off = |p: (f64, f64)| ((p.0 - origin.0) * uy - (p.1 - origin.1) * ux).abs();
+    let centroid = mean(lake);
+    off(centroid) <= f64::from(lake_rule().axis_offset)
+        && along(centroid) > 0.0
+        && along(centroid) < reach
+        && lake
+            .iter()
+            .any(|&i| along(point(i)) > 0.0 && off(point(i)) <= 0.5)
 }
 
 pub fn measure(map: &MapExport) -> Result<Measures, String> {

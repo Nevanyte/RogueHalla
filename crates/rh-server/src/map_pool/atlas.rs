@@ -177,6 +177,12 @@ impl Atlas {
     }
 }
 
+/// SHA-256 of everything a saved file holds for `export`, anchors included (the map hash leaves them out): what ties
+/// the map `map_atlas` pictured to the map it saves.
+pub fn content_hash(export: &MapExport) -> Result<String, String> {
+    Ok(sha256(&encode(export)?))
+}
+
 fn hex_hash(export: &MapExport) -> String {
     format!("{:08x}", export.legacy_map_hash_u32)
 }
@@ -276,10 +282,12 @@ fn decode(bytes: &[u8]) -> Result<MapExport, String> {
     Ok(export)
 }
 
-/// The order maps are served in: every index once, shuffled, before any repeats.
+/// The order maps are served in by one server process: every index once, shuffled, before any repeats.
 pub struct Deck {
     order: Vec<usize>,
     next: usize,
+    /// The index drawn last; `None` before the first draw, so every index can come first.
+    last: Option<usize>,
     entropy: Box<dyn FnMut() -> u64 + Send>,
 }
 
@@ -289,6 +297,7 @@ impl Deck {
         Self {
             order: (0..len).collect(),
             next: len,
+            last: None,
             entropy,
         }
     }
@@ -302,20 +311,20 @@ impl Deck {
     pub fn draw(&mut self) -> usize {
         let len = self.order.len();
         if self.next == len {
-            let last = self.order[len - 1];
             for i in (1..len).rev() {
                 let j = self.below(i + 1);
                 self.order.swap(i, j);
             }
-            // The first round has no map before it; swapping there is harmless.
-            if len > 1 && self.order[0] == last {
+            if len > 1 && self.last == Some(self.order[0]) {
                 let j = 1 + self.below(len - 1);
                 self.order.swap(0, j);
             }
             self.next = 0;
         }
+        let drawn = self.order[self.next];
         self.next += 1;
-        self.order[self.next - 1]
+        self.last = Some(drawn);
+        drawn
     }
 }
 

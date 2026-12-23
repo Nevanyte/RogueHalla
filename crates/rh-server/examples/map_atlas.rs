@@ -5,16 +5,18 @@
 //!   the hard limits, make ranked contact sheets and suggest a spread of `--pick` (50). Run again with the same folder to
 //!   go on: seeds already in `scores.csv` are skipped.
 //! * `sheet <dir> <seed>... [--threads N]`: a large picture of each seed (`close/`) and contact sheets of the list.
-//! * `save <dir> <seed>...`: write the saved-map folder from these seeds, numbered in the order given.
+//! * `save <candidates-dir> <dir> <seed>...`: write the saved-map folder from these seeds, numbered in the order given. A
+//!   seed whose map differs from the one `candidates` pictured (its content hash) is refused.
 //! * `check [dir]`: open the folder against its manifest; generates nothing.
 use rh_server::map_pool::{
     admit,
-    atlas::Atlas,
+    atlas::{content_hash, Atlas},
     review::{self, Measures, Print},
     NaturalMaker,
 };
 use rh_sim::mapdata::{MapExport, Zone};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -33,7 +35,8 @@ const MAPS_FOLDER: &str = "maps/natural";
 
 const HEADER: &str = "seed,status,reason,ms,score,floor,fire,sentenced,plague,frost,holy,camp_spread,chest_spread,\
 centre_spread,longest_border,rocks_fire,rocks_sentenced,rocks_plague,rocks_frost,rocks_holy,lake_tiles,lake_dry_gap,\
-other_lakes,other_sizes,lake_rule_met";
+other_lakes,other_sizes,lake_size_ok,lake_line_ok,lake_gap_ok,lake_mouth_ok,lake_way_ok,lake_second_ok,lake_rule_met,\
+content_hash";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Pictures: a palette canvas, a 3x5 font and a PNG writer (fixed-Huffman deflate with run and row matches).
@@ -340,7 +343,7 @@ struct Card {
     print: Print,
 }
 
-fn card(seed: u32, map: &MapExport, m: &Measures, score: f64) -> Card {
+fn card(seed: u32, map: &MapExport, m: &Measures, score: f64, hash: &str) -> Card {
     let d = &map.map;
     let mut cells: Vec<(u8, u16)> = Vec::new();
     for i in 0..d.tiles.len() {
@@ -383,7 +386,7 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64) -> Card {
     let rocks: Vec<String> = m.rock_formations.iter().map(u32::to_string).collect();
     let lake = &m.lake;
     let lines = vec![
-        format!("SEED {seed}  SCORE {score:.3}"),
+        format!("SEED {seed} {} SCORE {score:.3}", &hash[..8]),
         format!(
             "SPREAD CAMP {:.0} CHEST {:.0} MID {:.0}",
             m.camp_walk_spread, m.chest_walk_spread, m.centre_walk_spread
@@ -395,11 +398,13 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64) -> Card {
             m.floor_share * 100.0
         ),
         format!(
-            "LAKE {} {} GAP {} OTHER {}",
+            "LAKE {} {} GAP {} OTHER {} L{} W{}",
             if lake.rule_met { "OK" } else { "NO" },
             lake.tiles,
             lake.dry_gap.map_or("-".into(), |g| g.to_string()),
-            sizes(&lake.other_sizes)
+            sizes(&lake.other_sizes),
+            yes(lake.line_ok),
+            yes(lake.way_ok)
         ),
     ];
     let r = d.coliseum.rect;
@@ -413,6 +418,14 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64) -> Card {
         marks,
         coliseum: (r.x, r.y, r.w, r.h),
         print: Print::of(map),
+    }
+}
+
+fn yes(ok: bool) -> char {
+    if ok {
+        'Y'
+    } else {
+        'N'
     }
 }
 
@@ -618,12 +631,12 @@ struct Judged {
     card: Option<(Card, bool)>,
 }
 
-fn row(seed: u32, reason: &str, ms: u128, measured: Option<(&Measures, f64)>) -> String {
+fn row(seed: u32, reason: &str, ms: u128, measured: Option<(&Measures, f64, &str)>) -> String {
     let status = if reason.is_empty() { "ok" } else { "rejected" };
     let reason = reason.replace([',', '\n'], ";");
     let mut out = format!("{seed},{status},{reason},{ms}");
     match measured {
-        Some((m, score)) => {
+        Some((m, score, hash)) => {
             out += &format!(",{score:.4},{:.4}", m.floor_share);
             for share in m.region_share {
                 out += &format!(",{share:.4}");
@@ -637,13 +650,24 @@ fn row(seed: u32, reason: &str, ms: u128, measured: Option<(&Measures, f64)>) ->
             }
             let lake = &m.lake;
             out += &format!(
-                ",{},{},{},{},{}",
+                ",{},{},{},{}",
                 lake.tiles,
                 lake.dry_gap.map_or(String::new(), |g| g.to_string()),
                 lake.other_sizes.len(),
                 sizes(&lake.other_sizes),
-                if lake.rule_met { "yes" } else { "no" },
             );
+            for ok in [
+                lake.size_ok,
+                lake.line_ok,
+                lake.gap_ok,
+                lake.mouth_ok,
+                lake.way_ok,
+                lake.second_ok,
+                lake.rule_met,
+            ] {
+                out += if ok { ",yes" } else { ",no" };
+            }
+            out += &format!(",{hash}");
         }
         None => out += &",".repeat(HEADER.split(',').count() - 4),
     }
@@ -653,7 +677,7 @@ fn row(seed: u32, reason: &str, ms: u128, measured: Option<(&Measures, f64)>) ->
 /// Every measure and the hard limits: certified, loads, takes `BOARDS` boards.
 fn judge(seed: u32) -> Judged {
     let start = Instant::now();
-    let work = || -> Result<(MapExport, Measures, String), String> {
+    let work = || -> Result<(MapExport, Measures, String, String), String> {
         let map = NaturalMaker.export(seed)?.ok_or("no attempt certified")?;
         let measures = review::measure(&map)?;
         let loads = map
@@ -667,17 +691,18 @@ fn judge(seed: u32) -> Judged {
             Ok(_) => review::first_refused_board(&map, BOARDS)
                 .map_or(String::new(), |k| format!("refuses board {k}")),
         };
-        Ok((map, measures, reason))
+        let hash = content_hash(&map)?;
+        Ok((map, measures, reason, hash))
     };
     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
         .unwrap_or_else(|_| Err("the generator panicked".into()));
     let ms = start.elapsed().as_millis();
     match done {
-        Ok((map, m, reason)) => {
+        Ok((map, m, reason, hash)) => {
             let score = review::score(&m);
             Judged {
-                row: row(seed, &reason, ms, Some((&m, score))),
-                card: Some((card(seed, &map, &m, score), reason.is_empty())),
+                row: row(seed, &reason, ms, Some((&m, score, &hash))),
+                card: Some((card(seed, &map, &m, score, &hash), reason.is_empty())),
             }
         }
         Err(e) => Judged {
@@ -735,6 +760,44 @@ fn commit() -> Result<String, String> {
     })
 }
 
+/// What decides a candidate's map and measures: the committed trees of the sim, the server's code and the dressing,
+/// plus any uncommitted change under them, as one hash. Commits elsewhere leave it alone.
+fn generator() -> Result<String, String> {
+    const SOURCES: [&str; 3] = [
+        "crates/rh-sim",
+        "crates/rh-server/src",
+        "crates/rh-mapdress",
+    ];
+    let top = git(&["rev-parse", "--show-toplevel"])?;
+    let mut hash = Sha256::new();
+    let specs = SOURCES.map(|s| format!(":(top){s}"));
+    let paths: Vec<&str> = specs.iter().map(String::as_str).collect();
+    for source in SOURCES {
+        hash.update(git(&["rev-parse", &format!("HEAD:{source}")])?);
+    }
+    let diff = [
+        &["diff", "HEAD", "--binary", "--no-ext-diff", "--"][..],
+        &paths,
+    ]
+    .concat();
+    hash.update(git(&diff)?);
+    let list = [
+        "ls-files",
+        "--others",
+        "--exclude-standard",
+        "--full-name",
+        "--",
+    ];
+    for file in git(&[&list[..], &paths].concat())?.lines() {
+        let bytes =
+            std::fs::read(Path::new(&top).join(file)).map_err(|e| format!("{file}: {e}"))?;
+        hash.update(file);
+        hash.update((bytes.len() as u64).to_le_bytes());
+        hash.update(bytes);
+    }
+    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 fn card_path(out: &Path, seed: u32) -> PathBuf {
     out.join("cards").join(format!("{seed}.json"))
 }
@@ -778,14 +841,16 @@ fn candidates(
 ) -> Result<(), String> {
     folder(&out.join("cards"))?;
     folder(&out.join("pictures"))?;
-    let now = commit().unwrap_or_else(|_| "unknown".into());
+    let now = generator()?;
     let marker = out.join("generator.txt");
     match std::fs::read_to_string(&marker) {
-        Ok(before) if before.trim() != now => eprintln!(
-            "WARNING: {} was started by generator {}, this is {now}. If the generator changed, use a new folder.",
-            out.display(),
-            before.trim()
-        ),
+        Ok(before) if before.trim() != now => {
+            return Err(format!(
+                "{} was made by generator {}, this is {now}: use a new folder",
+                out.display(),
+                before.trim()
+            ));
+        }
         Ok(_) => {}
         Err(_) => write(&marker, format!("{now}\n").as_bytes())?,
     }
@@ -952,16 +1017,63 @@ fn close_look(dir: &Path, seeds: &[u32], threads: usize) -> Result<(), String> {
     }
 }
 
-fn save(dir: &Path, seeds: &[u32]) -> Result<(), String> {
+/// The content hash and lake verdict `candidates` recorded for each seed that passed.
+fn reviewed(candidates: &Path) -> Result<BTreeMap<u32, (String, bool)>, String> {
+    let column = |name: &str| HEADER.split(',').position(|c| c == name);
+    let (Some(status), Some(lake), Some(hash)) = (
+        column("status"),
+        column("lake_rule_met"),
+        column("content_hash"),
+    ) else {
+        return Err("the table's columns are missing".into());
+    };
+    let path = candidates.join("scores.csv");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if text.lines().next() != Some(HEADER) {
+        return Err(format!("{}: not this tool's table", path.display()));
+    }
+    Ok(text
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split(',').collect();
+            let seed = fields.first()?.parse().ok()?;
+            (fields.get(status) == Some(&"ok")).then_some(()).and(Some((
+                seed,
+                (
+                    (*fields.get(hash)?).to_owned(),
+                    fields.get(lake) == Some(&"yes"),
+                ),
+            )))
+        })
+        .collect())
+}
+
+fn save(candidates: &Path, dir: &Path, seeds: &[u32]) -> Result<(), String> {
     let commit = commit()?;
+    let reviewed = reviewed(candidates)?;
     let mut maps = Vec::with_capacity(seeds.len());
     for (i, &seed) in seeds.iter().enumerate() {
         if seeds[..i].contains(&seed) {
             return Err(format!("seed {seed} is listed twice"));
         }
+        let (seen, lake_met) = reviewed.get(&seed).ok_or_else(|| {
+            format!(
+                "seed {seed}: not a passing candidate in {}",
+                candidates.display()
+            )
+        })?;
         let map = NaturalMaker
             .export(seed)?
             .ok_or_else(|| format!("seed {seed}: no attempt certified"))?;
+        let now = content_hash(&map)?;
+        if now != *seen {
+            return Err(format!(
+                "seed {seed}: the generator now makes {now}, the reviewed map is {seen}; review it again"
+            ));
+        }
+        if !lake_met {
+            println!("WARNING: seed {seed} misses the Frost lake rule");
+        }
         if let Some(k) = review::first_refused_board(&map, BOARDS) {
             return Err(format!("seed {seed}: refuses board {k}"));
         }
@@ -1002,7 +1114,7 @@ fn check(dir: &Path) -> Result<(), String> {
 }
 
 const USAGE: &str = "usage: map_atlas candidates <first-seed> <count> <out-dir> [--threads N] [--pick N]\n       \
-map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <dir> <seed>...\n       map_atlas check [dir]";
+map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <candidates-dir> <dir> <seed>...\n       map_atlas check [dir]";
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
     let mut option = |name: &str| -> Result<Option<usize>, String> {
@@ -1022,6 +1134,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     };
     let want = option("--pick")?.unwrap_or(PICK);
     let number = |s: &String| s.parse::<u32>().map_err(|_| format!("not a number: {s}"));
+    let numbers = |s: &[&String]| s.iter().map(|s| number(s)).collect::<Result<Vec<_>, _>>();
     let args: Vec<&String> = args.iter().collect();
     match args.as_slice() {
         [c, first, count, out] if *c == "candidates" => candidates(
@@ -1031,17 +1144,14 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             threads,
             want,
         ),
-        [c, dir, seeds @ ..] if (*c == "sheet" || *c == "save") && !seeds.is_empty() => {
-            let seeds = seeds
-                .iter()
-                .map(|s| number(s))
-                .collect::<Result<Vec<_>, _>>()?;
-            if *c == "sheet" {
-                close_look(Path::new(dir.as_str()), &seeds, threads)
-            } else {
-                save(Path::new(dir.as_str()), &seeds)
-            }
+        [c, dir, seeds @ ..] if *c == "sheet" && !seeds.is_empty() => {
+            close_look(Path::new(dir.as_str()), &numbers(seeds)?, threads)
         }
+        [c, candidates, dir, seeds @ ..] if *c == "save" && !seeds.is_empty() => save(
+            Path::new(candidates.as_str()),
+            Path::new(dir.as_str()),
+            &numbers(seeds)?,
+        ),
         [c] if *c == "check" => check(&Path::new(env!("CARGO_MANIFEST_DIR")).join(MAPS_FOLDER)),
         [c, dir] if *c == "check" => check(Path::new(dir.as_str())),
         _ => Err(USAGE.into()),
