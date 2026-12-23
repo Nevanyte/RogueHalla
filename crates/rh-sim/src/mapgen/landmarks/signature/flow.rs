@@ -453,8 +453,10 @@ pub(super) fn lay(
         }
         cut = c.carve(&lines)?;
     }
-    let rock = c.pockets(&mut cut)?;
+    c.pockets(&mut cut)?;
     c.tidy(&mut cut);
+    c.close(&mut cut)?;
+    let rock = c.pockets(&mut cut)?;
     let of = |k: usize, pond: Option<usize>| -> Vec<usize> {
         let own = |i: &usize| cut[*i] == Some((k, pond));
         c.ground.iter().copied().filter(own).collect()
@@ -466,7 +468,13 @@ pub(super) fn lay(
         .map(|(e, &k)| (k, of(k, Some(e))))
         .collect();
     let small = |b: &Vec<usize>| b.len() < R.piece_min;
-    if streams.iter().any(small) || ponds.iter().any(|p| small(&p.1)) {
+    // A pond has a body: two by two tiles of its own somewhere.
+    let thread = |b: &Vec<usize>| {
+        let own = |i: usize| b.binary_search(&i).is_ok();
+        !b.iter()
+            .any(|&i| own(i + 1) && own(i + W) && own(i + W + 1))
+    };
+    if streams.iter().any(small) || ponds.iter().any(|p| small(&p.1) || thread(&p.1)) {
         return None;
     }
     if !c.fed(&cut) || c.ruled(&cut) > c.d.banks || !c.led(&cut, &flows) {
@@ -825,23 +833,33 @@ impl<'a> Ctx<'a> {
             }
         }
         self.tidy(&mut cut);
-        // Lava pieces that meet at a corner only would be a ford no one planned: close it.
-        for &i in &self.ground {
-            let p = xy(i);
-            for v in [(1, 1), (-1, 1)] {
-                let q = (p.0 + v.0, p.1 + v.1);
-                let (Some(o), Some(j)) = (cut[i], at(q.0, q.1)) else {
-                    continue;
-                };
-                let two = [(q.0, p.1), (p.0, q.1)].map(|t| at(t.0, t.1));
-                if cut[j].is_none() || two.iter().flatten().any(|&t| cut[t].is_some()) {
-                    continue;
+        self.close(&mut cut)?;
+        Some(cut)
+    }
+
+    /// Lava that meets at a corner only would be a ford no one planned: closes every one; `None` where it cannot.
+    fn close(&self, cut: &mut Cut) -> Option<()> {
+        let mut again = true;
+        while again {
+            again = false;
+            for &i in &self.ground {
+                let p = xy(i);
+                for v in [(1, 1), (-1, 1)] {
+                    let q = (p.0 + v.0, p.1 + v.1);
+                    let (Some(o), Some(j)) = (cut[i], at(q.0, q.1)) else {
+                        continue;
+                    };
+                    let two = [(q.0, p.1), (p.0, q.1)].map(|t| at(t.0, t.1));
+                    if cut[j].is_none() || two.iter().flatten().any(|&t| cut[t].is_some()) {
+                        continue;
+                    }
+                    let fill = two.into_iter().flatten().find(|&t| self.open[t])?;
+                    cut[fill] = Some(o);
+                    again = true;
                 }
-                let fill = two.into_iter().flatten().find(|&t| self.open[t])?;
-                cut[fill] = Some(o);
             }
         }
-        Some(cut)
+        Some(())
     }
 
     /// Smooths the banks by a tile: a spur with too little lava round it goes, a notch with lava nearly all round fills;
