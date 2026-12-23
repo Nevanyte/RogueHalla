@@ -1,7 +1,7 @@
 # Bog tree: designs for the Plague swamp
 
 Three candidates for the giant tree in the middle of the Plague swamp, plus two sketches that were tried and set aside.
-**Final choice: `court/open/open.glb`** (Court 5, Open crown). The rest is kept for reference.
+**Final choice: `court/open/open.glb`** (Court 5, Open crown), also as `court/open/open.fbx`. The rest is kept for reference.
 Nothing here is used by the game yet. `three.webp` shows the three side by side from the game camera.
 
 | Tree | Idea | Borrowed from | Triangles |
@@ -40,6 +40,19 @@ Each folder holds the script, the `.glb` and its pictures: game camera, trunk an
   behind wood on about a quarter of the floor tiles (`check.py` prints the share).
 - No collision mesh: the tile plan already decides where a fighter can stand.
 
+### The FBX
+
+`court/open/open.fbx` is the same tree for tools that do not read glTF, Unity without an extra package among them. Keep
+`open-bark.png` and `open-brush.png` in the same folder: the file points to them and holds no pictures itself.
+
+- One root, `BogTree_CourtOpen`, with `Wood` (materials `Bark`, `Brush`) and `Leaves` (`Brush`) below it.
+- One unit is a metre in the file, so Unity should bring it in at scale 1.
+- The vertex colours are linear, as in the `.glb`. The materials in the file are only names with a texture: the unlit
+  look, the cut-out at 0.5, both sides and the see-through crown need the game's own shader.
+- Unity flips X when it reads an FBX, so that the tree looks the same and is not mirrored. The front stays +Z. If the
+  camera looks along +Z, turn the tree half round.
+- Checked by reading it back with two importers in Blender. Not tried in Unity yet.
+
 ## Build
 
 Python 3.13 with `numpy scipy scikit-image numba pillow bpy` (Blender as a module, used to thin the meshes).
@@ -56,11 +69,16 @@ python3 art/bog-tree/check.py
 python3 art/bog-tree/pictures.py
 ```
 
+```bash
+python3 art/bog-tree/to_fbx.py
+```
+
 - A tree script writes the `.glb` next to itself in about ten seconds. With the same package versions two builds are
   identical, byte for byte. Built with bpy 5.3.1, numpy 2.5.5, scipy 1.18.1, scikit-image 0.26.0, numba 0.68.1.
 - `check.py` reads the finished files and tests them against the tile plan: wood below head height only on `T` and `r`
   tiles, wood on every one of those tiles, leaves above 6 tiles, moss, triangles, and how much trunk each turn shows.
 - `pictures.py` draws all pictures from the finished files with its own small renderer. Ground and fighter are stand-ins.
+- `to_fbx.py` writes the `.fbx` and its two textures from the finished `.glb`, reads the file back and compares every corner.
 - `kit/wood.py` grows and meshes wood, `kit/paint.py` paints it and makes leaves and moss, `kit/look.py` is the renderer.
 
 Everything is drawn by these scripts: no downloaded models or textures, no image generators.
