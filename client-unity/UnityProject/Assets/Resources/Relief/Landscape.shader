@@ -14,8 +14,7 @@ Shader "RogueHalla/Relief/Landscape"
         _Reeds("Sedge and water", 2D) = "black" {}
         _TerrainA("Lava ice bog ember", 2D) = "black" {}
         _TerrainB("Light and crevasse", 2D) = "black" {}
-        _TileGain("Cell pigment", 2D) = "white" {}
-        _SoftGain("Soft pigment", 2D) = "white" {}
+        [NoScaleOffset] _Gains("Cell and soft pigment", 2DArray) = "" {}
         [NoScaleOffset] _Drift("Wind and plough", 2D) = "black" {}
         [HideInInspector] _WindWay("Sand and snow wind", Vector) = (0,1,0,1)
         [HideInInspector] _Windy("Loose ground", Float) = 0
@@ -40,7 +39,8 @@ Shader "RogueHalla/Relief/Landscape"
             TEXTURE2D(_RegB); TEXTURE2D(_Contact); TEXTURE2D(_Openings);
             TEXTURE2D(_Cell); SAMPLER(sampler_Cell);
             TEXTURE2D(_TerrainA); TEXTURE2D(_TerrainB); TEXTURE2D(_Reeds);
-            TEXTURE2D(_TileGain); TEXTURE2D(_SoftGain); TEXTURE2D(_Drift);
+            // The Web build stops at 16 textures and this shader uses all of them: share a slice or a channel before adding one.
+            TEXTURE2D_ARRAY(_Gains); TEXTURE2D(_Drift);
             TEXTURE2D(_RhShadowMask); SAMPLER(sampler_RhShadowMask);
             float4 _RhInkClock, _RhSwitch;
 
@@ -305,11 +305,12 @@ Shader "RogueHalla/Relief/Landscape"
                     float2 uv=Turn(base,float2(.9877,-.1564))*float2(.08333,.1);
                     float3 snow=Layer(6.,uv,level,weave).rgb;
                     float3 cold=Temper(snow,float3(.457,.592,.688),.49);
-                    // Fresh snow lies bright behind the rocks. In front of them the wind has scoured down to old ice.
+                    // Fresh snow lies bright behind the rocks. In front of them the wind has packed a grey crust:
+                    // never the blue of real ice, which is slippery.
                     float2 blow=float2(dot(t,_WindWay.zw),dot(t,float2(-_WindWay.w,_WindWay.z)));
                     float streak=Ink(3.,blow*float2(.021,.155)+.03*air,level-1.1).a-.43;
                     float fresh=saturate(drift.z+.9*streak*drift.z), old=saturate(drift.w*(1.1+1.6*streak));
-                    cold=lerp(cold,float3(.235,.355,.480)*(.9+.5*ribbon.a+.4*bristle),.80*old);
+                    cold=lerp(cold,float3(.415,.452,.488)*(.9+.4*ribbon.a+.4*bristle),.72*old);
                     cold=lerp(cold,float3(.735,.835,.925)*(.96+.16*bristle),.86*fresh);
                     combed+=a.a*_WindWay.wz*float2(-1.,1.)*(.55*streak);
                     dry+=a.a*cold;
@@ -351,8 +352,9 @@ Shader "RogueHalla/Relief/Landscape"
                     dry=Temper(stone*float3(.58,.6,.68),float3(.183,.164,.179),.61);
                 else dry/=total;
 
-                float4 gain=SAMPLE_TEXTURE2D_LOD(_TileGain,sampler_Cell,at,0.);
-                float3 soft=SAMPLE_TEXTURE2D_LOD(_SoftGain,sampler_RegA,edge,0.).rgb;
+                // Slice 0 is read at the middle of its tile, so it keeps hard edges. Slice 1 blends.
+                float4 gain=SAMPLE_TEXTURE2D_ARRAY_LOD(_Gains,sampler_RegA,(floor(t)+.5)*_World.xy,0,0.);
+                float3 soft=SAMPLE_TEXTURE2D_ARRAY_LOD(_Gains,sampler_RegA,edge,1,0.).rgb;
                 float3 tint=lerp(1.,gain.rgb*(255./128.),gain.a*lerp(.26,.78,b.g));
                 dry*=min(255./128.,tint*soft*(255./128.));
                 dry*=1.+clamp(bristle*.22+(ribbon.a-.43)*.113,-.11,.09);
@@ -480,7 +482,7 @@ Shader "RogueHalla/Relief/Landscape"
                 // Keep the cool sky in shadow. Nearby lanterns can still pool under a roof.
                 float2 ridges=float2(.118*bristle,.08*(ribbon.a-.43));
                 float2 capillary=float2(.042*air.x,.038*air.y);
-                float loose=1.-smoothstep(.10,.42,coast);
+                float loose=(1.-smoothstep(.10,.42,coast))*(1.-step(.5,_PracticeCourt));
                 float3 sn=normalize(float3(ridges+wetSurface*capillary+waveTilt+.73*wakeSlope.xy-(drift.xy+combed)*loose,1.));
                 // A dry brush edge, not a ruled one.
                 float4 cast=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,

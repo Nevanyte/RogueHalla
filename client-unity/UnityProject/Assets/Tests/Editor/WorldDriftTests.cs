@@ -1,7 +1,12 @@
+using System;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using Roguehalla.Net.Protocol;
+using UnityEditor;
+using UnityEditor.Rendering;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Roguehalla.Client.Tests
 {
@@ -107,6 +112,56 @@ namespace Roguehalla.Client.Tests
             Assert.That(first.Select(c => (c.r, c.g, c.b, c.a)), Is.EqualTo(again.Select(c => (c.r, c.g, c.b, c.a))));
             TestContext.WriteLine("64 x 64 tiles of snow: " + clock.ElapsedMilliseconds + " ms");
             Assert.That(clock.ElapsedMilliseconds, Is.LessThan(2000));
+        }
+
+        [TestCase(RegionId.Frost)]
+        [TestCase(RegionId.Holy)]
+        public void AFullMapIsPaintedWithoutAPause(RegionId region)
+        {
+            const int full = 160; var tiles = new byte[full * full]; var zones = new byte[full * full];
+            for (int i = 0; i < tiles.Length; i++) { zones[i] = (byte)region; if ((i % full / 5 + i / full / 5) % 4 == 0) tiles[i] = MapBlob.Wall; }
+            var map = new MapBlob(full, full, tiles, new byte[full * full], zones, MapBlob.GroundTerrainMap);
+            long best = long.MaxValue;
+            for (int run = 0; run < 3; run++)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                WindGround.Bake(map, zones, new byte[full * full], new float[full * full]);
+                best = Math.Min(best, clock.ElapsedMilliseconds);
+            }
+            TestContext.WriteLine("160 x 160 tiles of " + region + ": " + best + " ms");
+            Assert.That(best, Is.LessThan(900), "ms in the editor, best of three");
+        }
+
+        [Test]
+        public void TheWindTurnsWithTheLandmark()
+        {
+            var map = Map((x, y) => RegionId.Holy, null);
+            var temple = new MapAnchor((byte)RegionId.Holy, MapBlob.AnchorKindHall, new MapTile(32, 32), new MapRect(30, 30, 4, 4), 12, new MapTile[0]);
+            typeof(MapBlob).GetProperty("Anchors").SetValue(map, new[] { temple });
+            float a = 14 * Mathf.PI / 8;
+            Assert.That(Vector2.Distance(WindGround.Way(map, RegionId.Holy), new Vector2(Mathf.Cos(a), Mathf.Sin(a))), Is.LessThan(.001f));
+        }
+
+        // Browsers may stop at 16 textures in a fragment program. The editor does not mind a 17th, so count them.
+        [Test]
+        public void TheGroundKeepsToSixteenTexturesOnTheWeb()
+        {
+            const BindingFlags any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+            var compile = typeof(ShaderUtil).GetMethod("CompileShaderVariant", any);
+            var keywords = typeof(ShaderUtil).GetMethod("GetShaderPlatformKeywordsForBuildTarget", any, null,
+                new[] { typeof(ShaderCompilerPlatform), typeof(BuildTarget), typeof(GraphicsTier) }, null);
+            Assert.That(compile, Is.Not.Null); Assert.That(keywords, Is.Not.Null);
+            var platform = keywords.Invoke(null, new object[] { ShaderCompilerPlatform.GLES3x, BuildTarget.WebGL, GraphicsTier.Tier1 });
+            object result = compile.Invoke(null, new object[] { Resources.Load<Shader>("Relief/Landscape"), 0, 0,
+                Enum.Parse(compile.GetParameters()[3].ParameterType, "Fragment"), platform, new string[0],
+                ShaderCompilerPlatform.GLES3x, BuildTarget.WebGL, GraphicsTier.Tier1, true });
+            var bytes = (byte[])result.GetType().GetProperty("ShaderData").GetValue(result);
+            string code = System.Text.Encoding.ASCII.GetString(bytes);
+            var names = System.Text.RegularExpressions.Regex.Matches(code, @"uniform[^;\n]*sampler\w*\s+(\w+)")
+                .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().ToArray();
+            TestContext.WriteLine(names.Length + ": " + string.Join(" ", names));
+            Assert.That(names.Length, Is.GreaterThan(8), "the count reads the program");
+            Assert.That(names.Length, Is.LessThanOrEqualTo(16));
         }
     }
 }

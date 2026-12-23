@@ -119,10 +119,11 @@ namespace Roguehalla.Client
             Material.SetTexture("_Cell", boundary);
 
             var gains = BakeVariantInputs(map);
-            var tile = Tex("Hard pigment", w, h, gains.Tile);
-            tile.filterMode = FilterMode.Point;
-            Material.SetTexture("_TileGain", tile);
-            Material.SetTexture("_SoftGain", Tex("Soft pigment", w, h, gains.Soft));
+            var pigment = new Texture2DArray(w, h, 2, TextureFormat.RGBA32, false, true)
+                { name = "Cell and soft pigment", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            pigment.SetPixels32(gains.Tile, 0); pigment.SetPixels32(gains.Soft, 1);
+            pigment.Apply(false, true); _owned.Add(pigment);
+            Material.SetTexture("_Gains", pigment);
 
             int tw = w * TerrainTexelsPerTile, th = h * TerrainTexelsPerTile;
             var wet = new Color32[tw * th]; var glow = new Color32[wet.Length];

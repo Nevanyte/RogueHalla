@@ -45,7 +45,7 @@ namespace Roguehalla.Client
                 var p = new Vector2((x + .5f) / Texels, (y + .5f) / Texels);
                 int tile = (y / Texels) * w + x / Texels, i = y * tw + x;
                 var zone = (RegionId)region[tile];
-                if (zone == RegionId.None || zone == RegionId.Plague || zone == RegionId.Coliseum || land.Rock(p) > .5f) continue;
+                if (zone == RegionId.None || zone == RegionId.Plague || zone == RegionId.Coliseum || land.At(x, y) > .5f) continue;
                 float keep = land.Within(p, (byte)zone);
                 if (keep <= 0) continue;
                 var way = wind[(int)zone];
@@ -71,7 +71,7 @@ namespace Roguehalla.Client
                         float comb = Noise(u * .085f + 31, v * .42f) * Noise(u * .05f, v * .13f + 9);
                         lift = 1.05f * tail + .62f * Smooth(.16f, .62f, comb);
                         more = Mathf.Max(tail, .75f * Smooth(.20f, .55f, comb));
-                        less = Mathf.Max(Scour(land, p, way), .55f * Smooth(.62f, .86f, Noise(u * .06f + 5, v * .19f + 40)) * (1 - tail));
+                        less = Scour(land, p, way);
                         break;
                     }
                     case RegionId.Fire:
@@ -116,11 +116,13 @@ namespace Roguehalla.Client
         static float Lee(Ground land, Vector2 p, Vector2 way, Vector2 side, float reach)
         {
             float best = 0;
+            if (land.Clear(p, reach)) return best;
             for (float d = .35f; d < reach; d += .45f)
             {
-                var up = p - way * d;
-                float pinch = .13f * d;
-                float shade = Mathf.Min(land.Rock(up + side * pinch), land.Rock(up - side * pinch));
+                float ux = p.x - way.x * d, uy = p.y - way.y * d, sx = side.x * .13f * d, sy = side.y * .13f * d;
+                float shade = land.Near(ux + sx, uy + sy);
+                if (shade <= 0) continue;
+                shade = Mathf.Min(shade, land.Near(ux - sx, uy - sy));
                 if (shade <= 0) continue;
                 float near = 1 - d / reach;
                 best = Mathf.Max(best, shade * near * near * (3 - 2 * near));
@@ -131,7 +133,8 @@ namespace Roguehalla.Client
         static float Scour(Ground land, Vector2 p, Vector2 way)
         {
             float best = 0;
-            for (float d = .3f; d < 2f; d += .35f) best = Mathf.Max(best, land.Rock(p + way * d) * (1 - d / 2f));
+            if (land.Clear(p, 2f)) return best;
+            for (float d = .3f; d < 2f; d += .35f) best = Mathf.Max(best, land.Near(p.x + way.x * d, p.y + way.y * d) * (1 - d / 2f));
             return best;
         }
 
@@ -172,7 +175,7 @@ namespace Roguehalla.Client
 
         sealed class Ground
         {
-            readonly int _w, _h; readonly byte[] _region; readonly float[] _rock, _crowd;
+            readonly int _w, _h, _fw, _fh; readonly byte[] _region; readonly float[] _rock, _crowd, _fine; readonly int[] _far, _inner;
             internal Ground(MapBlob map, byte[] region, byte[] codes, float[] built)
             {
                 _w = map.W; _h = map.H; _region = region; _rock = new float[_w * _h];
@@ -186,6 +189,33 @@ namespace Roguehalla.Client
                     busy[i] = paved || _rock[i] > 0 || code != 0 ? 1f : 0f;
                 }
                 _crowd = Blur(Blur(busy));
+                // The bake asks for rock tens of times a texel: lay the blend out once, and know which tiles have none near.
+                _fw = _w * Texels; _fh = _h * Texels; _fine = new float[_fw * _fh];
+                for (int y = 0; y < _fh; y++)
+                for (int x = 0; x < _fw; x++) _fine[y * _fw + x] = Read(_rock, new Vector2((x + .5f) / Texels, (y + .5f) / Texels));
+                _far = Steps(i => _rock[i] > 0);
+                _inner = Steps(i =>
+                {
+                    int x = i % _w, y = i / _w;
+                    return x > 0 && _region[i - 1] != _region[i] || x < _w - 1 && _region[i + 1] != _region[i] ||
+                        y > 0 && _region[i - _w] != _region[i] || y < _h - 1 && _region[i + _w] != _region[i];
+                });
+            }
+
+            // Tiles to the nearest marked tile, counting a diagonal as one.
+            int[] Steps(Func<int, bool> marked)
+            {
+                var to = new int[_w * _h];
+                for (int i = 0; i < to.Length; i++) to[i] = marked(i) ? 0 : 999;
+                for (int pass = 0; pass < 2; pass++)
+                for (int k = 0; k < to.Length; k++)
+                {
+                    int i = pass == 0 ? k : to.Length - 1 - k, back = pass == 0 ? -1 : 1, x = i % _w, y = i / _w + back;
+                    if (x + back >= 0 && x + back < _w) to[i] = Mathf.Min(to[i], to[i + back] + 1);
+                    if (y < 0 || y >= _h) continue;
+                    for (int c = Mathf.Max(0, x - 1); c <= Mathf.Min(_w - 1, x + 1); c++) to[i] = Mathf.Min(to[i], to[y * _w + c] + 1);
+                }
+                return to;
             }
 
             float[] Blur(float[] from)
@@ -208,12 +238,21 @@ namespace Roguehalla.Client
                 int ix = (int)x, iy = (int)y; float fx = x - ix, fy = y - iy; int at = iy * _w + ix;
                 return Mathf.Lerp(Mathf.Lerp(map[at], map[at + 1], fx), Mathf.Lerp(map[at + _w], map[at + _w + 1], fx), fy);
             }
-            internal float Rock(Vector2 p) => Read(_rock, p);
+            int Tile(Vector2 p) => Mathf.Clamp((int)p.y, 0, _h - 1) * _w + Mathf.Clamp((int)p.x, 0, _w - 1);
+            internal float At(int x, int y) => _fine[y * _fw + x];
+            internal float Near(float x, float y)
+            {
+                int ix = (int)(x * Texels), iy = (int)(y * Texels);
+                return _fine[(iy < 0 ? 0 : iy >= _fh ? _fh - 1 : iy) * _fw + (ix < 0 ? 0 : ix >= _fw ? _fw - 1 : ix)];
+            }
+            // No rock can shelter this place: the nearest is out of reach.
+            internal bool Clear(Vector2 p, float reach) => _far[Tile(p)] > reach + 2;
             internal float Crowd(Vector2 p) => Read(_crowd, p);
 
             // 1 well inside a region, 0 at its border.
             internal float Within(Vector2 p, byte zone)
             {
+                if (_inner[Tile(p)] > 3) return 1;
                 int own = 0;
                 for (int i = 0; i < 8; i++)
                 {
