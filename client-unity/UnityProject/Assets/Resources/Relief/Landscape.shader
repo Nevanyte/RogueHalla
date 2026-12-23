@@ -157,7 +157,8 @@ Shader "RogueHalla/Relief/Landscape"
             }
 
             // Depth of a lava bed below the ground, in tiles.
-            #define CARVED .62
+            // Deepest bed in tiles. The lava line may move south by at most CARVED*.802, a third of a tile, so a lava tile still shows lava at its middle.
+            #define CARVED .41
 
             float4 Wash(Varying v):SV_Target
             {
@@ -354,7 +355,7 @@ Shader "RogueHalla/Relief/Landscape"
                         float column=frac(sin(floor(post)*12.9898)*4375.85453);
                         float split=frac(post);
                         float seam=smoothstep(0.,.13,split)*(1.-smoothstep(.86,1.,split));
-                        float sink=CARVED*(.52+.95*column+.5*bristle);
+                        float sink=CARVED*saturate(.42+.72*column+.4*bristle);
                         float deep=SAMPLE_TEXTURE2D_LOD(_TerrainA,sampler_RegA,at-float2(0.,sink*.802)*_World.xy,0).r;
                         float molten=smoothstep(.30,.52,deep+tooth);
                         float3 river=LavaPigment(t-float2(0.,sink*.802),level+.8,0.,0.);
@@ -461,7 +462,7 @@ Shader "RogueHalla/Relief/Landscape"
                 float contact=SAMPLE_TEXTURE2D_LOD(_Contact,sampler_RegA,at+.016*bristle*_World.xy,0).r;
                 contact*=1.-.88*SAMPLE_TEXTURE2D_LOD(_Openings,sampler_Cell,at,0.).r;
                 // The scenery picture already darkens each foot by its own shape.
-                contact*=1.-.74*_RhShade.x;
+                contact*=1.-.74*_RhShade.x*saturate(_RhSwitch.y);
                 col*=lerp(1.,float3(.55,.57,.69),contact);
                 float3 ld,ls;
                 float gloss=saturate(.13*surface.g+.48*wetSurface+.058*sanct.r+

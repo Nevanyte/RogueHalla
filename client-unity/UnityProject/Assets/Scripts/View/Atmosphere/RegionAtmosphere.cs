@@ -132,7 +132,13 @@ namespace Roguehalla.Client
         {
             _scenery = relief;
             _sceneShade = relief != null && relief.SunShade != null;
-            if (_sceneShade) Shader.SetGlobalTexture(IdShadowMask, relief.SunShade);
+            ShareShade();
+        }
+
+        // Each frame as well: the menu backdrop is a second arena and must not read a finished match's shadows.
+        void ShareShade()
+        {
+            if (_sceneShade && _scenery.SunShade) Shader.SetGlobalTexture(IdShadowMask, _scenery.SunShade);
             Shader.SetGlobalVector(IdShade, new Vector4(_sceneShade ? 1f : 0f, RegionRelief.ShadeTop, 0, 0));
         }
 
@@ -175,6 +181,7 @@ namespace Roguehalla.Client
             _cur = _hasCur ? AtmosphereParams.Lerp(_cur, target, 1f - Mathf.Exp(-dt / EaseSeconds)) : target; _hasCur = true;
             Apply();
             Shader.SetGlobalVector("_RhCam", new Vector4(tx, ty, 0, 0));
+            ShareShade();
             if (_sceneShade) WorldSun.Follow(_cur);
             if (_sceneShade && AtmosphereQuality.Shadows) _scenery.AimSun(WorldSun.Ray, tx, ty, halfW, halfH, dt);
             // Cast shadows: bake chunks the camera rectangle (plus margin) touches, only when it enters a new chunk range.

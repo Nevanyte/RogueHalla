@@ -202,7 +202,7 @@ Shader "RogueHalla/Sculpture/Figure"
                         hidden=lerp(cast.r,smoothstep(.02,.34,cast.g*_RhShade.y-i.lightPoint.z),_RhShade.x);
                     }
                     // A fighter keeps most of the painted colour in any shade (P-WORLD-LIGHT-1: at least .72).
-                    colour*=lerp(1.,SculptedDayAt(i.lightPoint.xy,sn,hidden,0.),.55);
+                    colour*=lerp(1.,SculptedDayAt(i.lightPoint.xy,sn,hidden,0.),.49);
                     [branch] if (_RhLG.y>.5)
                     {
                         float3 ld,ls;
