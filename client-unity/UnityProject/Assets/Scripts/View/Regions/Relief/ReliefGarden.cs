@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Roguehalla.Client
 {
-    /// <summary>Chooses a sparse subset of existing scenery while retaining every concealment cue.</summary>
+    /// <summary>Chooses a sparse subset of existing scenery, drawing groups whole and retaining every concealment cue.</summary>
     public sealed partial class RegionRelief
     {
         static string Foliage(RegionProps.Placement pl, int zone)
@@ -40,7 +40,11 @@ namespace Roguehalla.Client
             return ModelKey(key);
         }
 
-        bool Quiet(RegionProps.Placement pl, int at)
+        // For client-rolled scenery, which has no group to belong to.
+        bool Quiet(RegionProps.Placement pl, int at) => Cue(pl, at) ?? Thinned(pl);
+
+        // True (drop) or false (keep) where a cue or a fixed piece settles it; null for ordinary scenery.
+        bool? Cue(RegionProps.Placement pl, int at)
         {
             if (pl.ConcealmentCell) return false;
             if (_site[at] || _gateCells.Contains(at)) return true;
@@ -56,16 +60,49 @@ namespace Roguehalla.Client
                 float open = Mathf.Max(2.25f, camp.R / 32f);
                 if (dx * dx + dy * dy < open * open) return true;
             }
-            return RegionNoise.Hash01(pl.Tx, pl.Ty, 379) > ((pl.Flags & MapBlob.PropFlagTall) != 0 ? .81f : .58f);
+            return null;
+        }
+
+        static float Share(RegionProps.Placement pl) => (pl.Flags & MapBlob.PropFlagTall) != 0 ? .81f : .58f;
+
+        static bool Thinned(RegionProps.Placement pl) => RegionNoise.Hash01(pl.Tx, pl.Ty, 379) > Share(pl);
+
+        static string KindName(RegionProps.Placement pl) =>
+            pl.Shipped && DecorationKinds.TryGet(pl.Kind, out var kind) ? kind.Name : pl.Art;
+
+        // Around a landmark the server scatters evenly, so patches are cut there.
+        bool Ringed(RegionProps.Placement pl)
+        {
+            if (!pl.Shipped) return false;
+            foreach (var anchor in _map.Anchors)
+            {
+                var f = anchor.Footprint;
+                int dx = Mathf.Max(f.X - pl.Tx, pl.Tx - (f.X + f.W - 1)), dy = Mathf.Max(f.Y - pl.Ty, pl.Ty - (f.Y + f.H - 1));
+                if (Mathf.Max(dx, dy) <= SceneryGroups.Near) return true;
+            }
+            return false;
         }
 
         void Dress(List<Site> sites)
         {
-            foreach (var pl in RegionProps.Scatter(_map))
+            var props = RegionProps.Scatter(_map);
+            var shown = new bool[props.Count];
+            var loose = new bool[props.Count];
+            for (int i = 0; i < props.Count; i++)
             {
+                var pl = props[i];
                 if ((uint)pl.Tx >= (uint)_w || (uint)pl.Ty >= (uint)_h) continue;
+                bool? cue = Cue(pl, pl.Ty * _w + pl.Tx);
+                if (cue.HasValue) shown[i] = !cue.Value;
+                else if (!pl.Shipped) shown[i] = !Thinned(pl);
+                else shown[i] = loose[i] = !Ringed(pl) || SceneryGroups.Grave(KindName(pl)) || SceneryGroups.Patch(pl.X, pl.Y, Share(pl));
+            }
+            var members = SceneryGroups.Read(props, i => loose[i]);
+            for (int i = 0; i < props.Count; i++)
+            {
+                var pl = props[i];
+                if (!shown[i] || loose[i] && !members[i].Grouped && !Ringed(pl) && Thinned(pl)) continue;
                 int at = pl.Ty * _w + pl.Tx;
-                if (Quiet(pl, at)) continue;
                 int zone = _map.Regions == null ? 0 : _map.Regions[at];
                 string key = Foliage(pl, zone);
                 string borderKey = AmbienceBorderKey(key, pl);
@@ -79,9 +116,9 @@ namespace Roguehalla.Client
                 if (pl.ConcealmentCell) Bushes++;
                 float scale = pl.Scale;
                 if (!marker && !pl.ConcealmentCell)
-                    scale *= Mathf.Lerp(.8f, .98f, RegionNoise.Hash01(pl.Tx, pl.Ty, 217));
+                    scale *= SceneryGroups.Size(members[i], pl.Tx, pl.Ty);
                 float angle = marker || pl.ConcealmentCell ? 0 :
-                    Mathf.Lerp(-21, 21, RegionNoise.Hash01(pl.Tx, pl.Ty, 249));
+                    SceneryGroups.Turn(KindName(pl), pl.Tx, pl.Ty, WindGround.Way(_map, (RegionId)zone));
                 var size = new Vector3(pl.Flip ? -scale : scale, scale, scale);
                 var turn = Quaternion.Euler(0, angle, 0);
                 if (!pl.ConcealmentCell && !marker && HidesApproach(entry, pl.X, pl.Y, turn, size)) continue;
