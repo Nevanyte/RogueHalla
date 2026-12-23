@@ -97,13 +97,18 @@ namespace Roguehalla.Client
                     int height = Rank(x, y);
                     if (height == 0) continue;
                     WallCount++;
+                    if (_naturalStyle[i] != 0)
+                    {
+                        // Rock is one landform, not a row of blocks (ReliefRock.cs).
+                        _wallContacts.Add(i);
+                        continue;
+                    }
                     int region = _map.Regions == null ? 0 : _map.Regions[i];
                     var style = _terrain != null && _terrain[i] == (byte)TerrainKind.Fence ?
                         WallStyle.Timber : RegionThemes.Get(region).Wall;
                     if (temple != null && temple.Found && temple.Contains(x, y) && height == 2)
                         style = WallStyle.Temple;
-                    bool natural = _naturalStyle[i] != 0;
-                    string prefix = natural ? NaturalPrefix(i) : StoneKeys[(int)style];
+                    string prefix = StoneKeys[(int)style];
                     source = new Vector2(-x - .5f, -y - .5f);
                     Vector3 corner = new Vector3(x - col, 0, y - row);
                     int mask = 0;
@@ -115,14 +120,7 @@ namespace Roguehalla.Client
                         string face = other == 1 ? "HighToLowLip" : height == 2 ? "FaceHigh" : "FaceLow";
                         Add(prefix + face, corner, (side + 2) & 3, 1);
                     }
-                    string cap;
-                    if (natural)
-                    {
-                        int edges = NaturalSelection.Edges(x, y, mask);
-                        cap = _naturalCore[i] ? "Core_0_" + edges.ToString("X") + "_0" :
-                            "Cap_" + mask.ToString("X") + "_" + edges.ToString("X") + "_" + NaturalSelection.Variant(x, y);
-                    }
-                    else cap = "Cap_" + "0123456789ABCDEF"[mask] + "_" + Pattern(x, y);
+                    string cap = "Cap_" + "0123456789ABCDEF"[mask] + "_" + Pattern(x, y);
                     Add(prefix + cap, corner, 0, height == 2 ? 1f : .44f / 1.07f);
                     _wallContacts.Add(i);
                 }
@@ -140,6 +138,7 @@ namespace Roguehalla.Client
                 mesh.UploadMeshData(true);
                 Show(mesh, Foot(col, row), Quaternion.identity, Vector3.one, _stone);
             }
+            NaturalRock();
         }
     }
 }

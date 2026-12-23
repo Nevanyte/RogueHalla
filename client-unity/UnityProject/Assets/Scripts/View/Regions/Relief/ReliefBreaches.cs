@@ -25,7 +25,7 @@ namespace Roguehalla.Client
             {
                 name = "Observed openings", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
             });
-            _cut = new byte[_w * _h];
+            _cut ??= new byte[_w * _h];
             UpdateField(_holes, _cut);
             _stone.SetTexture("_Openings", _holes);
             _contactReceiver = ground.Material;
@@ -39,16 +39,6 @@ namespace Roguehalla.Client
                 {
                     var entry = _book[prefix + face];
                     var mesh = Template(entry);
-                    mesh.UploadMeshData(true);
-                    _reveals.Add(prefix + face, mesh);
-                }
-            }
-            foreach (var style in new[] { WallStyle.Basalt, WallStyle.Glacier, WallStyle.Ruin, WallStyle.Sandstone })
-            {
-                string prefix = "Natural/" + style + "/";
-                foreach (var face in new[] { "FaceHigh", "FaceLow", "RevealCap_0", "RevealCap_1" })
-                {
-                    var mesh = Template(_book[prefix + face]);
                     mesh.UploadMeshData(true);
                     _reveals.Add(prefix + face, mesh);
                 }
@@ -95,6 +85,7 @@ namespace Roguehalla.Client
             }
 
             if (!changed) return true;
+            var reshaped = new List<int>(_open);
             foreach (int old in _open) _cut[old] = 0;
             _open.Clear();
             for (int i = 0; i < _cut.Length; i++)
@@ -107,6 +98,9 @@ namespace Roguehalla.Client
             MarkFooting(map);
             PaintWallContacts();
             UpdateField((Texture2D)_contactReceiver.GetTexture("_Contact"), _underStone);
+
+            reshaped.AddRange(_open);
+            ReshapeRock(reshaped);
 
             // Reuse the side meshes. The exposed wall edges need a visible return
             // where the initial joined cap had no vertical face.
@@ -125,25 +119,18 @@ namespace Roguehalla.Client
                     if (kind == TerrainKind.Lava || kind == TerrainKind.Crevasse) continue;
                     var style = kind == TerrainKind.Fence ? WallStyle.Timber :
                         RegionThemes.Get(map.Regions?[at] ?? 0).Wall;
-                    string prefix = _naturalStyle[at] != 0 ? NaturalPrefix(at) : StoneKeys[(int)style];
+                    if (_naturalStyle[at] != 0) continue;   // the landform closes itself
+                    string prefix = StoneKeys[(int)style];
                     var mesh = _reveals[prefix + (tile == MapBlob.Wall ? "FaceHigh" : "FaceLow")];
                     var turn = Direction(side);
                     Vector3 half = new Vector3(.5f, 0, .5f);
                     var offset = half - turn * half;
                     var point = Foot(a + offset.x, b + offset.z);
                     ShowSide(ref used, mesh, point, turn, Vector3.one);
-                    if (_naturalCore[at])
-                    {
-                        // The survivor's edge faces the hole, opposite the loop direction.
-                        int edge = (side + 2) & 3;
-                        int state = (NaturalSelection.Edges(a, b, 0) >> edge) & 1;
-                        var cap = _reveals[prefix + "RevealCap_" + state];
-                        float height = tile == MapBlob.Wall ? 1f : .44f / 1.07f;
-                        ShowSide(ref used, cap, point, turn, new Vector3(1, height, 1));
-                    }
                 }
             }
             for (int j = used; j < _sides.Count; j++) _sides[j].enabled = false;
+            DrawShade();
             return true;
         }
     }

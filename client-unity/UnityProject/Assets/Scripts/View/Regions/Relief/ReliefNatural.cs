@@ -1,4 +1,5 @@
 using Roguehalla.Net.Protocol;
+using UnityEngine;
 
 namespace Roguehalla.Client
 {
@@ -10,7 +11,7 @@ namespace Roguehalla.Client
         bool[] _naturalCore;
 
         static bool NaturalWallStyle(WallStyle style) =>
-            style == WallStyle.Basalt || style == WallStyle.Glacier ||
+            style == WallStyle.Basalt || style == WallStyle.Glacier || style == WallStyle.Timber ||
             style == WallStyle.Ruin || style == WallStyle.Sandstone;
 
         void PrepareNatural(TempleLayout temple)
@@ -48,7 +49,7 @@ namespace Roguehalla.Client
                 if (rank == 0 || reserved[i] || _fitted[i] || _site[i] || _gateCells.Contains(i)) continue;
                 if (temple != null && temple.Found && temple.Contains(x, y)) continue;
                 if (_terrain != null && _terrain[i] != (byte)TerrainKind.None) continue;
-                var style = RegionThemes.Get(_map.Regions == null ? 0 : _map.Regions[i]).Wall;
+                var style = RegionThemes.Get(_map.Regions == null ? 0 : RegionMap.Inland(_map.Regions, _w, _h, x, y)).Wall;
                 if (!NaturalWallStyle(style)) continue;
                 _naturalStyle[i] = (byte)((int)style + 1);
             }
@@ -64,6 +65,5 @@ namespace Roguehalla.Client
             }
         }
 
-        string NaturalPrefix(int at) => "Natural/" + ((WallStyle)(_naturalStyle[at] - 1)) + "/";
     }
 }

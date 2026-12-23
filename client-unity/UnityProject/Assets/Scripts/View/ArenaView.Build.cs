@@ -55,6 +55,7 @@ namespace Roguehalla.Client
             if (_relief != null && _relief.Refresh(map))
             {
                 _atmos?.Lights.UseRelief(_relief);
+                _atmos?.UseScenery(_relief);
                 RefreshCourt();
                 return;
             }

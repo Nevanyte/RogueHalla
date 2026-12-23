@@ -24,11 +24,13 @@ namespace Roguehalla.Client
         }
 
         // Recover the same floor point and height as Figure.shader before its camera depth offset.
-        internal static Vector3 Project(Vector3 relative, float length)
+        internal static Vector3 Project(Vector3 relative, float length) => Project(relative, new Vector2(.85f, .45f / Squash) * length);
+
+        internal static Vector3 Project(Vector3 relative, Vector2 ray)
         {
             float h = Mathf.Max(0f, PitchSin * relative.y - Squash * relative.z);
-            return new Vector3(relative.x + .85f * h * length,
-                Squash * relative.y + PitchSin * relative.z - (.45f / Squash) * h * length, h);
+            return new Vector3(relative.x + ray.x * h,
+                Squash * relative.y + PitchSin * relative.z - ray.y * h, h);
         }
 
         internal void CastAtLamps(LampInk mask, Vector3 origin, float opacity)
@@ -50,6 +52,8 @@ namespace Roguehalla.Client
                 red += p.ShadowTint.r*w; green += p.ShadowTint.g*w; blue += p.ShadowTint.b*w;
             }
             if (strength < .02f || length <= 0) return;
+            // The fighter and the scenery stand under the same sun.
+            Vector2 ray = WorldSun.Ray;
 
             Vector2 low = Vector2.positiveInfinity, high = Vector2.negativeInfinity;
             int cursor = 0, groups = 0;
@@ -64,7 +68,7 @@ namespace Roguehalla.Client
                 page.Corners[groups++] = points.Length;
                 foreach (var local in points)
                 {
-                    Vector2 p = Project(m.MultiplyPoint3x4(local), length);
+                    Vector2 p = Project(m.MultiplyPoint3x4(local), ray);
                     dots[cursor++] = p;
                     low = Vector2.Min(low, p);
                     high = Vector2.Max(high, p);

@@ -64,7 +64,7 @@ namespace Roguehalla.Client
         float _localX, _localY; bool _haveLocal;
         float _now;
         bool _hidden;
-        static readonly Vector2 SunWorld = -RegionShadowMap.ShadowPerHeight;
+        static Vector2 SunWorld => -WorldSun.OnScreen;
 
         public static SurfaceFx Create(ArenaView arena)
         {

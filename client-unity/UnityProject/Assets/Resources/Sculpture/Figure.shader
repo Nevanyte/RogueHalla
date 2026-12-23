@@ -191,16 +191,18 @@ Shader "RogueHalla/Sculpture/Figure"
                 [branch] if (_Emblem.w<.5 && _Response.x<.5 && _Line.w<=0.)
                 {
                     float3 sn=SculptedNormal(float3(n.xy,-n.z));
-                    colour*=SculptedSunAt(i.lightPoint.xy,sn);
-                    // Project each point along the low sun onto the public floor mask.
-                    // Leave enough skylight to keep an inked face clear under the eaves.
+                    float hidden=0.;
                     [branch] if (_RhSwitch.y>.5 && min(_RhMapInfo.x,_RhMapInfo.y)>0.)
                     {
-                        float2 foot=i.lightPoint.xy+float2(.85,.576923)*i.lightPoint.z;
-                        float shadow=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,
-                            saturate(foot/_RhMapInfo.xy),0.).r;
-                        colour*=lerp(1.,float3(.754,.813,.914),shadow);
+                        // With the scenery picture, compare this point's height with the shadow's.
+                        // The flat picture only knows the ground, so follow the sun ray down to it.
+                        float2 foot=i.lightPoint.xy+(1.-_RhShade.x)*float2(.85,.577)*i.lightPoint.z;
+                        float4 cast=SAMPLE_TEXTURE2D_LOD(_RhShadowMask,sampler_RhShadowMask,
+                            saturate(foot/_RhMapInfo.xy),0.);
+                        hidden=lerp(cast.r,smoothstep(.02,.34,cast.g*_RhShade.y-i.lightPoint.z),_RhShade.x);
                     }
+                    // A fighter keeps most of the painted colour in any shade (P-WORLD-LIGHT-1: at least .72).
+                    colour*=lerp(1.,SculptedDayAt(i.lightPoint.xy,sn,hidden,0.),.55);
                     [branch] if (_RhLG.y>.5)
                     {
                         float3 ld,ls;

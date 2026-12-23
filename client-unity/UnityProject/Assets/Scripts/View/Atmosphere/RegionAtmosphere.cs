@@ -114,13 +114,26 @@ namespace Roguehalla.Client
             AtmosphereShadows.Field = _field;
             if (_shadows != null) _shadows.Dispose();
             _shadows = map.Regions != null ? new RegionShadowMap(map, _field) : null;
-            Shader.SetGlobalTexture("_RhShadowMask", _shadows != null ? (Texture)_shadows.Mask : Texture2D.blackTexture);
+            Shader.SetGlobalTexture(IdShadowMask, _shadows != null ? (Texture)_shadows.Mask : Texture2D.blackTexture);
+            UseScenery(null);
             _lights.Load(map); _rectKey = int.MinValue;
             if (_sdf != null) _sdf.Dispose();
             _sdf = map.Tiles != null ? new WallSdf(map.Tiles, map.W, map.H) : null;
             Shader.SetGlobalTexture("_RhWallSdf", _sdf != null ? (Texture)_sdf.Texture : Texture2D.whiteTexture);
             if (_shadowAtlas == null) _shadowAtlas = new LightShadowAtlas();
             _shadowAtlas.SetWalls(_sdf); _lights.ShadowAtlas = _sdf != null ? _shadowAtlas : null;
+        }
+
+        static readonly int IdShade = Shader.PropertyToID("_RhShade"), IdShadowMask = Shader.PropertyToID("_RhShadowMask");
+        bool _sceneShade; RegionRelief _scenery;
+
+        /// <summary>Reads sun shadows from the shapes of the 3D scenery instead of one box per tile.</summary>
+        public void UseScenery(RegionRelief relief)
+        {
+            _scenery = relief;
+            _sceneShade = relief != null && relief.SunShade != null;
+            if (_sceneShade) Shader.SetGlobalTexture(IdShadowMask, relief.SunShade);
+            Shader.SetGlobalVector(IdShade, new Vector4(_sceneShade ? 1f : 0f, RegionRelief.ShadeTop, 0, 0));
         }
 
         void OnRegionChanged(RegionId previous, RegionId current)
@@ -162,8 +175,10 @@ namespace Roguehalla.Client
             _cur = _hasCur ? AtmosphereParams.Lerp(_cur, target, 1f - Mathf.Exp(-dt / EaseSeconds)) : target; _hasCur = true;
             Apply();
             Shader.SetGlobalVector("_RhCam", new Vector4(tx, ty, 0, 0));
+            if (_sceneShade) WorldSun.Follow(_cur);
+            if (_sceneShade && AtmosphereQuality.Shadows) _scenery.AimSun(WorldSun.Ray, tx, ty, halfW, halfH, dt);
             // Cast shadows: bake chunks the camera rectangle (plus margin) touches, only when it enters a new chunk range.
-            if (_shadows != null && AtmosphereQuality.Shadows)
+            if (_shadows != null && !_sceneShade && AtmosphereQuality.Shadows)
             {
                 int cs = RegionShadowMap.ChunkTiles;
                 int key = ((Mathf.FloorToInt((tx - halfW - CullMarginTiles) / cs) + 64) << 24) ^ ((Mathf.FloorToInt((tx + halfW + CullMarginTiles) / cs) + 64) << 16)
@@ -269,6 +284,7 @@ namespace Roguehalla.Client
             if (AtmosphereShadows.Field == _field) AtmosphereShadows.Field = null;
             if (_profile != null && _volume != null && _volume.sharedProfile != _profile) { }
             Shader.SetGlobalVector("_RhSwitch", Vector4.zero);
+            Shader.SetGlobalVector(IdShade, Vector4.zero); WorldSun.Clear();
             Shader.SetGlobalVector(IdInkClock, Vector4.zero);
         }
     }

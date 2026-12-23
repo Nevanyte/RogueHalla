@@ -11,8 +11,6 @@ namespace Roguehalla.Client
     {
         public static RegionField Field;
         static readonly float[] W = new float[RegionField.Regions];
-        static readonly float AngleDeg = Mathf.Atan2(RegionShadowMap.ShadowPerHeight.y, RegionShadowMap.ShadowPerHeight.x) * Mathf.Rad2Deg;
-        static readonly Vector2 Dir = RegionShadowMap.ShadowPerHeight.normalized;
         const float ContactLength = 1.2f, ContactWidth = .45f, ActorHeight = 1.9f;
 
         /// <summary>Pure shape maths (tested): strength 0..1 of the sun, length factor, returns the blob length in actor-local units.</summary>
@@ -102,9 +100,10 @@ namespace Roguehalla.Client
             var tr2 = cast.transform;
             cast.enabled = stretch > .02f;
             tr2.localScale = new Vector3(len, depth * Mathf.Lerp(1f, .8f, stretch), 1f);
-            tr2.localRotation = Quaternion.Euler(0f, 0f, AngleDeg * stretch);
+            tr2.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(WorldSun.OnScreen.y, WorldSun.OnScreen.x) * Mathf.Rad2Deg * stretch);
             float shift = (len - baseL) * .46f;
-            tr2.localPosition = new Vector3(.03f + Dir.x * shift, -.05f + Dir.y * shift, 0f);
+            Vector2 way = WorldSun.OnScreen.normalized;
+            tr2.localPosition = new Vector3(.03f + way.x * shift, -.05f + way.y * shift, 0f);
             rgb.a = Mathf.Clamp01(CoreAlpha) * .55f * Mathf.Clamp01(stretch * 2f); cast.color = rgb;
         }
     }

@@ -68,8 +68,8 @@ namespace Roguehalla.Client
         static readonly ParticleLayerSpec[] Pollen =
         {
             new ParticleLayerSpec { Texture = "mote", MaxParticles = 70, Rate = 6.5f, LifeMin = 8, LifeMax = 13, SizeMin = .05f, SizeMax = .12f, Wind = new Vector2(.4f, .12f), Gust = .5f, Noise = .45f, NoiseFreq = .25f, Tint = new Color(1f, .9f, .5f, .75f), Parallax = .15f, Twinkle = 1.5f },
-            // golden light shafts cutting across the sand along the one sun direction (rotation = shadow angle - 90), world fixed, drifting very slowly
-            new ParticleLayerSpec { Texture = "shaft", MaxParticles = 9, Rate = .9f, LifeMin = 10, LifeMax = 15, SizeMin = 1.6f, SizeMax = 3.4f, Wind = new Vector2(.1f, -.05f), Tint = new Color(1f, .97f, .78f, .42f), Parallax = 0f, StretchY = 6f, Rotation = 62f },
+            // golden light shafts cutting across the sand falling from the one sun, world fixed, drifting very slowly
+            new ParticleLayerSpec { Texture = "shaft", MaxParticles = 9, Rate = .9f, LifeMin = 10, LifeMax = 15, SizeMin = 1.6f, SizeMax = 3.4f, Wind = new Vector2(.1f, -.05f), Tint = new Color(1f, .97f, .78f, .42f), Parallax = 0f, StretchY = 6f, Rotation = WorldSun.ShaftLean(RegionId.Holy) },
             // a few pale golden leaves blown across from the garden pockets
             new ParticleLayerSpec { Texture = "chaff", MaxParticles = 10, Rate = .9f, LifeMin = 8, LifeMax = 12, SizeMin = .13f, SizeMax = .22f, Wind = new Vector2(.8f, -.35f), Gust = .8f, Noise = .6f, NoiseFreq = .2f, Tint = new Color(.80f, .64f, .32f, .85f), Parallax = 0f, Spin = 60f, WindDriven = true },
         };
@@ -81,7 +81,7 @@ namespace Roguehalla.Client
             // dark green leaves tumbling down the wind from the overgrown canopy (behind actors)
             new ParticleLayerSpec { Texture = "chaff", MaxParticles = 16, Rate = 1.6f, LifeMin = 7, LifeMax = 11, SizeMin = .16f, SizeMax = .28f, Wind = new Vector2(.7f, -.55f), Gust = .7f, Noise = .7f, NoiseFreq = .2f, Tint = new Color(.30f, .46f, .18f, .92f), Parallax = 0f, Spin = 70f, WindDriven = true },
             // green-gold light filtering through brush and canopy: broad soft shafts along the sun direction
-            new ParticleLayerSpec { Texture = "shaft", MaxParticles = 8, Rate = .8f, LifeMin = 10, LifeMax = 15, SizeMin = 1.8f, SizeMax = 3.6f, Wind = new Vector2(.08f, -.04f), Tint = new Color(.78f, .86f, .68f, .16f), Parallax = 0f, StretchY = 4.8f, Rotation = 62f },
+            new ParticleLayerSpec { Texture = "shaft", MaxParticles = 8, Rate = .8f, LifeMin = 10, LifeMax = 15, SizeMin = 1.8f, SizeMax = 3.6f, Wind = new Vector2(.08f, -.04f), Tint = new Color(.78f, .86f, .68f, .16f), Parallax = 0f, StretchY = 4.8f, Rotation = WorldSun.ShaftLean(RegionId.Plague) },
         };
 
         public static ParticleLayerSpec[] Get(ParticlePresetId id)

@@ -14,6 +14,8 @@ namespace Roguehalla.Client
         public Color SunColor; public float SunStrength, ShadowLength; public Color AmbientColor;
         /// <summary>Per-channel minimum of the passive (ambient + sun) light multiplier in every lit shader: no zone is ever lit by its emitters alone.</summary>
         public Color PassiveFloor;
+        /// <summary>Where the one sun stands for this region: bearing of the shadows, their length per height, and the hues of sun and sky (<see cref="WorldSun"/>).</summary>
+        public float SunBearing, SunReach; public Color SunHue, SkyHue;
         // Volume: colour adjustments
         public float PostExposure, Contrast, Saturation; public Color ColorFilter;
         // Volume: split toning
@@ -33,6 +35,8 @@ namespace Roguehalla.Client
             o.LightColor = Color.Lerp(a.LightColor, b.LightColor, t); o.LightScale = Mathf.Lerp(a.LightScale, b.LightScale, t);
             o.SunColor = Color.Lerp(a.SunColor, b.SunColor, t); o.SunStrength = Mathf.Lerp(a.SunStrength, b.SunStrength, t); o.ShadowLength = Mathf.Lerp(a.ShadowLength, b.ShadowLength, t);
             o.AmbientColor = Color.Lerp(a.AmbientColor, b.AmbientColor, t); o.PassiveFloor = Color.Lerp(a.PassiveFloor, b.PassiveFloor, t);
+            o.SunBearing = Mathf.Lerp(a.SunBearing, b.SunBearing, t); o.SunReach = Mathf.Lerp(a.SunReach, b.SunReach, t);
+            o.SunHue = Color.Lerp(a.SunHue, b.SunHue, t); o.SkyHue = Color.Lerp(a.SkyHue, b.SkyHue, t);
             o.PostExposure = Mathf.Lerp(a.PostExposure, b.PostExposure, t); o.Contrast = Mathf.Lerp(a.Contrast, b.Contrast, t);
             o.Saturation = Mathf.Lerp(a.Saturation, b.Saturation, t); o.ColorFilter = Color.Lerp(a.ColorFilter, b.ColorFilter, t);
             o.SplitShadows = Color.Lerp(a.SplitShadows, b.SplitShadows, t); o.SplitHighlights = Color.Lerp(a.SplitHighlights, b.SplitHighlights, t);

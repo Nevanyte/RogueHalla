@@ -112,6 +112,7 @@ namespace Roguehalla.Client
                 _outlet.SetFloat("_LipSource", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
                 _outlet.SetFloat("_LipTarget", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             }
+            PrepareShade();
             CloseLibrary();
             var contacts = Field("Contact wash");
             UpdateField(contacts, _shade);
@@ -193,6 +194,7 @@ namespace Roguehalla.Client
                 }
                 foreach (var r in roof.Inside) r.enabled = opacity < .98f;
             }
+            KeepShade();
             TickAmbience(dt, AtmosphereQuality.ReducedMotion);
         }
 
@@ -283,6 +285,10 @@ namespace Roguehalla.Client
             _groups.Clear();
             _book.Clear();
             _roofs.Clear();
+            _casters.Clear();
+            foreach (var patch in _rocks) if (patch.Mesh) RegionUtil.Kill(patch.Mesh);
+            _rocks.Clear();
+            _sun = _tall = null;
             _reveals.Clear();
             _sides.Clear();
             _naturalStyle = _naturalRank = null;
