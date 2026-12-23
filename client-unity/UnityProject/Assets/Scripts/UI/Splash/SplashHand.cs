@@ -113,7 +113,6 @@ namespace Roguehalla.Client
             h.Back.Add(Stroke(Sweep, Deep, Ink, .36f, .02f, .30f, .62f, .18f, .76f, .56f, .98f, .92f, .96f, 1.06f, .60f, .92f, .20f, .56f, .02f, .02f, -.03f, -.62f, .03f));
             h.Back.Add(Stroke(Sweep, Light, Body, .27f, .09f, .30f, .45f, .22f, .72f, .54f, .86f, .84f, .88f, .97f, .58f, .85f, .24f, .54f, .07f, .04f, .025f, -.50f, .09f));
             h.Back.Add(Stroke(Dry, Accent, Light, .09f, .20f, .22f, .5f, .78f, .93f, .90f, .74f, .905f, .46f, .77f, .23f, .52f, .11f));
-            h.Back.Add(Splash(Burst, Light, Body, -.50f, .06f, .24f, 176, .38f, true));
             h.Mid.Add(Splash(Drops, Light, Body, .80f, .46f, .40f, 40, .42f));
             for (int i = 0; i < 9; i++)
                 h.Front.Add(Dab(i % 8, Light, Body, -.40f + .165f * i, .16f + .41f * ((i * 5) % 9) / 9f + .25f * (i % 2), .020f + .010f * (i % 3), 35 + 47 * i, .5f + .02f * i, .1f + i * .37f));
@@ -136,13 +135,13 @@ namespace Roguehalla.Client
             h.Back.Add(Stroke(Line, Accent, Accent, .045f, .20f, .20f, .6f, .70f, 1.12f, .74f, .66f, .71f, .22f));
             h.Back.Add(Splash(Drips, Deep, Ink, .82f, .24f, .52f, 0, .34f));
             // The broken ring of runes behind his head: three arcs that do not meet, with signs between them.
-            h.Back.Add(Ring(Written, Body, Deep, .085f, .16f, .16f, .8f, 0, .70f, .37f, 205, 95));
-            h.Back.Add(Ring(Written, Body, Deep, .085f, .22f, .12f, .8f, 0, .70f, .37f, 80, 5));
-            h.Back.Add(Ring(Line, Light, Body, .05f, .26f, .14f, .6f, 0, .70f, .29f, 175, 60));
+            h.Back.Add(Ring(Written, Body, Deep, .085f, .16f, .16f, .8f, 0, .62f, .35f, 205, 95));
+            h.Back.Add(Ring(Written, Body, Deep, .085f, .22f, .12f, .8f, 0, .62f, .35f, 80, 5));
+            h.Back.Add(Ring(Line, Light, Body, .05f, .26f, .14f, .6f, 0, .62f, .275f, 175, 60));
             for (int i = 0; i < 8; i++)
             {
                 float a = (200 - 27 * i) * Mathf.Deg2Rad;
-                h.Back.Add(Dab(i, Light, Body, .455f * Mathf.Cos(a), .70f + .455f * Mathf.Sin(a), .028f, 200 - 27 * i + (i % 2 == 0 ? 90 : 25), .30f + .02f * i));
+                h.Back.Add(Dab(i, Light, Body, .43f * Mathf.Cos(a), .62f + .43f * Mathf.Sin(a), .028f, 200 - 27 * i + (i % 2 == 0 ? 90 : 25), .30f + .02f * i));
             }
             h.Back.Add(Stroke(Dry, Ink, Ink, .13f, .16f, .20f, .8f, -.50f, .02f, .0f, .0f, .62f, .02f));
             h.Mid.Add(Splash(Drops, Body, Deep, .74f, .56f, .42f, 90, .42f));
@@ -160,7 +159,7 @@ namespace Roguehalla.Client
                 Blow = 0, Frame = 13, View = 120, Tilt = -10, Lean = 4, Lens = 42, Span = 2.3f, Middle = new Vector2(-.08f, .86f), Mirror = true,
                 Centre = new Vector2(.54f, .46f), Size = 1.36f,
                 Flow = new Vector2(.95f, .3f), Drag = .22f, Tones = new Vector4(.50f, .63f, .80f, .75f),
-                Wash = new Rect(.27f, .49f, 1.62f, .98f), Form = new Vector4(1.6f, 1.1f, 5.7f, -.26f), Bare = .6f
+                Wash = new Rect(.36f, .55f, 1.75f, 1.10f), Form = new Vector4(1.6f, 1.1f, 5.7f, -.26f), Bare = .6f
             };
             h.Back.Add(Stroke(Line, Deep, Ink, .19f, .02f, .20f, .9f, .82f, -.10f, .85f, .50f, .93f, 1.22f));
             h.Back.Add(Stroke(Line, Body, Deep, .14f, .06f, .20f, .9f, .98f, -.10f, .97f, .50f, 1.02f, 1.22f));
@@ -184,17 +183,17 @@ namespace Roguehalla.Client
             {
                 Weapon = WeaponId.Shield, Move = InkMove.Shield, Metres = 2.11f, Tall = .89f,
                 Blow = 0, Frame = 10, View = 40, Tilt = -12, Lean = -8, Lens = 45, Span = 2.6f, Middle = new Vector2(.15f, 1.05f),
-                Centre = new Vector2(.50f, .46f), Size = 1.32f,
+                Centre = new Vector2(.45f, .46f), Size = 1.25f,
                 Flow = new Vector2(.97f, .24f), Drag = .22f, Tones = new Vector4(.52f, .66f, .82f, .72f),
                 Wash = new Rect(.27f, .49f, 1.62f, .98f), Form = new Vector4(1.5f, 1.1f, 7.7f, -.26f), Bare = .5f
             };
-            float hx = .72f, hy = .60f;
+            float hx = .61f, hy = .64f;
             for (int i = 0; i < 13; i++)
             {
-                float turn = (-62 + 27.7f * i + 9 * ((i * 5) % 3)) * Mathf.Deg2Rad, near = .16f + .05f * (i % 3), far = .56f + .22f * ((i * 7) % 4) / 3f;
+                float turn = (-62 + 27.7f * i + 9 * ((i * 5) % 3)) * Mathf.Deg2Rad, near = .02f, far = .52f + .20f * ((i * 7) % 4) / 3f;
                 Vector2 way = new Vector2(Mathf.Cos(turn), Mathf.Sin(turn));
                 int thin = i % 3 == 0 ? Body : i % 3 == 1 ? Paper : Deep, thick = i % 3 == 0 ? Deep : i % 3 == 1 ? Light : Ink;
-                h.Back.Add(Stroke(i % 2 == 0 ? Sweep : Written, thin, thick, i % 3 == 2 ? .19f : .12f, .02f + .02f * i, .12f, .35f,
+                h.Back.Add(Stroke(i % 2 == 0 ? Sweep : Written, thin, thick, i % 3 == 2 ? .24f : .16f, .02f + .02f * i, .12f, .35f,
                     hx + way.x * near, hy + way.y * near, hx + way.x * far, hy + way.y * far));
             }
             h.Back.Add(Stroke(Sweep, Deep, Ink, .13f, .16f, .20f, .7f, -.52f, .05f, .05f, .0f, .62f, .02f));
@@ -211,8 +210,8 @@ namespace Roguehalla.Client
             var h = new SplashHand(0x1d1018, 0x8c4a0c, 0xf4a81b, 0xffe07a, 0xfff8e0, 0x12b5a8)
             {
                 Weapon = WeaponId.Wand, Move = InkMove.Wand, Metres = 2.30f, Tall = .92f,
-                Blow = 0, Frame = 10, View = 60, Tilt = -14, Lean = -8, Lens = 46, Span = 2.8f, Middle = new Vector2(.1f, 1.12f),
-                Centre = new Vector2(.54f, .46f), Size = 1.38f,
+                Blow = 0, Frame = 12, View = 40, Tilt = -12, Lean = -3, Lens = 44, Span = 3.1f, Middle = new Vector2(.36f, 1.12f),
+                Centre = new Vector2(.56f, .47f), Size = 1.46f,
                 Flow = new Vector2(.95f, .3f), Drag = .24f, Tones = new Vector4(.54f, .68f, .84f, .78f),
                 Wash = new Rect(.27f, .49f, 1.62f, .98f), Form = new Vector4(1.5f, 1.1f, 12.7f, -.26f), Bare = .5f
             };
@@ -220,7 +219,7 @@ namespace Roguehalla.Client
             h.Back.Add(Ring(Sweep, Light, Body, .11f, .08f, .26f, .6f, 0, .66f, .27f, 205, -120));
             h.Back.Add(Stroke(Dry, Body, Deep, .18f, .12f, .28f, .4f, -.50f, .06f, .10f, .0f, .70f, .08f, 1.00f, .40f, .92f, .78f, .66f, .84f, .56f, .66f));
             h.Back.Add(Stroke(Line, Accent, Accent, .05f, .20f, .28f, .6f, -.50f, .16f, .10f, .08f, .62f, .16f, .88f, .42f, .82f, .70f));
-            h.Mid.Add(Splash(Drops, Light, Body, .86f, .56f, .46f, 40, .44f));
+            h.Back.Add(Splash(Drops, Body, Deep, .90f, .50f, .42f, 40, .44f));
             for (int i = 0; i < 8; i++)
                 h.Front.Add(Dab((i * 3) % 8, Light, i == 3 ? Accent : Body, -.40f + .18f * i, .16f + .44f * ((i * 3) % 7) / 7f, .014f + .006f * (i % 3), 15 + 23 * i, .5f + .02f * i, .15f + i * .39f));
             return h;

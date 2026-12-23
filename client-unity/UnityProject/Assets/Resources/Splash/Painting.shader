@@ -38,7 +38,7 @@ Shader "Hidden/RogueHalla/Splash/Painting"
                 for (int n=1;n<=20;n++)
                 {
                     float f=n/20.;
-                    trail=max(trail,tex2D(_MainTex,at+back*f*run).a*(1.-f*(1.05-1.0*fine)));
+                    trail=max(trail,tex2D(_MainTex,i.uv+back*f*run).a*(1.-f*(1.05-1.0*fine)));
                 }
                 float drag=smoothstep(.50,.62,trail)*step(.012,run)*(1.-cover);
                 // The painter sees masses, not trimmings: the light is gathered over a small patch before it is cut.
