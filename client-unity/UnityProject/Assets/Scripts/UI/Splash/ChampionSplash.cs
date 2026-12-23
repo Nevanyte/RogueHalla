@@ -209,8 +209,8 @@ namespace Roguehalla.Client
             _motto.Fit(new Vector2(_mottoAt.x, Frame.rect.height + _mottoAt.y), _mottoWide);
 
             // The name, low on the right: letters on a black stroke, and two lines of type under them.
-            float width = Frame.rect.width, name = Mathf.Min(width * .42f, high * .50f), floor = Net.Ui.MapMarkScale.MinLabelPx / PixelsPerUnit + .02f;
-            float big = Mathf.Max(floor, name * .042f), small = Mathf.Max(floor, name * .034f), rows = big * 1.35f + small * 1.4f;
+            float width = Frame.rect.width, name = Mathf.Min(width * .36f, high * .355f), floor = Net.Ui.MapMarkScale.MinLabelPx / PixelsPerUnit + .02f;
+            float big = Mathf.Max(floor, name * .052f), small = Mathf.Max(floor, name * .042f), rows = big * 1.35f + small * 1.4f;
             float words = Mathf.Max(name, small * 17f), centre = width - words * .5f - name * .05f, bottom = high * .035f;
             _title.Fit(new Vector2(centre, bottom + rows + name * .1f), name);
             HudUi.Place(_words, HudAnchor.BottomLeft, centre - words * .5f, bottom, words, rows);

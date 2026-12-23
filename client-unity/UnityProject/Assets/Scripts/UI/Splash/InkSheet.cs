@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace Roguehalla.Client
 {
     /// <summary>One mark of the brush in a splash: a ribbon laid along a path, or a single splash. Lengths are in shares of the
-    /// picture's height, from the champion's feet: x to the right, y up.</summary>
+    /// picture's height, from the middle of the picture: x to the right, y up.</summary>
     internal sealed class InkMark
     {
         internal Rect Cut;              // the part of the ink sheet, in its pixels from the upper left
@@ -15,7 +15,7 @@ namespace Roguehalla.Client
         internal float Start, Time;     // when the brush arrives and how long it takes, in seconds after the pick
         internal float Hard = .10f, Drift, Alpha = 1f;
         internal float End = 1f;        // the ribbon's width where it ends, as a share of its width where it begins
-        internal bool Flip, Written;
+        internal bool Flip, Written, Winged;
         // Slow motion: the mark turns about a point, in degrees a second or to and fro by some degrees. A squash lays its circle on
         // the ground; then Half 1 keeps only what lies behind the point, and -1 what lies before it.
         internal Vector2 Pivot;
@@ -67,7 +67,7 @@ namespace Roguehalla.Client
 
         static Vector2 Sheet(float x, float y) => new Vector2(x / SheetSize, 1f - y / SheetSize);
 
-        void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, float order)
+        void Vertex(VertexHelper mesh, InkMark mark, Vector2 at, Vector2 uv, float order, Vector2 fold = default)
         {
             var v = UIVertex.simpleVert;
             Vector2 pivot = rectTransform.rect.min + _origin + mark.Pivot * _unit, arm = at - pivot;
@@ -75,7 +75,7 @@ namespace Roguehalla.Client
             v.uv0 = new Vector4(uv.x, uv.y, order, mark.Written ? 1 : 0);
             v.uv1 = new Vector4(mark.Thin, mark.Thick, mark.Hard, mark.Drift);
             v.uv2 = new Vector4(arm.x, arm.y, mark.Turning, mark.Swaying);
-            v.uv3 = new Vector4(mark.Squash, mark.Half, 0, 0);
+            v.uv3 = new Vector4(mark.Squash, mark.Half, fold.x, fold.y);
             mesh.AddVert(v);
         }
 
@@ -88,7 +88,7 @@ namespace Roguehalla.Client
             {
                 float u = i == 1 || i == 2 ? 1 : 0, w = i > 1 ? 1 : 0;
                 Vertex(mesh, mark, centre + x * ((u - .5f) * wide) + y * ((w - .5f) * high * (mark.Flip ? -1 : 1)),
-                    Sheet(mark.Cut.x + 1 + u * (mark.Cut.width - 2), mark.Cut.yMax - 1 - w * (mark.Cut.height - 2)), mark.Start + (mark.Written ? 0 : u * mark.Time));
+                    Sheet(mark.Cut.x + 1 + u * (mark.Cut.width - 2), mark.Cut.yMax - 1 - w * (mark.Cut.height - 2)), mark.Start + (mark.Written ? 0 : u * mark.Time), mark.Winged ? y * ((w - .5f) * high) : default);
             }
             mesh.AddTriangle(n, n + 1, n + 2); mesh.AddTriangle(n, n + 2, n + 3);
         }

@@ -23,6 +23,7 @@ namespace Roguehalla.Client
         readonly Leg _right, _left;
         readonly int _spine, _chest, _neck, _head, _locks, _train, _hem, _tunic, _halo;
         readonly int[] _living, _bent;
+        readonly int _fingers; readonly Quaternion _grip;
         readonly Transform _tool;
         readonly Vector3 _tip;
         readonly float _follow, _return;
@@ -58,6 +59,8 @@ namespace Roguehalla.Client
             _living = Array.FindAll(new[] { _spine, _chest, _neck, _head, _locks, _train, _hem, _tunic, _halo, Joint("Bell.R"), Joint("Bell.L") }, j => j >= 0);
             _bent = Array.ConvertAll(_hand.Bends, b => Joint(b.joint));
             _right = Limb("R"); _left = Limb("L");
+            _fingers = Joint(_hand.Gear == "Bow" ? "Fingers.L" : "Fingers.R");
+            if (_fingers >= 0) _hero.BoneKey(_idle, 0, _fingers, out _, out _grip);
             foreach (var piece in _hero.equipment) if (piece && piece.name == _hand.Gear) _tool = piece;
             if (_tool)
             {
@@ -86,10 +89,11 @@ namespace Roguehalla.Client
             return _hand.Frame * (_hand.Frame > _clip.mark ? Mathf.SmoothStep(0, 1, y) : 1 - Mathf.Pow(1 - y, 1.9f));
         }
 
-        // Ability clips are cut for empty hands. The splash keeps the champion's weapon in them.
+        // Ability clips are cut for empty hands. The splash keeps the champion's weapon in them, held as in the idle stance.
         void Show(float tick)
         {
             _hero.Show(_clip, tick * Rate);
+            if (_fingers >= 0) _hero.joints[_fingers].localRotation = _grip;
             foreach (var piece in _hero.equipment)
                 if (piece && piece.gameObject.activeSelf != (piece == _tool)) piece.gameObject.SetActive(piece == _tool);
             if (_hero.flame && !_hero.flame.gameObject.activeSelf) _hero.flame.gameObject.SetActive(true);
@@ -169,6 +173,9 @@ namespace Roguehalla.Client
             leg.Thigh.rotation = Quaternion.FromToRotation(leg.Foot.position - hip, goal - hip) * leg.Thigh.rotation;
             leg.Foot.rotation = flat;
         }
+
+        /// <summary>Puts the flame in the palm out until the next pose: an echo of fire is only a pale blot.</summary>
+        internal void Snuff() { if (_hero.flame) _hero.flame.gameObject.SetActive(false); }
 
         /// <summary>The weapon's point in the world, for the trail.</summary>
         internal Vector3 Tip => _tool ? _tool.TransformPoint(_tip) : _hero.right.position;

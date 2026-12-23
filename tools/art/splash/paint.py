@@ -10,7 +10,7 @@ Red is how much ink lies on the paper, green how thick it lies (0 thin and light
 import os
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,8 +101,68 @@ def blob(rng, size, cy, cx, r, wobble=.16, stretch=1., angle=0.):
     return smooth(1.2, -1.2, np.hypot(p, q) - r * (1 + wobble * e))
 
 
+def shape(h, w, points, close=True, width=0.):
+    """A closed outline through the points (0..1 of the width, y down from the middle), or an open line that thins to its end."""
+    from scipy.interpolate import splprep, splev
+    q = np.array(points, float)
+    if close:
+        q = np.vstack([q, q[:1]])
+    tck, _ = splprep(q.T, s=0, per=close, k=min(3, len(q) - 1))
+    x, y = splev(np.linspace(0, 1, 260), tck)
+    image = Image.new("L", (w, h)); pen = ImageDraw.Draw(image)
+    x, y = np.asarray(x) * w, np.asarray(y) * w + h / 2.
+    if close:
+        pen.polygon(list(zip(x, y)), fill=255)
+    else:
+        for i in range(260):
+            r = max(1.2, width * w * (1 - .8 * i / 259.))
+            pen.ellipse([x[i] - r, y[i] - r, x[i] + r, y[i] + r], fill=255)
+    return nd.gaussian_filter(np.asarray(image, np.float32) / 255., 1.2)
+
+
+def moth(rng, h, w):
+    """Seen from above: two sickle wings, two round ones behind them, a thick body and feelers."""
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32); y = (y - h / 2.) / w; x = x / w
+    c, p = np.zeros((h, w), np.float32), np.full((h, w), .2, np.float32)
+    for side in (-1, 1):
+        rear = shape(h, w, [(.45, .05 * side), (.35, .20 * side), (.19, .30 * side), (.07, .27 * side), (.12, .18 * side), (.22, .07 * side)])
+        fore = shape(h, w, [(.58, .05 * side), (.66, .20 * side), (.79, .37 * side), (.80, .47 * side), (.62, .455 * side), (.42, .36 * side), (.40, .22 * side), (.46, .07 * side)])
+        for wing, ox, oy, eye, gap in ((rear, .40, .04, (.20, .21), 0), (fore, .54, .04, (.57, .30), 1)):
+            # The hairs of the brush fan out from where the wing is hinged.
+            turn, far = np.arctan2(y * side - oy, x - ox), np.hypot(y * side - oy, x - ox)
+            fan = nd.map_coordinates(hairs(rng, 256, 256, 3, 26), [np.clip((turn + 3.2) / 6.4, 0, 1) * 255, np.clip(far * 2, 0, 1) * 255], order=1)
+            torn = wing * smooth(-.06, .06, fan - .52 * smooth(.20, .46, far))
+            rim = wing - nd.gaussian_filter(wing, w * .018)
+            spot = np.hypot(x - eye[0], y - eye[1] * side)
+            pool = np.clip(.08 + .35 * (1 - fan) + 2.2 * np.clip(rim, 0, 1) + .9 * smooth(.050, .042, spot) - 1.2 * smooth(.024, .018, spot), 0, 1)
+            if gap:
+                c *= 1 - nd.gaussian_filter(nd.grey_dilation(wing, int(w * .018)), 1)
+            p = np.where(torn > .02, pool, p); c = np.maximum(c, torn)
+    body = shape(h, w, [(.24, 0), (.36, -.040), (.52, -.052), (.64, -.045), (.71, 0), (.64, .045), (.52, .052), (.36, .040)])
+    line = np.maximum(shape(h, w, [(.69, -.015), (.80, -.05), (.93, -.15)], False, .012), shape(h, w, [(.69, .015), (.80, .05), (.93, .15)], False, .012))
+    c *= 1 - nd.gaussian_filter(nd.grey_dilation(body, int(w * .022)), 1)
+    dark = np.maximum(body, line)
+    return np.maximum(c, dark), np.where(dark > .05, 1, p)
+
+
+def rat(rng, h, w, step):
+    """One running rat: hunched back, long head, ear, legs at full stretch or gathered under it, and a whip of a tail."""
+    body = shape(h, w, [(.36, .02), (.40, -.07), (.52, -.125), (.66, -.095), (.76, -.075), (.86, -.030), (.955, .025), (.93, .048), (.80, .052), (.68, .062), (.52, .075), (.40, .070)])
+    parts = [body, shape(h, w, [(.735, -.07), (.715, -.135), (.765, -.150), (.795, -.075)]), shape(h, w, [(.39, .01), (.28, .055), (.16, .02), (.03, -.09)], False, .017)]
+    legs = [[(.44, .04), (.35, .10), (.25, .125)], [(.50, .05), (.42, .12), (.33, .165)], [(.70, .04), (.80, .10), (.90, .115)], [(.66, .05), (.74, .125), (.83, .165)]] if step == 0 else \
+           [[(.44, .04), (.47, .12), (.57, .150)], [(.50, .05), (.45, .13), (.51, .180)], [(.70, .04), (.67, .11), (.58, .130)], [(.66, .05), (.72, .12), (.67, .180)]]
+    parts += [shape(h, w, leg, False, .021) for leg in legs]
+    c = np.max(parts, 0)
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32); y = (y - h / 2.) / w; x = x / w
+    hair = hairs(rng, h, w, 5, 26)
+    # Light runs along the back, broken by dry hairs; the eye is one bright point.
+    back = smooth(.075, .02, np.abs(y + .070 - .5 * np.abs(x - .56) ** 1.6)) * smooth(.36, .5, x) * smooth(.86, .7, x) * smooth(.35, .6, hair)
+    eye = smooth(.014, .009, np.hypot(x - .845, y + .012))
+    return c * (1 - .9 * smooth(.16, .0, hair) * smooth(.5, .3, x)), np.clip(1 - .75 * back - eye, 0, 1)
+
+
 def splats(rng):
-    """Four sheets of 512: a burst thrown to the right, scattered drops, drips running down, a pressed blot."""
+    """Four sheets of 512: a burst thrown to the right, scattered drops, a moth and two rats, eight dabs."""
     N, k = 512, 2
     S = N * k
     out = np.zeros((N * 2, N * 2, 3), np.float32)
@@ -144,17 +204,12 @@ def splats(rng):
         c = np.maximum(c, blob(rng, S, S / 2 + np.sin(a) * far, S / 2 + np.cos(a) * far, r, .16, 1 + rng.random() * .5, rng.random() * 3))
     put(1, c)
 
-    # Drips: they hang from whatever stroke is laid over their top edge.
-    v = np.linspace(0, 1, S)[:, None]; u = np.linspace(0, 1, S)[None, :]
-    c = np.zeros((S, S), np.float32)
-    for i in range(12):
-        at, reach, w = .06 + .88 * (i + rng.uniform(.1, .9)) / 12, .10 + .84 * rng.random() ** 1.6, rng.uniform(.0036, .0105)
-        path = at + .004 * np.cumsum(rng.normal(0, .05, S))[:, None]
-        body = w * (2.3 - 1.7 * smooth(.0, .16, v) + .15 * np.sin(v * 40 + at * 90))
-        tip = w * 1.7 * np.sqrt(np.clip(1 - ((v - reach) / .022) ** 2, 0, 1))
-        half = np.where(v < reach, np.maximum(body, tip), tip)
-        c = np.maximum(c, smooth(1.12, .88, np.abs(u - path) / np.maximum(half, 1e-4)) * (half > 1e-4))
-    put(2, c)
+    # The swarm: a moth (256 by 256) and two rats at a run (256 by 128 each), all heading to the right.
+    c, p = np.zeros((S, S), np.float32), np.zeros((S, S), np.float32)
+    for drawn, yy, xx, h, w in ((moth, 0, 0, 256, 256), (lambda r, h, w: rat(r, h, w, 0), 0, 256, 128, 256), (lambda r, h, w: rat(r, h, w, 1), 128, 256, 128, 256)):
+        a, b = drawn(np.random.default_rng(411), h * k, w * k)
+        c[yy * k:(yy + h) * k, xx * k:(xx + w) * k], p[yy * k:(yy + h) * k, xx * k:(xx + w) * k] = a, b
+    put(2, c, p)
 
     # Dabs, eight of them, 256 by 128: the brush set down and lifted once. Leaves, splinters, embers.
     c, p = np.zeros((S, S), np.float32), np.zeros((S, S), np.float32)

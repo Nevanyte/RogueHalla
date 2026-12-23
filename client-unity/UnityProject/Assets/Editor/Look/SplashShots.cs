@@ -1,6 +1,7 @@
 // Pictures of the real launch screen over the real sliding landscape, for judging the champion splash.
-//   -shots "name:champion:width:height:seconds[:from];..." -shotOut dir [-shotFps 60] [-shotStill 1] [-shotLow 1] [-shotHall 1] [-shotVeil 1] [-shotCard 1] [-shotLand 1]
+//   -shots "name:champion:width:height:seconds[:from[:length:rate]];..." -shotOut dir [-shotFps 60] [-shotStill 1] [-shotLow 1] [-shotHall 1] [-shotVeil 1] [-shotCard 1] [-shotLand 1]
 //   champion and from: Eldra, Varr, Moss, Torven, Solvi. seconds: time after the pick. from: the champion shown before it.
+//   With a length and a rate it saves a film from that moment on as name-000.png and so on.
 //   still, low: reduced motion, low quality. hall: the hall is open. veil: no landscape, as while a join is pending. card: with the
 //   online-players card. land: also save the bare landscape as <name>-land.png.
 using System;
@@ -77,11 +78,11 @@ namespace Roguehalla.Editor
                 var p = shot.Split(':');
                 if (p[0]=="P"){ TempExplorer.Poses(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],int.Parse(p[4]),int.Parse(p[5]),int.Parse(p[6])); continue; } // TEMP
                 if (p.Length < 5) continue;
-                Take(dir, p[0], Who(p[1]), int.Parse(p[2]), int.Parse(p[3]), F(p[4]), p.Length > 5 ? Who(p[5]) : -1, still, hall, fps, game, land);
+                Take(dir, p[0], Who(p[1]), int.Parse(p[2]), int.Parse(p[3]), F(p[4]), p.Length > 5 && p[5] != "" ? Who(p[5]) : -1, still, hall, fps, game, land, p.Length > 7 ? F(p[6]) : 0, p.Length > 7 ? F(p[7]) : 1);
             }
         }
 
-        static void Take(string dir, string name, int faction, int width, int height, float seconds, int from, bool still, bool hall, float fps, Camera game, ArenaView land)
+        static void Take(string dir, string name, int faction, int width, int height, float seconds, int from, bool still, bool hall, float fps, Camera game, ArenaView land, float length, float rate)
         {
             var canvas = new GameObject("Menu", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
@@ -121,35 +122,38 @@ namespace Roguehalla.Editor
             Play(seconds, faction);
 
             var sky = new RenderTexture(width, height, 24, RenderTextureFormat.ARGBHalf);
-            game.aspect = width / (float)height; game.targetTexture = sky;
-            land.Regions.SnapLocal(at.x * 32f, at.y * 32f);
-            for (int k = 0; k < 6; k++) land.Follow(game, at.x * 32f, at.y * 32f);
-            for (int k = 0; k < 8; k++) land.Atmosphere.OnFollow(game, 1f);
-            // The menu stands in the world here, so the landscape's camera must not see it.
-            canvas.GetComponent<Canvas>().enabled = false;
-            game.Render(); game.Render(); game.targetTexture = null;
-            canvas.GetComponent<Canvas>().enabled = true;
-            behind.texture = sky; behind.color = Color.white;
-            var flat = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); Graphics.Blit(sky, flat); behind.texture = flat;
-
+            var flat = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var picture = new Texture2D(width, height, TextureFormat.RGB24, false);
+            behind.texture = flat; behind.color = Color.white;
             var eye = new GameObject("Eye").AddComponent<Camera>();
             eye.enabled = false; eye.orthographic = true; eye.clearFlags = CameraClearFlags.SolidColor; eye.backgroundColor = Color.black; eye.allowHDR = false;
             eye.transform.position = new Vector3(0, 0, 400); eye.nearClipPlane = 1; eye.farClipPlane = 300;
             eye.orthographicSize = root.sizeDelta.y / 2; eye.aspect = width / (float)height;
             eye.gameObject.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = false;
-            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            Canvas.ForceUpdateCanvases();
-            eye.targetTexture = target; eye.Render(); eye.Render();
-            RenderTexture.active = target;
-            var picture = new Texture2D(width, height, TextureFormat.RGB24, false);
-            picture.ReadPixels(new Rect(0, 0, width, height), 0, 0); picture.Apply(); RenderTexture.active = null;
-            File.WriteAllBytes(Path.Combine(dir, name + ".png"), picture.EncodeToPNG());
-            eye.targetTexture = null;
-            if (Arg("-shotLand", "0") == "1")
+            void Save(string file, RenderTexture from_)
             {
-                RenderTexture.active = flat; picture.ReadPixels(new Rect(0, 0, width, height), 0, 0); picture.Apply(); RenderTexture.active = null;
-                File.WriteAllBytes(Path.Combine(dir, name + "-land.png"), picture.EncodeToPNG());
+                RenderTexture.active = from_; picture.ReadPixels(new Rect(0, 0, width, height), 0, 0); picture.Apply(); RenderTexture.active = null;
+                File.WriteAllBytes(Path.Combine(dir, file + ".png"), picture.EncodeToPNG());
             }
+            int frames = length > 0 ? Mathf.RoundToInt(length * rate) : 1;
+            for (int f = 0; f < frames; f++)
+            {
+                if (f > 0) Play(1 / rate, faction);
+                game.aspect = width / (float)height; game.targetTexture = sky;
+                land.Regions.SnapLocal(at.x * 32f, at.y * 32f);
+                for (int k = 0; k < (f == 0 ? 6 : 1); k++) land.Follow(game, at.x * 32f, at.y * 32f);
+                for (int k = 0; k < (f == 0 ? 8 : 1); k++) land.Atmosphere.OnFollow(game, f == 0 ? 1f : 1 / rate);
+                // The menu stands in the world here, so the landscape's camera must not see it.
+                canvas.GetComponent<Canvas>().enabled = false;
+                game.Render(); if (f == 0) game.Render(); game.targetTexture = null;
+                canvas.GetComponent<Canvas>().enabled = true;
+                Graphics.Blit(sky, flat);
+                Canvas.ForceUpdateCanvases();
+                eye.targetTexture = target; eye.Render(); if (f == 0) eye.Render(); eye.targetTexture = null;
+                Save(length > 0 ? name + "-" + f.ToString("000") : name, target);
+            }
+            if (Arg("-shotLand", "0") == "1") Save(name + "-land", flat);
             foreach (var o in new Object[] { picture, owner, canvas, eye.gameObject, target, flat, sky }) Object.DestroyImmediate(o);
             Debug.Log("SplashShots saved " + name);
         }

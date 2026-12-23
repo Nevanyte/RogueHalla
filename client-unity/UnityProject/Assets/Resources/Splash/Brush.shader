@@ -1,7 +1,8 @@
 // Ink marks on the canvas: ribbons and splashes cut from one sheet (tools/art/splash/paint.py).
 // Red of the sheet is the ink, green its thickness, blue the order in which a name is written.
 // texcoord0: sheet position, moment the mark arrives here, 1 for a name. texcoord1: thin colour, thick colour, hardness, drift.
-// texcoord2: arm from the point it turns about, degrees a second, degrees to and fro. texcoord3: squash of its circle, half to keep.
+// texcoord2: arm from the point it turns about, degrees a second, degrees to and fro. texcoord3: squash of its circle, half to keep, and how
+// far this corner folds in at a beat of the wings.
 Shader "RogueHalla/Splash/Brush"
 {
     Properties
@@ -37,6 +38,7 @@ Shader "RogueHalla/Splash/Brush"
                 float t=_Live*.21+v.ink.w*17.;
                 v.vertex.xy+=_Unit*_Drift*(v.ink.w>0. ? 1. : 0.)*float2(sin(t),cos(t*.83)+.4*sin(t*2.1));
                 float2 lie=float2(v.arm.x,v.arm.y*v.lay.x);
+                v.arm.xy-=v.lay.zw*(.30-.30*cos(_Live*(5.+3.*frac(v.ink.w*7.))+v.ink.w*40.));
                 float s,q; sincos(radians(v.arm.z*_Live+v.arm.w*sin(_Live*.26+v.arm.w)),s,q);
                 float2 now=float2(q*v.arm.x-s*v.arm.y,(s*v.arm.x+q*v.arm.y)*v.lay.x);
                 v.vertex.xy+=_Unit*(now-lie);

@@ -87,7 +87,7 @@ namespace Roguehalla.Client
         /// <summary>Paints the held pose in ink.</summary>
         internal void Paint(RenderTexture target)
         {
-            _sitter.Pose(0, -1, true);
+            _sitter.Pose(0, -1, true); _sitter.Snuff();
             Set(1, new Vector4(.85f, .55f, -.18f), 0, true);
             var values = RenderTexture.GetTemporary(target.width, target.height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear, 4);
             values.wrapMode = TextureWrapMode.Clamp;
