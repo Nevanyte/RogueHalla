@@ -95,6 +95,7 @@ namespace Roguehalla.Client
         {
             Shader.SetGlobalVector("_RhSwitch", new Vector4(AtmosphereQuality.SunLighting ? 1f : 0f, AtmosphereQuality.Shadows ? 1f : 0f,
                 AtmosphereQuality.IceTranslucency ? 1f : 0f, AtmosphereQuality.HeatShimmer ? 1f : 0f));
+            Shader.SetGlobalFloat("_RhGroundSteps", AtmosphereQuality.GroundSteps);
         }
 
         void OnQualityChanged()

@@ -45,15 +45,32 @@ echo "editmode: headless results $HEADLESS_RESULTS, log $HEADLESS_LOG"
 echo "editmode: graphics results $GRAPHICS_RESULTS, log $GRAPHICS_LOG"
 
 # The existing brush-profile cases read pixels back from the GPU. Keep all other
-# EditMode cases on their established null renderer; run exactly those two cases
-# once on a graphics device to avoid device-specific descriptor differences.
+# EditMode cases on their established null renderer; run those two cases once on
+# a graphics device to avoid device-specific descriptor differences. Cases that
+# skip themselves without one ("needs a graphics device") join that second run,
+# so a picture test is checked and never counted as a pass it did not earn.
 BRUSH_FILTER='^Roguehalla\.Client\.Tests\.AtmosphereBrushProfileEditModeTests\.SnowAndEmberTexturesReadAsLongAsymmetricBrushMarks\(.*\)$'
 HEADLESS_FILTER="!$BRUSH_FILTER"
-GRAPHICS_FILTER="$BRUSH_FILTER"
+GRAPHICS_ONLY="$OUT/graphics-only.txt"
 
 HEADLESS_RC=0
 "$EDITOR_BIN" -batchmode -nographics -projectPath "$PROJECT" -runTests -testPlatform EditMode \
   -testFilter "$HEADLESS_FILTER" -testResults "$HEADLESS_RESULTS" -logFile "$HEADLESS_LOG" >/dev/null 2>&1 || HEADLESS_RC=$?
+
+GRAPHICS_FILTER="$BRUSH_FILTER"
+if [[ -s "$HEADLESS_RESULTS" ]]; then
+  node - "$HEADLESS_RESULTS" "$GRAPHICS_ONLY" "$BRUSH_FILTER" >"$OUT/graphics-filter.txt" <<'JS'
+const fs = require('fs');
+const [results, list, brush] = process.argv.slice(2);
+const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const names = (fs.readFileSync(results, 'utf8').match(/<test-case\b[\s\S]*?<\/test-case>/g) || [])
+  .filter((c) => /\bresult="Skipped"/.test(/<test-case\b[^>]*>/.exec(c)[0]) && /needs a graphics device/i.test(c))
+  .map((c) => unesc(/\bfullname="([^"]*)"/.exec(c)[1]));
+fs.writeFileSync(list, names.map((n) => n + '\n').join(''));
+console.log([brush, ...names.map((n) => '^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')].join('|'));
+JS
+  GRAPHICS_FILTER="$(cat "$OUT/graphics-filter.txt")"
+fi
 
 GRAPHICS_LAUNCH=("$EDITOR_BIN")
 if [[ "$(uname -s)" == "Linux" && -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]] && command -v xvfb-run >/dev/null 2>&1; then
@@ -90,10 +107,11 @@ if [[ ! -s "$HEADLESS_RESULTS" || ! -s "$GRAPHICS_RESULTS" ]]; then
   exit 1
 fi
 
-node - "$HEADLESS_RESULTS" "$GRAPHICS_RESULTS" "$HEADLESS_RC" "$GRAPHICS_RC" <<'JS' || exit 1
+node - "$HEADLESS_RESULTS" "$GRAPHICS_RESULTS" "$HEADLESS_RC" "$GRAPHICS_RC" "$GRAPHICS_ONLY" <<'JS' || exit 1
 const fs = require('fs');
 const inputs = process.argv.slice(2, 4);
-const codes = process.argv.slice(4).map(Number);
+const codes = process.argv.slice(4, 6).map(Number);
+const again = new Set(fs.readFileSync(process.argv[6], 'utf8').split('\n').filter(Boolean));
 const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 const reports = inputs.map((path) => {
   const xml = fs.readFileSync(path, 'utf8');
@@ -107,6 +125,9 @@ const reports = inputs.map((path) => {
   return { total: +attr(run && run[0], 'total'), passed: +attr(run && run[0], 'passed'), failed: +attr(run && run[0], 'failed'), names };
 });
 const [headless, graphics] = reports;
+// A case that only skipped itself without a graphics device counts once, by its result on the device.
+const left = headless.names.filter((t) => !again.has(t.name));
+headless.total -= headless.names.length - left.length; headless.names = left;
 const combined = reports.reduce((a, r) => ({ total: a.total + r.total, passed: a.passed + r.passed, failed: a.failed + r.failed }), { total: 0, passed: 0, failed: 0 });
 console.log(`editmode: total ${combined.total}, passed ${combined.passed}, failed ${combined.failed} (headless ${headless.total}; graphics ${graphics.total})`);
 const all = reports.flatMap((r) => r.names);
@@ -115,16 +136,18 @@ let unique = true;
 for (const test of all) {
   if (seen.has(test.name)) { console.log(`  DUPLICATE ${test.name}`); unique = false; }
   seen.add(test.name);
-  if (test.result !== 'Failed') continue;
+  if (test.result !== 'Failed') { if (test.result !== 'Passed') console.log(`  ${test.result.toUpperCase()} ${test.name}`); continue; }
   const msg = /<message>\s*(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))\s*<\/message>/.exec(test.message);
   console.log(`  FAILED ${unesc(test.name)}`);
   if (msg) console.log(unesc(msg[1] !== undefined ? msg[1] : msg[2]).trim().split('\n').map((l) => '    ' + l).join('\n'));
 }
 const filterExpected = /^Roguehalla\.Client\.Tests\.AtmosphereBrushProfileEditModeTests\.SnowAndEmberTexturesReadAsLongAsymmetricBrushMarks\("(?:flake|ember)"\)$/;
-const graphicsExpected = graphics.names.length === 2 && graphics.names.every((t) => filterExpected.test(t.name));
+const brushes = graphics.names.filter((t) => filterExpected.test(t.name));
+const graphicsExpected = brushes.length === 2 && graphics.names.length === 2 + again.size &&
+  graphics.names.every((t) => filterExpected.test(t.name) || again.has(t.name));
 const passed = unique && seen.size === combined.total && headless.total > 0 && graphicsExpected &&
   combined.failed === 0 && combined.passed === combined.total && codes.every((code) => code === 0);
-if (!graphicsExpected) console.log('  FAIL graphics result did not contain exactly the two brush readback cases');
+if (!graphicsExpected) console.log('  FAIL graphics result did not contain exactly the two brush readback cases and the cases that need a graphics device');
 if (!unique || seen.size !== combined.total) console.log('  FAIL test names are not unique across the two runs');
 process.exit(passed ? 0 : 1);
 JS

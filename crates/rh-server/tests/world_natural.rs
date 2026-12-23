@@ -1,7 +1,7 @@
 //! The server, including its cold start, must actually select the opted-in geography.
 use rh_protocol::{GroundMode, Writer};
 use rh_server::{
-    map_pool::{admit_made, MapMaker, MapPool, NaturalMaker},
+    map_pool::{admit_made, atlas::Atlas, MapMaker, MapPool, NaturalMaker},
     room::MapAssets,
     runtime::{shipped_dress_rules, Settings},
 };
@@ -66,10 +66,13 @@ fn fixed_takes_are_cached_and_random_start_never_drops_back_to_a_plain_map() {
     assert_eq!(a.welcome_map.anchor_count(), 5);
     let actual = admit_made(NaturalMaker.make_dressed(1).unwrap().unwrap()).unwrap();
     assert!(encode(&a) == encode(&actual));
+    // P-MAP-ATLAS-1: a random start serves a saved map, which a later generator need not reproduce.
     let fresh = MapPool::start_natural(None).unwrap().take();
     assert_eq!(fresh.welcome_map.anchor_count(), 5);
     let seed = fresh.arena.map.layers().unwrap().data().seed;
-    let again = admit_made(NaturalMaker.make_dressed(seed as u32).unwrap().unwrap()).unwrap();
+    let atlas = Atlas::embedded().unwrap();
+    let saved = atlas.maps.iter().find(|m| m.export.map.seed == seed);
+    let again = saved.expect("a saved map").assets().unwrap();
     assert!(encode(&fresh) == encode(&again));
 }
 

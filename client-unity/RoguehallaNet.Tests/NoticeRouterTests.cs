@@ -41,10 +41,53 @@ namespace Roguehalla.Net.Tests
         public void AToastIsAnEventLineWithItsOwnWordsAndTone(string text, NoticeTone tone) =>
             AssertRoute(Toast(text), NoticeLane.Event, tone, text, null);
 
-        [TestCase("Ember Imp: +1 kill stack · +1 Offense total")]
-        [TestCase("Ember Imp: +2 kill stacks · +2 Offense total")]
-        public void KillStackGrantsAreOneGoodFamily(string text) =>
-            AssertRoute(Toast(text), NoticeLane.Event, NoticeTone.Good, text, NoticeRouter.KillStackKey);
+        // The owner's build summary (State key 13). Mob codes: 0 Ember Imp (damage), 1 Cinder Hound (move speed), 9 Pardoner
+        // (Offense). Stats: 0 Offense, 2 damage, 8 move speed. Totals: percent stats in hundredths of a percent, flat in 1e-4.
+        static WireBuildSummary Build(params WireMobBonusRow[] rows) => new WireBuildSummary { MobRows = rows };
+        static WireMobBonusRow Row(byte mob, byte stat, uint stacks, int total) =>
+            new WireMobBonusRow { MobType = mob, Stat = stat, Stacks = stacks, Total = total };
+
+        static void AssertKillLine(string server, WireBuildSummary build, string shown)
+        {
+            var r = NoticeRouter.Route(Toast(server), build);
+            Assert.AreEqual(NoticeLane.Event, r.Lane, "lane");
+            Assert.AreEqual(NoticeTone.Good, r.Tone, "tone");
+            Assert.AreEqual(NoticeRouter.KillStackKey, r.Key, "one family, so kills in a row count up in one line");
+            Assert.AreEqual(shown, r.Text);
+        }
+
+        /// <summary>This kill's gain is the stacks in the toast times what one stack is worth (the row's total over its stacks).</summary>
+        [Test]
+        public void AKillLineSaysWhatThisKillGaveAndTheTotal()
+        {
+            var build = Build(Row(0, 2, 9, 900), Row(1, 8, 4, 200), Row(9, 0, 8, 80000));
+            AssertKillLine("Ember Imp: +3 kill stacks · +9% damage total", build, "Ember Imp: +3% damage (9% total)");
+            AssertKillLine("Pardoner: +1 kill stack · +8 Offense total", build, "Pardoner: +1 Offense (8 total)");
+            AssertKillLine("Cinder Hound: +3 kill stacks · +2% move speed total", build, "Cinder Hound: +1.5% move speed (2% total)");
+            // The summary is one kill behind (6 stacks): one stack is worth the same, the total is the toast's.
+            AssertKillLine("Ember Imp: +3 kill stacks · +9% damage total", Build(Row(0, 2, 6, 600)), "Ember Imp: +3% damage (9% total)");
+        }
+
+        /// <summary>Without the paid mob's row the gain is not known. The total alone is shown, never passed off as the gain: the second
+        /// of two kills in one batch has a total of 6% and gave 3%.</summary>
+        [Test]
+        public void AKillLineWithoutTheMobsRowSaysOnlyTheTotal()
+        {
+            AssertKillLine("Ember Imp: +3 kill stacks · +6% damage total", null, "Ember Imp: 6% damage total");
+            AssertKillLine("Ember Imp: +3 kill stacks · +6% damage total", Build(Row(9, 0, 8, 80000)), "Ember Imp: 6% damage total");
+        }
+
+        /// <summary>A camp can pay another mob's stat: the total is that mob's, and the line says so. A focus route's extra stacks are
+        /// already inside the gain.</summary>
+        [Test]
+        public void AKillLineNamesAnotherMobsTotalAndAFocusRoute()
+        {
+            var pardoner = Build(Row(9, 0, 12, 120000));
+            AssertKillLine("Ember Imp: +3 kill stacks of Pardoner · +12 Offense total", pardoner, "Ember Imp: +3 Offense (12 from Pardoner)");
+            AssertKillLine("Ember Imp: +3 kill stacks of Pardoner · +12 Offense total", null, "Ember Imp: 12 Offense from Pardoner");
+            AssertKillLine("Ember Imp: +6 kill stacks · +9% damage total (Focus route +3)", Build(Row(0, 2, 9, 900)),
+                "Ember Imp: +6% damage (9% total) · Focus route");
+        }
 
         [Test]
         public void ThePrefixRowsComeBeforeTheKillStackRow() =>

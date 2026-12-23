@@ -101,8 +101,9 @@ namespace Roguehalla.Client
             Shader.SetGlobalTexture("_RhRegB", zonesB);
             Shader.SetGlobalVector("_RhMapInfo", new Vector4(w, h, ArenaView.GroundSquash,
                 temple != null && temple.Found ? 1 : 0));
-            Material.SetTexture("_Reeds", fen == null ? Texture2D.blackTexture :
-                Tex("Wetlands", w * GroundEdges.BankTexels, h * GroundEdges.BankTexels, GroundEdges.Banks(fen)));
+            var banks = fen == null ? null : GroundEdges.Banks(fen);
+            Material.SetTexture("_Reeds", banks == null ? Texture2D.blackTexture :
+                Tex("Wetlands", w * GroundEdges.BankTexels, h * GroundEdges.BankTexels, banks));
 
             var types = new Color32[tiles];
             for (int i = 0; i < tiles; i++)
@@ -131,10 +132,20 @@ namespace Roguehalla.Client
             Material.SetTexture("_TerrainA", Tex("Lava ice bog ember", tw, th, wet));
             Material.SetTexture("_TerrainB", Tex("Light and crevasse", tw, th, glow));
             bool windy = hasZones && map.Tiles != null;
-            if (windy) Material.SetTexture("_Drift", Tex("Wind and plough", w * WindGround.Texels, h * WindGround.Texels,
-                WindGround.Bake(map, region, hasSurface ? codes : null, built)));
+            if (windy)
+            {
+                var ground = GroundDepth.Bake(map, region, hasSurface ? codes : null, built, wet, glow, banks, new WashHeights(paint, PaintHeader, side));
+                var carved = new Texture2DArray(w * GroundDepth.Texels, h * GroundDepth.Texels, 2, TextureFormat.RGBA32, false, true)
+                    { name = "Wind, plough and depth", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                carved.SetPixels32(ground.Light, 0); carved.SetPixels32(ground.Depth, 1);
+                carved.Apply(false, true); _owned.Add(carved);
+                Material.SetTexture("_Drift", carved);
+            }
             Vector2 sand = WindGround.Way(map, RegionId.Holy), snow = WindGround.Way(map, RegionId.Frost);
             Material.SetVector("_WindWay", new Vector4(sand.x, sand.y, snow.x, snow.y));
+            // The slope of the fire land: away from the cone.
+            foreach (var anchor in map.Anchors ?? Array.Empty<MapAnchor>())
+                if (anchor.Zone == (byte)RegionId.Fire) Material.SetVector("_Cone", new Vector4(anchor.Centre.X + .5f, anchor.Centre.Y + .5f, 0, 0));
             Material.SetFloat("_Windy", windy ? 1 : 0);
             var flow = StormBoundCurrent.ReliefMap(map, fen ?? PlagueGround.Build(map),
                 hasSurface ? codes : null, out var liquidDomain);
