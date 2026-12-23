@@ -19,18 +19,17 @@ namespace Roguehalla.Client
         {
             Motion? movement = key switch
             {
-                "the_warden" or "bounty_hunter" or "let_him_cook" or "tuber_eats" or
-                    "a_cruel_joke" or "a_bone_to_pick" or "rime_hunt" or "apple" => Motion.Rock,
-                "hold_the_fort" or "two_banners" or "even_skeletons_get_cold" or
-                    "gallows_standard" or "rival_standard" => Motion.Wave,
-                "smugglers_run" or "watchtowers" or "tunnel" or "palisade" => Motion.Bell,
-                "ember_walk" => Motion.Flame,
-                "the_burning_crown" or "elite_slayer" or "whispers_in_the_brush" or
-                    "letters" or "light_bay" or "waystone" => Motion.Hover,
-                "barrow_run" or "lost_brother" or "trade_up" or "berries" => Motion.Turn,
+                // The parts hang, flutter, burn or steam. None of them hovers or spins.
+                "the_warden" or "bounty_hunter" or "let_him_cook" or "apple" or "berries" or "elite_slayer" or
+                    "tuber_eats" or "a_cruel_joke" or "feed_or_hunt" or "forager" or "rime_hunt" or "watchtowers" or
+                    "whispers_in_the_brush" or "even_skeletons_get_cold" or "lost_brother" or "letters" or
+                    "trade_up" => Motion.Rock,
+                "hold_the_fort" or "two_banners" or "gallows_standard" or "rival_standard" or "barrow_run" or
+                    "a_bone_to_pick" or "waystone" => Motion.Wave,
+                "smugglers_run" or "tunnel" or "palisade" => Motion.Bell,
+                "ember_walk" or "the_burning_crown" or "pilgrims_path" => Motion.Flame,
                 "the_bargain" => Motion.Balance,
-                "feed_or_hunt" or "stay_a_while" or "stew" or "forager" => Motion.Breathe,
-                "pilgrims_path" => Motion.Orbit,
+                "stew" or "stay_a_while" or "light_bay" => Motion.Breathe,
                 "gatecrasher" => Motion.Gate,
                 _ => null
             };

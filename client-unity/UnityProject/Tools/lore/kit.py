@@ -268,6 +268,34 @@ def refine(rows, n):
     return curve(np.asarray(rows, float), n)
 
 
+def facets(shape, crease=48):
+    """Split a shape into vertices with one normal and one colour each. Edges sharper than `crease` degrees stay sharp.
+    Returns the source vertex and the normal of each new vertex, and the triangles."""
+    V, T, C = shape.V, shape.T, shape.C
+    area = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
+    T = T[area > 1e-10]
+    F = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    U = unit(F)
+    _, weld = np.unique(np.round(V * 20000).astype(np.int64), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    corner = T.ravel()
+    face = np.repeat(np.arange(len(T)), 3)
+    w = weld[corner]
+    order = np.argsort(w, kind="stable")
+    start = np.r_[0, np.cumsum(np.bincount(w, minlength=weld.max() + 1))]
+    cosine = np.cos(np.radians(crease))
+    nrm = np.zeros((len(corner), 3))
+    for k in range(weld.max() + 1):
+        c = order[start[k]:start[k + 1]]
+        if len(c):
+            f = face[c]
+            nrm[c] = ((U[f] @ U[f].T) >= cosine).astype(float) @ F[f]
+    nrm = unit(nrm)
+    key = np.c_[w, np.round(nrm * 40).astype(int), np.round(np.sqrt(np.clip(C[corner], 0, 1)) * 255).astype(int)]
+    _, first, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return corner[first], unit(nrm[first]), inverse.reshape(-1, 3)
+
+
 class Figure:
     def __init__(self, name, rev, pose=None):
         """pose: another figure with the same limbs. Everything is then modelled in that figure's stance, and the own
@@ -368,36 +396,16 @@ class Figure:
     def add(self, joint, shape, crease=48, glow=0., own=False):
         """Append a shape to a joint. Edges sharper than `crease` degrees stay sharp. glow: how much of its colour shines.
         own: the shape stands in the figure's own idle stance instead of the common one."""
-        V, T, C = shape.V, shape.T, shape.C
-        area = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
-        T = T[area > 1e-10]
-        F = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
-        U = unit(F)
-        _, weld = np.unique(np.round(V * 20000).astype(np.int64), axis=0, return_inverse=True)
-        weld = weld.ravel()
-        corner = T.ravel()
-        face = np.repeat(np.arange(len(T)), 3)
-        w = weld[corner]
-        order = np.argsort(w, kind="stable")
-        start = np.r_[0, np.cumsum(np.bincount(w, minlength=weld.max() + 1))]
-        cosine = np.cos(np.radians(crease))
-        nrm = np.zeros((len(corner), 3))
-        for k in range(weld.max() + 1):
-            c = order[start[k]:start[k + 1]]
-            if len(c):
-                f = face[c]
-                nrm[c] = ((U[f] @ U[f].T) >= cosine).astype(float) @ F[f]
-        nrm = unit(nrm)
-        key = np.c_[w, np.round(nrm * 40).astype(int), np.round(np.sqrt(np.clip(C[corner], 0, 1)) * 255).astype(int)]
-        _, first, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
+        V, C = shape.V, shape.C
+        at, nrm, tri = facets(shape, crease)
         bone = self.nodes.index(joint)
         inv = np.linalg.inv((self.own if own else self.M)[bone])
-        pos = V[corner[first]] @ inv[:3, :3].T + inv[:3, 3]
-        n = unit(nrm[first] @ np.linalg.inv(inv[:3, :3]))
-        i = self.bank.add(pos, n, inverse.reshape(-1, 3), bone, "FFFFFF")
-        self.p.set_linear(i, C[corner[first]])
+        pos = V[at] @ inv[:3, :3].T + inv[:3, 3]
+        n = unit(nrm @ np.linalg.inv(inv[:3, :3]))
+        i = self.bank.add(pos, n, tri, bone, "FFFFFF")
+        self.p.set_linear(i, C[at])
         if glow:
-            self.p.glow[i] = np.round(np.sqrt(np.clip(C[corner[first]] * glow / 4, 0, 1)) * 255)
+            self.p.glow[i] = np.round(np.sqrt(np.clip(C[at] * glow / 4, 0, 1)) * 255)
         return i
 
     def finish(self):

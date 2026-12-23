@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD]"""
+"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER"""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -92,6 +92,50 @@ def sentenced(out, before=A.BASE, word="today"):
     for k, g in enumerate(SENTENCED):
         rows.append(look.row([tag(q.resize((330, 280), Image.BICUBIC), f"{g}, {t}", 20, (8, 8)) for q, t in zip(im[3 + 4 * k:7 + 4 * k], (word, "new", word, "new"))], 4, PAPER))
     look.col(rows, 6, PAPER).save(out, quality=90)
+
+
+def objects(folder):
+    """Every quest object, one picture for each region: above as it is today, below the new one, each with its size in a match. Then what is paid with, and the small marks."""
+    import check_things as K
+    import fieldform as F
+    import things as T
+    Q, GAP, PER = 330, 5, 4
+    folder = Path(folder)
+    was = motions_before()
+
+    def cell(parts, region):                           # large, and beside it the size it has in a match, enlarged twice
+        return [F.job(parts, region, Q, Q, ss=2), F.job(parts, region, Q // 4, Q // 2, scale=F.GAME)]
+
+    def join(a, b):
+        return look.row([a, b.resize((Q // 2, Q), Image.BICUBIC)], 0, PAPER)
+
+    for region, names in K.GROUND.items():
+        names = names.split()
+        jobs = []
+        for n in names:
+            jobs += cell(F.placed(*F.read(K.before(n + ".bytes")).values(), was[n], .25), region) + cell(F.placed(*T.build(n), T.MOTION[n], .25), region)
+        im = F.shots(jobs)
+        cells = [look.col([tag(join(*im[4 * k:4 * k + 2]), n.replace("_", " ") + ", today", 20, (6, 6)), tag(join(*im[4 * k + 2:4 * k + 4]), "new", 20, (6, 6))], GAP, PAPER) for k, n in enumerate(names)]
+        per = 3 if len(cells) in (5, 6) else PER
+        look.col([look.row(cells[k:k + per], 14, PAPER) for k in range(0, len(cells), per)], 14, PAPER).save(folder / f"objects-{region.lower()}.jpg", quality=90, subsampling=0)
+    lean = F.READING @ F.euler(14, 0, 0)
+    a = F.shots([F.job(F.placed(next(iter(F.read(d).values())), root=lean), "Holy", 290, 290, ss=2) for n in T.AWARD for d in (K.before(n + ".bytes"), T.pack(n))])
+    look.row([look.col([tag(a[2 * k], T.AWARD[n][0] + ", today", 17, (5, 5)), tag(a[2 * k + 1], "new", 17, (5, 5))], GAP, PAPER) for k, n in enumerate(T.AWARD)], GAP, PAPER).save(folder / "objects-rewards.jpg", quality=90, subsampling=0)
+    import io
+    marks = []
+    for im in (Image.open(io.BytesIO(K.before("Illustrations.png"))), T.icons()):
+        ground = Image.new("RGBA", im.size, (244, 236, 216, 255))
+        ground.alpha_composite(im.convert("RGBA"))
+        marks.append(ground.convert("RGB").resize((1024, 512), Image.LANCZOS))
+    look.row([tag(q, w) for q, w in zip(marks, ("today", "new"))], GAP, PAPER).save(folder / "objects-marks.jpg", quality=90, subsampling=0)
+
+
+def motions_before():
+    """The motion each object had in the base commit."""
+    import re
+    import subprocess
+    code = subprocess.check_output(["git", "show", A.BASE + ":client-unity/UnityProject/Assets/Scripts/Presentation/Fieldwork/QuestCarving.Enamel.cs"], cwd=Path(__file__).parent, text=True)
+    return {k: kind for names, kind in re.findall(r'((?:"[a-z_]+"(?:\s+or\s+)?)+)\s*=>\s*Motion\.(\w+)', code) for k in re.findall(r'"([a-z_]+)"', names)}
 
 
 def poses(out):
