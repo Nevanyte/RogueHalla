@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Roguehalla.Net.Protocol;
 
 namespace Roguehalla.Net.Ui
@@ -27,14 +29,13 @@ namespace Roguehalla.Net.Ui
 
         static NoticeRoute None => default(NoticeRoute);
 
-        /// <summary>Lane None for kinds that show no toast. <paramref name="build"/> is the owner's latest build summary, or null.
-        /// STUB (P-UI-NOTICE-1): not read yet.</summary>
+        /// <summary>Lane None for kinds that show no toast. <paramref name="build"/> is the owner's latest build summary, or null.</summary>
         public static NoticeRoute Route(WireEvent item, WireBuildSummary build = null)
         {
             if (item == null) return None;
             switch (item.Kind)
             {
-                case EventKind.Toast: return RouteToast(item.ToastText);
+                case EventKind.Toast: return RouteToast(item.ToastText, build);
                 case EventKind.PotionNotice:
                     switch ((PotionNotice)item.PotionNotice)
                     {
@@ -64,7 +65,7 @@ namespace Roguehalla.Net.Ui
             }
         }
 
-        static NoticeRoute RouteToast(string text)
+        static NoticeRoute RouteToast(string text, WireBuildSummary build)
         {
             if (string.IsNullOrEmpty(text)) return None;
             string shown = Short(text);
@@ -72,8 +73,42 @@ namespace Roguehalla.Net.Ui
             if (text.StartsWith("Quest accepted", System.StringComparison.Ordinal) || text.StartsWith("Accepted:", System.StringComparison.Ordinal))
                 return new NoticeRoute(NoticeLane.Event, NoticeTone.Info, shown, null);
             if (text.StartsWith("Stat trade", System.StringComparison.Ordinal)) return new NoticeRoute(NoticeLane.Event, NoticeTone.Good, shown, null);
-            if (text.IndexOf("kill stack", System.StringComparison.Ordinal) >= 0) return new NoticeRoute(NoticeLane.Event, NoticeTone.Good, shown, KillStackKey);
+            if (text.IndexOf("kill stack", System.StringComparison.Ordinal) >= 0) return new NoticeRoute(NoticeLane.Event, NoticeTone.Good, Short(KillLine(text, build)), KillStackKey);
             return new NoticeRoute(NoticeLane.Event, NoticeTone.Info, shown, null);
+        }
+
+        // The server's kill notice (rh-sim farm_text.rs): its "total" is the whole bonus from one mob type, not this kill's gain.
+        static readonly Regex KillToast = new Regex(
+            @"^(?<mob>[^:]+): \+(?<n>\d{1,9}) kill stacks?(?: of (?<paid>.+?))? · \+(?<total>[\d,.]+%?) (?<label>.+?) total(?<focus> \(Focus route \+\d+\))?$",
+            RegexOptions.CultureInvariant);
+
+        static string KillLine(string text, WireBuildSummary build)
+        {
+            var m = KillToast.Match(text);
+            if (!m.Success) return text;
+            string mob = m.Groups["mob"].Value, total = m.Groups["total"].Value, label = m.Groups["label"].Value;
+            bool other = m.Groups["paid"].Success;
+            string paid = other ? m.Groups["paid"].Value : mob;
+            string gain = Gain(build, paid, long.Parse(m.Groups["n"].Value, CultureInfo.InvariantCulture), total.EndsWith("%", System.StringComparison.Ordinal));
+            string line = gain != null
+                ? mob + ": +" + gain + " " + label + " (" + total + (other ? " from " + paid : " total") + ")"
+                : mob + ": " + total + " " + label + (other ? " from " + paid : " total");
+            return m.Groups["focus"].Success ? line + " · Focus route" : line;
+        }
+
+        /// <summary>The stacks of this kill times what one stack is worth (the paid mob's row, total over stacks), or null
+        /// without that row. Row totals are hundredths of a percent for percent stats and 1e-4 for flat ones.</summary>
+        static string Gain(WireBuildSummary build, string paid, long stacks, bool percent)
+        {
+            if (build == null || build.MobRows == null) return null;
+            foreach (var row in build.MobRows)
+            {
+                if (row.Stacks == 0 || BuildHudText.MobName(row.MobType) != paid) continue;
+                long divisor = (long)row.Stacks * (percent ? 1 : 100);
+                long hundredths = (stacks * row.Total + divisor / 2) / divisor;
+                return BuildHudText.Scaled(hundredths, 100, 2, true) + (percent ? "%" : "");
+            }
+            return null;
         }
 
         /// <summary>clamp(2.2 + 0.045 * max(0, characters - 20), 2.2, 4.5) seconds.</summary>
