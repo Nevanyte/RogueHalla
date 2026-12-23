@@ -66,6 +66,13 @@ namespace Roguehalla.Client.Tests
             }
         }
 
+        // The old body leaves in the same snapshot.
+        void TickWithoutTheCorpse(ActorStatus living)
+        {
+            _living = ++_serial; _now += 1f / 60;
+            _arena.RetainObservedActors(new List<InterpActor> { Hound(_living, Living, living) }, null);
+        }
+
         object Art(uint id) => ((IDictionary)Read(_actors, "_active"))[id];
         string Pose(uint id)
         {
@@ -102,6 +109,15 @@ namespace Roguehalla.Client.Tests
                 Assert.AreEqual(windup, Pose(_living), "wind-up, tick " + i);
                 Assert.Less(Worst(lying, Joints(_corpse)), 1f, "the corpse stays lying, tick " + i);
             }
+        }
+
+        [Test]
+        public void ALookalikeDyingAsTheCorpseLeavesKeepsItsOwnFall()
+        {
+            Windup();
+            object living = Art(_living);
+            TickWithoutTheCorpse(ActorStatus.Dead);
+            Assert.AreSame(living, Art(_living), "the new body is not the old corpse's");
         }
 
         [Test]

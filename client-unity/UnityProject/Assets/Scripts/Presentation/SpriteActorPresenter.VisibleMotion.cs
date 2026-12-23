@@ -12,7 +12,7 @@ namespace Roguehalla.Client
     public sealed partial class SpriteActorPresenter
     {
         // Half a map tile in a single observation. The fade matcher (TryContinue) has a much wider range and drops the cues.
-        const float SuccessorRadius = 16f;
+        const float SuccessorRadius = 16f, BodyRadius = 4f;
 
         readonly List<KeyValuePair<uint, uint>> _renewed = new List<KeyValuePair<uint, uint>>(32);
 
@@ -59,8 +59,8 @@ namespace Roguehalla.Client
             return false;
         }
 
-        // Corpses claim dead rows first. A body does not move, so it takes the nearest one, and a living departure leaves that
-        // row alone. A creature that dies this tick still has its own dead row, even beside a corpse.
+        // Corpses claim dead rows first. A body does not move, so it takes the nearest one where it lies, and a living departure
+        // leaves that row alone. A creature that dies this tick still has its own dead row, even beside a corpse.
         bool CanSucceed(Art art, in InterpActor row, List<InterpActor> observed)
         {
             if (_active.ContainsKey(row.Id) || !SameVisibleBody(art, row)) return false;
@@ -74,6 +74,7 @@ namespace Roguehalla.Client
         bool NearestDeadRow(Art art, in InterpActor row, List<InterpActor> observed)
         {
             float distance = DrawnDistanceSquared(art, row.X, row.Y);
+            if (distance > BodyRadius * BodyRadius) return false;
             foreach (var other in observed)
                 if (IsDeadRow(other) && !_active.ContainsKey(other.Id) && SameVisibleBody(art, other) &&
                     DrawnDistanceSquared(art, other.X, other.Y) < distance) return false;
