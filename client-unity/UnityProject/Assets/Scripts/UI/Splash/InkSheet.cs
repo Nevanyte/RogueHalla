@@ -14,6 +14,7 @@ namespace Roguehalla.Client
         internal int Thin, Thick;       // palette entries for thin and for pooled ink
         internal float Start, Time;     // when the brush arrives and how long it takes, in seconds after the pick
         internal float Hard = .10f, Drift, Alpha = 1f;
+        internal float End = 1f;        // the ribbon's width where it ends, as a share of its width where it begins
         internal bool Flip, Written;
     }
 
@@ -106,7 +107,8 @@ namespace Roguehalla.Client
                 gone += (at - last).magnitude; last = at;
                 Vector2 way = (At(mark.Path, Mathf.Min(1, t + .01f)) - At(mark.Path, Mathf.Max(0, t - .01f))).normalized;
                 Vector2 side = new Vector2(-way.y, way.x) * (.5f * mark.Width * _unit * (mark.Flip ? -1 : 1));
-                float s = gone / Mathf.Max(1e-4f, length), x = mark.Cut.x + 1 + s * (mark.Cut.width - 2), order = mark.Start + s * mark.Time;
+                float s = gone / Mathf.Max(1e-4f, length); side *= Mathf.Lerp(1f, mark.End, Mathf.SmoothStep(0, 1, s));
+                float x = mark.Cut.x + 1 + s * (mark.Cut.width - 2), order = mark.Start + s * mark.Time;
                 Vertex(mesh, mark, corner + at * _unit + side, Sheet(x, mark.Cut.y + 2), order);
                 Vertex(mesh, mark, corner + at * _unit - side, Sheet(x, mark.Cut.yMax - 2), order);
                 if (i == 0) continue;

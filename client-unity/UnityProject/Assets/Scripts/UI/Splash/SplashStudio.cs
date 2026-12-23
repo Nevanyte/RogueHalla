@@ -13,7 +13,7 @@ namespace Roguehalla.Client
         const int Layer = 30;
         /// <summary>The live picture reaches past the figure on every side, so a swung weapon stays inside it.</summary>
         internal const float PictureHigh = 1.34f, PictureWide = 1.62f, Feet = .12f;
-        const float Lens = 20f, WideLens = 34f;
+        const float Lens = 20f;
         static readonly int InkId = Shader.PropertyToID("_Ink"), EdgeId = Shader.PropertyToID("_Edge"), KeyId = Shader.PropertyToID("_Key"),
             PalId = Shader.PropertyToID("_Pal"), FlowId = Shader.PropertyToID("_Flow"), TonesId = Shader.PropertyToID("_Tones"), FormId = Shader.PropertyToID("_Form");
 
@@ -131,8 +131,8 @@ namespace Roguehalla.Client
             for (float t = at - .001f; t <= at; t += .001f) Pose(t, hand.View, false);
             var values = RenderTexture.GetTemporary(target.width, target.height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear, 4);
             values.name = "Splash values"; values.wrapMode = TextureWrapMode.Clamp;
-            _portrait.SetFloat(InkId, 1); _portrait.SetVector(KeyId, new Vector4(hand.Mirror ? -.6f : .6f, .7f, -.45f));
-            Look(WideLens, 3.0f, new Vector3(0, .98f, 0), hand.Tilt, hand.Lean, target.width / (float)target.height);
+            _portrait.SetFloat(InkId, 1); _portrait.SetVector(KeyId, new Vector4(hand.Mirror ? -.85f : .85f, .55f, -.18f));
+            Look(hand.Lens, hand.Span, new Vector3(hand.Middle.x, hand.Middle.y, 0), hand.Tilt, hand.Lean, target.width / (float)target.height);
             Shoot(values);
             _painting.SetVectorArray(PalId, hand.Palette);
             Vector2 flow = hand.Flow.normalized;

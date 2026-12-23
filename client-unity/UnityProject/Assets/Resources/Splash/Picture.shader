@@ -54,7 +54,7 @@ Shader "RogueHalla/Splash/Picture"
                         float s,q; sincos(k*.5236,s,q);
                         near=max(near,tex2D(_MainTex,i.uv+r*float2(q,s)*((k&1)==0 ? 1. : .6)).a);
                     }
-                    float bare=near*_Paper.a*(1.-c.a);
+                    float bare=near*_Paper.a*(1.-c.a)*smoothstep(.30,.42,Hairs(p,float2(.5,.866),21.));
                     c+=float4(_Paper.rgb*bare,bare);
                 }
                 float along=dot(i.uv-.5,_Way.xy)+.5;

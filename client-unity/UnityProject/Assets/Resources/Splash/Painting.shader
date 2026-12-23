@@ -24,26 +24,38 @@ Shader "Hidden/RogueHalla/Splash/Painting"
                 float2 p=i.uv*float2(aspect,1.), d=_Flow.xy, k=float2(1./aspect,1.);
                 float hair=Hairs(p,d,62.), clump=Cloud(float2(dot(p,d)*2.2,dot(p,float2(-d.y,d.x))*21.)+5.);
                 // A loaded brush does not keep to the line.
-                float2 stray=float2(Cloud(p*11.),Cloud(p*11.+40.))-.5;
-                stray=stray*.016+d*(hair-.5)*.020;
+                float2 stray=float2(Cloud(p*7.),Cloud(p*7.+40.))-.5;
+                stray=stray*.007+d*(hair-.5)*.012;
                 float2 at=i.uv+stray*k;
                 float4 v=tex2D(_MainTex,at);
                 float e=.0045, body=v.a*.4;
                 body+=.15*(tex2D(_MainTex,at+float2(e,0)*k).a+tex2D(_MainTex,at-float2(e,0)*k).a+tex2D(_MainTex,at+float2(0,e)).a+tex2D(_MainTex,at-float2(0,e)).a);
                 float cover=smoothstep(.40,.60,body+(hair-.5)*.55*(1.-abs(2.*body-1.)));
-                // Behind the movement each hair drags what is left of its ink.
-                float run=_Flow.z*pow(saturate(1.5*(.55*hair+.45*clump)-.42),1.5), trail=0.;
-                for (int n=1;n<=16;n++)
+                // Behind the movement a few tufts of the brush drag on, and dry out hair by hair.
+                float2 back=d*k; float across=dot(p,float2(-d.y,d.x)), along=dot(p,d);
+                float tuft=Cloud(float2(along*.9+2.,across*8.5)), fine=Cloud(float2(along*1.6,across*150.));
+                float run=_Flow.z*smoothstep(.50,.92,tuft)*(.35+.65*fine), trail=0.;
+                for (int n=1;n<=20;n++)
                 {
-                    float f=n/16.;
-                    trail=max(trail,tex2D(_MainTex,at-d*k*f*run).a*(1.-.35*f));
+                    float f=n/20.;
+                    trail=max(trail,tex2D(_MainTex,at+back*f*run).a*(1.-f*(1.05-1.0*fine)));
                 }
-                float drag=smoothstep(.50,.62,trail*(.62+.5*hair))*(1.-cover);
+                float drag=smoothstep(.50,.62,trail)*step(.012,run)*(1.-cover);
+                // The painter sees masses, not trimmings: the light is gathered over a small patch before it is cut.
+                float3 mass=v.rgb*v.a*.5; float full=v.a*.5;
+                for (int m=0;m<10;m++)
+                {
+                    float s,q; sincos(m*.6283,s,q);
+                    float4 w=tex2D(_MainTex,at+k*float2(q,s)*((m&1)==0 ? .011 : .0055));
+                    mass+=w.rgb*w.a*.12; full+=w.a*.12;
+                }
+                mass/=max(.05,full);
                 // Three tones, cut hard. The champion's own light and dark decide where the colour goes.
-                float light=_Tones.w*v.r+(1.-_Tones.w)*v.b+(hair-.5)*.34-.42*v.g;
-                float3 ink=lerp(_Pal[0].rgb,_Pal[1].rgb,smoothstep(_Tones.x-.015,_Tones.x+.015,light));
-                ink=lerp(ink,_Pal[2].rgb,smoothstep(_Tones.y-.015,_Tones.y+.015,light));
-                ink=lerp(ink,_Pal[3].rgb,smoothstep(_Tones.z-.015,_Tones.z+.015,light));
+                float light=_Tones.w*mass.r+(1.-_Tones.w)*mass.b+(hair-.5)*.22-.42*v.g*v.a;
+                float cut=.012;
+                float3 ink=lerp(_Pal[0].rgb,_Pal[1].rgb,smoothstep(_Tones.x-cut,_Tones.x+cut,light));
+                ink=lerp(ink,_Pal[2].rgb,smoothstep(_Tones.y-cut,_Tones.y+cut,light));
+                ink=lerp(ink,_Pal[3].rgb,smoothstep(_Tones.z-cut,_Tones.z+cut,light));
                 float3 left=lerp(_Pal[0].rgb,_Pal[1].rgb,smoothstep(.56,.6,clump));
                 float a=max(cover,drag);
                 return float4(lerp(left,ink,cover)*a,a);

@@ -2,6 +2,20 @@
 using System; using System.IO; using UnityEngine; using UnityEngine.Rendering.Universal; using Roguehalla.Net;
 namespace Roguehalla.Client {
     public static class TempExplorer {
+        // variants: blow,frame,view,tilt,lean,lens,span,mx,my / ...
+        public static void Paintings(string file, int faction, string variants, int cols, int cell) {
+            var list=variants.Split('/'); int rows=(list.Length+cols-1)/cols; var sheet=new Texture2D(cell*cols,cell*rows,TextureFormat.RGB24,false);
+            var hand=SplashHand.Of(faction); var rt=new RenderTexture(cell,cell,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB); var flat=new RenderTexture(cell,cell,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var mat=new Material(Resources.Load<Shader>("Splash/Picture"));
+            using(var studio=new SplashStudio()){ studio.Seat(faction);
+            for(int i=0;i<list.Length;i++){ var v=Array.ConvertAll(list[i].Split(','),q=>float.Parse(q,System.Globalization.CultureInfo.InvariantCulture));
+                hand.Blow=(int)v[0];hand.Frame=v[1];hand.View=v[2];hand.Tilt=v[3];hand.Lean=v[4];hand.Lens=v[5];hand.Span=v[6];hand.Middle=new Vector2(v[7],v[8]);
+                studio.Paint(rt,1000+i*5);
+                RenderTexture.active=flat; GL.Clear(true,true,new Color(.62f,.58f,.55f,1)); 
+                Graphics.Blit(rt,flat,mat);
+                RenderTexture.active=flat; sheet.ReadPixels(new Rect(0,0,cell,cell),i%cols*cell,(rows-1-i/cols)*cell); RenderTexture.active=null; } }
+            sheet.Apply(); File.WriteAllBytes(file,sheet.EncodeToPNG());
+        }
         // frames: list of tick numbers; heads: list of degrees
         public static void Sheet(string file, int faction, string weapon, string clip, float[] frames, float[] heads, float tilt, float fov, int cell) {
             var root = new GameObject("X"); var seat = new GameObject("seat").transform; seat.SetParent(root.transform,false);

@@ -153,7 +153,7 @@ namespace Roguehalla.Client
             Vector2 way = hand.Flow.normalized; if (hand.Mirror) way.x = -way.x;
             _washInk.SetVector(WayId, new Vector2(.9f, .3f)); _paintInk.SetVector(WayId, way); _figureInk.SetVector(WayId, new Vector2(.15f, .95f));
             _paintInk.SetVector(WetId, hand.Palette[SplashHand.Ink]); _figureInk.SetVector(WetId, hand.Palette[SplashHand.Ink]);
-            Vector4 paper = hand.Palette[SplashHand.Paper]; paper.w = hand.Bare; _figureInk.SetVector(PaperId, paper); _figureInk.SetFloat(ReachId, .0052f);
+            Vector4 paper = hand.Palette[SplashHand.Paper]; paper.w = hand.Bare; _figureInk.SetVector(PaperId, paper); _figureInk.SetFloat(ReachId, .0030f);
             _back.Show(_ink, hand.Back); _mid.Show(_ink, hand.Mid); _front.Show(_ink, hand.Front); _title.Show(_ink, hand.Title(_shown));
             Lay(hand, unit);
             _stale = false; _drawn = float.NegativeInfinity;

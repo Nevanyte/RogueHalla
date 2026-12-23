@@ -73,6 +73,7 @@ namespace Roguehalla.Editor
             foreach (var shot in Arg("-shots", "").Split(';'))
             {
                 var p = shot.Split(':');
+                if (p[0]=="P"){ TempExplorer.Paintings(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],int.Parse(p[4]),int.Parse(p[5])); continue; } // TEMP
                 if (p[0]=="X"){ float[] L(string q)=>Array.ConvertAll(q.Split(','),F); // TEMP X:name:champ:weapon:clip:frames:heads:tilt:fov:cell
                     TempExplorer.Sheet(Path.Combine(dir,p[1]+".png"),Who(p[2]),p[3],p[4],L(p[5]),L(p[6]),F(p[7]),F(p[8]),int.Parse(p[9])); continue; }
                 if (p.Length < 5) continue;
