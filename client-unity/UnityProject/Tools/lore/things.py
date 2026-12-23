@@ -220,6 +220,31 @@ OLD, OLD_LOW, OLD_HIGH, BLACK_IRON, IRON_HIGH = "4F3B2B", "1D140F", "8E7658", "2
 RED, RED_LOW, RED_HIGH, ASHEN, ASHEN_LOW = "8A1D1F", "430F12", "9A4438", "D8CBAE", "8E7F64"
 
 
+# for what has to stand out from pale AND dark soil: nothing of a middle brightness
+PALE, PALE_LOW, WORN, BASALT, BASALT_LOW, PENNANT, PENNANT_LOW = "F4E9CC", "DCCBA2", "C9B78E", "3B2E24", "120D0A", "780B14", "2A0709"
+
+
+def capped(s, dark=BASALT, low=BASALT_LOW, pale=WORN, seed=1, edge=.50, scale=7):
+    """Dark stone, worn to the colour of old bone where it looks up. The border is ragged like a dry brush, not a slow fade."""
+    N = np.zeros_like(s.V)
+    f = np.cross(s.V[s.T[:, 1]] - s.V[s.T[:, 0]], s.V[s.T[:, 2]] - s.V[s.T[:, 0]])
+    for k in range(3):
+        np.add.at(N, s.T[:, k], f)
+    up = unit(N)[:, 1]
+    C = mix(dark, low, np.clip(.55 * waves(s.V, seed, scale) + .5 * smooth(.35, -.2, up) * smooth(s.V[:, 1].min() + .07, s.V[:, 1].min(), s.V[:, 1]), 0, .85))
+    k = smooth(edge, edge + .16, up + .22 * waves(s.V, seed + 2, 2.6 * scale) + .12 * waves(s.V, seed + 5, 7 * scale))
+    return Shape(s.V, s.T, mix(C, mix(pale, "8B7650", .55 * np.clip(waves(s.V, seed + 7, 2 * scale), 0, 1)), k))
+
+
+def finer(s, h):
+    """The same shape in smaller triangles, so that colour can change across a plane."""
+    from light import split
+    V, T, C = np.asarray(s.V, float), s.T, np.asarray(s.C, float)
+    n = np.zeros((len(V), 3))
+    V, _, _, C, _, T = split(V, n, n + [0, 0, 1], C, n, T, h)
+    return Shape(V, T, C)
+
+
 def earth(seed=1, rx=.50, rz=.27, dry=True):
     g = ground(rx, rz, "54422F", "35281C", "6B573E", seed, .075)
     if not dry:
@@ -266,14 +291,14 @@ def palisade():
     return s, t, (.02, .465, .165)
 
 
-def flag(w=.62, h=.42, colour=RED, low=RED_LOW, bars=(), seed=1, torn=.16, thick=.018):
+def flag(w=.62, h=.42, colour=RED, low=RED_LOW, bars=(), seed=1, torn=.16, thick=.018, wave=.055):
     """A worn banner that flies to the right of the origin. bars: (height, width, colour) painted across it."""
     rows, cols = 9, 12
     u, v = np.meshgrid(np.linspace(0, 1, rows), np.linspace(0, 1, cols), indexing="ij")
     fringe = 1 - torn * (np.abs(noise(rows, 2, seed, False)) + .5 * (np.arange(rows) % 2))
     x = v * w * (1 + (fringe[:, None] - 1) * v ** 2)
     y = .10 - u * h * (1 - .10 * v) - .10 * v ** 1.6 + .018 * np.sin(5 * v + seed)
-    z = .055 * np.sin(6.2 * v + .9 * u + seed) * v ** .6
+    z = wave * np.sin(6.2 * v + .9 * u + seed) * v ** .6
     G = np.stack([x, y, z], -1)
     fold = np.cos(6.2 * v + .9 * u + seed)
     C = mix(colour, low, np.clip(.45 * np.clip(-fold, 0, 1) + .28 * waves(G.reshape(-1, 3), seed, 8).reshape(rows, cols) + .40 * smooth(.75, 1, u) + .5 * smooth(.12, 0, v), 0, 1))
@@ -287,14 +312,12 @@ def flag(w=.62, h=.42, colour=RED, low=RED_LOW, bars=(), seed=1, torn=.16, thick
 
 
 def wall_piece(add, x=0, seed=1):
-    """What is left of a low wall: three courses of squared stone."""
+    """What is left of a low wall: three courses of squared stone, dark, with pale worn tops."""
     r = np.random.default_rng(seed)
     for y, xs in ((.05, (-.26, .02, .29)), (.21, (-.17, .13)), (.36, (-.22,))):
         for q in xs:
             w = r.uniform(.24, .29)
-            b = box((w, .155, r.uniform(.24, .29)), "7B6C57", euler(0, r.uniform(-7, 7), r.uniform(-3, 3)), (x + q, y + .075, r.uniform(-.02, .02)), .030)
-            c = Shape(b.V, b.T, mix(b.C, "AC9C7F", .8 * smooth(y + .095, y + .14, b.V[:, 1])))
-            add(worn(c, SLATE_LOW, int(100 * abs(q)) + seed, .55, .5, scale=8))
+            add(capped(finer(box((w, .155, r.uniform(.24, .29)), BASALT, euler(0, r.uniform(-7, 7), r.uniform(-3, 3)), (x + q, y + .075, r.uniform(-.02, .02)), .034), .05), seed=int(100 * abs(q)) + seed))
 
 
 def hold_the_fort():
@@ -304,7 +327,7 @@ def hold_the_fort():
     wall_piece(s.add, .05, 3)
     s.add(pole([(-.23, .02, -.17), (-.205, .6, -.06), (-.20, 1.14, 0)], (.036, .032, .028), OLD, OLD_LOW, OLD_HIGH, 3, 8, ((-20, .3, .8, .03),)))
     s.add(turned([(0, -.03), (.040, -.03), (.046, 0), (.036, .035), (0, .055)], BLACK_IRON, 10, (-.20, 1.15, 0)))
-    t.add(flag(.56, .36, RED, RED_LOW, ((.44, .105, ASHEN),), 2)[1].move(None, (.02, .04, 0)))
+    t.add(flag(.58, .40, PENNANT, PENNANT_LOW, ((.46, .150, PALE),), 2, wave=.035)[1].move(None, (.02, .04, 0)), sheer=.65)
     for y in (.10, -.20):
         t.add(ring((0, y, 0), .040, .013, TWINE, (0, 1, 0), 10))
     return s, t, (-.20, .90, .0)
@@ -383,13 +406,14 @@ def smugglers_run():
     return s, t, (.13, .565, .262)
 
 
-def banner(cloth, bars, low, seed):
+def banner(cloth, bars, low, seed, dark=False):
     s, t = Thing(), Thing()
     s.add(earth(seed, .46, .27))
     for k, (x, z, q) in enumerate(((-.30, .03, .13), (-.02, .12, .12), (.04, -.09, .13), (-.17, -.12, .11))):
-        s.add(stone((x, .10, z), (q * 1.15, q * .8, q), SLATE, SLATE_LOW, SLATE_HIGH, seed + k, .12))
+        b = stone((x, .10, z), (q * 1.15, q * .8, q), SLATE, SLATE_LOW, SLATE_HIGH, seed + k, .12)
+        s.add(capped(b, seed=seed + k, edge=.62) if dark else b)
     s.add(pole([(-.16, .04, -.02), (-.125, .6, -.01), (-.11, 1.12, 0)], (.044, .038, .032), OLD, OLD_LOW, OLD_HIGH, seed, 8, ((-22, .15, .6, .035), (20, .9, .4, .03)), tip="93795A"))
-    t.add(flag(.66, .50, cloth, low, bars, seed)[1].move(None, (.02, .10, 0)))
+    t.add(flag(.66, .50, cloth, low, bars, seed, wave=.030 if dark else .055)[1].move(None, (.02, .10, 0)), sheer=.75 if dark else 0)
     for y in (.16, -.24):
         t.add(ring((0, y, 0), .044, .014, TWINE, (0, 1, 0), 10))
     return s, t
@@ -402,7 +426,7 @@ def gallows_standard():
 
 def rival_standard():
     """The pale banner."""
-    return *banner(ASHEN, ((.36, .070, INK), (.66, .070, INK)), ASHEN_LOW, 5), (-.115, .90, .0)
+    return *banner(PALE, ((.34, .115, INK), (.68, .115, INK)), PALE_LOW, 5, dark=True), (-.115, .90, .0)
 
 
 def two_banners():
@@ -847,32 +871,36 @@ def a_bone_to_pick():
     """A bow against a barrow stone with scratched lines."""
     s, t = Thing(), Thing()
     s.add(moss(4, .54, .30))
-    n, m = 9, 9
+    n, m = 19, 17
     u, v = np.meshgrid(np.linspace(0, 1, n), np.linspace(-1, 1, m), indexing="ij")
-    wide = np.interp(u, [0, .06, .16, .35, 1], [.12, .19, .235, .255, .27])
-    G = np.stack([v * wide * (1 + .03 * np.sin(6 * u)), .80 - .78 * u - .05 * (np.abs(v) ** 2.2) * (u < .15), .02 * np.cos(2 * v) + .010 * np.sin(5 * u + 3 * v)], -1)
-    C = mix("B9B092", "4E4E38", np.clip(.55 * waves(G.reshape(-1, 3), 3, 7).reshape(n, m) + .5 * smooth(.7, 1, u), 0, 1))
-    C = mix(C, "3C481E", .80 * np.clip(smooth(.62, .85, u + .22 * v) + smooth(.12, .0, u), 0, 1))
+    wide = np.interp(u, [0, .05, .12, .22, .38, 1], [.10, .165, .212, .238, .255, .272]) * (1 + .035 * noise(n, 5, 8, False)[:, None])
+    G = np.stack([v * wide * (1 + .03 * np.sin(6 * u)), .80 - .78 * u - .05 * (np.abs(v) ** 2.2) * (u < .15), .05 * np.cos(1.5 * v) + .012 * np.sin(5 * u + 3 * v) + .010 * waves(np.stack([v, 2 * u, 0 * u], -1).reshape(-1, 3), 4, 6).reshape(n, m)], -1)
+    q = G.reshape(-1, 3)
+    grain = lambda seed, scale: waves(q, seed, scale).reshape(n, m)
+    C = mix("443F31", "16150F", np.clip(.60 * grain(3, 7) + .55 * smooth(.45, 1, u), 0, .9))
+    brink = np.maximum(np.maximum(-v, smooth(.10, .0, u) * 1.0), .86 * v)
+    C = mix(C, WORN, .85 * smooth(.86, 1., brink + .16 * grain(6, 22)) * smooth(.75, .35, u))       # chipped along the edge
+    C = mix(C, "3F5220", .85 * smooth(.70, .92, u + .10 * v + .12 * grain(9, 14)))
     slab = Sheet(G, C, .15)
     R, at = euler(-7, 8, 5), V3(-.17, .05, -.02)
     s.add(slab.shape.move(R, at))
     for k, (a_, b0, b1) in enumerate(((.26, .22, .80), (.38, .20, .66), (.50, .24, .78))):
-        s.add(slab.ink([(a_ + .055, b0), (a_ + .062, (b0 + b1) / 2), (a_ + .050, b1)], .018, "1C1C14", k, .35).move(R, at), crease=80)
-        for i, x in enumerate(np.linspace(b0 + .02, b1 - .02, 4 + k % 2)):         # letters, almost
-            s.add(slab.ink([(a_ - .050, x + .02 * (-1) ** i), (a_ + .045, x)], .022, "1C1C14", int(90 * x), .2, 5).move(R, at), crease=80)
+        s.add(slab.ink([(a_ + .055, b0), (a_ + .062, (b0 + b1) / 2), (a_ + .050, b1)], .026, PALE, k, .30).move(R, at), crease=80)
+        for i, x in enumerate(np.linspace(b0 + .02, b1 - .02, 5 + k % 2)):         # letters, almost
+            s.add(slab.ink([(a_ - .050, x + .02 * (-1) ** i), (a_ + .045 - .035 * (i * 7 % 3 == 1), x)], .026, PALE, int(90 * x), .15, 5).move(R, at), crease=80)
     # the bow
     p = curve([(.20, .06, .16), (.36, .28, .14), (.41, .55, .10), (.37, .82, .06), (.23, 1.04, .02)], 21)
-    s.add(pole(p, (.018, .034, .040, .034, .016), "7A4C30", "24130E", "A97A4A", 3, 8, ((10, .08, .42, .03), (10, .92, .60, .03)), n=21, rough=.04))
-    s.add(tube(p[9:12], [.046, .050, .046], LEATHER_LOW, 9), tube([p[0], (p[0] + p[-1]) / 2 + V3(-.015, 0, .01), p[-1]], .0075, LINEN, 5))
+    s.add(pole(p, (.020, .036, .042, .036, .018), "2C1910", "110906", "55331F", 3, 8, ((10, .08, .42, .03), (10, .92, .60, .03)), n=21, rough=.04))
+    s.add(tube(p[8:13], [.048, .052, .053, .052, .048], "4A2A1A", 9), tube([p[0], (p[0] + p[-1]) / 2 + V3(-.015, 0, .01), p[-1]], .010, PALE, 5))
     a, b = V3(.02, .06, .24), V3(.09, .74, .12)           # an arrow left in the ground
-    s.add(tube([a, b], .013, "B9A67E", 6))
+    s.add(tube([a, b], .015, "E3D5AC", 6))
     d = unit(b - a)
     for sx in (-1, 1):
         q0, q1 = a + (b - a) * .66, a + (b - a) * .97
         o = V3(sx * .055, 0, .015)
-        s.add(grid(np.stack([[q0, q0 + o * .8 + d * .03], [(q0 + q1) / 2, (q0 + q1) / 2 + o + d * .04], [q1, q1 + o * .9 + d * .02]]) + [0, 0, .004], "D0A24A"), crease=80)
-    t.add(ring((0, .0, -.03), .030, .018, LINEN, (-.4, 1, 0), 10))
-    t.add(knot((0, 0, .015), LINEN, LINEN_LOW, ((.08, -.30), (.17, -.22)), .080, .032, 4))
+        s.add(grid(np.stack([[q0, q0 + o * .8 + d * .03], [(q0 + q1) / 2, (q0 + q1) / 2 + o + d * .04], [q1, q1 + o * .9 + d * .02]]) + [0, 0, .004], "E9AC45"), crease=80)
+    t.add(ring((0, .0, -.03), .030, .018, PALE, (-.4, 1, 0), 10))
+    t.add(knot((0, 0, .015), PALE, PALE_LOW, ((.08, -.30), (.17, -.22)), .080, .032, 4))
     return s, t, (.335, .885, .065)
 
 
@@ -1074,7 +1102,7 @@ def gatecrasher():
     path = np.array([(0, y0 + yy, 0) for yy in np.linspace(.03, .5, 9)])
     helm.add(along(path, (.27, .27, .27, .268, .24, .18), 58, .05, .55, .050, ML, 2), along(path, (.27, .27, .27, .268, .24, .18), -60, .5, .1, .050, ML, 5), crease=80)
     turn = euler(0, -38, 0)
-    s.parts += [(q.move(turn, (.02, 0, -.02)), c, g) for q, c, g in helm.parts]
+    s.parts += [(q.move(turn, (.02, 0, -.02)), *how) for q, *how in helm.parts]
     # the grille
     middle = turn @ V3(0, 0, .29)
     z = lambda x: np.sqrt(np.clip(.300 ** 2 - x ** 2, 0, 1))

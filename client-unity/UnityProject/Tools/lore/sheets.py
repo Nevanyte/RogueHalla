@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER | archer OUT [BEFORE.bytes]"""
+"""Before-and-after sheets.   sheets.py archivists OUT [COMMIT WORD] | poses OUT | traders OUT [NAME...] | sentenced OUT [COMMIT WORD] | objects FOLDER | archer OUT [BEFORE.bytes] | clearer OUT COMMIT NAME..."""
 import sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -147,6 +147,25 @@ def poses(out):
         jobs += [look.job(b, r, yaw=-20, pitch=26, w=230, h=300, scale=150, clip=c, at=t, focus=(0, .80, .1), ss=2) for c, t in (("Idle", .5), ("Offer", .45), ("Receive", .5), ("Return", .45), ("Turn", .5), ("Walk", .25), ("Walk", .75))]
     im = look.shots(jobs)
     look.col([look.row(im[7 * k:7 * k + 7]) for k in range(5)]).save(out)
+
+
+def clearer(out, rev, *names):
+    """A few objects in three states, large and at game size: in the game today, in that commit, and now."""
+    import check_things as K
+    import fieldform as F
+    import things as T
+    base, Q, rows = K.REV, 420, []
+    states = [("today", base), ("before", rev), ("new", None)]
+    for n in names:
+        region, jobs = next(r for r, v in K.GROUND.items() if n in v.split()), []
+        for w, r in states:
+            K.REV = r or base
+            data = K.before(n + ".bytes") if r else (F.ART / (n + ".bytes")).read_bytes()
+            parts = F.placed(*F.read(data).values(), motions_before(base)[n] if w == "today" else T.MOTION[n], .25, before=w == "today")
+            jobs += [F.job(parts, region, Q, Q, ss=2), F.job(parts, region, Q // 2, Q // 4 + 8, scale=F.GAME)]
+        im = F.shots(jobs)
+        rows.append(look.row([look.col([tag(im[2 * k], w, 30), im[2 * k + 1].resize((Q, Q // 2 + 16), Image.BICUBIC)], 0, PAPER) for k, (w, _) in enumerate(states)], 6, PAPER))
+    look.col(rows, 14, PAPER).convert("RGB").save(out, quality=90, subsampling=0)
 
 
 def archer(out, before=None):

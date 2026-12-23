@@ -31,15 +31,16 @@ class Thing:
     def __init__(self):
         self.parts = []
 
-    def add(self, *shapes, crease=50, glow=0.):
+    def add(self, *shapes, crease=50, glow=0., sheer=0.):
+        """sheer: thin cloth that daylight shines through keeps this share of its own colour in the shade."""
         for s in shapes:
-            self.parts.append((s, crease, glow))
+            self.parts.append((s, crease, glow, sheer))
         return shapes[-1]
 
     def form(self, pivot=(0, 0, 0), ground=None):
         """ground: the colour it lies on. The first part, its spot, gets no contour and runs out into that colour."""
         P, N, S, C, K, T, base = [], [], [], [], [], [], 0
-        for i, (s, crease, glow) in enumerate(self.parts):
+        for i, (s, crease, glow, sheer) in enumerate(self.parts):
             at, nrm, tri = facets(s, crease)
             pos = s.V[at]
             _, weld = np.unique(np.round(pos * 5000).astype(int), axis=0, return_inverse=True)
@@ -48,7 +49,7 @@ class Thing:
             for k in range(3):
                 np.add.at(join_, weld[tri[:, k]], unit(f))
             P.append(pos); N.append(nrm); S.append(unit(join_)[weld])
-            here, keep = s.C[at], np.zeros(len(at))
+            here, keep = s.C[at], np.full(len(at), float(sheer))
             if ground is not None and i == 0:
                 keep = smooth(.040, .004, pos[:, 1])
                 here = here * (1 - keep[:, None]) + lin(ground) * keep[:, None]
