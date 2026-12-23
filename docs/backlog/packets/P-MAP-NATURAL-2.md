@@ -135,15 +135,15 @@ None is generated in natural mode, so nothing is regenerated. A change in any of
 Opus: a change to region shape reaches spawns, repair and every certify gate. Proposed DEV-048 (world, Proposed): natural
 mode redraws region borders, banks long walls and lays bog pools along contours.
 
-**More attempts on a wide sweep.** Seeds 1 to 40: today 105 attempts and a map for every seed; trial 145, and one seed gets
+**More attempts on a wide sweep.** Seeds 1 to 40: today 105 attempts and a map for every seed; trial 145 and one seed gets
 none in 16. The eight-seed guard does not see this. The extra refusals are spawn walk ratio, discarded signature and Frost's
 lake at the cave mouth. Worth fixing here: refuse a border try that lengthens a spawn's walk, and hold the shore at the
 mouth. Report attempts on seeds 1 to 40 in the hand-off.
 
 ## 11. Known traps
 
-- The prototype is on `proto/P-MAP-NATURAL` (`65c122ae8`; never merge it): `geography/{borders,corners,field,shapes}.rs`,
-  probe `cargo run -p rh-sim --example natprobe -- bckop 1 8`, pictures in `docs/evidence/map-natural-proto/`. Its knobs are
+- The prototype is on `proto/P-MAP-NATURAL` (`0ba71158a`; never merge it): `geography/{borders,corners,field,shapes}.rs`,
+  it passes this oracle; probe `cargo run -p rh-sim --example natprobe -- bckop 1 8`, pictures in `docs/evidence/map-natural-proto/`. Its knobs are
   environment variables and it prints; the simulation may do neither.
 - Border: retry the noise up to 24 times and keep the old border when no try holds the limits. Clean spurs too thin for a
   camp's clearing before balancing, or slivers refuse the map.
