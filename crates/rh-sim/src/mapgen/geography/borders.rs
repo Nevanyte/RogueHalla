@@ -11,14 +11,16 @@ use std::collections::BTreeSet;
 
 /// Shape numbers of natural borders. They belong to the generator, not to the rule tables: no content hash reads them.
 struct Rules {
-    /// Each border point moves by a wide and a fine noise: cell and reach in tiles.
-    wide: (f64, f64),
-    fine: (f64, f64),
-    /// Contours tried; each has its own noise, and each bends `calmer` less than the one before.
+    /// Each border point moves by the sum of these noises, from bays a region is recognised by down to ragged edges:
+    /// cell and reach in tiles.
+    scales: [(f64, f64); 3],
+    /// Ground a region holds round its landmark site and fan, so that no border runs along their straight sides: the mean
+    /// in tiles, then cell and swing.
+    collar: f64,
+    collar_noise: (f64, f64),
+    /// Contours tried, the least ruled one kept; each has its own noise, and each bends `calmer` less than the one before.
     tries: u32,
     calmer: f64,
-    /// A contour with at most this share of straight border, in percent, is taken at once.
-    wandering: usize,
     /// Tiles round a camp that stay in its region.
     camp_halo: usize,
     /// A region's reach round its camps stays this far inside the camp rules' limit.
@@ -36,13 +38,13 @@ struct Rules {
     sliver_slack: i32,
 }
 const RULES: Rules = Rules {
-    wide: (16.0, 7.0),
-    fine: (7.0, 2.0),
+    scales: [(36.0, 9.0), (15.0, 6.0), (6.0, 2.0)],
+    collar: 2.5,
+    collar_noise: (8.0, 5.0),
     tries: 24,
     calmer: 0.03,
-    wandering: 21,
     camp_halo: 4,
-    reach_slack: 3.0,
+    reach_slack: 1.0,
     rounds: 3,
     bay_cell: 9.0,
     bay_hemmed: 0.35,
@@ -64,6 +66,7 @@ pub(in crate::mapgen) fn contour_borders(
         fixed,
         zones,
         pinned: pinned(state, fixed),
+        sites: sites(state),
         camps: &state.layout.camps,
         reach2: {
             let reach = camps::default_definition().territory_radius_max - RULES.reach_slack;
@@ -74,7 +77,7 @@ pub(in crate::mapgen) fn contour_borders(
         zone: state.partition.zone.clone(),
         territory: state.layout.territory_grid.clone(),
     };
-    let mut best: Option<(usize, Borders)> = None;
+    let mut best: Option<(u64, Borders)> = None;
     for n in 0..RULES.tries {
         let key = hash_seed(key.0, key.1, 0x626f_7264, n);
         let mut b = old.clone();
@@ -84,15 +87,13 @@ pub(in crate::mapgen) fn contour_borders(
             b.clear_spurs(&land);
             b.level(&land, &bays);
         }
+        b.trim(&land);
         if !b.hold(&land) {
             continue;
         }
-        let straight = b.straight();
-        if best.as_ref().is_none_or(|(least, _)| straight < *least) {
-            best = Some((straight, b));
-        }
-        if straight <= RULES.wandering {
-            break;
+        let ruled = b.ruled();
+        if best.as_ref().is_none_or(|(least, _)| ruled < *least) {
+            best = Some((ruled, b));
         }
     }
     if let Some((_, b)) = best {
@@ -107,29 +108,36 @@ fn pinned(state: &AttemptState, fixed: &FixedLayout) -> Vec<bool> {
     for &t in &fixed.ring_tiles {
         out[t] = true;
     }
-    let mut pin = |x0: usize, y0: usize, x1: usize, y1: usize| {
+    let mut pin = |[x0, y0, x1, y1]: [usize; 4]| {
         for y in y0..=y1.min(H - 1) {
             out[y * W + x0..=y * W + x1.min(W - 1)].fill(true);
         }
     };
-    for r in &state.reserved {
-        let (x, y) = (r.rect.x as usize, r.rect.y as usize);
-        pin(x, y, x + r.rect.w as usize - 1, y + r.rect.h as usize - 1);
-    }
-    for &(x0, y0, x1, y1) in &state.fans {
-        pin(x0, y0, x1, y1);
+    for site in sites(state) {
+        pin(site);
     }
     for c in &state.layout.camps {
         let (x, y, r) = (c.site % W, c.site / W, RULES.camp_halo);
-        pin(x.saturating_sub(r), y.saturating_sub(r), x + r, y + r);
+        pin([x.saturating_sub(r), y.saturating_sub(r), x + r, y + r]);
     }
     out
+}
+
+/// The boxes of the landmark sites and their fans: first and last column and row.
+fn sites(state: &AttemptState) -> Vec<[usize; 4]> {
+    let rects = state.reserved.iter().map(|r| {
+        let (x, y) = (r.rect.x as usize, r.rect.y as usize);
+        [x, y, x + r.rect.w as usize - 1, y + r.rect.h as usize - 1]
+    });
+    let fans = state.fans.iter().map(|&(x0, y0, x1, y1)| [x0, y0, x1, y1]);
+    rects.chain(fans).collect()
 }
 
 struct Land<'a> {
     fixed: &'a FixedLayout,
     zones: &'a ZoneContext<'a>,
     pinned: Vec<bool>,
+    sites: Vec<[usize; 4]>,
     camps: &'a [camps::CampSite],
     reach2: usize,
 }
@@ -183,24 +191,38 @@ impl Borders {
         }
     }
 
-    /// Bend the borders: each tile asks for the region found where the noise displaces it to, and the swaps spread from
-    /// the old border inwards.
+    /// Bend the borders: each tile asks for the region found where the noise displaces it to, or for the region whose
+    /// landmark stands next to it; the swaps spread from the old border inwards.
     fn bend(&mut self, land: &Land<'_>, key: u32, reach: f64) {
-        let field = |k: u32, cell: f64| Noise::new(hash_seed(key, 1, k, 0), cell);
-        let wide = [0, 1].map(|k| field(k, RULES.wide.0));
-        let fine = [2, 3].map(|k| field(k, RULES.fine.0));
-        let shift = |axis: usize, t: usize| {
-            reach * (RULES.wide.1 * wide[axis].at(t) + RULES.fine.1 * fine[axis].at(t))
+        let axis = |axis: u32| {
+            RULES.scales.map(|(cell, by)| {
+                let key = hash_seed(key, 1, axis, cell as u32);
+                (Noise::new(key, cell), reach * by)
+            })
+        };
+        let (across, down) = (axis(0), axis(1));
+        let collar = Noise::new(hash_seed(key, 2, 0, 0), RULES.collar_noise.0);
+        let moved = |v: usize, by: &[(Noise, f64)], t: usize, side: usize| {
+            let by: f64 = by.iter().map(|(noise, reach)| reach * noise.at(t)).sum();
+            (v as f64 + by).round().clamp(0.0, side as f64 - 1.0) as usize
         };
         let wish: Vec<(usize, u8)> = land
             .fixed
             .painted
             .iter()
             .filter_map(|&t| {
-                let to = |v: usize, by: f64, side: usize| {
-                    (v as f64 + by).round().clamp(0.0, side as f64 - 1.0) as usize
-                };
-                let z = self.zone[to(t / W, shift(1, t), H) * W + to(t % W, shift(0, t), W)];
+                let (x, y) = (t % W, t / W);
+                let held = RULES.collar + RULES.collar_noise.1 * collar.at(t);
+                let site = land.sites.iter().find(|[x0, y0, x1, y1]| {
+                    let dx = x0.saturating_sub(x).max(x.saturating_sub(*x1)) as f64;
+                    let dy = y0.saturating_sub(y).max(y.saturating_sub(*y1)) as f64;
+                    dx * dx + dy * dy <= held.max(0.0) * held.max(0.0)
+                });
+                let from = site.map_or_else(
+                    || moved(y, &down, t, H) * W + moved(x, &across, t, W),
+                    |[x0, y0, _, _]| y0 * W + x0,
+                );
+                let z = self.zone[from];
                 (z != 0 && z != self.zone[t]).then_some((t, z))
             })
             .collect();
@@ -241,6 +263,30 @@ impl Borders {
                 .filter(|&b| b != z)
                 .max();
             if let Some(b) = other {
+                self.hand_over(land, t, b);
+            }
+        }
+    }
+
+    /// Take back every tongue one tile wide: tiles that lie in no square of four of their own region.
+    fn trim(&mut self, land: &Land<'_>) {
+        for &t in &land.fixed.painted {
+            let z = self.zone[t];
+            let square = |across: i32, down: i32| {
+                [across, down, across + down]
+                    .iter()
+                    .all(|&off| self.zone[at(t, off)] == z)
+            };
+            let row = W as i32;
+            if square(1, row) || square(-1, row) || square(1, -row) || square(-1, -row) {
+                continue;
+            }
+            let most = NB4
+                .iter()
+                .map(|&off| self.zone[at(t, off)])
+                .filter(|&b| b != z && b != 0)
+                .max_by_key(|&b| NB4.iter().filter(|&&o| self.zone[at(t, o)] == b).count());
+            if let Some(b) = most {
                 self.hand_over(land, t, b);
             }
         }
@@ -362,9 +408,9 @@ impl Borders {
                 .all(|&s| s <= d.sliver_max - RULES.sliver_slack)
     }
 
-    /// Share of the border, in percent, that lies in straight runs of six tiles or more.
-    fn straight(&self) -> usize {
-        let (mut all, mut ruled) = (0, 0);
+    /// How ruled the borders are: the straight run a tile of border lies in, on average over the tiles, in thousandths.
+    fn ruled(&self) -> u64 {
+        let (mut all, mut weighed) = (0, 0);
         for (across, along, lines, length) in [(W, 1, H - 1, W), (1, W, W - 1, H)] {
             for line in 0..lines {
                 let mut run = 0;
@@ -376,11 +422,11 @@ impl Borders {
                         continue;
                     }
                     all += run;
-                    ruled += if run >= 6 { run } else { 0 };
+                    weighed += run * run;
                     run = 0;
                 }
             }
         }
-        ruled * 100 / all.max(1)
+        weighed * 1000 / all.max(1)
     }
 }

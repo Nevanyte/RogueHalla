@@ -7,9 +7,11 @@ use crate::map::TILE_FLOOR;
 use crate::mapdata::{FeatureKind, Zone};
 use crate::mapgen::{
     coliseum::{H, W},
-    repair,
+    landmarks::recipe_support::DIR16,
+    repair, spawns,
+    style_warren::POOLS,
 };
-use crate::math::{atan2, cos, sin, sqrt, wrap_angle};
+use crate::math::{atan2, cos, hypot, sin, sqrt, wrap_angle};
 use crate::rng::hash_seed;
 
 /// Shape numbers of the pools. They belong to the generator, not to the rule tables: no content hash reads them.
@@ -39,8 +41,13 @@ struct Rules {
     blurs: usize,
     wide: (f64, f64),
     fine: (f64, f64),
-    /// Tiles behind the shore that faces the cave which stay water.
-    mouth: usize,
+    /// A shore draws back unevenly from ground the water may not take instead of tracing its edge: how near that ground
+    /// is felt, and the most depth it takes.
+    shy: usize,
+    shyness: f64,
+    /// The tiles nearest to the cave's mouth stay water: how much farther than the nearest, and how near it must be.
+    landing: f64,
+    mouth: f64,
 }
 const RULES: Rules = Rules {
     landmark_room: 2,
@@ -49,20 +56,26 @@ const RULES: Rules = Rules {
     slender: 4.6,
     width: (1.8, 4.2),
     string: 2.6,
-    bend: (7.0, 1.3),
+    bend: (8.0, 2.0),
     swell: (4.0, 0.3),
     least: 7,
     good: 0.85,
     fair: 0.62,
-    shore_reach: 5,
+    shore_reach: 6,
     blurs: 3,
     wide: (9.0, 0.35),
     fine: (4.0, 0.12),
-    mouth: 1,
+    shy: 3,
+    shyness: 0.5,
+    landing: 1.5,
+    mouth: 24.0,
 };
 
-/// The tiles no shape may take: the landmark boxes, the protected ground and the spawns' five-tile pads.
+/// The tiles no shape may take (the landmark boxes, the protected ground and the spawns' five-tile pads), and the walks
+/// no shape may spoil: the tiles of each spawn's walk to the arena, its own tile first, and where the arena is entered.
 pub(in crate::mapgen) struct Kept<'a> {
+    pub walks: &'a [Vec<usize>],
+    pub arena: &'a [usize],
     pub boxes: &'a [u8],
     pub protect: &'a [u8],
     pub pool5: &'a [u8],
@@ -77,6 +90,7 @@ pub(in crate::mapgen) fn shape_pools(
     kept: &Kept<'_>,
     key: (u32, u32),
 ) {
+    let any_way = steps_to_arena(state, kept, |_| true);
     for (kind, zone) in [
         (FeatureKind::Mere, Zone::Frost),
         (FeatureKind::BogPool, Zone::Plague),
@@ -88,17 +102,15 @@ pub(in crate::mapgen) fn shape_pools(
             .filter(|&t| {
                 state.tiles[t] == TILE_FLOOR
                     && state.terrain[t] != 0
-                    && usize::from(state.feature_owner[t])
-                        .checked_sub(1)
-                        .is_some_and(|k| state.features[k].kind == kind)
+                    && kind_at(state, t) == Some(kind)
             })
             .collect();
         for body in pieces(&wet) {
             let key = hash_seed(key.0, key.1, body[0] as u32, 0x706f_6f6c);
-            let pool = Pool::new(state, kept, lie, &body);
+            let pool = Pool::new(state, kept, lie, &any_way, &body);
             let laid = match kind {
                 FeatureKind::Mere => pool.pond(key),
-                _ => pool.crescents(key),
+                _ => pool.crescents(key).or_else(|| pool.pond(key)),
             };
             if let Some(laid) = laid {
                 flood(state, &body, &laid);
@@ -132,16 +144,53 @@ fn flood(state: &mut repair::State, body: &[usize], laid: &[usize]) {
     }
 }
 
+fn kind_at(state: &repair::State, tile: usize) -> Option<FeatureKind> {
+    let k = usize::from(state.feature_owner[tile]).checked_sub(1)?;
+    Some(state.features[k].kind)
+}
+
+/// Steps from every tile to the arena, over floor that `way` allows, edge to edge; `i32::MAX` where none leads there.
+fn steps_to_arena(state: &repair::State, kept: &Kept<'_>, way: impl Fn(usize) -> bool) -> Vec<i32> {
+    let mut steps = vec![i32::MAX; W * H];
+    let mut queue = Vec::new();
+    for &t in kept.arena {
+        if state.tiles[t] == TILE_FLOOR && steps[t] == i32::MAX {
+            steps[t] = 0;
+            queue.push(t);
+        }
+    }
+    let mut head = 0;
+    while head < queue.len() {
+        let t = queue[head];
+        head += 1;
+        for j in [t - W, t + 1, t + W, t - 1] {
+            if state.tiles[j] == TILE_FLOOR && steps[j] == i32::MAX && way(j) {
+                steps[j] = steps[t] + 1;
+                queue.push(j);
+            }
+        }
+    }
+    steps
+}
+
 /// One body of water and the ground it may cover.
 struct Pool<'a> {
     state: &'a repair::State,
     kept: &'a Kept<'a>,
     lie: &'a Lie,
+    /// Steps of the walk to the arena from every tile with all water allowed.
+    any_way: &'a [i32],
     body: &'a [usize],
     inside: Vec<bool>,
 }
 impl<'a> Pool<'a> {
-    fn new(state: &'a repair::State, kept: &'a Kept<'a>, lie: &'a Lie, body: &'a [usize]) -> Self {
+    fn new(
+        state: &'a repair::State,
+        kept: &'a Kept<'a>,
+        lie: &'a Lie,
+        any_way: &'a [i32],
+        body: &'a [usize],
+    ) -> Self {
         let mut inside = vec![false; W * H];
         for &t in body {
             inside[t] = true;
@@ -150,6 +199,7 @@ impl<'a> Pool<'a> {
             state,
             kept,
             lie,
+            any_way,
             body,
             inside,
         }
@@ -159,14 +209,52 @@ impl<'a> Pool<'a> {
         around(t, RULES.landmark_room).all(|q| self.kept.boxes[q] == 0)
     }
 
+    /// Whether the spawns walk as well with the pool on `laid`: no walk crosses more water than it may, and no walk of
+    /// the bog's own spawns grows past the bog's detour when it keeps to dry ground (`style_warren`, `"pool-walks"`).
+    fn walks_hold(&self, laid: &[usize]) -> bool {
+        let s = self.state;
+        let mut wet = vec![false; W * H];
+        for &t in laid {
+            wet[t] = true;
+        }
+        let most = spawns::default_definition().hazard_walk_max as usize;
+        let dry_feet = self.kept.walks.iter().all(|walk| {
+            let count = |on: &dyn Fn(usize) -> bool| walk.iter().filter(|&&t| on(t)).count();
+            let before = count(&|t| s.terrain[t] != 0);
+            count(&|t| wet[t] || (s.terrain[t] != 0 && !self.inside[t])) <= before.max(most)
+        });
+        if !dry_feet || self.lie.zone != Zone::Plague {
+            return dry_feet;
+        }
+        let bog = |t: usize| {
+            wet[t]
+                || (!self.inside[t]
+                    && s.terrain[t] != 0
+                    && kind_at(s, t) == Some(FeatureKind::BogPool))
+        };
+        let round = steps_to_arena(s, self.kept, |t| !bog(t));
+        self.kept
+            .walks
+            .iter()
+            .filter_map(|walk| walk.first())
+            .filter(|&&t| s.zone[t] == self.lie.slot && self.any_way[t] != i32::MAX)
+            .all(|&t| round[t] <= self.any_way[t].saturating_add(POOLS.walk_detour))
+    }
+
+    /// Ground no water takes whatever stands on it: another region, a landmark's, a camp's, a spawn's.
+    fn barred(&self, t: usize) -> bool {
+        self.state.zone[t] != self.lie.slot
+            || self.kept.protect[t] != 0
+            || self.kept.pool5[t] != 0
+            || !self.clear_of_landmarks(t)
+    }
+
     /// Dry open floor of the pool's own region that nothing else claims, dry floor all round it.
     fn free(&self, t: usize) -> bool {
         let s = self.state;
-        self.kept.protect[t] == 0
-            && self.kept.pool5[t] == 0
+        !self.barred(t)
             && s.terrain[t] == 0
             && s.feature_owner[t] == 0
-            && self.clear_of_landmarks(t)
             && around(t, 1).all(|q| {
                 s.tiles[q] == TILE_FLOOR
                     && (self.inside[q] || (s.zone[q] == self.lie.slot && s.terrain[q] == 0))
@@ -193,6 +281,8 @@ impl<'a> Pool<'a> {
             n if n < RULES.bands.1 => &[0.58, 0.42],
             _ => &[0.33, 0.45, 0.22],
         };
+        // One bend for all the bands: they follow the same slope.
+        let bend = Noise::new(hash_seed(key, 9, 0, 0), RULES.bend.0);
         let mut best: Vec<usize> = Vec::new();
         for outward in [0.0, -3.0, 3.0] {
             for sideways in [0.0, -5.0, 5.0, -10.0, 10.0] {
@@ -210,7 +300,7 @@ impl<'a> Pool<'a> {
                         key: hash_seed(key, k as u32, 1, 0),
                     };
                     let band: Vec<usize> = arc
-                        .tiles()
+                        .tiles(&bend)
                         .into_iter()
                         .filter(|&t| self.free(t) || (self.inside[t] && self.clear_of_landmarks(t)))
                         .collect();
@@ -223,7 +313,8 @@ impl<'a> Pool<'a> {
                 }
                 laid.sort_unstable();
                 laid.dedup();
-                if laid.len() > best.len() {
+                let enough = laid.len() as f64 >= RULES.fair * area;
+                if enough && laid.len() > best.len() && self.walks_hold(&laid) {
                     best = laid;
                 }
                 if best.len() as f64 >= RULES.good * area {
@@ -231,7 +322,20 @@ impl<'a> Pool<'a> {
                 }
             }
         }
-        (best.len() as f64 >= RULES.fair * area).then_some(best)
+        (!best.is_empty()).then_some(best)
+    }
+
+    /// The middle of the landmark's front side: where the cave opens.
+    fn mouth(&self) -> (f64, f64) {
+        let f = self.lie.footprint;
+        let (w, h) = (f64::from(f.w) / 2.0, f64::from(f.h) / 2.0);
+        let [dx, dy] = DIR16[usize::from(self.lie.front)].map(f64::from);
+        let (x, y) = if dx.abs() > dy.abs() {
+            (w * dx.signum(), 0.0)
+        } else {
+            (0.0, h * dy.signum())
+        };
+        (f64::from(f.x) + w - 0.5 + x, f64::from(f.y) + h - 0.5 + y)
     }
 
     /// The pond with the same area and one smooth shore: its outline blurred, moved in and out by noise, and flooded to
@@ -257,35 +361,74 @@ impl<'a> Pool<'a> {
         }
         let wide = Noise::new(hash_seed(key, 0, 0, 0), RULES.wide.0);
         let fine = Noise::new(hash_seed(key, 1, 0, 0), RULES.fine.0);
-        // The cave is met at its mouth across the ice: the shore nearest to it stays where the styler laid it.
-        let f = self.lie.footprint;
-        let to_cave = |t: usize| {
-            let off = |v: usize, low: i32, size: u32| {
-                let v = v as i32;
-                (low - v).max(v - (low + size as i32 - 1)).max(0)
-            };
-            off(t % W, f.x, f.w).max(off(t / W, f.y, f.h)) as usize
+        let shy = Noise::new(hash_seed(key, 2, 0, 0), RULES.wide.0 / 1.5);
+        // The cave is met at its mouth across the ice: the tiles nearest to it stay.
+        let mouth = self.mouth();
+        let to_mouth = |t: usize| {
+            let (x, y) = middle(t);
+            hypot(x - mouth.0, y - mouth.1)
         };
-        let nearest = self.body.iter().map(|&t| to_cave(t)).min()?;
+        let nearest = self
+            .body
+            .iter()
+            .map(|&t| to_mouth(t))
+            .fold(f64::MAX, f64::min);
+        let mut walked = vec![false; W * H];
+        for t in self.kept.walks.iter().flatten().flat_map(|&t| around(t, 1)) {
+            walked[t] = true;
+        }
+        let open = |t: usize| self.inside[t] || self.free(t);
         let mut rank: Vec<(i64, usize)> = near
             .into_iter()
-            .filter(|&t| self.inside[t] || self.free(t))
+            .filter(|&t| open(t))
             .map(|t| {
-                let held = self.inside[t] && to_cave(t) <= nearest + RULES.mouth;
-                let level = depth[t]
-                    + RULES.wide.1 * wide.at(t)
-                    + RULES.fine.1 * fine.at(t)
-                    + if held { 9.0 } else { 0.0 };
+                let off = to_mouth(t);
+                let mut level = depth[t] + RULES.wide.1 * wide.at(t) + RULES.fine.1 * fine.at(t);
+                if self.inside[t] && nearest <= RULES.mouth && off <= nearest + RULES.landing {
+                    level += 9.0;
+                } else if let Some(r) =
+                    (1..=RULES.shy).find(|&r| around(t, r).any(|q| self.barred(q)))
+                {
+                    let near = 1.0 - (r - 1) as f64 / RULES.shy as f64;
+                    level -= RULES.shyness * near * (0.5 + shy.at(t)).max(0.0);
+                }
+                if walked[t] {
+                    level -= RULES.shyness;
+                }
                 ((-4096.0 * level) as i64, t)
             })
             .collect();
         rank.sort_unstable();
-        let laid: Vec<usize> = rank.iter().take(self.body.len()).map(|&(_, t)| t).collect();
-        pieces(&laid)
-            .into_iter()
-            .max_by_key(Vec::len)
-            .filter(|p| p.len() as f64 >= RULES.good * self.body.len() as f64)
+        // Raise the water until the pond is as large as before, not counting arms one tile wide.
+        let size = self.body.len();
+        (size..=rank.len())
+            .step_by(4)
+            .find_map(|n| {
+                let wet: Vec<usize> = rank[..n].iter().map(|&(_, t)| t).collect();
+                pieces(&broad(&wet))
+                    .into_iter()
+                    .max_by_key(Vec::len)
+                    .filter(|p| p.len() + 4 > size)
+            })
+            .filter(|laid| self.walks_hold(laid))
     }
+}
+
+/// The tiles that lie in a square of four of their own.
+fn broad(tiles: &[usize]) -> Vec<usize> {
+    let mut on = vec![false; W * H];
+    for &t in tiles {
+        on[t] = true;
+    }
+    let mut out: Vec<usize> = tiles
+        .iter()
+        .map(|&t| [t, t + 1, t + W, t + W + 1])
+        .filter(|square| square.iter().all(|&t| on[t]))
+        .flatten()
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// A crescent: an arc about `centre`, thickest in its middle.
@@ -298,10 +441,9 @@ struct Arc {
     key: u32,
 }
 impl Arc {
-    fn tiles(&self) -> Vec<usize> {
+    fn tiles(&self, bend: &Noise) -> Vec<usize> {
         let slide = f64::from(self.key % 100) / 100.0 - 0.5;
         let mid = self.bearing + slide * 0.7 * self.length / self.radius.max(8.0);
-        let bend = Noise::new(self.key, RULES.bend.0);
         let swell = Noise::new(self.key ^ 5, RULES.swell.0);
         let on_map = |v: f64, side: usize| v.clamp(1.0, side as f64 - 2.0) as usize;
         let heart = on_map(self.centre.1 + self.radius * sin(mid), H) * W

@@ -545,10 +545,18 @@ impl<'f> Pipeline<'f> {
             // The source observes this lap before refusing a breach and before T8 (which uses no RNG).
             observe(Phase::Styler, &frame.rng, &pool);
             if natural.pools {
+                let walks = spawn_walks(&state.tiles, &pool)?;
+                let gates = self.fixed.gates.iter().flat_map(|g| &g.tiles);
+                let arena: Vec<usize> = gates
+                    .map(|t| t.y as usize * W + t.x as usize)
+                    .chain([CY as usize * W + CX as usize])
+                    .collect();
                 super::geography::shape_pools(
                     &mut state,
                     &lies,
                     &super::geography::Kept {
+                        walks: &walks.into_iter().map(|w| w.1).collect::<Vec<_>>(),
+                        arena: &arena,
                         boxes: &landmark.masks.boxes,
                         protect: &protect,
                         pool5: &picked.protection.pool5,
@@ -881,14 +889,8 @@ fn first_attempt<T, E>(
     }
     Ok(None)
 }
-fn spawn_gate(
-    tiles: &[u8],
-    terrain: &[u8],
-    zone: &[u8],
-    pool: &[usize],
-    d: &spawns::SpawnDefinition,
-    kinds: &terrain_gate::TerrainGateDefinition<'_>,
-) -> Result<Result<Vec<usize>, Refusal>, Error> {
+/// Length and tiles of each spawn's walk to the arena's centre, in pool order; no tiles when there is no walk.
+fn spawn_walks(tiles: &[u8], pool: &[usize]) -> Result<Vec<(f64, Vec<usize>)>, Error> {
     let view =
         TileMap::new(W as u32, H as u32, tiles.to_vec()).map_err(|_| Error::Leaf("spawn view"))?;
     let centre = Vec2 {
@@ -897,18 +899,14 @@ fn spawn_gate(
     };
     let mut pf = Pathfinder::default();
     let mut walks = Vec::new();
-    let mut hazards = Vec::new();
     for &t in pool {
         let w = world(t);
         let from = Vec2 { x: w.x, y: w.y };
         let path = pf.find_path(&view, from, centre, PLAYER_RADIUS);
-        if path.is_empty() {
-            return Ok(Err(Refusal::SpawnWalk));
-        }
         let mut prior = from;
         let mut length = 0.0;
         let mut seen = vec![false; W * H];
-        let mut hz = 0;
+        let mut crossed = Vec::new();
         let mut a = t;
         for p in path {
             let dx = p.x - prior.x;
@@ -924,12 +922,7 @@ fn spawn_gate(
                     let i = y as usize * W + x as usize;
                     if !seen[i] {
                         seen[i] = true;
-                        if matches!(
-                            kinds.kinds[terrain[i] as usize].key,
-                            "ember" | "bog" | "ice"
-                        ) {
-                            hz += 1;
-                        }
+                        crossed.push(i);
                     }
                     false
                 },
@@ -937,11 +930,35 @@ fn spawn_gate(
             a = b;
             prior = p;
         }
-        walks.push(length);
-        hazards.push(hz);
+        walks.push((length, crossed));
     }
+    Ok(walks)
+}
+fn spawn_gate(
+    tiles: &[u8],
+    terrain: &[u8],
+    zone: &[u8],
+    pool: &[usize],
+    d: &spawns::SpawnDefinition,
+    kinds: &terrain_gate::TerrainGateDefinition<'_>,
+) -> Result<Result<Vec<usize>, Refusal>, Error> {
+    let walks = spawn_walks(tiles, pool)?;
+    if walks.iter().any(|(_, crossed)| crossed.is_empty()) {
+        return Ok(Err(Refusal::SpawnWalk));
+    }
+    let hazard = |i: usize| {
+        matches!(
+            kinds.kinds[terrain[i] as usize].key,
+            "ember" | "bog" | "ice"
+        )
+    };
+    let hazards: Vec<u32> = walks
+        .iter()
+        .map(|(_, crossed)| crossed.iter().filter(|&&i| hazard(i)).count() as u32)
+        .collect();
+    let lengths: Vec<f64> = walks.into_iter().map(|(length, _)| length).collect();
     Ok(
-        spawns::gate_spawn_walks(d, pool, &walks, &hazards, |t| zone[t])
+        spawns::gate_spawn_walks(d, pool, &lengths, &hazards, |t| zone[t])
             .map(|indices| indices.into_iter().map(|i| pool[i]).collect())
             .ok_or(Refusal::SpawnRatio),
     )
