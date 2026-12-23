@@ -198,12 +198,19 @@ impl Settings {
             .transpose()?;
         if args.iter().any(|a| {
             a.starts_with("--natural")
-                && !matches!(a.as_str(), "--natural-geography" | "--natural-seed")
+                && !matches!(
+                    a.as_str(),
+                    "--natural-geography" | "--natural-seed" | "--natural-live"
+                )
         }) {
             return Err("unknown natural geography option".into());
         }
         if natural_seed.is_some() && !natural_geography {
             return Err("--natural-seed needs --natural-geography".into());
+        }
+        let natural_live = switch_flag(args, "--natural-live")?;
+        if natural_live && !natural_geography {
+            return Err("--natural-live needs --natural-geography".into());
         }
         let runtime = value(args, "--runtime")?;
         if natural_geography && runtime != Some("source-arena") {
@@ -282,7 +289,7 @@ impl Settings {
             legacy_coliseum: switch_flag(args, "--legacy-coliseum")?,
             natural_geography,
             natural_seed,
-            natural_live: false,
+            natural_live,
         };
         if natural_geography
             && (!settings.map_pool || !settings.signature_landmarks || settings.legacy_coliseum)

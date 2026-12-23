@@ -471,6 +471,8 @@ pub struct MapPool {
     shared: Arc<Shared>,
     supervisor: Option<thread::JoinHandle<()>>,
     review_seed: Option<u32>,
+    // The saved natural maps (P-MAP-ATLAS-1): every take is from these, nothing is generated.
+    saved: Option<atlas::Saved>,
     // Only the natural pool pre-certifies a signed fallback for a cold queue.
     cold_anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
 }
@@ -531,13 +533,17 @@ impl MapPool {
             shared,
             supervisor,
             review_seed: None,
+            saved: None,
             cold_anchors: Vec::new(),
         }
     }
 
     /// Maps ready to serve.
     pub fn size(&self) -> usize {
-        self.shared.lock().queue.len()
+        match &self.saved {
+            Some(saved) => saved.len(),
+            None => self.shared.lock().queue.len(),
+        }
     }
 
     pub fn stats(&self) -> MapPoolStats {
@@ -563,6 +569,12 @@ impl MapPool {
     }
 
     fn take_selected(&self) -> (MapAssets, Served, Vec<rh_sim::mapdata::ZoneAnchor>) {
+        // Before the `target` 0 fallback below, which would generate on the caller.
+        if let Some(saved) = &self.saved {
+            let (map, served) = saved.take();
+            self.shared.lock().stats.served += 1;
+            return (map, served, Vec::new());
+        }
         if let Some(seed) = self.review_seed {
             self.shared.lock().stats.served += 1;
             let map = &self.shared.configured;
