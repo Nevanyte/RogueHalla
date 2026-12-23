@@ -19,77 +19,66 @@ from view import Ground, Scene, crag, look
 
 
 def frost_ground():
-    g = Ground(SNOW)
-    big, mid, small = g.n(3, .30), g.n(4, .9), g.n(5, 3., 2)
-    g.lay('C3DBF1', ease(.0, .7, big + .3 * mid) * .9).lay('FFE6D0', ease(.0, .7, -big + .2 * mid) * .8)
-    g.lay('D3E4F4', ease(.2, .7, mid + .2 * small) * .5)
-    g.dabs('FFFBF4 BFD8EF D6E7F5', 1500, (.12, .5), 1, None, .42, 25, .5, .22)
+    g = Ground('DBE9F6')
+    big, mid, small = g.n(3, .22), g.n(4, .7), g.n(5, 2.4, 2)
+    g.lay('B9D2EC', ease(.0, .7, big + .35 * mid) * .8).lay('F4E4D6', ease(.05, .75, -big + .3 * mid) * .7).lay('C9DDF0', ease(.1, .6, mid) * .5)
     # the edge of a frozen lake at the front
-    d = g.Z - 2.5 - .55 * g.n(8, .42) - .09 * mid - .05 * g.X
-    ice = ease(.0, .05, d)
-    g.lay('FFFBF4', ease(-.22, -.02, d) * .8).lay('9CC3E4', ease(-.05, .0, d))
-    g.lay('57B1D2', ice).lay(LAKE, ease(.25, 1.6, d + .3 * mid)).lay('7CB9E1', ice * ease(.15, .6, g.n(9, .8)) * .55)
-    g.dabs('A9D9EC 7CC6DE D4EEF6', 240, (.2, .9), 2, ease(.1, .3, d), .35, 12, .25, .07)
+    d = g.Z - 2.7 - .55 * g.n(8, .42) - .09 * mid - .05 * g.X
+    ice = ease(.0, .06, d)
+    g.lay('8FB6DC', ease(-.35, .0, d) * .55).lay('4FA5CB', ice).lay(LAKE, ease(.2, 1.6, d + .4 * mid)).lay('7CB9E1', ice * ease(.1, .6, g.n(9, .6)) * .5)
     return g
 
 
 def holy_ground():
     g = Ground(SAND)
-    big, mid, small = g.n(3, .30), g.n(4, .9), g.n(5, 3., 2)
-    g.lay('D9AF69', ease(.0, .7, big + .3 * mid) * .8).lay('F3DCA6', ease(.05, .8, -big + .2 * mid) * .8)
-    wave = np.sin((g.Z * 1.0 + .25 * g.X + .5 * mid) * 9)
-    g.lay('F8E5B6', ease(.5, 1., wave) * .35 * ease(-.3, .5, big)).lay('CFA25C', ease(.6, 1., -wave) * .30 * ease(-.3, .5, big))
-    g.dabs('FFF0C8 DDB673 EFD08F', 1300, (.12, .5), 1, None, .40, 12, .3, .2)
+    big, mid, small = g.n(3, .22), g.n(4, .7), g.n(5, 2.4, 2)
+    g.lay('D2A766', ease(.0, .7, big + .35 * mid) * .8).lay('F1DCAC', ease(.05, .75, -big + .3 * mid) * .8)
+    wave = np.sin((g.Z + .22 * g.X + .7 * mid) * 5)
+    g.lay('C2965A', ease(.55, 1., wave) * .30 * ease(-.3, .5, big))
     # a paved court at the front left, half under sand
-    d = -(g.Z - 1.55 - .28 * g.X) + .35 * mid + .12 * small
-    pave = ease(.03, -.03, d)
-    bx, bz = (g.X * .96 - g.Z * .27) / 1.5, (g.Z * .96 + g.X * .27) / 1.05
-    joint = np.minimum(np.abs((bx + .5 * (np.floor(bz) % 2)) % 1 - .5) * 1.5, np.abs(bz % 1 - .5) * 1.05)
-    cell = np.sin(np.floor(bx + .5 * (np.floor(bz) % 2) + .5) * 12.9 + np.floor(bz + .5) * 78.2)
-    g.lay('EFE8D8', pave).lay('DDD2BE', pave * ease(.0, .8, cell) * .6).lay('F1EBDD', pave * ease(.0, .8, -cell) * .8)
-    g.lay('B3A48C', pave * ease(.045, .015, .5 - np.maximum(np.abs((bx + .5 * (np.floor(bz) % 2)) % 1 - .5), np.abs(bz % 1 - .5))) * .8)
-    g.lay('C9A469', ease(.16, .0, np.abs(d + .08)) * .35)
+    d = -(g.Z - 1.75 - .28 * g.X) + .45 * mid + .15 * small
+    pave = ease(.08, -.08, d)
+    bx, bz = (g.X * .96 - g.Z * .27) / 1.7, (g.Z * .96 + g.X * .27) / 1.2
+    row = np.floor(bz)
+    u = (bx + .5 * (row % 2)) % 1
+    cell = np.sin(np.floor(bx + .5 * (row % 2)) * 12.9 + row * 78.2)
+    g.lay('DDD5C4', pave).lay('CBC1AC', pave * ease(-.2, .9, cell) * .6).lay('E9E3D4', pave * ease(.0, .7, mid) * .6)
+    edge = np.minimum(np.minimum(u, 1 - u) * 1.7, np.minimum(bz % 1, 1 - bz % 1) * 1.2)
+    g.lay('8C8072', pave * ease(.030, .008, edge) * ease(-.5, .3, small + mid) * .75)
     return g
 
 
 def plague_ground():
-    g = Ground(GRASS)
-    big, mid, small = g.n(3, .30), g.n(4, .9), g.n(5, 3., 2)
-    g.lay('6C9457', ease(.0, .6, big + .3 * mid) * .9).lay('44683F', ease(.05, .7, -big + .2 * mid) * .9).lay('86AD72', ease(.4, .8, mid + .3 * small) * .5)
-    g.dabs('7DA365 456B3E 94B878 5F8A50', 1700, (.10, .36), 1, None, .45, 70, .5, .25)
-    path = np.abs(g.Z - 1.15 - .35 * np.sin(g.X * .55 + 1.) - .06 * mid)
-    g.lay('9C7650', ease(.78, .55, path) * .9).lay(CLAY, ease(.60, .35, path) * .9).lay('CDA67E', ease(.4, .1, path + .3 * small) * .6)
-    d = -(g.Z + 3.75 - .22 * np.sin(g.X * .8) - .10 * mid - .06 * small)
-    d = np.maximum(d, -(np.hypot((g.X + 3.4) / 1.25, g.Z - 3.6) - 1.3 - .14 * mid))
-    g.lay('9DBE80', ease(-.24, -.05, d) * .8).lay('5E8F78', ease(-.03, .02, d)).lay('0F6468', ease(.02, .22, d)).lay(WATER, ease(.2, .9, d + .2 * mid))
-    g.dabs('2B7A76 3F8F86 176066', 900, (.10, .55), 3, ease(.15, .4, d), .5, 3, .10, .10)
+    g = Ground('4E6A48')
+    big, mid, small = g.n(3, .22), g.n(4, .7), g.n(5, 2.4, 2)
+    g.lay('67835D', ease(.0, .7, big + .35 * mid) * .8).lay('38543F', ease(.0, .7, -big + .3 * mid) * .85)
+    path = np.abs(g.Z - 1.25 - .35 * np.sin(g.X * .5 + 1.) - .10 * mid)
+    g.lay('6D6446', ease(.95, .5, path) * .8).lay('9A8462', ease(.60, .15, path + .15 * small) * .75)
+    d = -(g.Z + 1.0 + 2.5 * ease(-.6, 2.4, g.X) - .20 * np.sin(g.X * .8) - .14 * mid - .06 * small)
+    d = np.maximum(d, -(np.hypot((g.X + 3.4) / 1.25, g.Z - 3.7) - 1.3 - .16 * mid))
+    g.lay('2F5248', ease(-.35, .0, d) * .7).lay('0D4A4D', ease(-.02, .08, d)).lay(WATER, ease(.2, .9, d + .3 * mid)).lay('2C7470', ease(.1, .5, d) * ease(.15, .7, g.n(9, .9)) * .45)
     return g
 
 
 def fire_ground():
-    g = Ground(SLATE)
-    big, mid, small = g.n(3, .30), g.n(4, .9), g.n(5, 3., 2)
-    g.lay('455467', ease(.0, .6, big + .3 * mid) * .9).lay('6D7D8D', ease(.05, .7, -big + .2 * mid) * .8).lay('7A6A66', ease(.3, .8, g.n(9, .5)) * .45)
-    crack = np.abs(g.n(6, .75, 2) + .15 * small)
-    g.lay('3F4F64', ease(.035, .008, crack) * .6 * ease(-.2, .3, g.n(12, .7)))
-    g.dabs('7F8F9D 46566A 66778A', 1300, (.10, .4), 1, None, .40, 15, .5, .25)
-    d = g.Z - 3.0 - .45 * g.n(8, .5) - .12 * mid + .12 * g.X        # lava far enough away
-    g.lay('2A3447', ease(-.55, -.05, d) * .9).lay('B5481F', ease(-.06, .03, d)).lay(LAVA, ease(.03, .22, d)).lay('FFC068', ease(.3, .7, d + .5 * mid) * ease(-.2, .5, small + mid) * .8)
+    g = Ground('43566A')
+    big, mid, small = g.n(3, .22), g.n(4, .7), g.n(5, 2.4, 2)
+    g.lay('33435A', ease(.0, .7, big + .35 * mid) * .85).lay('5A6F80', ease(.05, .75, -big + .3 * mid) * .7).lay('5B4A40', ease(.2, .8, g.n(9, .45)) * .55)
+    d = g.Z - 3.0 - .45 * g.n(8, .5) - .12 * mid + .12 * g.X
+    g.lay('6B3A2A', ease(-1.3, .0, d) * .55).lay('1F1D24', ease(-.35, -.02, d) * .85).lay('B5481F', ease(-.06, .03, d)).lay(LAVA, ease(.03, .3, d)).lay('FFB45C', ease(.3, .8, d + .5 * mid) * ease(-.2, .5, mid) * .7)
     return g
 
 
 def sentenced_ground():
     g = Ground(FIELD)
-    big, mid, small = g.n(3, .30), g.n(4, .9), g.n(5, 3., 2)
-    g.lay('7F7552', ease(.0, .6, big + .3 * mid) * .9).lay('5B5648', ease(.05, .7, -big + .2 * mid) * .8)
-    g.dabs('8A8060 625C48 958A62 565144', 1900, (.10, .30), 1, None, .42, 78, .4, .22)
-    path = np.abs(g.Z - 1.25 + .22 * np.sin(g.X * .6))
-    field = ease(-.55, -.80, g.Z - .10 * mid - .15 * np.sin(g.X * .8))
-    row = np.sin((g.Z + .09 * mid + .04 * small) * 2 * np.pi / .52)
-    g.lay('9C8A58', field * .9).lay('B09C62', field * ease(.0, .9, row + .8 * small + .5 * mid) * .45).lay('83754E', field * ease(.2, 1., -row + .6 * small - .5 * mid) * .55)
-    g.dabs('BFAE78 8A7A50 CBBB86 7C7050', 2600, (.06, .20), 2, field, .5, 84, .3, .18)
-    g.lay('62635F', ease(.80, .62, path + .06 * small) * .85).lay('85857F', ease(.66, .45, path + .08 * mid)).lay('94938B', ease(.0, .7, big + .4 * small) * ease(.60, .40, path) * .6)
-    g.dabs('8F8F88 74756F 9D9C94', 500, (.08, .30), 4, ease(.6, .4, path), .4, 5, .3, .25)
+    big, mid, small = g.n(3, .22), g.n(4, .7), g.n(5, 2.4, 2)
+    g.lay('857A55', ease(-.1, .6, big + .3 * mid) * .8).lay('57523F', ease(.0, .7, -big + .2 * mid) * .7)
+    field = ease(-.35, -1.0, g.Z - .25 * mid - .2 * np.sin(g.X * .5))
+    g.lay('A3925F', field * .85).lay('B7A36B', field * ease(.0, .7, mid + .4 * big) * .7).lay('80734C', field * ease(.1, .8, -mid) * .6)
+    row = np.sin((g.Z + .30 * big + .05 * mid) * 2 * np.pi / 1.15)
+    g.lay('7A6D48', field * ease(.45, 1., row + .35 * small) * .45)
+    path = np.abs(g.Z - 1.75 + .25 * np.sin(g.X * .5))
+    g.lay('6B6A66', ease(1.0, .55, path + .10 * mid) * .75).lay('83827E', ease(.55, .1, path + .15 * small + .1 * mid) * .55)
     g.c = np.clip(g.c * ANSWER['sentenced'], 0, 1)
     return g
 
@@ -98,7 +87,7 @@ def back(region):
     """Rocks behind the pieces that may only stand at a wall."""
     return dict(
         frost=lambda: crag('frost', 3, 4.6, 1.9, 1.3, tones('frost', '6E93BE', high=.5), tones('frost', SNOW, deep=.6, mid=.26), 6),
-        holy=lambda: crag('holy', 5, 4.4, 1.8, 1.2, tones('holy', WALL_H, mid=.4), None, 6),
+        holy=lambda: crag('holy', 5, 4.4, 1.8, 1.2, tones('holy', 'CDBFA6', mid=.4), None, 6),
         plague=lambda: crag('plague', 6, 4.4, 1.5, 1.2, tones('plague', '7E9484'), tones('plague', '6FA262'), 6),
         fire=lambda: crag('fire', 7, 4.6, 1.9, 1.3, tones('fire', BASALT, high=.35), None, 6),
         sentenced=lambda: crag('sentenced', 8, 4.2, 1.5, 1.2, tones('sentenced', WALL_S, high=.4), None, 6),
@@ -108,15 +97,15 @@ def back(region):
 # piece number -> place in the scene; the fighter; middle of the picture; close-ups: middle and how near
 SCENES = dict(
     frost=dict(ground=frost_ground, rock=(-1.2, -3.3), at=((-1.7, -1.55, 0), (1.35, 1.0, 0), (2.75, -1.35, 0)), man=(-2.0, 1.0), mid=(.35, -.75), wide=1,
-               names=('Figures of snow', 'Ropes and numbers', 'A stool with a coat')),
-    holy=dict(ground=holy_ground, rock=(2.2, -3.6), at=((-1.9, .1, 0), (2.5, .85, 0), (1.9, -2.0, 0)), man=(.25, .9), mid=(.35, -.75), wide=2,
-              names=('Mats and sandals', 'Water jars', 'Cloth and a twig sun')),
-    plague=dict(ground=plague_ground, rock=None, at=((-1.5, -1.9, 0), (2.3, .2, 0), (-1.5, 1.2, 0)), man=(.6, 1.2), mid=(.2, -.75), wide=0,
-                names=('A roof with a boat', 'A bed between roots', 'Doorsteps')),
+               names=('Figures under snow', 'Low rope and numbers', 'Stool and coat')),
+    holy=dict(ground=holy_ground, rock=(3.3, -4.2), at=((-2.2, .1, 0), (2.7, .85, 0), (.75, -1.9, 0)), tag={1: (150, 0)}, man=(.35, 1.05), mid=(.35, -.75), wide=2,
+              names=('Mats and sandals', 'Water jars', 'Cloths in the wind')),
+    plague=dict(ground=plague_ground, rock=None, at=((-1.7, -2.0, 0), (2.3, -.1, 0), (-1.5, 1.35, 0)), man=(.8, 1.5), mid=(.2, -.75), wide=0,
+                names=('Roof and boat', 'Bed under a root', 'Steps and lamp')),
     fire=dict(ground=fire_ground, rock=(-1.4, -3.3), at=((1.9, -.4, -12), (-1.6, .9, 0), (-1.4, -1.9, 0)), man=(.5, .9), mid=(.2, -.75), wide=0,
-              names=('Handcart', 'Lunch', 'Tally stone and bell')),
-    sentenced=dict(ground=sentenced_ground, rock=None, at=((.75, .50, 0), (2.05, -2.0, 0), (-2.0, -1.9, 0)), man=(-2.3, 1.15), mid=(.2, -.75), wide=0,
-                   names=('Low fence', 'Harvest', 'Headstones')),
+              names=('Handcart', 'A meal', 'Tally stone and bell')),
+    sentenced=dict(ground=sentenced_ground, rock=(-3.9, -3.5), at=((1.15, .95, 0), (2.1, -1.5, 0), (-2.0, -1.75, 0)), man=(-1.6, 1.05), mid=(.2, -.75), wide=0,
+                   names=('Iron rail', 'Wheat', 'Headstones')),
 )
 FONT = lambda s: ImageFont.load_default(s)
 
@@ -171,7 +160,8 @@ def sheet(region, draft=False):
         out.paste(near.shot(bw, bh, c, ppu, ss), (bx, by))
         badge(out, bx + 28, by + 24, f'{i + 1}  {s["names"][i]}', 36)
         _, _, w, u = framed(p, x, z, yaw, 100, 200)
-        px, py = 600 + (w[:, 0].min() - s['mid'][0]) * P, 500 - (u.max() - s['mid'][1] * look.UP[2]) * P
+        dx, dy = s.get('tag', {}).get(i, (0, 0))
+        px, py = dx + 600 + (w[:, 0].min() - s['mid'][0]) * P, dy + 500 - (u.max() - s['mid'][1] * look.UP[2]) * P
         badge(out, max(24, px - 10), max(24, py - 44), str(i + 1), 36)
     return out
 

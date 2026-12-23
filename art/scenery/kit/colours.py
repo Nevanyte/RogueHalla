@@ -14,6 +14,8 @@ SLATE, ROCK_E, EMBER, BASALT, LAVA, LEATHER = '566472', '2F4058', '6A4636', '3A4
 WHEAT, PATH, FIELD, WALL_S, ROOF_S = 'A8945C', '7C7F86', '6E6548', '44454F', '5C6070'
 
 
+INK = dict(frost='141C30', holy='2B2421', plague='0F201D', fire='1D1413', sentenced='14151F')
+SUNWARD = dict(frost=(30, 1.50), holy=(45, .86), plague=(41, .92), fire=(27, 1.22), sentenced=(22, 1.45))      # bearing and reach of the shadow
 # paint that answers the light of its region: dusk is so violet that grey and brown would both turn lilac
 ANSWER = dict(sentenced=(1.08, 1.05, .84))
 

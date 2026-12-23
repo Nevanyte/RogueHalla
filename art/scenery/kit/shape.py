@@ -12,7 +12,7 @@ from scipy import ndimage
 from skimage import measure
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[2] / 'bog-tree' / 'kit'), str(Path(__file__).resolve().parent)]
-from colours import ANSWER, toward
+from colours import ANSWER, INK, SUNWARD, toward
 from paint import mix, ramp, rgb
 from wood import decimate, ease, noise, spline, tube_mesh, unit
 
@@ -27,6 +27,11 @@ def col(h):
 def tint(c, k):
     """k > 0 into the region's sun, k < 0 into its shade."""
     return toward(_region[0], c, k)
+
+
+def tones4(region, base):
+    """Shade to sun in four steps, for wash()."""
+    return np.stack([toward(region, base, -.72), toward(region, base, -.30), col(base), toward(region, base, .5)])
 
 
 def turned(yaw=0., pitch=0., roll=0.):
@@ -408,7 +413,237 @@ class Piece:
         C = np.asarray(paint(U.ravel(), V.ravel(), n.reshape(-1, 3)))
         return self.add(P.reshape(-1, 3), n.reshape(-1, 3), C, np.stack([a, b, c, a, c, d], 1).reshape(-1, 3))
 
+    # large plain planes
+    def light(self, n):
+        """-1 to 1: how far a face is turned to the sun of the region."""
+        b, reach = SUNWARD[self.region]
+        b = math.radians(b)
+        return unit(np.asarray(n, float)) @ unit(np.array([-math.cos(b) * reach, 1., -math.sin(b) * reach]))
+
+    def wash(self, base, v, n, foot=.22, high=None, contrast=.42, level=.52):
+        """Calm paint for a large plane: lighter to the sun, darker to the ground, one slow drift."""
+        t = tones4(self.region, base)
+        y = v[:, 1] / max(1e-6, (high or max(v[:, 1].max(), 1e-3)))
+        return ramp(t, level + contrast * self.light(n) - foot * (1 - np.clip(y, 0, 1)) ** 1.6 + .05 * noise(v, self.seed + 9, 1.3, 1))
+
+    def loft(self, rings, sides, paint, fold=0., folds=5, phase=0., seam=0., cap=True, start=False):
+        """A body through rings (x, y, z, rx, rz, fold weight). Returns at(t, a, out): a point of its surface and the way out."""
+        R = np.asarray(rings, float)
+        if R.shape[1] == 5:
+            R = np.column_stack([R, np.linspace(1, 0, len(R))])
+
+        def at(t, a, out=0.):
+            t, a = np.broadcast_arrays(np.asarray(t, float), np.asarray(a, float))
+            q = [np.interp(t, np.arange(len(R)), R[:, k]) for k in range(6)]
+            f = 1 + fold * q[5] * np.cos(folds * a + phase)
+            P = np.stack([q[0] + np.cos(a) * q[3] * f, q[1], q[2] + np.sin(a) * q[4] * f], -1)
+            N = unit(np.stack([np.cos(a) / np.maximum(q[3], .01), 0 * a, np.sin(a) / np.maximum(q[4], .01)], -1))
+            return P + N * out, N
+        a = seam + np.arange(sides) * 2 * np.pi / sides
+        T_, A = np.meshgrid(np.arange(len(R), dtype=float), a, indexing='ij')
+        P, _ = at(T_, A)
+        du = np.gradient(P, axis=0)
+        dv = np.roll(P, -1, 1) - np.roll(P, 1, 1)
+        N = unit(np.cross(du, dv))
+        out = P - R[:, None, :3]
+        N *= np.sign((N * out).sum(-1).sum() + 1e-9)
+        n = len(R)
+        F = []
+        for i in range(n - 1):
+            for j in range(sides):
+                k = (j + 1) % sides
+                F += [(i * sides + j, (i + 1) * sides + j, (i + 1) * sides + k), (i * sides + j, (i + 1) * sides + k, i * sides + k)]
+        v, nn = P.reshape(-1, 3), N.reshape(-1, 3)
+        self.add(v, nn, paint(v, nn), F)
+        for on, i, s in ((cap, n - 1, 1), (start, 0, -1)):
+            if on:
+                ring = P[i]
+                ax = unit(R[i, :3] - R[i - s, :3])
+                q = np.vstack([R[i, :3] + ax * .02, ring])
+                nq = np.vstack([unit(ax + N[i].mean(0)), unit(ax * .25 + N[i])])
+                self.add(q, nq, paint(q, nq), [(0, 1 + (j + 1) % sides, 1 + j) for j in range(sides)])
+        return at
+
+    def slab(self, outline, thick, paint, bevel=.015, side=None):
+        """A flat stone or board: outline (x, y) seen from the front, standing at z = 0. The back is left out."""
+        O = np.asarray(outline, float)
+        n = len(O)
+        if (O[:, 0] * np.roll(O[:, 1], -1) - np.roll(O[:, 0], -1) * O[:, 1]).sum() < 0:
+            O = O[::-1]
+        e = unit(np.column_stack([np.roll(O, -1, 0) - O, np.zeros(n)]))
+        out = np.column_stack([e[:, 1], -e[:, 0]])
+        o = unit(np.column_stack([out + np.roll(out, 1, 0), np.zeros(n)]))[:, :2]
+        I = O - o * bevel
+        mid = I.mean(0)
+        z = thick / 2
+        three = lambda q, zz: np.column_stack([q, np.full(len(q), zz)])
+        F0 = np.vstack([[*mid, z], three(I, z)])
+        n0 = np.tile([0, 0, 1.], (n + 1, 1))
+        self.add(F0, n0, paint(F0, n0), [(0, 1 + j, 1 + (j + 1) % n) for j in range(n)])
+        o3 = np.column_stack([o, np.zeros(n)])
+        for a, b, za, zb, na, nb in ((I, O, z, z - bevel, o3 * .4 + [0, 0, 1.], o3 + [0, 0, .5]), (O, O, z - bevel, -z, o3, o3)):
+            V, N = np.vstack([three(a, za), three(b, zb)]), np.vstack([unit(na), unit(nb)])
+            self.add(V, N, (side or paint)(V, N), [q for j in range(n) for q in ((j, n + j, n + (j + 1) % n), (j, n + (j + 1) % n, (j + 1) % n))])
+        return self
+
+    # ink
+    def ink(self, pts, normal, width, seed=0, colour=None, into=None, dry=3, lift=.006, steps=6, swell=.16, start=.12, soft_in=False):
+        """One loaded brush stroke: a quick swell, a dark core, then it runs dry and splits into hairs."""
+        r = np.random.RandomState(self.seed * 131 + seed)
+        P = np.asarray(pts, float)
+        N = np.broadcast_to(np.asarray(normal, float), P.shape)
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+        s = s / s[-1]
+        t = np.linspace(0, 1, 25)
+        if len(P) > 2:
+            from scipy.interpolate import PchipInterpolator
+            C = PchipInterpolator(s, P)(t)
+        else:
+            C = P[0] + (P[-1] - P[0]) * t[:, None]
+        Nn = unit(np.column_stack([np.interp(t, s, N[:, k]) for k in range(3)]))
+        T_ = unit(np.gradient(C, axis=0))
+        S = unit(np.cross(Nn, T_))
+        at = lambda x, off=0.: np.column_stack([np.interp(x, t, (C + Nn * lift)[:, k]) for k in range(3)]) + np.column_stack([np.interp(x, t, S[:, k]) for k in range(3)]) * np.reshape(off, (-1, 1))
+        nn = lambda x: np.column_stack([np.interp(x, t, Nn[:, k]) for k in range(3)])
+        w = lambda x: width / 2 * np.minimum(1, start + (1 - start) * (x / swell) ** .6) * (1 - .62 * x ** 1.4)
+        core = col(INK[self.region] if colour is None else colour)
+        pale = core if into is None else core + (col(into) - core) * .5
+        end = r.uniform(.68, .80) if dry else 1.
+        x = np.linspace(0, end, steps)
+        jl, jr = 1 + r.uniform(-.16, .16, steps), 1 + r.uniform(-.16, .16, steps)
+        taper = np.ones(steps) if dry else np.r_[np.ones(steps - 1), 0]
+        L, R_ = at(x, -w(x) * jl * taper), at(x, w(x) * jr * taper)
+        V = np.empty((2 * steps, 3)); V[0::2], V[1::2] = L, R_
+        F = [q for i in range(steps - 1) for q in ((2 * i, 2 * i + 2, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 1))]
+        c = np.repeat((core + (pale - core) * (np.clip(x - .5, 0, 1) * 1.2)[:, None]), 2, 0)
+        if soft_in and into is not None:
+            c[:2] = core + (col(into) - core) * .8
+        self.add(V, np.repeat(nn(x), 2, 0), c, F)
+        for j in range(dry):
+            o = ((j + .5) / dry * 2 - 1) * .86
+            a, b = end - r.uniform(.0, .10), min(1., end + r.uniform(.45, 1.) * (1 - end) + .02)
+            q = np.array([a, (a * .55 + b * .45), b])
+            h = w(np.array([end]))[0]
+            wide = h / dry * r.uniform(.7, 1.15)
+            A = at(q, np.full(3, o * h))
+            B = at(q[1:2], [o * h + wide])[0]
+            D = at(q[1:2], [o * h - wide])[0]
+            self.add([A[0] - (B - D) * .4, A[0] + (B - D) * .4, D, B, A[2]], nn(q)[[0, 0, 1, 1, 2]], pale, [(0, 2, 3), (0, 3, 1), (2, 4, 3)])
+        return self
+
+    def crack(self, a, b, normal, width, seed=0, colour=None, fork=True, lift=.006):
+        """A split in stone or board: a broken line, wide where it starts, a hair where it ends."""
+        r = np.random.RandomState(self.seed * 173 + seed)
+        a, b, n = np.asarray(a, float), np.asarray(b, float), unit(np.asarray(normal, float))
+        L = np.linalg.norm(b - a)
+        side = unit(np.cross(n, (b - a) / L))
+        c = col(INK[self.region] if colour is None else colour)
+
+        def run(a, b, w, k):
+            t = np.linspace(0, 1, k + 1)
+            t[1:-1] += r.uniform(-.25, .25, k - 1) / k
+            off = np.r_[0, np.cumsum(r.uniform(-1, 1, k - 1)) * .5, r.uniform(-.6, .6)] * L * .045
+            q = a + (b - a) * t[:, None] + side * off[:, None] + n * lift
+            h = w / 2 * (1 - t) ** .8 * np.r_[1, r.uniform(.65, 1.25, k)]
+            V = np.empty((2 * k + 1, 3))
+            V[0::2], V[1::2] = q - side * h[:, None], (q + side * h[:, None])[:-1]
+            F = [f for i in range(k - 1) for f in ((2 * i, 2 * i + 2, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 1))] + [(2 * k - 2, 2 * k, 2 * k - 1)]
+            self.add(V, n, c, F)
+            return q - n * lift
+        q = run(a, b, width, 5)
+        if fork:
+            s = 1 if r.rand() < .5 else -1
+            run(q[2], q[2] + (b - a) * .30 + side * s * L * .22, width * .5, 2)
+        return self
+
+    def fringe(self, x0, x1, at, long, seed, tone, step=.055, normal=(0, .5, .87), gaps=.25, back=.05, out=.03):
+        """Moss that has grown over an edge: one ragged curtain, bright on top and dark at its tips. at(x) gives the edge."""
+        r = np.random.RandomState(self.seed * 59 + seed)
+        n = max(3, int((x1 - x0) / step))
+        x = np.linspace(x0, x1, n + 1)
+        x[1:-1] += r.uniform(-.42, .42, n - 1) * (x1 - x0) / n
+        big = np.interp(x, np.linspace(x0, x1, max(4, n // 4)), r.uniform(-gaps, 1, max(4, n // 4)))
+        L = long * np.clip(big, 0, 1) * r.choice([.35, .6, .85, 1.3], n + 1)
+        e = np.array([at(u) for u in x], float)
+        N = np.broadcast_to(np.asarray(normal, float), (n + 1, 3))
+        lev = .62 + .16 * big + r.uniform(-.06, .06, n + 1)
+        A = e + np.column_stack([np.zeros(n + 1), np.full(n + 1, .012), -back * r.uniform(.15, 1.1, n + 1)])
+        B = e + [0, .010, out * .6]
+        C = e + np.column_stack([r.uniform(-.3, .3, n + 1) * step, -L, np.full(n + 1, out)])
+        V = np.vstack([A, B, C])
+        col_ = np.vstack([ramp(tone, lev + .02), ramp(tone, lev + .10), ramp(tone, lev - .42)])
+        F = []
+        for j in range(n):
+            if L[j] + L[j + 1] < long * .06:
+                continue
+            F += [(j, n + 1 + j, n + 2 + j), (j, n + 2 + j, j + 1)]
+            if j % 2:
+                F += [(n + 1 + j, 2 * n + 2 + j, n + 2 + j)]
+            else:
+                F += [(n + 1 + j, 2 * n + 3 + j, n + 2 + j)]
+        if F:
+            m = self.mark()
+            self.add(V, np.vstack([N * [1, 1, .4], N, N]), col_, F)
+            self.calm(m, .5)
+        return self
+
+    def ink_on(self, clay, pts, width, seed=0, **k):
+        """An ink stroke pulled onto a clay."""
+        q = np.asarray(pts, float)
+        u = np.linspace(0, len(q) - 1, 9)
+        q = np.column_stack([np.interp(u, np.arange(len(q)), q[:, a]) for a in range(3)])
+        for _ in range(6):
+            q = q - clay.grad(q) * clay.at(clay.F, q)[:, None] * .9
+        return self.ink(q, clay.grad(q), width, seed, **{'lift': .012, **k})
+
+    def blade(self, x, z, high, lean, width, tone, y=0., back=0., bend=1.8, normal=(-.25, .75, .6)):
+        """One long blade of grass, bent over by the wind. lean: how far its tip is carried to +x."""
+        t = np.array([0, .42, .78, 1.])
+        q = np.column_stack([x + lean * t ** bend, y + high * (t - .28 * (lean / max(high, .01)) ** 2 * t ** 3), z + back * t ** bend])
+        w = np.array([.55, 1., .6]) * width / 2
+        d = unit(np.gradient(q, axis=0))
+        s = unit(np.cross([0, .78, .626], d))
+        V = [q[0] - s[0] * w[0], q[0] + s[0] * w[0], q[1] - s[1] * w[1], q[1] + s[1] * w[1], q[2] - s[2] * w[2], q[2] + s[2] * w[2], q[3]]
+        return self.add(V, normal, ramp(tone, np.array([.04, .04, .42, .50, .76, .84, 1.])), [(0, 3, 1), (0, 2, 3), (2, 5, 3), (2, 4, 5), (4, 6, 5)])
+
+    def twig(self, pts, width, tone, normal=(0, .78, .626)):
+        """A flat branch end: broad where it leaves the bough, then a point."""
+        P = np.asarray(pts, float)
+        n = len(P)
+        s = unit(np.cross(normal, unit(np.gradient(P, axis=0))))
+        w = width / 2 * (1 - np.linspace(0, 1, n) ** 1.3)[:, None]
+        V = np.empty((2 * n - 1, 3)); V[0:-1:2], V[1::2], V[-1] = (P - s * w)[:-1], (P + s * w)[:-1], P[-1]
+        F = [q for i in range(n - 2) for q in ((2 * i, 2 * i + 2, 2 * i + 3), (2 * i, 2 * i + 3, 2 * i + 1))] + [(2 * n - 4, 2 * n - 2, 2 * n - 3)]
+        return self.add(V, normal, tone, F)
+
+    def grass(self, x0, x1, z, count, high, tone, seed=0, lean=.8, width=.035, deep=.10):
+        """A run of long grass in one sweep of wind."""
+        r = np.random.RandomState(self.seed * 17 + seed)
+        m = self.mark()
+        for k in range(count):
+            x = x0 + (x1 - x0) * (k + r.uniform(.1, .9)) / count
+            h = high * r.uniform(.6, 1.1)
+            self.blade(x, z + r.uniform(-deep, deep), h, h * lean * (1 + .35 * np.sin(x * 2.1 + seed)) * r.uniform(.8, 1.2), width * r.uniform(.7, 1.2), tone, back=r.uniform(-.03, .05))
+        return self.calm(m, .5)
+
     # paint on the ground
+    def drag(self, a, b, width, colour, into, seed=0, y=.012, dry=4, bow=0.):
+        """A broad dry brush stroke on the ground, from a to b (x, z)."""
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        m = (a + b) / 2 + np.array([-(b - a)[1], (b - a)[0]]) * bow
+        self.ink([(a[0], y, a[1]), (m[0], y, m[1]), (b[0], y, b[1])], (0, 1, 0), width, seed, colour, into, dry, 0., 8, .12, .22, True)
+        r = np.random.RandomState(seed + 7)          # the brush was already dry where it touched down
+        d = unit(np.append(b - a, 0))[:2]
+        s = np.array([-d[1], d[0]])
+        c = col(colour) * .25 + col(into) * .75
+        for j in range(dry):
+            o = ((j + .5) / dry * 2 - 1) * width * .25
+            h, L = width * .30 / dry * r.uniform(.7, 1.1), width * r.uniform(.6, 2.2)
+            e = np.linalg.norm(b - a) * .10
+            q = [a + d * e + s * (o - h), a + d * e + s * (o + h), a - d * L + s * o]
+            self.add([(u, y, w) for u, w in q], (0, 1, 0), c, [(0, 1, 2)])
+        return self
+
     def pool(self, x, z, rx, rz, inner, outer, y=.014, sides=18, wob=.10, seed=0, turn=0., rings=2, soft=.7):
         """A flat blot with a brushed edge."""
         r = np.random.RandomState(self.seed * 77 + seed)
@@ -485,6 +720,7 @@ class Piece:
     # ---- the end --------------------------------------------------------------------------------------------------
     def done(self, shade=.80, reach=.55, rays=56):
         """Joins everything and paints soft contact shade into the colours."""
+        import bpy  # noqa: F401  (brings mathutils)
         from mathutils.bvhtree import BVHTree
         v, n, c, f = [np.concatenate(a) for a in (self.v, self.n, self.c, self.f)]
         g = np.array([[-20, 0, -20], [20, 0, -20], [20, 0, 20], [-20, 0, 20.]])

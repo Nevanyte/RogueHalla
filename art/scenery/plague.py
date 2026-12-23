@@ -1,4 +1,4 @@
-"""Swamp scenery with pieces of a sunken town: a roof with a boat tied to it, a bed between roots, a front door in the moss.
+"""Swamp scenery with pieces of a sunken town: a roof with a boat, a bed between roots, steps that go down into the water.
 
     python3 art/scenery/plague.py
 """
@@ -12,286 +12,213 @@ import numpy as np
 from colours import *
 from shape import Clay, Piece, col, ease, mix, noise, ramp, rgb, tint, turned, unit
 
-DIM = (1.24, 1.18, 1.10)
+DIM = (1.10, 1.08, 1.0)
 T = lambda c, **k: tones('plague', c, **k)
-BONE_P, DARK_P, JADE = THINGS['plague']
-WOOD = T('8A6A50')
-BARK = T(WETWOOD, high=.7)
-TILES = T('A96B4A', deep=.7, high=.55)
-PLASTER = T('E2D6A8', deep=.7)
-MOSSES = T('6FA262', deep=.75, mid=.35, high=.45)
+BONE_P, DARK_P, MIST = THINGS['plague']
+OAK = '6B5B4A'
+TILE = np.stack([col('17251F'), col('30443C'), col('4E6558'), col('8C9A7A')])
+MOSS = np.stack([col('1D3A2C'), col('3E6844'), col('66935C'), col('A6BE84')])
+STONE = np.stack([col('39423C'), col('6A7368'), col('98A08E'), col('CDCDAF')])
+LINEN = np.stack([col('555C50'), col('8D9280'), col('BCBDA2'), col('DEDABB')])
+POOL = ('0B4448', '2F5F50')
 
 
-def mossy(p, c, triangles, level=.5, seed=0, lift=.035, more=None):
-    p.skin(c, lambda v, n: n[:, 1] - level + .42 * noise(v, seed, 3.2, 2) + (0 if more is None else more(v)), triangles,
-           lambda v, n: ramp(MOSSES, .34 + .34 * n[:, 1] + .22 * c.crest(v)[1] + .10 * noise(v, seed + 1, 7., 1)), lift, .008)
+def moss_run(p, x0, x1, at, count, long, width, seed, normal=(0, .5, .87), tone=MOSS):
+    """Moss over an edge, a clump about every (x1 - x0) / count."""
+    return p.fringe(x0, x1, at, long, seed, tone, max(.045, (x1 - x0) / count / 2.4), normal, back=width * .5)
 
 
-def slip(p, at, yaw=0., size=1., lean=0.):
-    """A blank paper slip on a thread."""
-    R = turned(yaw, -20, lean)
-    q = np.array([(-.050, 0, 0), (.050, 0, 0), (.046, -.165, .012), (-.054, -.155, .012)]) * size @ R.T + at
-    p.add(q, R[:, 2] * .3 + [0, .7, 0], np.stack([col('FFF6D8')] * 2 + [col('FFFDF0')] * 2), [(0, 1, 2), (0, 2, 3)])
-    e = np.array([(-.030, -.065, .010), (.0, -.072, .012), (.030, -.062, .010)]) * size @ R.T + at
-    p.stroke(e, R[:, 2], .012, 'C2B48A', .004)
-
-
-def strand(p, top, long, wide=.10, seed=0, tone=MOSSES):
-    """One lock of hanging moss: three thin pointed blades."""
-    r = np.random.RandomState(seed)
-    for k in range(3):
-        L = long * r.uniform(.65, 1.)
-        x = (k - 1) * wide * .3
-        y = np.linspace(0, -L, 4)
-        q = np.column_stack([top[0] + x + .025 * np.sin(y * 9 + k + seed), top[1] + y, top[2] + .02 * k + 0 * y])
-        w = np.array([1., .9, .55]) * wide * .5
-        V, C = [], []
-        for i in range(3):
-            V += [q[i] - [w[i] / 2, 0, 0], q[i] + [w[i] / 2, 0, 0]]
-            C += [ramp(tone, np.array([.62 + .12 * k - .10 * i]))[0]] * 2
-        V.append(q[3]); C.append(ramp(tone, np.array([.75]))[0])
-        p.add(V, (0, .5, 1), C, [(0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4), (4, 5, 6)])
-
-
-def fern(p, at, size, count=6, seed=0, tone=MOSSES):
-    r = np.random.RandomState(seed)
-    for k in range(count):
-        a = 6.283 * k / count + r.uniform(-.3, .3)
-        d = np.array([np.cos(a), 0, np.sin(a)])
-        L = size * r.uniform(.8, 1.15)
-        q = np.array([np.asarray(at) + d * L * t + [0, L * (.9 * t - .75 * t * t), 0] for t in (0, .35, .7, 1.)])
-        p.stroke(q, unit(np.array([0, 1., 0]) + .4 * d), size * .30, np.stack([ramp(tone, np.array([.25 + .5 * t]))[0] for t in (0, .35, .35, .7, .7, 1.)]), 0, bow=.8)
-
-
-def ripple(p, x, z, rx, a0, a1, colour, wide=.03, y=.02):
-    a = np.radians(np.linspace(a0, a1, 7))
-    p.stroke(np.column_stack([x + rx * np.cos(a), np.full(7, y), z + rx * .7 * np.sin(a)]), (0, 1, 0), wide, colour)
+def water(p, x, z, rx, rz, seed):
+    """Still dark water with a calm outline; dry strokes run over its edge."""
+    a = np.arange(34) * 2 * np.pi / 34
+    w = 1 + .05 * np.sin(2 * a + seed) + .045 * np.sin(3 * a + 2.1 * seed) + .02 * np.sin(5 * a)
+    q = np.column_stack([x + np.cos(a) * w * rx, z + np.sin(a) * w * rz])
+    p.shape(np.column_stack([q[:, 0], np.full(34, .010), q[:, 1]]), POOL[0], edge='16504F')
+    for k, (dx, dz, w) in enumerate(((-.9, .70, .13), (-.55, .92, .11), (-1.05, -.45, .11), (-.4, -.90, .11))):
+        p.drag((x + dx * rx, z + dz * rz), (x + dx * rx + rx * 1.35, z + dz * rz + .02), w * rz, '16504F', POOL[1], seed * 10 + k, .013, 4)
+    for k, (dx, dz, L) in enumerate(((-.15, .62, .55), (.30, .80, .35), (.45, -.30, .30))):
+        p.ink([(x + dx * rx, .016, z + dz * rz), (x + (dx + L) * rx, .016, z + dz * rz + .01)], (0, 1, 0), .026, seed * 10 + 5 + k, '5F938B', '2F6F6C', 2, 0.)
 
 
 def roof():
-    """The top of a house in dark water: tiles, a gable with a window, a chimney with ferns, and a small boat tied to it."""
+    """The top of a tiled house in dark water: one slope broken open, a bare gable, a chimney, and a narrow boat made fast to the eaves."""
     p = Piece('plague', 'PlagueRoof', 31, True, DIM)
-    r = np.random.RandomState(5)
-    p.pool(.10, .30, 2.02, 1.30, '2E6E66', '5F8F62', .009, 40, .07, 1)
-    p.pool(.10, .30, 1.90, 1.20, WATER, '2A6E6C', .012, 40, .07, 1)
+    water(p, .15, .20, 1.95, 1.35, 1)
     m = p.mark()
-    H, D, L = .98, .84, .98          # ridge height, depth of a slope, half length
-    down = unit(np.array([0, -H, D]))
-    out = unit(np.array([0, D, H]))
-    slope = np.hypot(H, D)
-    # the slab under the tiles
-    p.add([(-L, H - .02, 0), (L, H - .02, 0), (L, -.05, D * 1.03), (-L, -.05, D * 1.03)], out, DARK_P, [(0, 3, 2), (0, 2, 1)])
-    p.add([(-L, H, 0), (L, H, 0), (L, -.05, -D * 1.03), (-L, -.05, -D * 1.03)], out * [1, 1, -1], tint('A96B4A', -.3), [(0, 1, 2), (0, 2, 3)])
-    rows, n = 6, 8
+    H, D, L = 1.12, .82, 1.15
+    slope = lambda s, t, out=0.: np.array([s, H * (1 - t) + .72 * out, D * t + .69 * out])         # s along the ridge, t from ridge to water
+    up = unit(np.array([0, D, H]))
+    r = np.random.RandomState(3)
+    rows = 6
     for i in range(rows):
-        a, b = slope * i / rows, slope * (i + 1.22) / rows
-        for k in range(n + (i % 2)):
-            x = -L + (k + .5 - .5 * (i % 2)) * 2 * L / n
-            w = L / n * .96
-            if (i, k) in ((2, 5), (3, 5), (3, 6), (4, 2)) or b > slope * 1.05 and r.rand() < .25:
-                continue
-            x0, x1 = max(-L - .03, x - w), min(L + .03, x + w)
-            lift = .030 + r.uniform(0, .014)
-            slip_ = r.uniform(-.012, .03)
-            base = np.array([0, H, 0]) + out * .012
-            P = [base + down * a + [x0, 0, 0], base + down * a + [x1, 0, 0], base + down * (b - .035 + slip_) + out * lift + [x1, 0, 0],
-                 base + down * (b + slip_) + out * lift + [(x0 + x1) / 2, 0, 0], base + down * (b - .035 + slip_) + out * lift + [x0, 0, 0]]
-            t = r.uniform(.40, .78) - .16 * ease(.35, .0, P[3][1])
-            c = [ramp(TILES, np.array([t + d]))[0] for d in (-.18, -.14, .10, .20, .06)]
-            p.add(P, out, c, [(0, 4, 3), (0, 3, 2), (0, 2, 1)])
-            q = [P[4], P[3], P[2]]
-            p.add(q + [x_ - out * .035 for x_ in q], unit(down + .3 * out), ramp(TILES, np.array([.12]))[0], [(0, 3, 4), (0, 4, 1), (1, 4, 5), (1, 5, 2)])
-    for x in (.24, .36, .48):       # laths where tiles are gone
-        pass
-    for s in (.42, .56):
-        q = np.array([0, H, 0]) + down * slope * s + out * .012
-        p.stroke(np.array([q + [.18, 0, 0], q + [.40, 0, 0], q + [.62, 0, 0]]), out, .05, 'B08F74', .002, bow=.15)
-    # ridge caps
-    for k in range(6):
-        x = -L + (k + .5) * 2 * L / 6
-        w = L / 6 * 1.04
-        a = np.linspace(-1.05, 1.05, 4)
-        V = np.array([(x + s * w, H - .03 + .075 * np.cos(t) + .012 * (s > 0), .085 * np.sin(t)) for s in (-1, 1) for t in a])
-        N = np.array([(0, np.cos(t), np.sin(t)) for s in (-1, 1) for t in a])
-        p.add(V, N, ramp(TILES, np.repeat([.70, .95], 4) + r.uniform(-.1, .1)), [(j, j + 1, j + 5) for j in range(3)] + [(j, j + 5, j + 4) for j in range(3)])
-    # gable end
-    P = np.array([(L - .06, H - .06, 0), (L - .06, -.05, D * .93), (L - .06, -.05, -D * .93)])
-    p.add(P, (1, 0, 0), np.stack([col('FFF3C8'), col('B4B486'), col('B4B486')]), [(0, 1, 2)])
-    e = lambda y, z: np.array([L - .055, y, z])
-    for a, b, w in ((e(H, 0), e(-.03, D * .95), .085), (e(H, 0), e(-.03, -D * .95), .085), (e(.36, .55), e(.36, -.55), .06)):
-        s = unit(np.cross([1, 0, 0], b - a)) * w / 2
-        p.add([a - s, a + s, b + s, b - s], (1, 0, 0), ramp(BARK, np.array([.45, .6, .4, .35])), [(0, 1, 2), (0, 2, 3)])
-    t = np.linspace(0, np.pi, 6)
-    win = [e(.40, -.13), e(.40, .13)] + [e(.60 + .12 * np.sin(q), .13 * np.cos(q)) for q in t]
-    p.shape(np.array(win) + [.004, 0, 0], '24433F', normal=(1, 0, 0), edge='3C6B60')
-    p.stroke(np.array([e(.40, 0), e(.56, 0), e(.72, 0)]) + [.010, 0, 0], (1, 0, 0), .03, 'D9C79A', bow=.1)
-    p.stroke(np.array([e(.57, -.13), e(.57, 0), e(.57, .13)]) + [.010, 0, 0], (1, 0, 0), .03, 'D9C79A', bow=.1)
-    # chimney, a little crooked
-    for k in range(4):
-        p.plank((-.50 + r.uniform(-.012, .012), .78 + k * .17, -.10 + r.uniform(-.012, .012)), (.165, .088, .15), (r.uniform(-4, 4), 0, 2), (T('B07A58'), T('9A6248'))[k % 2], .016, .6, '-y', 0)
-    p.plank((-.505, 1.42, -.10), (.20, .04, .185), (3, 0, 2), PLASTER, .016, .5, '-y', 0)
-    p.shape(np.array([(-.60, 1.463, -.18), (-.41, 1.463, -.18), (-.41, 1.463, -.02), (-.60, 1.463, -.02)]), SHADOW)
-    fern(p, (-.50, 1.45, -.10), .30, 7, 3)
-    for y in (1.08, 1.13):      # the boat's rope, twice round the chimney
-        p.lathe([(.238, y - .02, 'A5845E'), (.250, y, 'F3DFB0'), (.238, y + .02, 'A5845E')], 4, (-.50, 0, -.10), (0, 0, 2), seam=np.pi / 4)
-    p.move(m, (-.32, -.03, -.30), (-33, 0, 0)).move(m, turn=(0, 3, 4), about=(0, 0, 0))
-    # moss along the foot and the ridge
-    for x, z, s in ((-1.02, .02, .20), (-.44, .50, .24), (-.72, .30, .13)):
-        c = Clay(.05, .06, (.02, 5., int(x * 10) + 20))
-        c.ball((x, .02, z), (s, s * .55, s * .7)).ball((x + s * .7, .0, z + .06), (s * .6, s * .4, s * .5))
-        p.clay(c, 34, lambda v, n: ramp(MOSSES, .40 + .42 * n[:, 1]))
-    # the boat
+        t0, t1 = i / rows, (i + 1) / rows + .025
+        xs = np.linspace(-L, L, 9)
+        lift0, lift1 = .0, .030
+        V = np.vstack([[slope(x, t0, lift0) for x in xs], [slope(x, t1, lift1) for x in xs], [slope(x, t1, -.01) for x in xs]])
+        N = np.vstack([np.tile(up, (18, 1)), np.tile([0, -.3, 1.], (9, 1))])
+        lev = .52 + .10 * noise(V, 5, 1.6, 2) + np.r_[np.full(9, .06), np.full(9, -.04), np.full(9, -.45)]
+        p.add(V, N, ramp(TILE, lev), [q for k in (0, 9) for j in range(8) for q in ((k + j, k + 9 + j, k + 10 + j), (k + j, k + 10 + j, k + 1 + j))])
+        for k in range(5):          # the joints between tiles, only some of them
+            x = -L + .16 + (k + .5 * (i % 2) + r.uniform(-.1, .1)) * .44
+            p.ink([slope(x, t0 + .02, .012), slope(x + .004, (t0 + t1) / 2, .022), slope(x, t1 - .01, .034)], up, .022 + .014 * (k % 2), i * 10 + k, dry=2 if k % 2 else 0, steps=4)
+    hole = [slope(s, t, .040) for s, t in ((.14, .36), (.44, .32), (.62, .48), (.56, .70), (.30, .74), (.10, .58))]
+    p.add([np.mean(hole, 0), *hole], up, INK['plague'], [(0, 1 + (j + 1) % 6, 1 + j) for j in range(6)])
+    for s in (.24, .42):
+        p.ink([slope(s, .34, .05), slope(s, .72, .05)], up, .050, 80 + int(s * 10), T(OAK)[2], dry=0)
+    p.add([slope(-L, 0), slope(L, 0), (L, 0, -D), (-L, 0, -D)], (0, D, -H), TILE[1], [(0, 1, 2), (0, 2, 3)])
+    p.rope([(-L - .02, H + .02, .0, .045), (0, H + .02, .0, .045), (L + .02, H + .02, 0, .045)], .045, TILE[1:], 6, .5, twist=False)
+    # gable of old boards, one small dark opening
+    g = np.array([(L - .06, H - .03, 0), (L - .06, 0, D - .04), (L - .06, 0, -D + .04)])
+    p.add(g, (1, .1, 0), np.stack([T(OAK)[1], T(OAK)[0], T(OAK)[0]]), [(0, 1, 2)])
+    for z in (-.38, -.14, .12, .38):
+        y1 = H * (1 - abs(z) / D) - .08
+        p.ink([(L - .05, y1, z), (L - .05, y1 * .5, z + .004), (L - .05, .0, z)], (1, 0, .2), .034, 90 + int(z * 100), dry=2)
+    p.add([(L - .045, .62, -.09), (L - .045, .62, .09), (L - .045, .34, .09), (L - .045, .34, -.09)], (1, 0, .2), INK['plague'], [(0, 1, 2), (0, 2, 3)])
+    for s in (1, -1):
+        p.plank((L, H / 2 - .02, s * D / 2), (.022, .030, np.hypot(H, D) / 2 + .02), (0, s * np.degrees(np.arctan2(H, D)), 0), T(OAK), .006, .1, '', 0)
+    # chimney, plumb
+    p.plank((-.62, 1.12, .06), (.15, .34, .13), None, STONE, .012, .2, '-y', 0)
+    p.plank((-.62, 1.485, .06), (.19, .035, .17), None, STONE, .012, .2, '', 0)
+    p.ink([(-.52, 1.42, .194), (-.54, 1.15, .194), (-.51, .92, .194)], (0, 0, 1), .060, 100, dry=3)
+    p.ink([(-.76, 1.28, .194), (-.62, 1.27, .194), (-.50, 1.28, .194)], (0, 0, 1), .018, 101, dry=2)
+    moss_run(p, -1.15, 1.1, lambda x: slope(x, .03, .065), 11, .42, .12, 2, up)
+    moss_run(p, -1.1, 1.1, lambda x: slope(x, .76, .045), 11, .24, .16, 3, up)
+    p.move(m, (-.25, -.02, -.12), (-24, 0, 0))
+    # the boat: narrow, flat, dark
     m = p.mark()
-    A, W, deep = .74, .27, .20
-    half = lambda u: W * np.sin(np.pi * np.clip(u, 0, 1)) ** .62
-    rim = lambda u: deep + .10 * np.abs(2 * u - 1) ** 2.4
-
-    def hull(inside):
-        k = .84 if inside else 1.
-
-        def fn(u, v):
-            a = (v - .5) * np.pi
-            return np.stack([(u - .5) * 2 * A * (.95 if inside else 1), rim(u) - (deep * (.72 if inside else 1.12) + .06 * np.abs(2 * u - 1)) * np.cos(a) ** .8, half(u) * k * np.sin(a)], -1)
-        return fn
-    boat = T('9C7350')
-    p.sheet(hull(False), 8, 6, lambda u, v, n: ramp(boat, .40 + .22 * np.sin(v * 40) * (np.abs(v - .5) > .15) + .3 * np.abs(v - .5)))
-    p.sheet(hull(True), 8, 4, lambda u, v, n: ramp(boat, .16 + .55 * np.abs(v - .5) + .10 * (np.floor(u * 8) % 2)), flip=True)
-    for s in (0, 1):
-        def edge(u, v, s=s):
-            k = (1 if s else -1)
-            return np.stack([(u - .5) * 2 * A * (1.03 - .09 * v), rim(u) + .016 + 0 * v, k * half(u) * (1.06 - .24 * v)], -1)
-        p.sheet(edge, 8, 1, lambda u, v, n: ramp(T('D9B684')[1:], .45 + .4 * v + .12 * np.sin(u * 30)), flip=bool(s))
-    for x in (-.26, .22):
-        p.plank((x, .17, 0), (.065, .018, .235), (3, 0, 0), T('C79B6C')[1:], .01, .5, '-y', 1)
-    c = Clay(.03, .03, (.006, 7., 2))
-    c.block((.40, .165, .0), (.13, .055, .14), .04, (12, 0, 0)).block((.40, .22, -.01), (.10, .035, .12), .03, (4, 0, 3))
-    p.clay(c, 70, lambda v, n: mix(ramp(T(BONE_P), c.tone(v, n, 1, .5)), col(JADE), (np.sin(v[:, 0] * 48) > .55) * .8))
-    p.rope([(-.62, .20, .10, .014), (-.05, .235, .16, .014), (.35, .26, .20, .012)], .014, 'A5845E F3DFB0', 5, .3, twist=False)
-    p.stroke(np.array([(-.86, .19, .07), (-.76, .195, .085), (-.62, .205, .10)]), (0, 1, .2), .10, 'E9C79A', bow=.3)
-    p.move(m, (.60, .0, 1.02), (14, 0, 0))
-    p.rope([(-.70, 1.08, -.28), (-.66, .62, .22), (-.46, .24, .84), (-.13, .27, 1.19)], .019, 'A5845E F3DFB0', 4, .14)
-    for q in ((.60, 1.08, .92, 20, 100), (.60, 1.08, 1.10, 60, 130), (-.35, .30, 1.15, 95, 150), (.55, -.05, 1.05, -30, 15)):
-        ripple(p, *q, '8FC4AC')
+    n = 9
+    s = np.linspace(-1, 1, n)
+    w, y = .20 * (1 - np.abs(s) ** 2.6), .17 + .07 * s ** 2
+    wood = T(OAK)
+    for d in (-1, 1):
+        gun = np.column_stack([s * .86, y, d * w])
+        low = np.column_stack([s * .74, np.full(n, .0), d * w * .72])
+        inn = np.column_stack([s * .80, np.full(n, .05), d * w * .70])
+        p.add(np.vstack([low, gun]), np.tile([0, .2, d], (2 * n, 1)), ramp(wood, np.r_[np.full(n, .10), np.full(n, .55)]), [q for j in range(n - 1) for q in ((j, j + 1, n + j + 1), (j, n + j + 1, n + j))])
+        p.add(np.vstack([inn, gun]), np.tile([0, .5, -d], (2 * n, 1)), ramp(wood, np.r_[np.full(n, .05), np.full(n, .38)]), [q for j in range(n - 1) for q in ((j, j + 1, n + j + 1), (j, n + j + 1, n + j))])
+        p.rope(np.column_stack([gun, np.full(n, .013)]), .013, wood[1:], 4, .3, caps=False, twist=False)
+    inn = np.column_stack([s * .80, np.full(n, .05), w * .70])
+    p.add(np.vstack([inn, inn * [1, 1, -1]]), (0, 1, 0), ramp(wood, np.full(2 * n, .12)), [q for j in range(n - 1) for q in ((j, j + 1, n + j + 1), (j, n + j + 1, n + j))])
+    for x in (-.36, .34):
+        p.plank((x, .135, 0), (.050, .010, .165), None, wood, .004, .1, '-y', 0)
+    p.ink([(-.62, .10, .125), (-.05, .085, .185), (.55, .10, .140)], (0, .2, 1), .040, 1, dry=3)
+    p.move(m, (1.02, -.015, .98), (12, 0, 0))
+    eave = slope(.30, .80, .03) @ turned(-24, 0, 0).T + np.array([-.25, -.02, -.12])
+    bow = np.array([-.80, .215, .0]) @ turned(12, 0, 0).T + np.array([1.02, -.015, .98])
+    p.rope([(*bow, .012), (*((bow + eave) / 2 - [0, .02, 0]), .012), (*eave, .012)], .012, '3A3228 9A8A66', 4, .5, caps=False)
     return p.done()
 
 
 def bed():
-    """A made bed between great roots. Moss grows over its foot; blank paper slips hang in the moss above it."""
+    """A plain wooden bed under a great root. The covers are still made; moss has taken the foot of it. Small blank paper slips are pinned along the root."""
     p = Piece('plague', 'PlagueBed', 32, sides=DIM)
-    # roots: one behind, bending down on the right, one in front of the foot
-    w = Clay(.045, .10, (.016, 3.2, 2))
-    for q in (((-1.30, -.02, -.28, .15), (-1.05, .24, -.54, .17), (-.55, .370, -.68, .155), (.10, .38, -.72, .15), (.65, .34, -.68, .145), (1.08, .20, -.40, .13), (1.32, -.02, .02, .10)),
-              ((.62, .33, -.62, .12), (1.05, .30, -.78, .10), (1.42, -.02, -.80, .08)), ((-.98, .20, -.48, .13), (-1.22, .10, .02, .12), (-1.18, .02, .46, .10), (-1.0, -.06, .74, .07)),
-              ((-.50, .36, -.64, .10), (-.64, .22, -.86, .09), (-.80, -.02, -.98, .07))):
-        for a, b in zip(q[:-1], q[1:]):
-            w.limb(a[:3], b[:3], a[3], b[3])
-    w.build()
-    grain = lambda v: np.sin(np.arctan2(v[:, 1] - .2, v[:, 2] + .5) * 9 + 3 * v[:, 0])
-    p.clay(w, 176, lambda v, n: ramp(BARK, w.tone(v, n, 2, .46, .22, .24, .16, .06) + .07 * grain(v)))
-    mossy(p, w, 56, .86, 4, .026)
-    for q in ([(-.9, .38, -.40), (-.4, .44, -.55), (.2, .43, -.58)], [(-.75, .26, -.40), (-.2, .31, -.52), (.4, .29, -.55)], [(-1.12, .22, -.1), (-1.12, .16, .2), (-1.06, .08, .5)], [(.85, .30, -.36), (1.10, .20, -.2), (1.22, .06, .0)]):
-        p.line(w, q, .035, DARK_P, .012)
-    p.line(w, [(-.6, .60, -.60), (0, .62, -.62), (.5, .55, -.58)], .04, tint(WETWOOD, .8), .012)
-    # bedstead and mattress
-    for x, h in ((-.86, .22), (.80, .15)):
-        p.plank((x, h, .04), (.035, h, .40), (0, 0, 0), WOOD, .02, .6, '-y', 1)
-    p.plank((-.03, .13, .405), (.80, .06, .025), None, WOOD, .014, .5, '-y -z', 1)
-    p.plank((-.03, .195, .03), (.79, .085, .36), None, T('EADFBE', deep=.6), .045, .3, '-y -x +x', 0)
-    k = Clay(.028, .04, (.006, 5., 1))      # the pillow, with the hollow of a head
-    k.block((-.59, .325, .02), (.165, .050, .27), .045, (4, 0, 5))
-    for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        k.ball((-.59 + a * .150, .318, .02 + b * .255), (.040, .034, .040), .05)
-    k.ball((-.585, .425, .01), (.095, .075, .125), .05, sign=-1)
-    p.clay(k, 72, lambda v, n: ramp(T('FBF1D0', deep=.55, mid=.2), .34 + .36 * n[:, 1] + .30 * k.crest(v)[0] + .1 * k.crest(v)[1]))
-    # quilt of patches, one corner turned back
-    cloth = [col(h) for h in ('E9DD8C', 'B0694A', 'F0E6C6', '4E9C82', 'D9A860', '6E8F62')]
-    pick = np.random.RandomState(12).randint(0, 6, (12, 12))
+    bark = np.stack([col(INK['plague']), col('2E3329'), col('57523F'), col('93886A')])
+    roots = (((-1.62, -.03, .34, .06), (-1.30, .10, .06, .10), (-.92, .30, -.40, .13), (-.30, .42, -.58, .14), (.40, .40, -.60, .135), (1.00, .27, -.42, .12), (1.34, .10, .0, .09), (1.62, -.03, .42, .05)),
+             ((-.75, .30, -.52, .09), (-1.15, .16, -.62, .08), (-1.65, -.02, -.52, .05)), ((.80, .30, -.52, .08), (1.20, .16, -.66, .075), (1.62, -.02, -.70, .045)))
+    for q in roots:
+        p.rope(q, .1, bark, 7, .24, caps=False, twist=False)
+    P = np.array(roots[0])[:, :3]
+    for k, (i0, i1, off, w) in enumerate(((0, 4, (.0, .25, .97), .075), (2, 6, (.0, .62, .78), .050), (3, 8, (.1, .05, 1.), .085), (1, 3, (.3, .7, .65), .035))):          # ink along the grain
+        o = unit(np.array(off))
+        q = P[i0:i1] + o * np.array(roots[0])[i0:i1, 3:] * .99
+        p.ink(q, np.tile(o, (len(q), 1)), w, k, dry=4, lift=.012, steps=7)
+    # bed
+    wood = T(OAK)
+    for x, h in ((-.86, .29), (.86, .20)):
+        for z in (-.36, .36):
+            p.plank((x, h, z), (.028, h, .028), None, wood, .006, .1, '-y', 0)
+        p.plank((x, h + .06, 0), (.016, h - .12, .34), None, wood, .006, .1, '-y', 0)
+        p.ink([(x + .017, h * 1.75, -.25), (x + .018, h * 1.72, .05), (x + .017, h * 1.75, .32)], (1, .2, .2), .030, 20 + int(x * 9), dry=3)
+    p.plank((0, .155, .372), (.84, .050, .014), None, wood, .005, .1, '-y -z', 0)
+    p.ink([(-.80, .150, .387), (-.1, .146, .387), (.72, .152, .387)], (0, 0, 1), .030, 24, dry=4)
+    p.plank((0, .20, 0), (.83, .070, .345), None, LINEN, .03, .15, '-y -x +x', 0)
+    k = Clay(.026, .05)          # the pillow, still pressed in
+    k.block((-.63, .300, .0), (.135, .042, .235), .04).ball((-.625, .385, .0), (.085, .062, .115), .05, sign=-1)
+    p.clay(k, 64, lambda v, n: ramp(LINEN, .62 + .34 * p.light(n) + .10 * k.crest(v)[0]))
+    p.ink_on(k, [(-.74, .35, .19), (-.68, .33, .10)], .016, 30, dry=2)
+    p.ink_on(k, [(-.52, .35, -.19), (-.57, .33, -.09)], .016, 29, dry=2)
+    wool = np.stack([col('16261F'), col('2F4A3E'), col('4C6B59'), col('8FA585')])
 
-    def lie(u, v):
-        x = -.34 + u * 1.14
-        z = -.38 + v * .86
-        over = ease(.88, 1., v)
-        y = .322 + .035 * np.sin(np.pi * np.clip(u * 1.1, 0, 1)) * np.sin(np.pi * v) + .012 * np.sin(u * 12.57) * np.sin(v * 9.4) - .20 * over - .05 * ease(.12, .0, v)
-        fold = ease(.22, .0, u) * ease(.5, 1., v)
-        return np.stack([x + .10 * fold, y + .06 * fold, z - .09 * over - .10 * fold], -1)
-
-    def patch(u, v, n):
-        i, j = np.floor(u * 6).astype(int), np.floor(v * 4).astype(int)
-        i, j = np.clip(i, 0, 5), np.clip(j, 0, 3)
-        q = np.stack(cloth)[(pick[i, j] + i + 2 * j) % 6]
-        s = (np.floor(u * 12) + np.floor(v * 8)) % 2
-        return q * (.95 + .08 * s)[:, None]
-    p.sheet(lie, 12, 8, patch, crisp=True)
-    # moss creeping over the foot
-    f = Clay(.045, .08, (.02, 4., 9))
-    f.ball((.72, .25, -.14), (.24, .12, .24)).ball((.86, .10, .30), (.17, .12, .17)).ball((.44, .31, -.32), (.20, .055, .10)).ball((1.02, .04, .10), (.24, .10, .26)).ball((.56, .33, .06), (.12, .035, .08))
-    p.clay(f, 72, lambda v, n: ramp(MOSSES, .28 + .40 * n[:, 1] + .25 * f.crest(v)[1] + .12 * noise(v, 3, 6., 1)))
-    # moss locks with slips
+    def cover(u, v):
+        x, z = -.42 + u * 1.22, -.39 + v * .84
+        d = np.maximum(np.abs(z) - .335, 0)
+        y = .292 + .022 * np.sin(np.pi * np.clip(v, 0, 1)) - 1.7 * d - .012 * np.sin(u * 8 + v * 3) * (d <= 0)
+        return np.stack([x, y, np.sign(z) * np.minimum(np.abs(z), .352 + d * .2)], -1)
+    p.sheet(cover, 9, 7, lambda u, v, n: mix(ramp(wool, .50 + .36 * p.light(n) + .08 * noise(np.stack([u * 3, 0 * u, v * 2], -1), 4, 1.3, 2)), ramp(LINEN, .60 + .3 * p.light(n)), ((u < .11)).astype(float)))
+    f = lambda u, v: cover(np.array(u), np.array(v)) + [0, .012, .004]
+    p.ink([f(.13, .08), f(.125, .5), f(.13, .93)], (0, 1, 0), .028, 31, dry=3)
+    p.ink([f(.18, .70), f(.40, .66), f(.62, .64)], (0, 1, 0), .030, 32, dry=4)
+    p.ink([f(.17, .30), f(.36, .34), f(.52, .35)], (0, 1, 0), .022, 33, dry=3)
+    p.ink([f(.24, .985), f(.52, .98), f(.80, .985)], (0, .4, 1), .034, 34, dry=4)
+    # moss over the foot: strokes that creep up the cover
+    for k, (z, L, w) in enumerate(((-.28, .62, .20), (-.12, .46, .18), (.04, .66, .20), (.19, .42, .17), (.31, .56, .15))):
+        c = ramp(MOSS, np.array([.40 + .12 * (k % 3)]))[0]
+        p.ink([(.83, .318, z), (.83 - L * .5, .334, z + .02), (.83 - L, .326, z - .01)], (0, 1, 0), w, 40 + k, c, ramp(MOSS, np.array([.80]))[0], 5, .010 + .003 * k, start=.9)
+    moss_run(p, -.70, .86, lambda x: (x, .235, .372), 6, .20, .10, 4, (0, .2, 1))
+    moss_run(p, -.95, 1.0, lambda x: (x, .50 - .14 * x * x, -.48 + .10 * x * x), 8, .26, .10, 5, (0, .4, 1))
+    ridge = np.array(roots[0])[2:6]
+    for k, (u0, u1, side, w) in enumerate(((.1, 1.5, .02, .11), (1.2, 2.7, -.03, .13), (.7, 1.9, .06, .08), (2.0, 2.95, .05, .09))):         # moss along its back
+        u = np.linspace(u0, u1, 5)
+        q = np.column_stack([np.interp(u, np.arange(4), ridge[:, a]) for a in range(4)])
+        c = ramp(MOSS, np.array([.50 + .09 * (k % 3)]))[0]
+        p.ink(q[:, :3] + np.column_stack([0 * u, q[:, 3] * 1.0, 0 * u + side]), (0, 1, .25), w, 90 + k, c, ramp(MOSS, np.array([.9]))[0], 4, .012, 7, start=.4)
     lock = p.mark()
-    for i, x in enumerate(np.linspace(-.74, .58, 7)):
-        y = .46 - .05 * abs(x) + .02 * np.sin(i * 2.)
-        z = -.50 - .05 * np.cos(x * 1.3)
-        strand(p, (x, y, z), .19 + .05 * np.sin(i * 1.7), .15, i, T('93BE84', deep=.6, mid=.2))
-        if i != 3:
-            slip(p, (x + .05, y - .045 - .03 * (i % 2), z + .08), 10 * np.sin(i), 1., 9 * np.cos(i * 2))
-    p.calm(lock, .35)
-    # slippers
-    for x, yaw in ((-.42, 8), (-.24, -6)):
-        s = Clay(.024, .02)
-        s.limb((x, .04, .60), (x + .01, .04, .74), .055, .062).ball((x, .10, .57), (.045, .06, .06), .01, sign=-1)
-        p.clay(s, 30, lambda v, n, s=s: ramp(T('B0694A'), s.tone(v, n, 1, .50)))
+    ridge = np.array(roots[0])
+    for i, x in enumerate((-.74, -.52, -.24, .10, .36, .70)):          # slips pinned to the bark: small, all blank
+        c = np.array([np.interp(x, ridge[:, 0], ridge[:, a]) for a in range(4)])
+        n = unit(np.array([0, .62 + .1 * (i % 2), .78]))
+        o, d = c[:3] + n * (c[3] + .016), unit(np.array([.06 * (-1) ** i, -.78, .62 + .1 * (i % 2)]))
+        s = np.array([.036, 0, 0])
+        q = np.array([o - s - d * .05, o + s - d * .05, o + s + d * .062, o - s + d * .062])
+        p.add(q, (-.1, .8, .6), np.stack([LINEN[2], LINEN[2], LINEN[3], LINEN[3]]), [(0, 1, 2), (0, 2, 3)])
+    p.calm(lock, .4)
+    for k, (x0, x1, z) in enumerate(((-1.3, .6, .56), (-.5, 1.4, .66))):
+        p.drag((x0, z), (x1, z + .02), .13, '2F5138', '4E7247', 70 + k)
     return p.done()
 
 
-def door():
-    """A painted front door lying in the moss, two steps going down into dark water, and a street lamp sunk to its head."""
-    p = Piece('plague', 'PlagueDoor', 33, sides=DIM)
-    r = np.random.RandomState(2)
-    # steps
-    st = T('D5D3B4', deep=.75)
-    p.pool(.62, .46, .80, .50, '2E6E66', '6D9A5E', .009, 34, .08, 1)
-    p.pool(.62, .46, .72, .42, WATER, '2A6E6C', .012, 34, .08, 1)
-    p.pool(.60, .44, .48, .26, '01363D', WATER, .015, 22, .10, 2)
-    p.plank((.62, .10, -.30), (.52, .10, .17), (-2, 0, 0), st, .03, .6, '-y', 0)
-    p.plank((.61, .045, .03), (.47, .045, .17), (2, 0, 1), st, .03, .6, '-y', 0)
-    p.plank((.62, .012, .34), (.42, .012, .14), (-3, 0, 0), T('5F948A'), .012, .6, '-y', 0)
-    for a in (20, 95, 150):
-        ripple(p, .62, .42, .52 + a * .0006, a - 18, a + 30, '8FC4AC', .028, .022)
-    p.sheet(lambda u, v: np.stack([.40 + u * .44, .214 + .004 * np.sin(u * 9), -.40 + v * .19 + .01 * np.sin(u * 7)], -1), 8, 3, lambda u, v, n: ramp(T('B0694A')[1:], .5 + .3 * ((np.floor(u * 8) + np.floor(v * 3)) % 2) - .1), crisp=True)
-    # the door
-    m = p.mark()
-    teal = T('4FA791', deep=.7, high=.5)
-    p.plank((0, .055, 0), (.36, .032, .70), None, teal, .02, .5, '-y', 0, fade=.05)
-    for x in (-.16, .16):
-        for z, d in ((-.36, .22), (.22, .27)):
-            q = np.array([(x - .115, .089, z - d), (x + .115, .089, z - d), (x + .115, .089, z + d), (x - .115, .089, z + d)])
-            p.add(q, (0, 1, 0), ramp(teal, np.array([.30, .30, .42, .42])), [(0, 2, 1), (0, 3, 2)])
-            p.stroke(np.array([q[3], (q[3] + q[2]) / 2, q[2]]), (0, 1, 0), .022, tint('4FA791', .6), .003, bow=.2)
-            p.stroke(np.array([q[0], (q[0] + q[3]) / 2, q[3]]), (0, 1, 0), .022, tint('4FA791', -.8), .003, bow=.2)
-    p.lathe([(.05, .085, 'A5845E'), (.05, .10, 'D9B87C'), (.022, .105, 'A5845E'), (.026, .125, 'D9B87C'), (.042, .145, 'F3DDA6'), (.03, .17, 'FFF1C8'), (0, .175, 'FFF1C8')], 9, (.285, 0, .05))
-    p.plank((0, .092, -.02), (.13, .008, .035), None, 'A5845E D9B87C F3DDA6', .006, .3, '-y', 0)
-    p.stroke(np.array([(-.10, .103, -.02), (0, .103, -.02), (.10, .103, -.02)]), (0, 1, 0), .022, SHADOW, bow=.2)
-    p.stroke(np.array([(-.33, .090, .63), (-.10, .090, .60), (.05, .090, .66)]), (0, 1, 0), .02, tint('4FA791', -.8))
-    p.move(m, (-.58, .02, .10), (24, 3, -4))
-    # moss creeping over the door from two corners
-    p.mound(((-1.02, -.42, .34, .26, .13), (-.72, -.62, .36, .20, .11), (-.12, .62, .22, .16, .09), (-.36, .80, .28, .14, .08), (-1.12, .10, .18, .26, .08)), 150,
-            lambda v, n: ramp(MOSSES, .16 + .34 * n[:, 1] + 1.2 * v[:, 1] + .14 * noise(v, 3, 6., 1)), .045, .06, (.018, 5., 4))
-    fern(p, (-.98, .10, -.46), .24, 6, 1)
-    fern(p, (-.20, .06, .76), .19, 5, 2)
-    # the lamp, fallen back into the moss, its pole already under
-    m = p.mark()
-    iron = lambda k: ramp(T('4B6A62', deep=.85), np.array([k]))[0]
-    p.lathe([(.05, -.05, iron(.2)), (.045, .12, iron(.45)), (.080, .14, iron(.8)), (.100, .17, iron(.4)), (.100, .17, 'D9C25E'), (.155, .44, 'FFF3B0'), (.155, .44, iron(.3)), (.185, .455, iron(.85)), (.09, .54, iron(.6)), (.035, .56, iron(.8)), (.042, .60, iron(.95)), (0, .63, iron(.95))], 6, seam=.5)
-    for i in range(6):
-        a = .5 + i * np.pi / 3
-        d = np.array([np.cos(a), 0, np.sin(a)])
-        p.stroke(np.array([d * .103 + [0, .17, 0], d * .132 + [0, .305, 0], d * .160 + [0, .44, 0]]), d, .034, iron(.35), .004, bow=.1)
-    p.move(m, (1.30, .05, -.02), (0, -40, -16), size=1.12)
-    p.mound(((1.26, .04, .26, .18, .11), (1.48, .14, .20, .14, .07), (1.06, -.14, .20, .12, .06)), 70, lambda v, n: ramp(MOSSES, .16 + .34 * n[:, 1] + 1.2 * v[:, 1] + .14 * noise(v, 3, 6., 1)), .04, .06, (.018, 5., 4))
+def steps():
+    """Three broad stone steps going down into dark water, hollowed in the middle. Beside them the head of a street lamp still stands clear of the moss, unlit."""
+    p = Piece('plague', 'PlagueSteps', 33, sides=DIM)
+    water(p, -.10, .62, 1.25, .62, 1)
+    for i, (y, z, w) in enumerate(((.36, -.46, .80), (.23, -.12, .84), (.10, .22, .88))):
+        p.plank((-.10, y / 2, z), (w, y / 2, .19), None, STONE if i < 2 else STONE * [.80, .92, .90], .018, .2, '-y', 0)
+        f = z + .191
+        p.ink([(-.10 - w * .92, y - .025, f), (-.1, y - .030, f), (-.1 + w * .80, y - .024, f)], (0, .2, 1), .034, i, dry=4)
+        p.ink([(-.62 + .1 * i, y + .001, z + .02), (-.12, y + .001, z + .03), (.40, y + .001, z + .02)], (0, 1, 0), .13, 10 + i, STONE[1] * .5 + STONE[2] * .5, STONE[2], 5, soft_in=True)          # worn by feet
+    for i, (y, z, xs) in enumerate(((.36, -.46, (-.42, .22)), (.23, -.12, (-.16, .44)), (.10, .22, (-.52, .10)))):
+        for k, x in enumerate(xs):
+            p.ink([(x, y + .001, z - .16), (x + .004, y + .001, z + .02), (x, y + .001, z + .175)], (0, 1, 0), .022, 40 + 2 * i + k, dry=2)
+            p.ink([(x, y - .012, z + .191), (x + .003, y - .12 + .04 * i, z + .191)], (0, 0, 1), .024, 50 + 2 * i + k, dry=2)
+    p.crack((.46, .361, -.275), (.24, .361, -.62), (0, 1, 0), .040, 20)
+    p.crack((.46, .345, -.268), (.42, .24, -.268), (0, 0, 1), .034, 21, fork=False)
+    p.crack((-.66, .231, .065), (-.42, .231, -.20), (0, 1, 0), .034, 22)
+    p.crack((-.66, .215, .072), (-.70, .11, .072), (0, 0, 1), .030, 23, fork=False)
+    # what is left of the doorway: two short jambs
+    for x in (-.96, .76):
+        p.plank((x, .20, -.60), (.075, .24, .085), None, STONE, .014, .25, '-y', 0)
+        p.ink([(x + .045, .42, -.514), (x + .040, .24, -.514), (x + .05, .04, -.514)], (0, 0, 1), .046, 30 + int(x * 5), dry=3)
+    moss_run(p, -1.02, .84, lambda x: (x, .375, -.60), 9, .20, .22, 7, (0, 1, .3))
+    moss_run(p, -.88, -.45, lambda x: (x, .365, -.275), 4, .22, .16, 8, (0, .3, 1))
+    moss_run(p, .30, .74, lambda x: (x, .235, .065), 4, .20, .16, 9, (0, .3, 1))
+    # lamp: iron, four panes, plumb
+    X, Z = 1.32, .10
+    iron = np.stack([col('0F1A17'), col('26352F'), col('465A50'), col('93A088')])
+    p.loft([(X, -.02, Z, .034, .034), (X, .13, Z, .030, .030), (X, .15, Z, .055, .055), (X, .17, Z, .060, .060)], 7, lambda v, n: ramp(iron, .42 + .5 * p.light(n)))
+    sq = np.pi / 4
+    glass = np.stack([col('4F665A'), col('7F9683'), col('A6B69B'), col('D3D8B8')])
+    p.loft([(X, .17, Z, .100, .100), (X, .47, Z, .150, .150)], 4, lambda v, n: ramp(glass, .62 + .40 * p.light(n) + .5 * (v[:, 1] - .3)), seam=sq, cap=False)
+    p.loft([(X, .47, Z, .172, .172), (X, .490, Z, .168, .168), (X, .545, Z, .060, .060), (X, .560, Z, .030, .030), (X, .592, Z, .012, .012)], 4, lambda v, n: ramp(iron, .46 + .5 * p.light(n)), seam=sq)
+    for a in (0, 1, 2, 3):
+        c, s = np.cos(sq + a * np.pi / 2), np.sin(sq + a * np.pi / 2)
+        p.rope([(X + c * .102, .165, Z + s * .102, .013), (X + c * .152, .475, Z + s * .152, .013)], .013, iron, 4, .5, caps=False, twist=False)
+    p.ink([(X + .055, .46, Z + .108), (X + .040, .34, Z + .092), (X + .050, .22, Z + .078)], (0, .2, 1), .030, 40, dry=3)
+    for k, (x0, x1, z) in enumerate(((1.02, 1.75, .06), (.98, 1.65, .20), (-1.6, -.9, -.45), (-1.7, -1.0, -.25), (.95, 1.6, -.42))):
+        p.drag((x0, z), (x1, z + .02), .15, '35583C', '557A4C', 70 + k, .016 + .002 * k)
     return p.done()
 
 
-PIECES = (roof, bed, door)
+PIECES = (roof, bed, steps)
 
 if __name__ == '__main__':
     for fn in PIECES:
