@@ -695,9 +695,14 @@ Shader "RogueHalla/Relief/Landscape"
                     if(wB.r>.001)
                     {
                         float3 blue=Ink(9.,Turn(t+ripple,float2(.9816,-.1908))*.1429,level+.47).rgb;
-                        float3 light=lerp(float3(.954,.715,.25)*(.95+.13*feather),Temper(blue,float3(.073,.457,.43),.76),
-                            smoothstep(.26,.62,sanct.r+.17*bristle));
-                        col=lerp(col,light,wB.r);
+                        // From the shore inward: a dark gold ring (C98A12, linear), a narrow pale gold step, the teal middle.
+                        const float3 HEAL_RIM=float3(.5841,.2542,.0060);
+                        float inward=sanct.r+tooth;
+                        float3 light=lerp(HEAL_RIM*(.92+.15*feather),float3(.954,.715,.25)*(.95+.13*feather),
+                            smoothstep(.50,.62,inward));
+                        light=lerp(light,Temper(blue,float3(.073,.457,.43),.76),smoothstep(.68,.90,inward+.12*bristle));
+                        // The ring is full strength where it is drawn; wB.r alone would fade its outer half.
+                        col=lerp(col,light,smoothstep(.13,.31,inward));
                     }
                     if(wB.g>.001)
                     {

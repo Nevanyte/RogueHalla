@@ -146,6 +146,7 @@ Shader "Roguehalla/RegionGround"
             float4 _TempleBraz[16]; // lamp and brazier tile positions (w = 1 brazier, 2 lamp)
             float4 _Coliseum;      // centre x, centre y, half extent (tiles), w = 1 when found
             static const float2 ShadowT = float2(0.827, 0.561);   // cast direction in tile space (x right, y down), the one sun
+            static const float3 HEAL_RIM = float3(0.5841, 0.2542, 0.0060);   // dark gold C98A12 in linear light: the edge of the healing ground
 
             Varyings Vert(Attributes v)
             {
@@ -846,6 +847,7 @@ Shader "Roguehalla/RegionGround"
                             float inner = saturate((cv + edgeNoise - 0.5) * 2.2);       // 0 at the shore, 1 deep inside
                             float3 deep = _TerDeep[kd].rgb, light = _TerLight[kd].rgb, glow = _TerGlow[kd].rgb;
                             float3 tc = deep; float3 te = 0; float hh = 0, gl = 0.15;
+                            float rim = 0;                                                // healing ground only: 1 on its dark gold edge
                             float time = _RhInkClock.x;
                             if (kd == 1)            // lava: dark crust over warped molten channels
                             {
@@ -896,6 +898,10 @@ Shader "Roguehalla/RegionGround"
                                 float2 sc = floor(t * 3.0); float2 sf = frac(t * 3.0) - 0.5 - (H22(sc) - 0.5) * 0.5;
                                 float sp = step(0.55, H21(sc + 7.0)) * smoothstep(0.16, 0.0, length(sf)) * (0.5 + 0.5 * sin(time * 2.4 + H21(sc) * 30.0));
                                 te += glow * sp * 1.1;
+                                // A dark gold ring about 0.3 tile wide just inside the shore, so the pool shows on pale stone. No glow on it, or the gold washes out.
+                                rim = 1.0 - smoothstep(0.20, 0.42, inner);
+                                tc = lerp(tc, HEAL_RIM, rim);
+                                te *= 1.0 - rim;
                                 gl = 0.25;
                             }
                             else                    // crevasse: deep blue-black fissure with a pale lip
@@ -907,7 +913,7 @@ Shader "Roguehalla/RegionGround"
                                 te = glow * (1.0 - smoothstep(0.0, 0.25, w.y)) * 0.15 * inner;
                                 hh = -inner * 0.12; gl = 0.5;
                             }
-                            if (kd == 7) m *= lerp(1.0, 0.5, templeIn);
+                            if (kd == 7) m *= lerp(1.0, lerp(0.5, 0.95, rim), templeIn);   // on the temple floor the middle stays see-through, the ring does not
                             col = lerp(col, tc, m);
                             emis = lerp(emis, te, m);
                             thH = lerp(thH, hh, m); thW = lerp(thW, 1.0, m); gGloss = lerp(gGloss, gl, m);
