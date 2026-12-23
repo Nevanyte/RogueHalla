@@ -1,6 +1,11 @@
-//! Small rock outcrops where two regions meet. All features grow on one side of the contact.
+//! Natural geography: region borders, wall banks, corner joins, and small rock outcrops where two regions meet. All
+//! outcrops grow on one side of the contact.
 //! No client terrain rules or hidden continuation of the map beyond the perimeter.
+mod banks;
+mod borders;
+mod corners;
 mod erosion;
+mod pools;
 #[cfg(test)]
 mod shape_tests;
 
@@ -12,6 +17,59 @@ use crate::{
     map::{TILE_FLOOR, TILE_WALL},
     rng::hash_seed,
 };
+
+pub(super) use banks::bank_walls;
+pub(super) use borders::contour_borders;
+pub(super) use corners::join_corners;
+pub(super) use pools::{shape_pools, Kept};
+
+/// The facts of a region's lie. Anyone can compute them again from the finished map (`GameMapData::anchors`): the slope
+/// runs down along `front`, radially from `footprint` where the land rises to its landmark, and the wind is
+/// `signature::wind_dir16(front, zone)`.
+#[allow(dead_code)] // read by the pools once they are written
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Lie {
+    pub zone: crate::mapdata::Zone,
+    /// The zone's one-based slot in the attempt's order: its value in `State::zone`.
+    pub slot: u8,
+    pub front: u8,
+    pub footprint: crate::mapdata::TileRect,
+}
+
+/// The steps natural geography adds to a styled, signed, decor-free attempt. None of them draws: their choices are
+/// hashes of the seed, the attempt and the coordinates.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Parts {
+    /// Region borders redrawn along smooth noise contours, before anything reads the zones.
+    pub borders: bool,
+    /// Rock banked against the outer wall and the cave, up to three tiles deep.
+    pub banks: bool,
+    /// Bog pools laid as crescents along the contours, frozen ponds with one smooth shore.
+    pub pools: bool,
+    /// Corner-only joins of ordinary walls closed.
+    pub corners: bool,
+    /// Small outcrops beside the borders, and ordinary packs turned towards shelter.
+    pub outcrops: bool,
+}
+impl Parts {
+    pub fn none() -> Self {
+        Self::default()
+    }
+    /// The lie of the land (P-MAP-NATURAL-2).
+    pub fn land() -> Self {
+        Self {
+            borders: true,
+            banks: true,
+            pools: true,
+            corners: true,
+            outcrops: true,
+        }
+    }
+    /// What `Pipeline::with_natural_geography` runs.
+    pub fn all() -> Self {
+        Self::land()
+    }
+}
 
 /// Order-independent contact lithology. Inputs use the stable region codes, never the
 /// (shuffled) slots in the match.
