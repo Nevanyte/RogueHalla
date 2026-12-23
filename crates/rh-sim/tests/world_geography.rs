@@ -3,7 +3,7 @@ use rh_sim::{
     map::{TILE_FLOOR, TILE_WALL},
     mapgen::{
         certify, coliseum,
-        geography::{formation, weights},
+        geography::{formation, weights, Parts},
         pipeline::{Options, Pipeline},
     },
 };
@@ -47,8 +47,13 @@ fn every_pair_has_its_own_geology_and_a_gradual_normalized_contact() {
 #[test]
 fn compact_outcrops_do_not_replace_landmarks_or_close_borders() {
     let fixed = coliseum::grand_layout();
-    let base = Pipeline::new(&fixed);
-    let natural = Pipeline::new(&fixed).with_natural_geography();
+    // The same land without its outcrops: borders, banks, pools and corners have their own oracle
+    // (`world_natural_borders.rs`).
+    let base = Pipeline::new(&fixed).with_natural_parts(Parts {
+        outcrops: false,
+        ..Parts::land()
+    });
+    let natural = Pipeline::new(&fixed).with_natural_parts(Parts::land());
     let options = Options {
         decor: false,
         signature: true,

@@ -40,6 +40,15 @@ namespace Roguehalla.Client
         public delegate bool PositionOf(uint id, out float x, out float y);
         /// <summary>Where a delivered actor stands now, sim units (the windup telegraph follows its attacker).</summary>
         public PositionOf Position;
+        public delegate bool RenewedId(uint old, out uint next);
+        /// <summary>The id a delivered creature was carried to by the latest observation (SpriteActorPresenter.TryRenewed).</summary>
+        public RenewedId Renewed;
+        /// <summary>False once a delivered actor is dead; its wind-up will not land.</summary>
+        public System.Func<uint, bool> Living;
+        // A creature's cancel or stagger names its new id before the snapshot that carries the mark to that id (events, fx,
+        // snapshot). Ids are not reused, so the latest unmatched ones can simply be kept.
+        readonly uint[] _cancelled = new uint[64];
+        int _cancelledAt;
         public bool Enabled { get; private set; }
         public int LiveCount { get { return _zones.Count; } }
         public static bool DemoRequested { get; private set; }
@@ -124,6 +133,7 @@ namespace Roguehalla.Client
         {
             if (!WeaponShapes.TryGet(weapon, out var shape) || _zones.Count >= HitZoneModel.MaxZones || Position == null || !Position(by, out float x, out float y)) return false;
             DiagWindupsStarted++;
+            if (_windups.TryGetValue(by, out var old)) Release(_zones.IndexOf(old));   // a newer wind-up carried onto this id
             var z = _free.Count > 0 ? _free.Pop() : Create();
             Place(z, by, x, y);
             z.Reach = shape.Reach; z.Half = shape.HalfArc; z.Angle = angle; z.Start = now; z.Live = true; z.Windup = true; z.Owner = by; z.Ms = ms;
@@ -134,8 +144,27 @@ namespace Roguehalla.Client
         public void CancelWindup(uint id)
         {
             for (int w = _waiting.Count - 1; w >= 0; w--) if (_waiting[w].By == id) _waiting.RemoveAt(w);
-            if (!_windups.TryGetValue(id, out var z)) return;
+            if (!_windups.TryGetValue(id, out var z))
+            {
+                if (id != 0) { _cancelled[_cancelledAt] = id; _cancelledAt = (_cancelledAt + 1) % _cancelled.Length; }
+                return;
+            }
             _windups.Remove(id); int i = _zones.IndexOf(z); if (i >= 0) Release(i);
+        }
+
+        /// <summary>Moves each wind-up mark to its attacker's renewed id, or removes it when that id was already cancelled.
+        /// Call after every observation that renews ids, with the sprites.</summary>
+        public void CarryWindups()
+        {
+            if (Renewed == null) return;
+            for (int i = _zones.Count - 1; i >= 0; i--)
+            {
+                var z = _zones[i];
+                if (!z.Windup || !Renewed(z.Owner, out uint next)) continue;
+                _windups.Remove(z.Owner);
+                if (System.Array.IndexOf(_cancelled, next) >= 0) { Release(i); continue; }
+                z.Owner = next; _windups[next] = z;
+            }
         }
 
         public bool WindupLive(uint id) { return _windups.ContainsKey(id); }
@@ -153,7 +182,7 @@ namespace Roguehalla.Client
                 var z = _zones[i]; float age = (now - z.Start) * 1000f;
                 if (z.Windup)
                 {
-                    if (!Indicators.WindupLive(age, z.Ms) || (_contains != null && !_contains(z.Owner))) { _windups.Remove(z.Owner); Release(i); continue; }
+                    if (!Indicators.WindupLive(age, z.Ms) || (_contains != null && !_contains(z.Owner)) || (Living != null && !Living(z.Owner))) { _windups.Remove(z.Owner); Release(i); continue; }
                     if (Position != null && Position(z.Owner, out float wx, out float wy)) Place(z, z.Owner, wx, wy);
                     Write(z, Indicators.WindupProgress(age, z.Ms) * HitZoneModel.SweepMs, reduced); continue;
                 }
@@ -165,7 +194,7 @@ namespace Roguehalla.Client
             }
         }
 
-        public void Clear() { _windups.Clear(); for (int i = _zones.Count - 1; i >= 0; i--) Release(i); }
+        public void Clear() { _windups.Clear(); System.Array.Clear(_cancelled, 0, _cancelled.Length); for (int i = _zones.Count - 1; i >= 0; i--) Release(i); }
 
         /// <summary>Drops a departed actor's bookkeeping and any zone it started is left to fade (it was drawn while delivered).</summary>
         public void Forget(uint id) { _archetype.Remove(id); }

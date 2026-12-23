@@ -363,3 +363,20 @@ fn an_entrance_whose_glyphs_write_different_things_is_refused() {
         })
     );
 }
+
+/// The five turns of the wind from the landmark's bearing toward the arena, and the wrap past the last bearing.
+#[test]
+fn the_wind_turns_by_a_fixed_step_for_each_zone() {
+    let of = |front| {
+        [
+            Zone::Fire,
+            Zone::Sentenced,
+            Zone::Plague,
+            Zone::Frost,
+            Zone::Holy,
+        ]
+        .map(|zone| wind_dir16(front, zone))
+    };
+    assert_eq!(of(0), [3, 14, 1, 15, 2]);
+    assert_eq!(of(13), [0, 11, 14, 12, 15]);
+}
