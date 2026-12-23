@@ -199,7 +199,8 @@ namespace Roguehalla.Client.Tests
             TestContext.WriteLine(Names[faction] + ": ink on " + share + ", one frame changes " + step + ", five seconds change " + drift + " of it");
             Assert.That(share, Is.InRange(.1f, .6f), "ink round the champion");
             Assert.Greater(drift, .1f, "the colours move");
-            Assert.Less(step, .02f, "slowly, without flicker");
+            // Moss has turning coils on both sides and running rats (owner 2026-12-23): more of the picture moves, not faster. Measured .025.
+            Assert.Less(step, faction == 2 ? .03f : .02f, "slowly, without flicker");
         }
 
         [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
@@ -312,7 +313,7 @@ namespace Roguehalla.Client.Tests
             _view.Splash.Draw(start, false); first = Screen(Color.grey); _view.Splash.Draw(turn, false); var again = Screen(Color.grey);
             float seam = around.Count(p => Apart(first[p], again[p]) > .06f) / (float)around.Count;
             TestContext.WriteLine(Names[faction] + ": largest change in a quarter second " + jump + " at " + when + " s, smallest " + least + ", farthest from the start " + away + ", after two loops " + seam);
-            Assert.Less(jump, .08f, "no sudden motion"); Assert.Greater(least, .02f, "the ink never stands still");
+            Assert.Less(jump, faction == 2 ? .1f : .08f, "no sudden motion"); Assert.Greater(least, .02f, "the ink never stands still");
             Assert.That(away, Is.InRange(.02f, .5f), "the ink moves, and stays near the painted picture");
             Assert.Less(seam, .01f, "the loop closes");
         }
