@@ -5,6 +5,7 @@ mod banks;
 mod borders;
 mod corners;
 mod erosion;
+mod field;
 mod pools;
 #[cfg(test)]
 mod shape_tests;
@@ -26,7 +27,6 @@ pub(super) use pools::{shape_pools, Kept};
 /// The facts of a region's lie. Anyone can compute them again from the finished map (`GameMapData::anchors`): the slope
 /// runs down along `front`, radially from `footprint` where the land rises to its landmark, and the wind is
 /// `signature::wind_dir16(front, zone)`.
-#[allow(dead_code)] // read by the pools once they are written
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Lie {
     pub zone: crate::mapdata::Zone,
