@@ -51,6 +51,8 @@ struct Rules {
     /// The tiles nearest to the cave's mouth stay water: how much farther than the nearest, and how near it must be.
     landing: f64,
     mouth: f64,
+    /// How much farther from the mouth the new shore may lie at most.
+    recede: f64,
     /// Share of its area any other pond is laid with, so that the lake at the mouth stays the largest.
     lesser: f64,
 }
@@ -71,11 +73,12 @@ const RULES: Rules = Rules {
     wide: (9.0, 0.35),
     fine: (4.0, 0.12),
     shy: 3,
-    shyness: 0.8,
+    shyness: 1.0,
     sizes: [1.0, 0.9, 0.8, 0.7],
     shun: [0.0, 0.2, 0.4, 0.8],
     landing: 1.5,
     mouth: 12.0,
+    recede: 3.5,
     lesser: 0.9,
 };
 
@@ -383,7 +386,7 @@ impl<'a> Pool<'a> {
                     (1..=RULES.shy).find(|&r| around(t, r).any(|q| self.barred(q)))
                 {
                     let near = 1.0 - (r - 1) as f64 / RULES.shy as f64;
-                    level -= RULES.shyness * near * (0.3 + 1.5 * shy.at(t)).max(0.0);
+                    level -= RULES.shyness * near * (0.5 + 1.5 * shy.at(t)).max(0.0);
                 }
                 (level, t)
             })
@@ -411,7 +414,7 @@ impl<'a> Pool<'a> {
                         .filter(|p| p.len() + 4 > size && p.len() * 10 < size * 11)
                 });
                 laid.filter(|laid| {
-                    let landed = !at_mouth || from_mouth(laid) <= nearest + RULES.landing;
+                    let landed = !at_mouth || from_mouth(laid) <= nearest + RULES.recede;
                     landed && self.walks_hold(laid)
                 })
             })

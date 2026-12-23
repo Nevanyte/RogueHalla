@@ -18,9 +18,11 @@ struct Rules {
     /// in tiles, then cell and swing.
     collar: f64,
     collar_noise: (f64, f64),
-    /// Contours tried, the least ruled one kept; each has its own noise, and each bends `calmer` less than the one before.
+    /// Contours tried, the one with the least odd borders kept; each has its own noise, and each bends `calmer` less than the one before.
     tries: u32,
     calmer: f64,
+    /// What a tile of a thin tongue weighs against the straightness of the borders (`Borders::ruled`).
+    wisp: u64,
     /// Tiles round a camp that stay in its region.
     camp_halo: usize,
     /// A region's reach round its camps stays this far inside the camp rules' limit.
@@ -44,6 +46,7 @@ const RULES: Rules = Rules {
     collar_noise: (8.0, 5.0),
     tries: 24,
     calmer: 0.03,
+    wisp: 22,
     camp_halo: 4,
     reach_slack: 1.0,
     rounds: 8,
@@ -94,9 +97,9 @@ pub(in crate::mapgen) fn contour_borders(
         if !holds {
             continue;
         }
-        let ruled = b.ruled();
-        if best.as_ref().is_none_or(|(least, _)| ruled < *least) {
-            best = Some((ruled, b));
+        let odd = b.ruled() + RULES.wisp * b.wisps(&land);
+        if best.as_ref().is_none_or(|(least, _)| odd < *least) {
+            best = Some((odd, b));
         }
     }
     if let Some((_, b)) = best {
@@ -427,6 +430,21 @@ impl Borders {
             && slivers[1..]
                 .iter()
                 .all(|&s| s <= d.sliver_max - RULES.sliver_slack)
+    }
+
+    /// Tiles in no square of nine of their own region: tongues and hooks a tile or two wide.
+    fn wisps(&self, land: &Land<'_>) -> u64 {
+        let mut broad = vec![false; W * H];
+        for &t in &land.fixed.painted {
+            let z = self.zone[t];
+            if RING_OFF.iter().all(|&off| self.zone[at(t, off)] == z) {
+                broad[t] = true;
+                for off in RING_OFF {
+                    broad[at(t, off)] = true;
+                }
+            }
+        }
+        land.fixed.painted.iter().filter(|&&t| !broad[t]).count() as u64
     }
 
     /// How ruled the borders are: the straight run a tile of border lies in, on average over the tiles, in thousandths.
