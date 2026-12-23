@@ -12,7 +12,7 @@ from sheet import sheet
 DESIGNS = dict(
     guardhouse=([('Guard house 1', 'nave'), ('Guard house 2', 'tower')], dict(lift=2.95, ppu=62, size=(1000, 1060))),
     forge=([('Forge 1', 'hall'), ('Forge 2', 'kiln')], dict(lift=3.25, ppu=62, size=(1000, 1060))),
-    burrow=([('Burrow 1', 'chapel'), ('Burrow 2', 'round')], dict(lift=2.9, ppu=60, size=(1000, 1060))))
+    burrow=([('Burrow 1', 'reed'), ('Burrow 2', 'gallery')], dict(lift=2.0, ppu=68, size=(1000, 1000))))
 
 if __name__ == '__main__':
     names = [a for a in sys.argv[1:] if a in DESIGNS] or list(DESIGNS)
