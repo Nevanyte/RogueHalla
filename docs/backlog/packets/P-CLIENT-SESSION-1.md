@@ -80,6 +80,23 @@ R-AUTH, D9 (presentation only), C-OBS (only delivered chests are drawn).
 ## 8. Acceptance checks
 - The oracle class passes; the existing tests named below pass.
 
+## Oracle tests and how each fails on the base (EditMode, namespace Roguehalla.Client.Tests)
+Run 2026-12-22 on this Mac; with a throwaway version of the changes (reverted) these and the existing classes listed
+below passed, 129 of 129.
+- `ClientSessionOracleTests.PlayAgainSendsANewAttemptAfterAFailedRejoin`: requests stay at 1, expected 2.
+- `ClientSessionOracleTests.AFailedRejoinSaysWhyOnTheResultsCard`: the card shows no failure text.
+- `ClientSessionOracleTests.ReleasingAMatchWorldReleasesItsSurfaceMaterialsAndMeshes`: 6 assets left behind.
+- `ClientSessionOracleTests.TheBackdropWorldIsReleasedWhenHiddenAndBuiltAgainForTheMenu`: the hidden world still exists.
+- `ClientSessionOracleTests.AFailedReliefLoadUsesTheClassicGroundAndWarnsOnce("ground"|"structures")`: the exception
+  escapes `Build`. The "ground" seam call must sit inside the handler together with `CreateRelief`.
+- `ClientSessionOracleTests.ADeliveredChestFollowsOwnAndWardSight("own ward",82,True)`: the chest is not drawn. The
+  other five cases pass on the base and guard against drawing every delivered chest.
+- `ClientSessionAccentOracleTests.ACampAccentAfterSpellsUsesTheFieldPaint`: the accent keeps "Storm Ink spells".
+
+The results-card failure text can be chosen in `MatchHud.Settlement.cs`, which can call the private
+`MatchHud.AccountFailureText` (same partial class). Unity rewrites
+`Assets/Resources/Showcase/Nunito*.asset` during a test run: `git checkout --` them.
+
 ## Existing tests that pin what this changes (all stay as they are)
 - `SculptedReplayOracleTests`: Play Again from defeat, watching and closed results; refuses unrelated seats.
 - `MatchResumeEditModeTests`, `MatchLaunchEditModeTests`: join, pending and failure generations; Play Again keeps Training.
@@ -105,6 +122,6 @@ Sonnet: six small, separate client fixes.
 - In edit mode `OnDestroy` does not run for a manually woken `ArenaView`; release it explicitly, and do not call
   `Object.Destroy` there.
 - A backdrop arena has its own `Light2D`s; the host arena's global light must stay the only enabled one on rebuild.
-- `_arenaAdded`/fault seams: an exception from either stage must dispose what was already built.
+- Fault seams: an exception from either stage must dispose what was already built.
 
 ## Notes from previous attempts
