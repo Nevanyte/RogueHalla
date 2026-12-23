@@ -36,8 +36,8 @@ namespace Roguehalla.Client
                 uint next = 0;
                 foreach (var row in observed)
                 {
-                    if (_active.ContainsKey(row.Id) || !SameVisibleBody(art, row)) continue;
-                    if (next != 0 || OtherDepartureMatches(outgoing, row)) { next = 0; break; }
+                    if (!CanSucceed(art, row, observed)) continue;
+                    if (next != 0 || OtherDepartureMatches(outgoing, row, observed)) { next = 0; break; }
                     next = row.Id;
                 }
                 if (next != 0) _renewed.Add(new KeyValuePair<uint, uint>(outgoing, next));
@@ -52,29 +52,54 @@ namespace Roguehalla.Client
             }
         }
 
-        bool OtherDepartureMatches(uint outgoing, in InterpActor row)
+        bool OtherDepartureMatches(uint outgoing, in InterpActor row, List<InterpActor> observed)
         {
             foreach (uint other in _remove)
-                if (other != outgoing && SameVisibleBody(_active[other], row)) return true;
+                if (other != outgoing && CanSucceed(_active[other], row, observed)) return true;
             return false;
         }
 
+        // Corpses claim dead rows first. A body does not move, so it takes the nearest one, and a living departure leaves that
+        // row alone. A creature that dies this tick still has its own dead row, even beside a corpse.
+        bool CanSucceed(Art art, in InterpActor row, List<InterpActor> observed)
+        {
+            if (_active.ContainsKey(row.Id) || !SameVisibleBody(art, row)) return false;
+            if (!IsDeadRow(row)) return true;
+            if (art.Dead) return NearestDeadRow(art, row, observed);
+            foreach (uint other in _remove)
+                if (_active[other].Dead && CanSucceed(_active[other], row, observed)) return false;
+            return true;
+        }
+
+        bool NearestDeadRow(Art art, in InterpActor row, List<InterpActor> observed)
+        {
+            float distance = DrawnDistanceSquared(art, row.X, row.Y);
+            foreach (var other in observed)
+                if (IsDeadRow(other) && !_active.ContainsKey(other.Id) && SameVisibleBody(art, other) &&
+                    DrawnDistanceSquared(art, other.X, other.Y) < distance) return false;
+            return true;
+        }
+
+        static bool IsDeadRow(in InterpActor row) => row.Status == ActorStatus.Dead || row.Status == ActorStatus.Mia;
+
         static bool SameVisibleBody(Art art, in InterpActor row)
         {
-            bool dead = row.Status == ActorStatus.Dead || row.Status == ActorStatus.Mia;
-            if (row.Kind == ActorKind.Player || art.Kind != row.Kind || (art.Dead && !dead) ||
+            if (row.Kind == ActorKind.Player || art.Kind != row.Kind || (art.Dead && !IsDeadRow(row)) ||
                 row.MobType != art.MobType || row.Faction != art.Faction || row.Weapon != art.WeaponId ||
                 Indicators.HiddenAlpha(row.Effects, false) <= 0f)
                 return false;
             return !BeyondSuccessorRadius(art, row.X, row.Y);
         }
 
-        static bool BeyondSuccessorRadius(Art art, float x, float y)
+        static bool BeyondSuccessorRadius(Art art, float x, float y) =>
+            DrawnDistanceSquared(art, x, y) > SuccessorRadius * SuccessorRadius;
+
+        static float DrawnDistanceSquared(Art art, float x, float y)
         {
             Vector3 drawn = art.Root.transform.position;
             float dx = x - drawn.x / ArenaView.Scale;
             float dy = y + drawn.y / (ArenaView.Scale * ArenaView.GroundSquash);
-            return dx * dx + dy * dy > SuccessorRadius * SuccessorRadius;
+            return dx * dx + dy * dy;
         }
     }
 }

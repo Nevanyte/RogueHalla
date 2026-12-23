@@ -253,7 +253,7 @@ namespace Roguehalla.Client
                     ClearCues(Recovering && _wish == InkMove.Blaze && now >= _entered && now - _entered < .12f);
                 }
                 dt = 0;
-                _movedAt = now;
+                _movedAt = float.NegativeInfinity; // the next step is taken to have covered a whole snapshot
             }
             else if (dt > .0001f)
             {
