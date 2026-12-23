@@ -46,14 +46,17 @@ namespace Roguehalla.Client
             Vector3 offset = root * (model.Pivot + pose.Delta);
             if (_used == _pool.Count) _pool.Add(new Form(_root.transform, _book.Ink));
             var slot = _pool[_used++];
+            // A reused slot may last have held a spell body, with its paint and pose.
+            if (slot.Material != _book.Ink) slot.Skin.sharedMaterial = slot.Material = _book.Ink;
             if (slot.Surface != model.Mesh) slot.Filter.sharedMesh = slot.Surface = model.Mesh;
             slot.Pivot.SetPositionAndRotation(foot + offset, root * pose.Turn);
             slot.Pivot.localScale = pose.Scale;
             var colour = new Vector4(1, glow, 1, 0);
             var placement = new Vector4(foot.y, Ground, 0, 0);
-            if (slot.Color != colour || slot.Placement != placement)
+            if (slot.Color != colour || slot.Placement != placement || slot.Pose != default || slot.Opening != default)
             {
-                slot.Color = colour; slot.Placement = placement;
+                slot.Color = colour; slot.Placement = placement; slot.Pose = default; slot.Opening = default;
+                _values.SetVector(PoseId, default(Vector4)); _values.SetVector(Hatch, default(Vector4));
                 _values.SetVector(Paint, colour); _values.SetVector(Placement, placement);
                 slot.Skin.SetPropertyBlock(_values);
             }

@@ -8,6 +8,27 @@ namespace Roguehalla.Client
     {
         FieldObjects _fieldwork;
 
+        // Legacy RaidVision.canSee: what the eyes reached, or what a live own camp ward watches.
+        bool MarkVisible(float x, float y)
+        {
+            var f = _visionFog != null ? _visionFog.Field : null;
+            return f == null || !f.HasSample || !f.IsFogged((int)(x / 32f), (int)(y / 32f)) || OwnWardSees(f.Rule, x, y);
+        }
+
+        bool OwnWardSees(VisionRule rule, float x, float y)
+        {
+            var camps = _visionSession?.Collections?.Camps;
+            if (camps == null || _terrainMap == null || camps.Count != _terrainMap.Camps.Length) return false;
+            for (int i = 0; i < camps.Count; i++)
+            {
+                var ward = camps[i];
+                if (ward.Ward != WardVerdict.Yours || _sourceTimeMs >= ward.WardExpiresAt) continue;
+                var camp = _terrainMap.Camps[i];
+                if (rule.InRadius(camp.X, camp.Y, x, y) && !rule.LineBlocked(camp.X, camp.Y, x, y)) return true;
+            }
+            return false;
+        }
+
         void PresentNpcFigure(InterpActor a)
         {
             _actors.Present(a.Id, a.X, a.Y, a.Facing, a.HpPct, a.Faction, a.Status, a.Weapon, a.Kind, a.MobType,

@@ -1,3 +1,4 @@
+using Roguehalla.Net;
 using TMPro;
 using UnityEngine;
 
@@ -12,6 +13,8 @@ namespace Roguehalla.Client
         static readonly string[] ResultLabels = { "Place", "Kills", "GV earned", "Duration", "Killed by" };
         readonly TMP_Text[] _resultLabel = new TMP_Text[5], _resultValue = new TMP_Text[5];
         TMP_Text _resultOutcome, _resultNote;
+        string _cardNote = "";
+        Color _cardNoteColor;
 
         /// <summary>
         /// The end-of-run screen in the settled skin: a centred framed card in HUD units (title rule, outcome in the display face, a label and
@@ -77,7 +80,8 @@ namespace Roguehalla.Client
                 bool show = i != 4 || !string.IsNullOrEmpty(r.KilledBy);
                 _resultLabel[i].gameObject.SetActive(show); _resultValue[i].gameObject.SetActive(show); _resultValue[i].text = values[i] ?? "";
             }
-            _resultNote.text = r.WinBonusWithheld ? "Win bonus withheld by server" : "";
+            _resultNote.text = _cardNote = r.WinBonusWithheld ? "Win bonus withheld by server" : "";
+            _cardNoteColor = theme.Warning;
             PlaceOutcome();
         }
 
@@ -95,7 +99,7 @@ namespace Roguehalla.Client
             foreach (var glyph in _outcomeGlyphs) if (glyph != null) glyph.enabled = false;
             _resultOutcome.text = "No result"; _resultOutcome.color = UiTheme.Current.Warning;
             for (int i = 0; i < 5; i++) { _resultLabel[i].gameObject.SetActive(false); _resultValue[i].gameObject.SetActive(false); }
-            _resultNote.text = message; _resultNote.color = UiTheme.Current.TextPrimary;
+            _resultNote.text = _cardNote = message; _resultNote.color = _cardNoteColor = UiTheme.Current.TextPrimary;
             PlaceOutcome();
         }
 
@@ -116,7 +120,32 @@ namespace Roguehalla.Client
             Set(_settlementText, text);
             _settlementRetry.gameObject.SetActive(text.Length != 0);
             _settlementRetry.interactable = _client != null && _client.CanCheckSettlement;
+            RefreshReplayFailure();
             PlaceOutcome();
+        }
+
+        /// <summary>A Play Again that could not start leaves the card up: its note line says why until the next attempt.</summary>
+        void RefreshReplayFailure()
+        {
+            if (_resultNote == null || !_results.gameObject.activeSelf) return;
+            string failure = ReplayFailureText();
+            Set(_resultNote, failure ?? _cardNote);
+            var colour = failure != null ? (Color)UiTheme.Current.Warning : _cardNoteColor;
+            if (_resultNote.color != colour) _resultNote.color = colour;
+        }
+
+        string ReplayFailureText()
+        {
+            if (_client == null || _session == null || !ReferenceEquals(_session, _client.Session) ||
+                _session.State != SessionState.Ended && _session.State != SessionState.Failed && _session.State != SessionState.Rejected)
+                return null;
+            if (_client.AccountUiError == MatchClient.ConnectionChanged) return MatchClient.ConnectionChanged;
+            var account = _client.AccountFlow?.Snapshot;
+            if (account == null || account.State != AccountHubState.Failed || account.RefreshReason != AccountRefreshReason.Join) return null;
+            if (account.ConnectionFailure != AccountConnectionFailure.None)
+                return "The account service and the game server aren't on the same site. Open the game from its main address.";
+            return account.Failure != AccountFailure.None && account.Failure != AccountFailure.Cancelled
+                ? AccountFailureText(account.Failure) : null;
         }
     }
 }
