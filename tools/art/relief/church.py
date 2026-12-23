@@ -13,7 +13,7 @@ ACCOUNTS = {(5.5, -2.): ('Sill', 'gabled'), (-5.5, -2.): ('Cup', 'stacked'), (-5
             (9.5, -2.): ('Witness', 'stacked'), (-9.5, -2.): ('Link', 'spired'), (-9.5, -7.): ('Gate', 'gabled'),
             (9.5, -7.): ('Due', 'spired')}
 SIGN_TOP = {'gabled': 3.13, 'spired': 3.13, 'stacked': 3.40, 'empty': 2.79}
-EMBER = np.array([5.56, 1.78, -7.02])
+EMBER = np.array([5.54, 1.40, -6.64])
 
 paving = 'b3a389 d1bfa2 e6d5b8 f6e9cf'
 grout = '2b2830'
@@ -314,9 +314,10 @@ def accounts():
 # --- the white tree --------------------------------------------------------------------------------------------------
 
 def tree():
-    """The white tree, in brush strokes from thick to thin: four roots that grip the broken stones of a pier, a trunk that
-    parts in three around the ember and closes over it, seven bare limbs. It leans away from the dial, so that no limb
-    ever stands between the camera and the last sign (check.py)."""
+    """The white tree, in brush strokes from thick to thin: roots that grip the broken stones of a pier, a trunk that
+    parts around the ember and closes over it, six bare limbs. A seated man on the second look: two roots like knees, the
+    ember in the lap, the crown bowed. It leans away from the dial, so that no limb ever stands between the camera and the
+    last sign (check.py)."""
     part('Gallows/InteriorTree')
     cx, cz = TREE
     heart = EMBER - vec(cx, 0, cz)
@@ -362,23 +363,24 @@ def tree():
                                     (.42, -.50, .88, .98, .34, .08), (.02, -1.14, 1.40, .52, .26, -.03)):
             with local((x, h / 2, z), y=turn):
                 block(O, (w, h, d), '14151f 3d3f4c', .06, .07)
-        # Roots, low and long: one runs far, one is drawn up like a knee, the others go back over the edge.
-        stroke([(.12, .74, .10), (.44, .62, .46), (.62, .50, .84), (.76, .40, 1.14), (.90, .10, 1.45)], [.27, .18, .13, .09, .01], 6)
-        stroke([(-.12, .76, .06), (-.48, .84, .28), (-.72, .66, .54), (-.78, .38, .80), (-.92, .10, 1.08)], [.25, .17, .13, .09, .01], 6)
+        # The two great roots in front bend up and down again like knees, one higher than the other. The rest lie low.
+        stroke([(.12, .86, .02), (.44, 1.02, .24), (.68, 1.20, .56), (.74, .92, .88), (.66, .46, 1.10), (.84, .10, 1.45)], [.31, .24, .19, .15, .12, .01], 7)
+        stroke([(-.12, .88, .02), (-.42, 1.18, .20), (-.64, 1.50, .52), (-.72, 1.06, .80), (-.60, .48, .98), (-.78, .10, 1.36)], [.31, .24, .185, .145, .115, .01], 7)
         stroke([(-.10, .72, -.16), (-.44, .56, -.54), (-.62, .46, -.94), (-.90, .10, -1.40)], [.25, .16, .10, .01], 6)
         stroke([(.14, .70, -.14), (.54, .56, -.36), (.78, .44, -.62), (.95, .10, -1.00)], [.25, .16, .10, .01], 6)
-        stroke([(.44, .60, .50), (.20, .46, .92), (-.06, .10, 1.42)], [.12, .08, .01], 5)
+        stroke([(.06, .62, .26), (-.08, .48, .80), (.10, .10, 1.44)], [.20, .11, .01], 6)
         stroke([(-.02, .66, -.26), (.10, .46, -.90), (.24, .10, -1.46)], [.16, .09, .01], 5)
-        # The trunk, whole at the foot, then three strands round the hollow, then whole again and leaning. The strands stand
-        # on the diagonals, so each of the four cameras looks through a gap.
-        stroke([(.00, .30, .00), (.00, .62, .00), (.02, 1.00, -.01), (.05, 1.34, -.02)], [.62, .44, .37, .34], 8)
-        for start, thick in ((.42, .95), (1.98, 1.1), (3.60, .85)):
-            way = lambda k, r, y: (heart[0] + r * cos(start + k), y, heart[2] + r * sin(start + k))
-            stroke([way(-.2, .15, 1.16), way(.05, .30, 1.46), way(.35, .36, 1.80), way(.70, .27, 2.16), way(1.0, .10, 2.50)],
-                   [k * thick for k in (.21, .135, .11, .14, .21)], 6)
-        stroke([(.07, 2.32, -.02), (.13, 2.70, -.03), (.24, 3.10, -.05), (.38, 3.52, -.06)], [.27, .28, .25, .17], 8)
-        gem(tuple(heart), .62, .84, .62, 'ff9d28 ffc648 fff6d0', 6, fx=signs.glow(1))
+        # The trunk parts above the lap, where the ember rests, and closes over it. It is open to the front and has a slit
+        # behind, so the ember shows to all four cameras.
+        stroke([(.00, .30, -.04), (.00, .62, -.06), (.02, .98, -.10), (.03, 1.24, -.12)], [.60, .43, .36, .30], 8)
+        for start, thick in ((3.20, 1.1), (5.45, 1.), (2.35, .62)):
+            way = lambda k, r, y: (.06 + r * cos(start + k), y, -.06 + r * sin(start + k))
+            stroke([way(-.2, .16, 1.06), way(.05, .29, 1.40), way(.35, .34, 1.78), way(.70, .26, 2.16), way(1.0, .10, 2.50)],
+                   [k * thick for k in (.22, .155, .125, .155, .21)], 6)
+        stroke([(.07, 2.30, -.05), (.10, 2.72, -.05), (.26, 3.12, -.03), (.58, 3.46, .04)], [.27, .28, .25, .16], 8)
+        gem(tuple(heart), .64, .80, .64, 'ff9d28 ffc648 fff6d0', 6, fx=signs.glow(1))
         # Six limbs, no two alike, each leaving at its own height: out first, then up, as a brush is dragged and lifted.
+        # The higher they reach, the further they bow to one side.
         for path, thick, fork in (
                 ([(.24, 2.86, .00), (.74, 3.06, .16), (1.34, 3.38, .22), (1.78, 4.02, .10), (1.90, 4.76, .22), (2.44, 5.40, .34)], .20,
                  [(1.40, 3.44, .21), (1.98, 3.72, .52), (2.42, 4.24, .62), (2.62, 4.86, .92)]),
@@ -389,6 +391,7 @@ def tree():
                 ([(.12, 3.08, .06), (-.24, 3.34, .48), (-.56, 3.56, 1.02), (-1.02, 4.02, 1.44), (-1.10, 4.60, 1.80), (-1.60, 5.04, 2.06)], .17, None),
                 ([(.36, 3.44, .00), (.62, 3.88, .40), (.98, 4.22, .90), (1.02, 4.86, 1.26), (1.34, 5.44, 1.72)], .16,
                  [(.40, 3.50, -.04), (.62, 4.20, -.16), (.88, 4.88, -.10), (.86, 5.60, -.32)])):
+            path, fork = ([(x + .13 * max(0, y - 2.7), y, z) for x, y, z in q] if q else None for q in (path, fork))
             stroke(path, [thick * k for k in np.interp(np.linspace(0, 1, len(path)), (0, .25, .5, .75, 1), (1.1, .86, .62, .38, .02))], 6, 4)
             if fork:
                 stroke(fork, [thick * k for k in np.interp(np.linspace(0, 1, len(fork)), (0, .5, 1), (.62, .40, .02))], 5)

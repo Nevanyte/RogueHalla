@@ -22,7 +22,17 @@ library first, move `BASE` to that commit and build again.
 | `temple.py` | `Sanctum/` NoonRing, ShortShadow, LastShadow, DoorSign, Light, Nave, and the eight nave piers with their marks. |
 | `sculpt.py` | Shapes and colours shared by the above. |
 | `library.py` | Reads and writes the library, one piece at a time. |
-| `check.py` | Runs on every build: other pieces unchanged, nothing above .12 tile over a walkable tile, every church sign the temple's sign turned half round. |
+| `check.py` | Runs on every build, see below. |
+
+What `check.py` proves on every build:
+
+- Every piece that is not named above keeps its bytes.
+- Nothing above .12 tile stands over a walkable tile. Above head height (1.8) a canopy may overhang by .1, the lintel of a
+  door may cross its opening from 4 up, and the bare crown of the tree may pass over the floor from 2.7 up.
+- From all four turns of the building, no tree or pier covers the plate under the church's largest sign.
+- Every church sign is the temple's sign turned half round, read back from the packed meshes.
+
+On a Mac, numpy may print "encountered in matmul" warnings here. They come from Apple's maths library; the results are exact.
 
 Agreements with the game:
 

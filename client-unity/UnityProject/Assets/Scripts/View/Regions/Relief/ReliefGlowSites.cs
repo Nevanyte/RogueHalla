@@ -51,7 +51,7 @@ namespace Roguehalla.Client
                 case "Gap/SentencedCandelabrum":
                     socket = new Vector3(0f, .79f, 0f); temple = false; break;
                 case "Gallows/InteriorTree":
-                    AddGlowSite(new Vector3(5.56f, 1.78f, -7.02f), false, owner, foot, turn, scale, Ember); return;
+                    AddGlowSite(new Vector3(5.54f, 1.4f, -6.64f), false, owner, foot, turn, scale, Ember); return;
                 case "Gallows/Dial":
                     AddGlowSite(new Vector3(0f, .9f, -7f), false, owner, foot, turn, scale, Dial); return;
                 default:
