@@ -16,7 +16,8 @@
 //!   at the mouth and passes `lake-at-mouth`; no map has stray ice; Frost's guarantee list stays `["lake-at-mouth"]` and
 //!   breaking a target refuses nothing; the cave's room is a soft fan (24 deep, the inner rect's width) given up only
 //!   when the round's camps cannot be placed with it; the volcano's fan stays hard;
-//! * targets (counted over seeds 1-128, each a measured-gap pin in the style of `mapgen_land_fire.rs`
+//! * targets (counted over seeds 1-128, the size window and all at once over seeds 1-512 since P-MAP-LAVA-1; each a
+//!   measured-gap pin in the style of `mapgen_land_fire.rs`
 //!   `known_gap_about_one_fire_camp_in_twenty_has_no_crater`): the size window, the gap, the line, the dry way, the
 //!   second lake, all at once, the median size. Each floor is set on the lane's judgment a little under the value the
 //!   decided prototype measured and above today's game; it is the last value so set: a later packet whose maps fall
@@ -106,6 +107,15 @@ fn seeds() -> std::ops::RangeInclusive<i64> {
     1..=128
 }
 
+/// The seeds the size and the whole rule are counted on (P-MAP-LAVA-1): four times `seeds`, with floors at the same
+/// rates (160 and 84 of 512, were 40 and 21 of 128). On 128 seeds a change elsewhere in the map moved the counts across
+/// the floors by chance. Owner, 2026-12-23: "Ideally I just want 50 curated random maps that can be saved and picked at
+/// random at the start of each lobby": the lake rule is asked of every one of those saved maps when they are chosen
+/// (P-MAP-ATLAS-1); here it is the offline generator's rate.
+fn wide_seeds() -> std::ops::RangeInclusive<i64> {
+    1..=512
+}
+
 /// The seeds the ice share is taken on (the owner's number was measured there).
 fn share_seeds() -> std::ops::RangeInclusive<i64> {
     1..=32
@@ -139,12 +149,13 @@ fn cave_room() -> (i32, i32) {
     (24, 0)
 }
 
-// The counted floors, seeds 1-128 (kept maps). Each: the decided prototype's value, today's game's value, the floor.
+// The counted floors, seeds 1-128 (kept maps) unless a floor names others. Each: the decided prototype's value, today's game's value, the floor.
 // Set on the lane's judgment; the last value so set: a packet whose maps fall under one stops and goes to the owner.
 
-/// Mouth lakes of 340-460 tiles: prototype 46, today 30.
+/// Mouth lakes of 340-460 tiles, counted over seeds 1-512 (`wide_seeds`): P-MAP-LAVA-1's base 173, with its lava
+/// field 162. Until P-MAP-LAVA-1 it was 40 over seeds 1-128 (prototype 46, the game before P-LAND-FROST-1 30).
 fn size_floor() -> usize {
-    40
+    160
 }
 
 /// Median mouth lake size (tiles): prototype 305.5, today 254.
@@ -187,9 +198,10 @@ fn second_floor() -> usize {
     92
 }
 
-/// The whole rule at once: prototype 25, today 0.
+/// The whole rule at once, counted over seeds 1-512 (`wide_seeds`): P-MAP-LAVA-1's base 96, with its lava field
+/// 91. Until P-MAP-LAVA-1 it was 21 over seeds 1-128 (prototype 25, the game before P-LAND-FROST-1 0).
 fn whole_floor() -> usize {
-    21
+    84
 }
 
 /// The default table's room kept for the attempt on at least this many kept maps, and given up on at least one:
@@ -305,40 +317,48 @@ fn land(generator: &pipeline::Pipeline<'_>, seed: i64) -> Result<Landed, (i64, V
 /// Seeds 1-128 with the option on, once per test binary.
 fn run() -> &'static Run {
     static RUN: OnceLock<Run> = OnceLock::new();
-    RUN.get_or_init(|| {
-        // Eight threads of 16 seeds each, joined in seed order (each map depends on its seed alone).
-        let all: Vec<i64> = seeds().collect();
-        let landed: Vec<Result<Landed, (i64, Vec<String>)>> = std::thread::scope(|s| {
-            let handles: Vec<_> = all
-                .chunks(16)
-                .map(|chunk| {
-                    s.spawn(move || {
-                        let fixed = coliseum::fixed_layout();
-                        let generator = pipeline::Pipeline::new(&fixed);
-                        chunk
-                            .iter()
-                            .map(|&seed| land(&generator, seed))
-                            .collect::<Vec<_>>()
-                    })
+    RUN.get_or_init(|| land_all(seeds()))
+}
+
+/// The seeds of `wide_seeds` after `seeds`, once per test binary.
+fn rest() -> &'static Run {
+    static REST: OnceLock<Run> = OnceLock::new();
+    REST.get_or_init(|| land_all(seeds().end() + 1..=*wide_seeds().end()))
+}
+
+/// `land` on `seeds`, in eight threads of equal shares, joined in seed order (each map depends on its seed alone).
+fn land_all(seeds: std::ops::RangeInclusive<i64>) -> Run {
+    let all: Vec<i64> = seeds.collect();
+    let landed: Vec<Result<Landed, (i64, Vec<String>)>> = std::thread::scope(|s| {
+        let handles: Vec<_> = all
+            .chunks(all.len().div_ceil(8))
+            .map(|chunk| {
+                s.spawn(move || {
+                    let fixed = coliseum::fixed_layout();
+                    let generator = pipeline::Pipeline::new(&fixed);
+                    chunk
+                        .iter()
+                        .map(|&seed| land(&generator, seed))
+                        .collect::<Vec<_>>()
                 })
-                .collect();
-            handles
-                .into_iter()
-                .flat_map(|h| h.join().expect("a seed thread panicked"))
-                .collect()
-        });
-        let mut run = Run {
-            kept: Vec::new(),
-            lost: Vec::new(),
-        };
-        for l in landed {
-            match l {
-                Ok(l) => run.kept.push(l),
-                Err(lost) => run.lost.push(lost),
-            }
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().expect("a seed thread panicked"))
+            .collect()
+    });
+    let mut run = Run {
+        kept: Vec::new(),
+        lost: Vec::new(),
+    };
+    for l in landed {
+        match l {
+            Ok(l) => run.kept.push(l),
+            Err(lost) => run.lost.push(lost),
         }
-        run
-    })
+    }
+    run
 }
 
 fn maps() -> &'static Vec<Landed> {
@@ -730,9 +750,21 @@ fn median(v: &mut [f64]) -> f64 {
 
 /// The kept maps of seeds 1-128 that meet `target`, and the first failures of the others.
 fn count(target: impl Fn(&Landed, &Lakes) -> Result<(), String>) -> (usize, Vec<String>) {
+    count_on(maps(), target)
+}
+
+/// `count` on the kept maps of seeds 1-512.
+fn count_wide(target: impl Fn(&Landed, &Lakes) -> Result<(), String>) -> (usize, Vec<String>) {
+    count_on(maps().iter().chain(&rest().kept), target)
+}
+
+fn count_on<'m>(
+    maps: impl IntoIterator<Item = &'m Landed>,
+    target: impl Fn(&Landed, &Lakes) -> Result<(), String>,
+) -> (usize, Vec<String>) {
     let mut met = 0;
     let mut misses = Vec::new();
-    for r in maps() {
+    for r in maps {
         match target(r, &lakes(&r.map, &r.frame)) {
             Ok(()) => met += 1,
             Err(e) => misses.push(format!("seed {} (attempt {}): {e}", r.seed, r.attempt)),
@@ -743,11 +775,11 @@ fn count(target: impl Fn(&Landed, &Lakes) -> Result<(), String>) -> (usize, Vec<
 
 /// A counted floor (file comment): `met` maps of `n` against `floor`, with the owner's and the measured values named.
 fn floor_pin(what: &str, met: usize, floor: usize, measured: &str, misses: &[String]) {
-    let n = maps().len();
-    eprintln!("{what}: {met} of {n} kept maps of seeds 1-128 ({measured})");
+    let n = met + misses.len();
+    eprintln!("{what}: {met} of {n} kept maps ({measured})");
     assert!(
         met >= floor,
-        "{what}: {met} of {n} kept maps of seeds 1-128, under the floor {floor} ({measured}). The parts of the owner's \
+        "{what}: {met} of {n} kept maps, under the floor {floor} ({measured}). The parts of the owner's \
          Frost lake rule are targets by his decision of 2026-11-14 (built for on every map, measured, never a refusal); \
          this floor was set on the lane's judgment, a little under the decided prototype's value and above today's \
          game. It is the last value so set: a packet whose maps fall under it stops, and the measurement goes to the \
@@ -1315,15 +1347,16 @@ fn a_kept_room_keeps_camp_halos_and_the_legacy_stages_walls_out() {
 // Targets: counted floors.
 // --------------------------------------------------------------------------------------------------------------------
 
-/// The mouth lake is built to about 400 tiles: 340-460 on at least `size_floor` maps, median at least `median_floor`.
+/// The mouth lake is built to about 400 tiles: 340-460 on at least `size_floor` maps of seeds 1-512, median
+/// at least `median_floor` on seeds 1-128.
 #[test]
 fn the_mouth_lake_holds_about_400_tiles_on_most_maps() {
-    let (met, misses) = count(|_, l| size_rule(l));
+    let (met, misses) = count_wide(|_, l| size_rule(l));
     floor_pin(
         "mouth lakes of 340-460 tiles",
         met,
         size_floor(),
-        "decided prototype 46, today's game 30",
+        "seeds 1-512; 173 before the lava field, 162 with it",
         &misses,
     );
     let mut sizes: Vec<f64> = maps()
@@ -1460,15 +1493,16 @@ fn one_smaller_second_lake_stands_apart_on_most_maps() {
     );
 }
 
-/// Every part of the rule at once (the mouth-lake target, the dry way, the second lake) on at least `whole_floor` maps.
+/// Every part of the rule at once (the mouth-lake target, the dry way, the second lake) on at least `whole_floor` maps of
+/// seeds 1-512.
 #[test]
 fn the_whole_lake_rule_holds_on_some_maps() {
-    let (met, misses) = count(|r, l| whole_rule(&r.map, l));
+    let (met, misses) = count_wide(|r, l| whole_rule(&r.map, l));
     floor_pin(
         "every part of the lake rule at once",
         met,
         whole_floor(),
-        "decided prototype 25, today's game 0",
+        "seeds 1-512; 96 before the lava field, 91 with it",
         &misses,
     );
 }

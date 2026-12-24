@@ -1,12 +1,15 @@
 //! Static hall estimate and ordered shrine slots; lights remain owned floor.
 use super::super::TemplateDefinition;
 use crate::map::TILE_FLOOR;
-use crate::mapdata::FeatureJob;
+use crate::mapdata::{FeatureJob, TileRect};
 use crate::mapgen::landmarks::{
     recipe_support::{dir_sep16, dist2, isqrt, js_round, RecipeInputs, DIR16},
     runtime::LandmarkRuntime,
+    search::{LandmarkSearch, SearchDefinition, DEFAULT_DEFINITION as SEARCH},
+    signature::front,
     templates::{parse_template, ParsedTemplate, TemplateError},
 };
+use crate::math::sqrt;
 #[derive(Clone, Copy, Debug)]
 pub struct Definition<'a> {
     pub template: TemplateDefinition<'a>,
@@ -63,6 +66,47 @@ pub fn visit_content(d: &Definition<'_>, mut word: impl FnMut(u64)) {
     }
     word(d.turn_cost as u64);
     word(d.inward_cost as u64);
+}
+/// Where the natural maps' shrine stands beside the way from the arena to the temple's front. Generator only: no content
+/// hash reads it. The weights are in the same unit, a tile's worth of ground.
+struct Way {
+    /// Tiles from the way to the middle of the shrine, and what each tile more or less costs.
+    beside: f64,
+    stray: f64,
+    /// What each tile down the way from the temple's front costs, and how much more each tile behind the front.
+    down: f64,
+    behind: f64,
+    /// What a door that looks straight at the way is worth.
+    facing: f64,
+    /// What a tile round its walls costs that is no open ground, or that is another camp's ground.
+    crowd: f64,
+    edge: f64,
+    /// Places offered to the landmark runtime, the best first.
+    tries: i32,
+}
+const WAY: Way = Way {
+    beside: 9.0,
+    stray: 1.5,
+    down: 0.3,
+    behind: 1.0,
+    facing: 8.0,
+    crowd: 3.0,
+    edge: 0.5,
+    tries: 200,
+};
+/// The side a temple opens on, as a unit vector: by the rule its drawing is turned with (`signature::front` at the middle
+/// tile, then that bearing's longer axis, x on a tie), so a temple aslant of the arena opens where the drawing does.
+pub fn front_side(temple: TileRect) -> (i32, i32) {
+    let middle = (
+        temple.x + temple.w as i32 / 2,
+        temple.y + temple.h as i32 / 2,
+    );
+    let [x, y] = DIR16[usize::from(front(middle.0, middle.1))];
+    if x.abs() >= y.abs() {
+        (x.signum(), 0)
+    } else {
+        (0, y.signum())
+    }
 }
 pub struct Recipe<'a> {
     definition: Definition<'a>,
@@ -286,6 +330,73 @@ impl<'a> Recipe<'a> {
             definition: *d,
             template: parse_template(d.template.build())?,
         })
+    }
+    /// The one shrine of a natural map. `apply` tries a ring round the hall the legacy styler would build in the middle of
+    /// the region; a natural map has the temple in its reserved site `temple` instead, which covers most of that ring. So
+    /// the whole region is searched: open ground beside the way from the arena to the temple's front, the door to the way.
+    pub fn apply_beside_way(&self, rt: &mut LandmarkRuntime<'_>, temple: TileRect) {
+        let r = &WAY;
+        let (w, h) = (rt.state().w as i32, rt.state().h as i32);
+        // Twice the coordinates, so that a middle is whole.
+        let (cx, cy) = (
+            2 * temple.x + temple.w as i32,
+            2 * temple.y + temple.h as i32,
+        );
+        let (ux, uy) = front_side(temple);
+        let gate = (cx + ux * temple.w as i32, cy + uy * temple.h as i32);
+        let way = (f64::from(w - gate.0), f64::from(h - gate.1));
+        let length = sqrt(way.0 * way.0 + way.1 * way.1).max(1.0);
+        let way = (way.0 / length, way.1 / length);
+        let territory = rt.territory().map(<[u8]>::to_vec);
+        let every = SearchDefinition {
+            origin_stride: 1,
+            ..SEARCH
+        };
+        LandmarkSearch::new(rt).with_definition(every).best(
+            &self.template,
+            |rt, s, _, _| {
+                let b = s.bbox;
+                let centre = (2 * b.x + b.w as i32, 2 * b.y + b.h as i32);
+                let at = (
+                    f64::from(centre.0 - gate.0) / 2.0,
+                    f64::from(centre.1 - gate.1) / 2.0,
+                );
+                // `length` is in half tiles.
+                let along = at.0 * way.0 + at.1 * way.1;
+                let near = along.clamp(0.0, length / 2.0);
+                let to = (near * way.0 - at.0, near * way.1 - at.1);
+                let off = sqrt(to.0 * to.0 + to.1 * to.1);
+                // The doors stand in the middle of one side.
+                let faces = s.doors.get(s.doors.len() / 2).map_or(0.0, |d| {
+                    let door = (
+                        f64::from(2 * (d % w) + 1 - centre.0),
+                        f64::from(2 * (d / w) + 1 - centre.1),
+                    );
+                    let out = sqrt(door.0 * door.0 + door.1 * door.1);
+                    (to.0 * door.0 + to.1 * door.1) / (off * out).max(1.0)
+                });
+                // A wall across two camps' ground may cut one of them off, and the runtime refuses it.
+                let of = |x: i32, y: i32| {
+                    let i = (y.clamp(0, h - 1) * w + x.clamp(0, w - 1)) as usize;
+                    let floor = rt.geometry().mask[i] != 0 && rt.state().tiles[i] == TILE_FLOOR;
+                    (floor, territory.as_ref().map_or(1, |t| t[i]))
+                };
+                let home = of(b.x, b.y);
+                let odd: f64 = (b.y - 1..=b.y + b.h as i32)
+                    .flat_map(|y| (b.x - 1..=b.x + b.w as i32).map(move |x| (x, y)))
+                    .map(|(x, y)| match of(x, y) {
+                        (false, _) => r.crowd,
+                        o if o != home => r.edge,
+                        _ => 0.0,
+                    })
+                    .sum();
+                r.facing * faces - r.stray * (off - r.beside).abs() - r.down * near
+                    + r.behind * along.min(0.0)
+                    - odd
+            },
+            r.tries,
+            None,
+        );
     }
     pub fn apply(&self, rt: &mut LandmarkRuntime<'_>, inputs: &RecipeInputs<'_>) {
         let d = &self.definition;

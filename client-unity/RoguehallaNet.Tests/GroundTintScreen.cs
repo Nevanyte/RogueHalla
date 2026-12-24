@@ -17,22 +17,18 @@ namespace Roguehalla.Net.Tests
     {
         // ---- representative screen colours -----------------------------------------------------------------------------------------------
 
-        /// <summary>Untinted ground as the running Web client shows it (round 9 and 10 screenshots, mean of a plain patch): fire shots10/73 (1300-1500, 200-300);
-        /// sentenced shots10/120 (570-610, 110-140), a dark slab away from lamps; plague shots9/97 grass (700-900, 200-300); frost shots10/10 lake ice (400-600, 500-600);
-        /// holy shots9/01 sand (300-600, 520-700).</summary>
-        public static readonly (string Zone, int Region, double[] Rgb)[] Web =
+        /// <summary>P-LAND-COLOUR-1: untinted ground of the 3D world as the player sees it in the sun of its region, after the colour grading (WorldShots pictures of open
+        /// ground). Sentenced is the dead grass its bands lie on; its tiles are <see cref="SentencedTile"/>.</summary>
+        public static readonly (string Zone, int Region, double[] Rgb)[] Sun =
         {
-            ("fire", 1, new double[] { 181, 116, 63 }), ("sentenced", 2, new double[] { 39, 34, 39 }), ("plague", 3, new double[] { 102, 129, 76 }),
-            ("frost", 4, new double[] { 154, 200, 221 }), ("holy", 5, new double[] { 243, 209, 136 }),
+            ("fire", 1, new double[] { 80, 88, 90 }), ("sentenced", 2, new double[] { 158, 128, 92 }), ("plague", 3, new double[] { 91, 113, 63 }),
+            ("frost", 4, new double[] { 170, 192, 209 }), ("holy", 5, new double[] { 222, 190, 131 }),
         };
 
-        /// <summary>Untinted ground as the capture tool renders it (ground only, fixed shader time; mean over the central tiles of the four hue patches of the
-        /// *-var-base.png frames). Fire and Plague are darker here than in the Web client (cause not found), so these are for relative judgements.</summary>
-        public static readonly (string Zone, int Region, double[] Rgb)[] CaptureTool =
-        {
-            ("fire", 1, new double[] { 65, 20, 12 }), ("sentenced", 2, new double[] { 30, 26, 31 }), ("plague", 3, new double[] { 32, 68, 27 }),
-            ("frost", 4, new double[] { 162, 203, 228 }), ("holy", 5, new double[] { 225, 175, 95 }),
-        };
+        /// <summary>The same ground in full shade, where a little more than half of the light is left.</summary>
+        public static readonly (string Zone, int Region, double[] Rgb)[] Shade = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(Sun, z => (z.Zone, z.Region, Shaded(z.Rgb))));
+
+        public static double[] Shaded(double[] c) { return new[] { Enc(.55 * Dec(c[0])), Enc(.55 * Dec(c[1])), Enc(.55 * Dec(c[2])) }; }
 
         /// <summary>The 15th percentile and 85th percentile pixels (mean colour of the darkest and lightest 15 percent) of the untinted capture frames' tiles: the ground's
         /// own texture range inside a tile (slab bevel against slab face, grout against stone), per zone.</summary>
@@ -43,8 +39,8 @@ namespace Roguehalla.Net.Tests
             ("holy", new double[] { 157, 132, 56 }, new double[] { 247, 209, 126 }),
         };
 
-        /// <summary>Sentenced floor under light, Web client: a plain slab in the lit church yard (shots10/120 (1080-1180, 620-700)) and a slab beside a lamp (1380-1440, 230-280).</summary>
-        public static readonly double[] SentencedLit = { 120, 116, 123 }, SentencedLampCore = { 192, 185, 192 };
+        /// <summary>The brown tile of the Sentenced paths in the evening sun, in a lit churchyard and beside a lamp.</summary>
+        public static readonly double[] SentencedTile = { 140, 110, 85 }, SentencedLit = { 170, 137, 107 }, SentencedLampCore = { 203, 168, 134 };
 
         // ---- colour maths ------------------------------------------------------------------------------------------------------------
 

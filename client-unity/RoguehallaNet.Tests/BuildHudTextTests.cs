@@ -125,7 +125,7 @@ namespace Roguehalla.Net.Tests
                 "Chain Warden ×3 | +4.5 Soul Defense",
                 "Plague Rat ×9 | +9% attack speed",
                 "Rot Monk ×3 | +0.75% lifesteal",
-                "Pardoner ×2 | +2 Offense",
+                "Adjourner ×2 | +2 Offense",
             }));
         }
 

@@ -410,6 +410,7 @@ mod tests {
             },
             roam_armed: false,
             range_mult: 1.0,
+            leap: None,
         }
     }
     fn numbers(v: &mut Value) {
@@ -1262,6 +1263,7 @@ mod tests {
             packet,
             roam_armed: false,
             range_mult: 1.0,
+            leap: None,
         };
         let mut events = Vec::new();
         // The instant attackStarted hook is source player-only: an instant NPC swing is NOT corrected there.

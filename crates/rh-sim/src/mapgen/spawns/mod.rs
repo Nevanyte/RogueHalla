@@ -1,7 +1,7 @@
 //! Exact stage-5 spawn preparation/picking and pure final walk-gate decisions.
 //! Real landmark state is an input, not generated or replaced here. Grids have W*H cells.
 mod rules;
-use crate::mapgen::coliseum::{FixedDefinition, FixedLayout, TileRect, CX, CY, H, W};
+use crate::mapgen::coliseum::{FixedDefinition, FixedLayout, TilePt, TileRect, CX, CY, H, W};
 use crate::mapgen::grid_topology::{segment_blocked, walk_field16};
 use crate::mapgen::zones::camps::{CampContext, CampDefinition, CampSite};
 use crate::mapgen::zones::{ZoneContext, ZoneDefinition};
@@ -221,7 +221,12 @@ pub fn mark_rect(grid: &mut [u8], rect: TileRect, margin: i32) {
     }
 }
 pub fn prepare(tiles: &[u8]) -> SpawnPreparation {
-    let centre_walk = walk_field16(tiles, W, H, &[CY * W as i32 + CX], None, None);
+    prepare_from(tiles, TilePt { x: CX, y: CY })
+}
+/// [`prepare`] with the walk field starting at `inside`, a floor tile inside the arena.
+pub fn prepare_from(tiles: &[u8], inside: TilePt) -> SpawnPreparation {
+    let start = [inside.y * W as i32 + inside.x];
+    let centre_walk = walk_field16(tiles, W, H, &start, None, None);
     let mut row3 = vec![0u8; W * H];
     let mut open3 = vec![0; W * H];
     for y in 0..H {
@@ -399,7 +404,7 @@ pub fn prepare_and_pick(
     input: &PoolInput<'_>,
     rng: &mut impl FnMut() -> f64,
 ) -> Option<PickedPool> {
-    let preparation = prepare(input.tiles);
+    let preparation = prepare_from(input.tiles, context.fixed.inside());
     let pool = pick_spawn_pool(context, input, &preparation, rng)?;
     let protection = context.pool_masks(&pool);
     Some(PickedPool {

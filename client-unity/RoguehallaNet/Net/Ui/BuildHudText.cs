@@ -39,10 +39,10 @@ namespace Roguehalla.Net.Ui
         static readonly string[] MobNames =
         {
             "Ember Imp", "Cinder Hound", "Magma Brute", "Flame Caller", "Wyrmling", "Ash Drake",
-            "Bailiff", "Chain Warden", "Inquisitor", "Pardoner", "Executioner", "Gaoler",
+            "Bailiff", "Chain Warden", "Examiner", "Adjourner", "Executioner", "Gaoler",
             "Plague Rat", "Bloatfly", "Rot Monk", "Miasma Witch", "Rat Ogre", "Pox Behemoth",
             "Frost Wisp", "Ice Golem", "Rime Stalker", "Frostbow Sentry", "Glacial Warden", "Avalanche Troll",
-            "Acolyte", "Seraph Shard", "Penitent", "Zealot", "Blood Saint", "Archon",
+            "Acolyte", "Sun Shard", "Penitent", "Zealot", "Hollow Saint", "Archon",
         };
 
         /// <summary>The GAINED cell at <paramref name="index"/> (0-8, legacy order) for one raw gain; Cells(s)[i] equals
@@ -97,7 +97,7 @@ namespace Roguehalla.Net.Ui
             }
             foreach (var row in summary.MobRows)
             {
-                string name = row.MobType < MobNames.Length ? MobNames[row.MobType] : "Mob " + row.MobType;
+                string name = MobName(row.MobType);
                 if (row.Stat >= 9) continue; // a newer server's stat code: no legacy text for it
                 int stat = row.Stat;
                 string amount = MobIsPercent[stat]
@@ -109,11 +109,13 @@ namespace Roguehalla.Net.Ui
             return lines;
         }
 
+        internal static string MobName(byte mob) => mob < MobNames.Length ? MobNames[mob] : "Mob " + mob;
+
         static long FloorDiv(long a, long b) { long q = a / b; return (a % b != 0 && (a < 0) != (b < 0)) ? q - 1 : q; }
 
         /// <summary>raw / divisor with at most <paramref name="decimals"/> decimals, trailing zeros dropped, optional
         /// en-US thousands separators; integer arithmetic so nothing rounds.</summary>
-        static string Scaled(long raw, long divisor, int decimals, bool group)
+        internal static string Scaled(long raw, long divisor, int decimals, bool group)
         {
             bool neg = raw < 0;
             long a = neg ? -raw : raw;

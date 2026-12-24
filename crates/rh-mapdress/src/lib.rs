@@ -10,15 +10,20 @@
 //! ring, cluster, edge and filler props. When the total would pass [`MAX_PROPS`] the list is cut to that length, so later
 //! stages lose first.
 //!
+//! [`dress_natural`] replaces the clusters, edges, filler and outer landmark rings with grouped scenery (`natural.rs`).
+//!
 //! The rule file is in `rules/zones.json`; see [`rules`] for the schema types. Each stage is seeded from `map_hash` and
 //! the stage name by hash noise (no RNG state), so a run is byte-identical everywhere. At most one rule-placed prop
 //! stands on a tile (legacy props also occupy their tile).
+mod calm;
 mod hash;
 mod mask;
+mod natural;
 #[cfg(test)]
 mod order_tests;
 pub mod rules;
 
+pub use calm::{calm_ground, CALM_MIN};
 use rh_sim::mapdata::ZoneAnchor;
 use rh_sim::mapdata::{FeatureKind, GameMapData, Zone};
 use rh_sim::mapgen::landmarks::signature;
@@ -600,6 +605,7 @@ fn landmark_rings(
     map_hash: u64,
     ground: &mut [u8],
     out: &mut Vec<DressProp>,
+    inner_only: bool,
 ) {
     let Some(lm) = &z.landmark else { return };
     let zone = z.zone;
@@ -613,6 +619,9 @@ fn landmark_rings(
         }
     }
     for ring in &lm.rings {
+        if inner_only && !matches!(ring.band, Band::Core | Band::Near) {
+            continue;
+        }
         let seed = hash::stage_seed(map_hash, &ring.name);
         let want = code(ring.band);
         for (pi, p) in ring.props.iter().enumerate() {
@@ -732,6 +741,16 @@ fn fillers(g: &mut Grid, z: &ZoneRules, rules: &Rules, map_hash: u64, out: &mut 
 
 /// The dressing of `map`: legacy props first, then rings, clusters, edges and filler, cut to [`MAX_PROPS`].
 pub fn dress(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
+    dress_mode(map, map_hash, rules, false)
+}
+
+/// The dressing of a natural map: the ground and the core and near landmark rings of [`dress`], then scenery in groups
+/// with a cause (`rules/natural.json`) in place of the outer rings, clusters, edges and filler.
+pub fn dress_natural(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
+    dress_mode(map, map_hash, rules, true)
+}
+
+fn dress_mode(map: &GameMapData, map_hash: u64, rules: &Rules, natural: bool) -> Dressing {
     let mut g = new_grid(map, rules);
     let mut ground = vec![0u8; g.w * g.h];
     let mut props = legacy(map);
@@ -744,7 +763,7 @@ pub fn dress(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
     }
     for z in &rules.zones {
         if landmark_anchor(map, z).is_some() {
-            landmark_rings(&mut g, z, rules, map_hash, &mut ground, &mut props);
+            landmark_rings(&mut g, z, rules, map_hash, &mut ground, &mut props, natural);
         } else {
             rings(&mut g, z, rules, map_hash, &mut ground, &mut props);
         }
@@ -754,14 +773,18 @@ pub fn dress(map: &GameMapData, map_hash: u64, rules: &Rules) -> Dressing {
             *slot = g.marsh[i];
         }
     }
-    let sites = all_sites(&g, map_hash, rules);
-    clusters(&mut g, rules, map_hash, &sites, &mut props);
-    mark_moats(&mut g, rules, &sites);
-    for z in &rules.zones {
-        edges(&mut g, z, rules, map_hash, &mut props);
-    }
-    for z in &rules.zones {
-        fillers(&mut g, z, rules, map_hash, &mut props);
+    if natural {
+        natural::scatter(&mut g, rules, map_hash, &mut props);
+    } else {
+        let sites = all_sites(&g, map_hash, rules);
+        clusters(&mut g, rules, map_hash, &sites, &mut props);
+        mark_moats(&mut g, rules, &sites);
+        for z in &rules.zones {
+            edges(&mut g, z, rules, map_hash, &mut props);
+        }
+        for z in &rules.zones {
+            fillers(&mut g, z, rules, map_hash, &mut props);
+        }
     }
     props.truncate(MAX_PROPS);
     Dressing {

@@ -66,6 +66,22 @@ impl<'a> Recipes<'a> {
             sanctum: sanctum::Recipe::from_definition(&d.sanctum)?,
         })
     }
+    /// A natural map's own siting for a zone whose signature landmark stands in one of the reserved `sites`: Holy's shrine
+    /// beside the way to the temple. The other zones keep their recipe.
+    pub fn apply_natural(
+        &self,
+        rt: &mut LandmarkRuntime<'_>,
+        inputs: &RecipeInputs<'_>,
+        sites: &[super::signature::ReservedSite],
+    ) {
+        let zone = rt.geometry().info.faction;
+        match sites.iter().find(|s| s.zone == zone) {
+            Some(temple) if zone == crate::mapdata::Zone::Holy => {
+                self.sanctum.apply_beside_way(rt, temple.rect);
+            }
+            _ => self.apply(rt, inputs),
+        }
+    }
     pub fn apply(&self, rt: &mut LandmarkRuntime<'_>, inputs: &RecipeInputs<'_>) {
         use crate::mapdata::Zone;
         match rt.geometry().info.faction {

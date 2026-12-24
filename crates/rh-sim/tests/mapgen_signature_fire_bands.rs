@@ -1,8 +1,8 @@
 //! Oracle of P-MAPGEN-SIG-FIRE-2: in signature mode the Fire styler chooses each crater's size from its camp's band
 //! round the volcano (owner rule G4, 2026-11-12: "distance bands from the landmark choose the obstacle family and size;
-//! density and size fall with distance"), and every lava stream stays two tiles wide along its whole path, bends
-//! included. No legacy counterpart (DEV-020): the owner's rules as checks on real maps, seeds 1-32, option on and off,
-//! generated once per test binary; the stream width is also checked on the Landmarks phase alone over seeds 1-100.
+//! density and size fall with distance"), and no lava stream or pool has a ford no one planned (P-MAP-LAVA-1; until then:
+//! every stream two tiles wide along its whole path). No legacy counterpart (DEV-020): the owner's rules as checks on real maps, seeds 1-32, option on and off,
+//! generated once per test binary; the fords are also checked on the Landmarks phase alone over seeds 1-100.
 //!
 //! Definitions (tile units):
 //! * Fire camp: a `map.camps` entry with zone Fire; its tile is (floor(x / 32), floor(y / 32)); it is elite when
@@ -26,17 +26,14 @@
 //!   (`mapgen_land_fire.rs` pins how few shrink, and, by the owner's decision of 2026-11-14, the measured gap of
 //!   camps left without one: about 1 in 20).
 //! * crater size (for the means): the crater feature's tile count (`MapFeature::tiles`).
-//! * a stream's lava: the lava tiles (tile 2, terrain 1) its feature owns. A stream is two tiles wide when, over its own
-//!   lava: (a) no tile is a neck: a tile whose run of stream lava along one axis is 1 while its run along the other
-//!   axis is 3 or more (a one-tile line, straight or bent); and (b) every tile lies in a 2x2 window holding at least 3
-//!   stream lava tiles (no diagonal single-tile chain). A straight stream two tiles across, a 45-degree staircase of
-//!   pairs and its ends all pass both; a stream whose side cell is fixed while its heading crosses a diagonal does not.
-use rh_sim::mapdata::{FeatureKind, GameMapData, Zone, ZoneAnchor};
+//! * the flows' lava: the lava tiles (tile 2, terrain 1) the streams and pools own. A ford: two of them touch at a corner
+//!   and both tiles beside the two are floor, so that an 8-connected walker crosses between them. A crust, floor a tile or
+//!   more wide between two pieces of lava, is meant and no ford.
+use rh_sim::mapdata::{FeatureKind, GameMapData, MapFeature, Zone, ZoneAnchor};
 use rh_sim::mapgen::landmarks::recipes::search_family::scorch;
 use rh_sim::mapgen::landmarks::signature::{band, Band, SignatureContext, DEFAULT_DEFINITION};
 use rh_sim::mapgen::landmarks::{recipes, stage};
 use rh_sim::mapgen::{attempt, coliseum, pipeline, style_scorch};
-use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 const TILE: f64 = 32.0;
@@ -380,81 +377,63 @@ fn no_crater_in_the_core_and_the_crater_count_holds() {
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// Streams two tiles wide.
+// No fords.
 // --------------------------------------------------------------------------------------------------------------------
 
-/// The tiles of `cells` that break the two-wide rule (header definitions (a) and (b)).
-fn thin_tiles(cells: &[Cell]) -> Vec<Cell> {
-    let set: BTreeSet<Cell> = cells.iter().copied().collect();
-    let has = |c: Cell| set.contains(&c);
-    let run = |c: Cell, d: Cell| {
-        let mut n = 1;
-        for s in [1, -1] {
-            let mut p = (c.0 + s * d.0, c.1 + s * d.1);
-            while has(p) {
-                n += 1;
-                p = (p.0 + s * d.0, p.1 + s * d.1);
-            }
-        }
-        n
-    };
-    cells
-        .iter()
-        .copied()
-        .filter(|&c| {
-            let (h, v) = (run(c, (1, 0)), run(c, (0, 1)));
-            let neck = h.min(v) == 1 && h.max(v) >= 3;
-            let window = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
-                .iter()
-                .any(|&(ox, oy)| {
-                    [(0, 0), (1, 0), (0, 1), (1, 1)]
-                        .iter()
-                        .filter(|&&(dx, dy)| has((c.0 + ox + dx, c.1 + oy + dy)))
-                        .count()
-                        >= 3
-                });
-            neck || !window
+/// The corners at which the lava of the streams and pools could be crossed (header definition). `tiles` and `terrain` are
+/// the layers of a map or a stage `w` wide; `flow` tells whether a stream or pool owns a tile.
+fn fords(w: u32, tiles: &[u8], terrain: &[u8], flow: &dyn Fn(usize) -> bool) -> Vec<Cell> {
+    let lava: Vec<bool> = (0..tiles.len())
+        .map(|i| tiles[i] == T_LOW && terrain[i] == LAVA && flow(i))
+        .collect();
+    let w = w as usize;
+    // Each 2x2 window: lava on one diagonal, floor on the other.
+    (0..tiles.len() - w - 1)
+        .filter(|&i| {
+            let (a, b, c, d) = (i, i + 1, i + w, i + w + 1);
+            let floor = |j: usize, k: usize| tiles[j] == 0 && tiles[k] == 0;
+            i % w + 1 < w
+                && ((lava[a] && lava[d] && floor(b, c)) || (lava[b] && lava[c] && floor(a, d)))
         })
+        .map(|i| cell(w as u32, i))
         .collect()
 }
 
-/// Every stream of every option-on map, seeds 1-32, is two tiles wide along its whole path.
+/// Whether the feature with one-based id `id` (0 for none) is a stream or a pool.
+fn is_flow(features: &[MapFeature], id: usize) -> bool {
+    id.checked_sub(1).is_some_and(|k| {
+        matches!(
+            features[k].kind,
+            FeatureKind::LavaStream | FeatureKind::LavaPool
+        )
+    })
+}
+
+/// The lava of the streams and pools of every option-on map, seeds 1-32, has no ford.
 #[test]
-fn streams_are_two_tiles_wide_on_the_maps() {
+fn the_flows_have_no_ford_on_the_maps() {
     let mut bad = Vec::new();
     for (seed, m) in maps() {
-        for (s, k) in (0..m.features.len())
-            .filter(|&k| m.features[k].kind == FeatureKind::LavaStream)
-            .enumerate()
-        {
-            let lava: Vec<Cell> = (0..m.feature_grid.len())
-                .filter(|&i| {
-                    usize::from(m.feature_grid[i]) == k + 1
-                        && m.tiles[i] == T_LOW
-                        && m.terrain[i] == LAVA
-                })
-                .map(|i| cell(m.w, i))
-                .collect();
-            let thin = thin_tiles(&lava);
-            if !thin.is_empty() {
-                bad.push(format!("seed {seed} stream {s}: thin at {thin:?}"));
-            }
+        let flow = |i: usize| is_flow(&m.features, usize::from(m.feature_grid[i]));
+        let at = fords(m.w, &m.tiles, &m.terrain, &flow);
+        if !at.is_empty() {
+            bad.push(format!("seed {seed}: fords at {at:?}"));
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// The Landmarks phase alone (prefix, legacy landmark stage, signature step), seeds 1-100, attempts 0 and 1: every
-/// stream the volcano lays is two tiles wide, bends included. Cheaper than whole maps, so it sees more streams.
+/// The Landmarks phase alone (prefix, legacy landmark stage, signature step), seeds 1-100, attempts 0 and 1: no field the
+/// volcano lays has a ford. Cheaper than whole maps, so it sees more of them.
 #[test]
-fn streams_are_two_tiles_wide_at_the_landmarks_phase() {
+fn the_flows_have_no_ford_at_the_landmarks_phase() {
     let fixed = coliseum::fixed_layout();
     let prefix = attempt::AttemptContext::new(&fixed);
     let landmarks = stage::StageContext::new(&fixed);
     let recipes = recipes::Recipes::default();
     let step = SignatureContext::new(&fixed);
     let w = coliseum::W as u32;
-    let (mut volcanoes, mut streams) = (0, 0);
+    let mut volcanoes = 0;
     let mut bad = Vec::new();
     for seed in 1..=100 {
         for n in 0..2 {
@@ -470,30 +449,15 @@ fn streams_are_two_tiles_wide_at_the_landmarks_phase() {
                 continue;
             };
             volcanoes += 1;
-            for (k, f) in st.state.features.iter().enumerate() {
-                if f.kind != FeatureKind::LavaStream {
-                    continue;
-                }
-                streams += 1;
-                let lava: Vec<Cell> = (0..st.state.feature_owner.len())
-                    .filter(|&i| {
-                        usize::from(st.state.feature_owner[i]) == k + 1
-                            && st.state.tiles[i] == T_LOW
-                            && placed.terrain[i] == LAVA
-                    })
-                    .map(|i| cell(w, i))
-                    .collect();
-                let thin = thin_tiles(&lava);
-                if !thin.is_empty() {
-                    bad.push(format!(
-                        "seed {seed} attempt {n} stream at ({}, {}): thin at {thin:?}",
-                        f.ax, f.ay
-                    ));
-                }
+            let s = &st.state;
+            let flow = |i: usize| is_flow(&s.features, usize::from(s.feature_owner[i]));
+            let at = fords(w, &s.tiles, &placed.terrain, &flow);
+            if !at.is_empty() {
+                bad.push(format!("seed {seed} attempt {n}: fords at {at:?}"));
             }
         }
     }
-    eprintln!("{volcanoes} volcanoes, {streams} streams");
+    eprintln!("{volcanoes} volcanoes");
     assert!(volcanoes >= 100, "only {volcanoes} volcanoes placed");
-    assert!(bad.is_empty(), "{} thin streams: {bad:#?}", bad.len());
+    assert!(bad.is_empty(), "{} fields: {bad:#?}", bad.len());
 }

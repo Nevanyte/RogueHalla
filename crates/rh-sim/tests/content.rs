@@ -66,6 +66,17 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("mapgen/coliseum.rs", "GRAND_DEFINITION", "the grand coliseum (P-COLISEUM-GRAND-1, owner request 2026-11-19): read only by coliseum::grand_layout, which the server's map pool selects (default on, --legacy-coliseum off); served maps carry its geometry in the Welcome map blob and in replays; not folded into content_hash until the owner decides (packet brief)"),
     ("systems/heal_pickups.rs", "DEFINITION", "the grand-coliseum heal pickups (P-COLISEUM-HEALS-1, owner request 2026-11-19: respawn time and touch reach): read only on maps whose coliseum is the grand one; the heal itself is the folded potions::DEFINITION; not folded into content_hash until the owner decides (packet brief)"),
     ("mapgen/style_warren/pools.rs", "POOLS", "Plague bog-pool tunables (P-LAND-PLAGUE-1: disc sizes, bands, budget, spacing, ring) read only when the bog tree stands, i.e. behind pipeline::Options::signature (default off); not folded into content_hash until the owner decides (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_FLIGHT_MS", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): flight time; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_WAY_MIN", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): shortest way; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_WAY_MAX", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): longest way; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_STOP", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): gap kept before a target; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap_tests.rs", "MELEE", "cfg(test)-only weapon list of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "W", "cfg(test)-only room width of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "H", "cfg(test)-only room height of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "START", "cfg(test)-only a seat's place of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "FAR", "cfg(test)-only a seat's place of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "NEAR_EPS", "cfg(test)-only position tolerance of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "PINNED", "cfg(test)-only pinned digests of today's behaviour of the leap's tests; never read by gameplay"),
     ("systems/mob_spacing.rs", "GAIN_MIN", "derived: the square of the registered MOB_SPACING_STEP_MIN (the least a spacing step must lower a mob's squared overlap); no value of its own"),
     ("systems/mob_spacing_tests.rs", "LEGACY_FOLD", "cfg(test)-only pinned state-hash fold of the pre-spacing legacy-circle pack run; never read by gameplay"),
     ("projectile_view.rs", "MAX_VISIBLE_PROJECTILES", "complete public projectile representation capacity; never read by game rules"),
@@ -207,6 +218,13 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("vision/golden.rs", "REVEAL_ORIGINS", "sample count of the test-only sight golden generator (cfg(test)); never read by the simulation"),
     ("vision/golden.rs", "REVEAL_SPAN", "tile window each reveal sample covers in the test-only sight golden generator; the rule itself is VISION_RADIUS in the registry"),
     ("vision/golden.rs", "A", "base64 alphabet used to pack the golden file; an encoding table, not a rule"),
+    ("mapgen/geography/borders.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/banks.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/pools.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/formations.rs", "RULES", "P-MAP-NATURAL-3: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/ruins.rs", "RULES", "P-MAP-NATURAL-3: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/mounds.rs", "RULES", "P-MAP-QUEST-LAND-1: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/landmarks/recipes/direct_family/sanctum.rs", "WAY", "P-MAP-QUEST-LAND-1: siting weights of the opt-in natural maps' shrine; generator only, kept out of the content hash by the packet"),
 ];
 
 /// Rules that are tables rather than scalar rows: they are folded by `content_hash` directly (see content.rs). As
@@ -609,7 +627,7 @@ fn hash_golden() {
         content_hash()
     );
 }
-const GOLDEN_CONTENT_HASH: u64 = 0xcb81_1d19_ebed_6dfe;
+const GOLDEN_CONTENT_HASH: u64 = 0x9ff4_92ac_959a_4de0;
 
 #[test]
 fn every_registry_row_perturbs_the_hash() {

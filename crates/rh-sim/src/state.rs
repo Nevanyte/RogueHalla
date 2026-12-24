@@ -398,6 +398,10 @@ pub struct PendingAction {
     /// its baked damage multiplier, decided when the attack starts; 1 for an unplanted attack and for every mob.
     #[serde(default = "unit_range_mult")]
     pub range_mult: f64,
+    /// Fire's leap smash (P-FIRE-LEAP-1): set while this swing is a leap in flight. The absent value is not written, so
+    /// every checkpoint and state hash without a leap stays unchanged (`hash.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub leap: Option<crate::systems::fire_leap::Leap>,
 }
 
 /// The serde default of an unplanted attack's `range_mult`.

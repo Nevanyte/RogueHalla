@@ -396,6 +396,7 @@ fn parse_map(maps: &Value, name: &str) -> R<StrategyMap> {
         camps,
         coliseum: ColiseumDef {
             centre: Vec2::new(num(centre, "x")?, num(centre, "y")?),
+            inside: Vec2::new(num(centre, "x")?, num(centre, "y")?),
             inner_spawns,
         },
         width,

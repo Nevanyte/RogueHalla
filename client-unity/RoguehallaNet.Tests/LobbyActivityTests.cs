@@ -40,9 +40,9 @@ namespace Roguehalla.Net.Tests
 
             // Legacy text, including "1 humans" (no singular).
             Assert.AreEqual("Active game", LobbyActivity.GameHeading);
-            Assert.AreEqual("Waiting in the hub", LobbyActivity.WaitingHeading);
+            Assert.AreEqual("Waiting in the Hall", LobbyActivity.WaitingHeading);
             Assert.AreEqual("Active game · 1 humans · 1 bots", LobbyActivity.RoomHeading(room));
-            Assert.AreEqual("Waiting in the hub · 1", LobbyActivity.WaitingTitle(model));
+            Assert.AreEqual("Waiting in the Hall · 1", LobbyActivity.WaitingTitle(model));
             Assert.AreEqual("Gathering players", LobbyActivity.PhaseLabel(LobbyPhase.Lobby));
             Assert.AreEqual("Planning", LobbyActivity.PhaseLabel(LobbyPhase.Planning));
             Assert.AreEqual("Run in progress", LobbyActivity.PhaseLabel(LobbyPhase.Active));
@@ -56,7 +56,7 @@ namespace Roguehalla.Net.Tests
             Assert.IsTrue(model.Available);
             Assert.AreEqual(0, model.Rooms.Count);
             Assert.AreEqual(0, model.Waiting.Count);
-            Assert.AreEqual("Waiting in the hub · 0", LobbyActivity.WaitingTitle(model));
+            Assert.AreEqual("Waiting in the Hall · 0", LobbyActivity.WaitingTitle(model));
         }
 
         [Test]

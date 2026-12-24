@@ -176,6 +176,64 @@ pub const GRAND_DEFINITION: FixedDefinition<'static> = FixedDefinition {
         ],
     }],
 };
+/// The round arena's plan, 40 x 40 tiles round the map's middle (P-MAP-COLISEUM-2): `#` wall, `+` gate, `O` obelisk, `.`
+/// floor, `-` outside.
+pub const ROUND_PLAN: &str = include_str!("coliseum_round.txt");
+/// The plan's rectangle, round the map's middle.
+fn round_rect() -> TileRect {
+    let (w, h) = (
+        ROUND_PLAN.lines().next().map_or(0, str::len) as i32,
+        ROUND_PLAN.lines().count() as i32,
+    );
+    TileRect {
+        x: CX - w / 2,
+        y: CY - h / 2,
+        w,
+        h,
+    }
+}
+/// Whether an arena of rectangle `rect` is the round one: the rectangle alone tells the arenas apart.
+pub fn is_round(rect: TileRect) -> bool {
+    rect == round_rect()
+}
+/// The layout [`ROUND_PLAN`] draws. Gates, lanes, road and spawns follow the grand arena's rules; the obelisk is the one
+/// pillar mask, so an attempt still draws its variant.
+pub fn round_layout() -> FixedLayout {
+    let TileRect { x: x0, y: y0, .. } = round_rect();
+    let mut fp = vec![0; W * H];
+    let (mut walls, mut obelisk) = (fp.clone(), fp.clone());
+    for (y, row) in (y0..).zip(ROUND_PLAN.lines()) {
+        for (x, drawn) in (x0..).zip(row.bytes()) {
+            let i = ix(x, y);
+            fp[i] = u8::from(drawn != b'-');
+            walls[i] = u8::from(drawn == b'#');
+            obelisk[i] = u8::from(drawn == b'O');
+        }
+    }
+    let rules = FixedDefinition {
+        pillars: &[],
+        ..GRAND_DEFINITION
+    };
+    FixedLayout {
+        pillars: vec![obelisk],
+        ..layout_of(&rules, fp, &walls)
+    }
+}
+/// The floor tile inside the arena of rectangle `rect` that walks start from and end at. The arena's centre serves for
+/// directions and distances; in the round arena it lies under the obelisk, so walks use a tile five south of it.
+pub fn inside_tile(rect: TileRect) -> TilePt {
+    let south = if is_round(rect) { 5 } else { 0 };
+    TilePt {
+        x: CX,
+        y: CY + south,
+    }
+}
+impl FixedLayout {
+    /// [`inside_tile`] of this layout.
+    pub fn inside(&self) -> TilePt {
+        inside_tile(self.co_rect)
+    }
+}
 /// The grand coliseum's layout, built by the same [`fixed_layout_from`]; [`fixed_layout`] stays the legacy one.
 pub fn grand_layout() -> FixedLayout {
     fixed_layout_from(&GRAND_DEFINITION)
@@ -217,6 +275,21 @@ pub fn fixed_layout() -> FixedLayout {
 /// Internal definition-driven build; callers provide valid geometry within the
 /// fixed map bounds and nonempty pillar orbits with turns dividing four.
 pub fn fixed_layout_from(data: &FixedDefinition<'_>) -> FixedLayout {
+    let mut fp = vec![0; W * H];
+    for y in 0..H as i32 {
+        for x in 0..W as i32 {
+            let ax = (f64::from(x) + 0.5 - f64::from(CX)).abs();
+            let ay = (f64::from(y) + 0.5 - f64::from(CY)).abs();
+            if ax <= data.half - 0.5 && ay <= data.half - 0.5 && ax + ay <= data.chamfer {
+                fp[ix(x, y)] = 1;
+            }
+        }
+    }
+    layout_of(data, fp, &[0; W * H])
+}
+/// Everything that follows from the arena's ground `fp`: road, walls, gates, lanes, spawns and pillars. `walls` are those
+/// beside the one-tile ring round the ground.
+fn layout_of(data: &FixedDefinition<'_>, fp: Vec<u8>, walls: &[u8]) -> FixedLayout {
     let n = W * H;
     let mut border = vec![0; n];
     for x in 0..W {
@@ -227,14 +300,10 @@ pub fn fixed_layout_from(data: &FixedDefinition<'_>) -> FixedLayout {
         border[y * W] = 1;
         border[y * W + W - 1] = 1;
     }
-    let mut fp = vec![0; n];
     let (mut fx0, mut fy0, mut fx1, mut fy1) = (W as i32, H as i32, -1, -1);
     for y in 0..H as i32 {
         for x in 0..W as i32 {
-            let ax = (f64::from(x) + 0.5 - f64::from(CX)).abs();
-            let ay = (f64::from(y) + 0.5 - f64::from(CY)).abs();
-            if ax <= data.half - 0.5 && ay <= data.half - 0.5 && ax + ay <= data.chamfer {
-                fp[ix(x, y)] = 1;
+            if fp[ix(x, y)] != 0 {
                 fx0 = fx0.min(x);
                 fy0 = fy0.min(y);
                 fx1 = fx1.max(x);
@@ -290,7 +359,7 @@ pub fn fixed_layout_from(data: &FixedDefinition<'_>) -> FixedLayout {
             if fp[i] == 0 {
                 continue;
             }
-            let mut edge = false;
+            let mut edge = walls[i] != 0;
             for oy in -1..=1 {
                 for ox in -1..=1 {
                     let (nx, ny) = (x + ox, y + oy);

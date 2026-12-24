@@ -110,6 +110,15 @@ pub fn build_summary(sim: &Sim, id: PlayerId) -> Option<BuildSummary> {
             }
         }
     }
+    // Chef's Kiss contributes a permanent row outside both the farm and card lists.
+    // Its other possible stats already flow through the mirrors and max HP above.
+    if let Some(EffectKind::Stat {
+        stat: EffectStat::Damage,
+        v,
+    }) = crate::quests::board::rewards::permanent::chef_row(&sim.w, id).map(|row| row.kind)
+    {
+        damage += v;
+    }
     s.damage = damage;
 
     let holy = faction == Some(crate::FactionId::Holy);
@@ -308,9 +317,9 @@ pub fn champion_panel(sim: &Sim, id: PlayerId) -> Option<ChampionPanel> {
 
     // Auto row (:96-113): raw per-hit components after the hit multiplier.
     let pk = crate::modifiers::packet(&p.core, w);
-    panel.set(C::HitPhysical, pk.raw * pk.phys * h);
-    panel.set(C::HitMagic, pk.raw * pk.magic * h);
-    panel.set(C::HitTrue, pk.raw * pk.true_ * h);
+    panel.set(C::HitPhysical, pk.raw * pk.phys);
+    panel.set(C::HitMagic, pk.raw * pk.magic);
+    panel.set(C::HitTrue, pk.raw * pk.true_);
     panel.set(C::AttacksPerSecond, aps);
     // Auto tooltip (:100-108, :128): the hit multiplier and the weapon scaling's additions before it, from the same
     // split the hit packet uses (paced sheet, unpaced base hp).

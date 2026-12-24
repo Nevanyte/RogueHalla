@@ -76,11 +76,11 @@ fn the_map_pool_makes_the_grand_coliseum_unless_legacy_is_asked_for() {
     );
 }
 
-/// The maker builds the coliseum it is told to: the served arena's coliseum is the grand layout's (36x36 rect, its
+/// The maker builds the coliseum it is told to: the served arena's coliseum is the round layout's (40x40 rect, its
 /// eight inner spawns) with `grand_coliseum`, and the legacy layout's without.
 #[test]
 fn the_maker_serves_the_chosen_coliseum() {
-    let grand = coliseum::grand_layout();
+    let grand = coliseum::round_layout();
     let legacy = coliseum::fixed_layout();
     for (grand_coliseum, want) in [(true, &grand), (false, &legacy)] {
         let m = StyledMaker {
@@ -114,5 +114,5 @@ fn the_maker_serves_the_chosen_coliseum() {
             "grand_coliseum={grand_coliseum}: inner spawns"
         );
     }
-    assert_eq!(grand.co_rect.w, 36);
+    assert_eq!(grand.co_rect.w, 40);
 }

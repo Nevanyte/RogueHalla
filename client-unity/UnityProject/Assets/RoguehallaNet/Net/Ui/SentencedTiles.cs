@@ -2,15 +2,16 @@ namespace Roguehalla.Net.Ui
 {
     /// <summary>
     /// Which stone family each tile of the Sentenced zone's floor takes (P-UNITY-GROUND-TINT-1; owner direction 2026-11-13: "some more tile random variance could help,
-    /// with dark lighting it could still work, perhaps some brown tiles, lighter greys some purples all randomly dispersed (should still be relatively dark)").
+    /// with dark lighting it could still work, perhaps some brown tiles, lighter greys some purples all randomly dispersed (should still be relatively dark)";
+    /// replaced 2026-12-23: no purple ground, dead grass and brown tiles).
     /// A pure function of the tile's map coordinates, so every client and every visit draws the same floor. <see cref="Family"/> is the hash of the first, reverted
     /// attempt (its dispersal tests were sound); <see cref="Tint"/> is the family's gain as a baked texel (see <see cref="GroundTint"/>), and is what the implementer sets.
-    /// Looks (gain per channel, strength 1): lighter grey x1.35, brown (1.45, 1.0, 0.65), purple (1.05, 0.8, 1.5); chosen on screen colours so the floor stays dark.
+    /// Looks (gain per channel, strength 1): lighter tile (1.41, 1.40, 1.50), warm tile (1.20, .95, .72), dark tile (.73, .71, .68), all of one brown floor; chosen on screen colours.
     /// </summary>
     public static class SentencedTiles
     {
-        /// <summary>The family indices the packet names: 0 the zone's own stone (baked as no tint), then a lighter grey, a brown and a purple. More families may follow (at most 8 in all).</summary>
-        public const int Base = 0, LighterGrey = 1, Brown = 2, Purple = 3;
+        /// <summary>The family indices the packet names: 0 the zone's own stone (baked as no tint), then a lighter, a warmer and a darker tile. More families may follow (at most 8 in all).</summary>
+        public const int Base = 0, LighterGrey = 1, Brown = 2, DarkTile = 3;
 
         static readonly GroundVariantTint None = new GroundVariantTint(128, 128, 128, 0f);
 
@@ -33,11 +34,11 @@ namespace Roguehalla.Net.Ui
                 if (v < 10405000u) return Base;
                 if (v < 12536000u) return LighterGrey;
                 if (v < 14656000u) return Brown;
-                return Purple;
+                return DarkTile;
             }
         }
 
         /// <summary>The family's look as a baked texel: gain per channel 1 + Strength * (R / 128 - 1), see <see cref="GroundTint"/>. The base family has gain 1 (strength 0).</summary>
-        public static GroundVariantTint Tint(int family) { return family == 1 ? new GroundVariantTint(173, 173, 173, 1f) : family == 2 ? new GroundVariantTint(186, 128, 83, 1f) : family == 3 ? new GroundVariantTint(134, 102, 192, 1f) : None; }
+        public static GroundVariantTint Tint(int family) { return family == 1 ? new GroundVariantTint(180, 179, 192, 1f) : family == 2 ? new GroundVariantTint(154, 122, 92, 1f) : family == 3 ? new GroundVariantTint(94, 91, 87, 1f) : None; }
     }
 }

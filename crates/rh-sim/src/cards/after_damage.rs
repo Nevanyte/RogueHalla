@@ -164,54 +164,47 @@ pub(crate) fn after_damage(cx: &mut Cx) {
     // Source periodic check after stillness: only an existing report aged 500 ms flushes, and the marker is
     // recorded at this exact event index even when its rows are empty.
     crate::systems::card_bleed_feedback::periodic(w, ev, &mut s.fx);
-    resolve_splashes(w);
+    resolve_splashes_with_salt(w, order_salt);
 }
 
-/// Resolve the recorded Overkill splash requests after the pass (source splashOverkill).
-pub(crate) fn resolve_splashes(w: &mut crate::state::World) {
-    // Overkill's splash: a share of each contributing hit goes to the nearest hostile within the card's radius of the
-    // victim, queued for the next tick's ledger (source splashOverkill).
-    let splashes = std::mem::take(&mut w.card_splashes);
-    for req in splashes {
-        let holder_faction = w.player(req.holder).map(|p| p.vitals.faction);
+// The two standalone hook fixtures have no competing equal-distance targets and only pass a world.
+#[cfg(test)]
+pub(crate) fn resolve_splashes(w: &mut World) {
+    resolve_splashes_with_salt(w, 0);
+}
+
+/// Source cardHooks.ts:247–265 chooses among standing hostiles once the pass has settled.
+/// Same-faction players are opponents. A holder's own zombie and neutral quest givers are not.
+fn resolve_splashes_with_salt(w: &mut World, order_salt: u32) {
+    for req in &w.card_splashes {
+        let rank = |id| {
+            crate::rng::tie_rank_origin(
+                order_salt,
+                w.tick,
+                w.actor_origin(id).expect("retained fighter"),
+            )
+        };
         let mut best: Option<(PlayerId, f64)> = None;
-        for i in 0..w.players.len() {
-            let p = &w.players[i];
-            let id = p.core.id;
-            if id == req.holder || id == req.victim || holder_faction.is_none() {
+        for slot in 0..w.fighter_count() {
+            let ix = crate::fighter::FighterIx::of_slot(slot);
+            let core = w.core(ix);
+            let id = core.id;
+            if id == req.victim
+                || !w.standing(ix)
+                || !crate::systems::plague_zombies::hostile(w, req.holder, id)
+                || (w.is_player(ix) && w.server_time < core.vitals.immune_until)
+                || crate::status_runtime::untargetable(&core.statuses.instances, w.server_time)
+            {
                 continue;
             }
-            if holder_faction == Some(p.vitals.faction) || w.server_time < p.vitals.immune_until {
-                continue;
-            }
-            if crate::status_runtime::untargetable(&p.core.statuses.instances, w.server_time) {
-                continue;
-            }
-            let pos = p.core.pos();
+            let pos = core.pos();
             let d = crate::math::hypot(pos.x - req.at.x, pos.y - req.at.y);
             if d > req.radius {
                 continue;
             }
-            if best.is_none() || d < best.unwrap().1 - 1e-9 {
-                best = Some((id, d));
-            }
-        }
-        for i in 0..w.mobs.len() {
-            let m = &w.mobs[i];
-            let id = m.core.id;
-            // Legacy splashOverkill skips quest givers (cardHooks.ts:252, `isQuestGiver(c)`); P-SYNC-ORIGIN-3-fix.
-            if id == req.victim || m.kind == crate::mob_runtime::MobKind::QuestGiver {
-                continue;
-            }
-            if crate::status_runtime::untargetable(&m.core.statuses.instances, w.server_time) {
-                continue;
-            }
-            let pos = m.core.pos();
-            let d = crate::math::hypot(pos.x - req.at.x, pos.y - req.at.y);
-            if d > req.radius {
-                continue;
-            }
-            if best.is_none() || d < best.unwrap().1 - 1e-9 {
+            if best.is_none_or(|(other, dist)| {
+                d < dist - 1e-9 || ((d - dist).abs() <= 1e-9 && rank(id) < rank(other))
+            }) {
                 best = Some((id, d));
             }
         }
@@ -243,6 +236,7 @@ pub(crate) fn resolve_splashes(w: &mut crate::state::World) {
             });
         }
     }
+    w.card_splashes.clear();
 }
 
 #[cfg(test)]

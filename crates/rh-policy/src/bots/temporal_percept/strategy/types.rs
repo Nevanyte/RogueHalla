@@ -221,6 +221,8 @@ pub(crate) struct CampDef {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ColiseumDef {
     pub centre: Vec2,
+    /// Where a bot walks to when it goes to the arena: open floor. `centre` may lie in stone.
+    pub inside: Vec2,
     pub inner_spawns: Vec<Vec2>,
 }
 
@@ -235,7 +237,11 @@ impl StrategyMap {
     pub(crate) fn span(&self) -> f64 {
         self.width * rh_sim::constants::TILE
     }
+    /// The way to the map's middle; where that is stone, to the open floor inside the arena.
     pub(crate) fn centre(&self) -> Vec2 {
+        if self.coliseum.inside != self.coliseum.centre {
+            return self.coliseum.inside;
+        }
         Vec2::new(
             (self.width * rh_sim::constants::TILE) / 2.,
             (self.height * rh_sim::constants::TILE) / 2.,

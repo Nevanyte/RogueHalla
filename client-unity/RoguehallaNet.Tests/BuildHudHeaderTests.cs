@@ -31,7 +31,7 @@ namespace Roguehalla.Net.Tests
         public void TwoMobRowsAreBothListedWithLegacyText()
         {
             var lines = BuildHudText.MobLines(TwoRows());
-            Assert.That(lines.Select(l => l.Label), Is.EqualTo(new[] { "Ember Imp ×15", "Seraph Shard ×12" }));
+            Assert.That(lines.Select(l => l.Label), Is.EqualTo(new[] { "Ember Imp ×15", "Sun Shard ×12" }));
             Assert.That(lines.Select(l => l.Total), Is.EqualTo(new[] { "+15% damage", "+18 Soul Defense" }));
         }
 

@@ -1,13 +1,13 @@
 //! Signature mode (P-LAND-PLAGUE-1-fix): the spawns' walks the bog pools keep. A walk is counted in 4-connected steps
-//! over floor, from the zone's spawn to the coliseum (its centre and every gate tile, as the finished map holds them).
-//! With every pool tile forbidden, no spawn's walk may be more than `detour` steps longer than with bog allowed.
+//! over floor, from the zone's spawn to the coliseum (the tile inside it and every gate tile, as the finished map holds
+//! them). With every pool tile forbidden, no spawn's walk may be more than `detour` steps longer than with bog allowed.
 //!
 //! `dry` is the walk field with the pools laid so far forbidden; `band[k]` holds every tile some walk of spawn `k`
 //! within its limit crosses (`steps from the spawn + dry <= limit`). A pool clear of every band leaves each spawn a walk
 //! within its limit; one that touches a band is checked by a search from that spawn, pruned by `dry` (a pool only
 //! lengthens walks, so `dry` never overestimates). Pure and ordered: no draw, no hashing.
 use crate::map::TILE_FLOOR;
-use crate::mapgen::coliseum::{FixedLayout, CX, CY};
+use crate::mapgen::coliseum::FixedLayout;
 use crate::mapgen::style_runtime::BaseContext;
 
 pub(super) struct Walk {
@@ -34,9 +34,9 @@ impl Walk {
         let n = b.w * b.h;
         let floor: Vec<bool> = b.tiles.iter().map(|&t| t == TILE_FLOOR).collect();
         let mut starts = Vec::new();
-        let gates = fixed.gates.iter().flat_map(|g| g.tiles.iter());
-        for (x, y) in std::iter::once((CX, CY)).chain(gates.map(|t| (t.x, t.y))) {
-            let i = b.at(x, y);
+        let gates = fixed.gates.iter().flat_map(|g| g.tiles.iter().copied());
+        for t in std::iter::once(fixed.inside()).chain(gates) {
+            let i = b.at(t.x, t.y);
             if i >= 0 && floor[i as usize] && !starts.contains(&(i as usize)) {
                 starts.push(i as usize);
             }

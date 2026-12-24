@@ -279,6 +279,7 @@ pub(crate) fn slip_accel(ms: f64) -> f64 {
 /// plus 64 for fixed targeting/movement/death/reset links. Inputs admit six actions
 /// and one coalesced move per actor per tick; collision replans preserve identity.
 /// No current damage callback repeatedly replaces a victim path; death does so once.
+/// Fire's leap in flight plans once per walk step (`systems/fire_leap.rs`), within the 64.
 /// New path producers must extend this inventory. Even at the u32 tick horizon this
 /// leaves over seven orders of magnitude of u64 headroom, rather than a fixed tail.
 pub(crate) fn path_generation_limit(tick: u32) -> u64 {

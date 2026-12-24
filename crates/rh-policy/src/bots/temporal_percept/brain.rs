@@ -28,6 +28,8 @@ mod host;
 mod knowledge_tests;
 mod percept;
 #[cfg(test)]
+mod round_arena_tests;
+#[cfg(test)]
 mod source_input;
 #[cfg(test)]
 mod tests;

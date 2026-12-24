@@ -124,6 +124,33 @@ pub struct ColiseumDef {
     pub gates: Vec<GateDef>,
     pub inner_spawns: Vec<WorldPt>,
 }
+impl ColiseumDef {
+    /// The rectangle as the generator writes it; one beyond its range is no arena of the generator's.
+    fn generator_rect(&self) -> crate::mapgen::coliseum::TileRect {
+        crate::mapgen::coliseum::TileRect {
+            x: self.rect.x,
+            y: self.rect.y,
+            w: self.rect.w as i32,
+            h: self.rect.h as i32,
+        }
+    }
+    /// Whether this is the round arena (`mapgen::coliseum::round_layout`), whose middle is stone.
+    pub fn is_round(&self) -> bool {
+        crate::mapgen::coliseum::is_round(self.generator_rect())
+    }
+    /// The floor point inside the arena that walks start from and end at; `centre` is for directions and distances
+    /// (`mapgen::coliseum::inside_tile`).
+    pub fn inside(&self) -> WorldPt {
+        if !self.is_round() {
+            return self.centre;
+        }
+        let t = crate::mapgen::coliseum::inside_tile(self.generator_rect());
+        WorldPt {
+            x: (f64::from(t.x) + 0.5) * crate::constants::TILE,
+            y: (f64::from(t.y) + 0.5) * crate::constants::TILE,
+        }
+    }
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CampDef {

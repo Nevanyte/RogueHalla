@@ -26,6 +26,20 @@ namespace Roguehalla.Net
         internal event Action<WireCommand> CastQueued;
         internal WireCommand LastMovementOrder { get; private set; }
 
+        /// <summary>Identifies one local input across a flush without exposing the mutable command or its payload.</summary>
+        public readonly struct PendingCommand
+        {
+            readonly WireCommand _command;
+            internal PendingCommand(WireCommand command) { _command = command; }
+            /// <summary>Only the very same instance delivered by Session.CueSent can match.</summary>
+            public bool Matches(WireCommand sent) => sent != null && ReferenceEquals(_command, sent);
+        }
+
+        /// <summary>Number of queued commands, excluding the separate rate-limited aim sample.</summary>
+        public int PendingCount => _queue.Count;
+        /// <summary>Remember a queued input for local feedback. Retrieve it before flushing the queue.</summary>
+        public PendingCommand PendingAt(int index) => new PendingCommand(_queue[index]);
+
         /// <summary>Commands dropped because a value cannot be encoded (the server would refuse the whole frame).</summary>
         public int Dropped { get; private set; }
 

@@ -3,47 +3,47 @@ using Roguehalla.Net.Protocol;
 
 namespace Roguehalla.Net.Ui
 {
-    /// <summary>Compact directions for quests on the map, built only from the quest facts delivered to this viewer.</summary>
+    /// <summary>Map rail ordered by focus, other accepted quests and offers. No undisclosed rows or objectives.</summary>
     public static class QuestMapGuide
     {
-        /// <summary>Writes one compact direction block for every open quest. Hidden objectives are never inferred.</summary>
-        public static string Copy(QuestView view)
+        public static string Copy(QuestView view, QuestHandle? tracked = null)
         {
             if (view == null || !view.Available) return "Quest directions arrive with the next server update.";
             var text = new StringBuilder();
-            int shown = 0;
-            for (int i = 0; i < view.Rows.Count; i++)
-            {
-                var quest = view.Rows[i];
-                if (quest.State != QuestRowState.Open || quest.OwnerCompleted) continue;
-                if (shown++ > 0) text.Append("\n\n");
-                text.Append(quest.Name ?? "Quest").Append('\n');
-                string giver = string.IsNullOrWhiteSpace(quest.GiverLabel) ? "quest giver" : quest.GiverLabel;
-                if (!quest.OwnerAccepted)
+            var focus = QuestDirection.Focus(view, tracked);
+            if (focus != null) Write(text, view, focus);
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = 0; i < view.Rows.Count; i++)
                 {
-                    text.Append("ACCEPT · Visit ").Append(giver);
-                    continue;
+                    var q = view.Rows[i];
+                    if (q == focus || q.State != QuestRowState.Open || q.OwnerCompleted || q.OwnerAccepted != (pass == 0)) continue;
+                    Write(text, view, q);
                 }
-                if (quest.OwnerReady)
-                {
-                    text.Append("TURN IN · Return to ").Append(giver);
-                    continue;
-                }
-                text.Append("NEXT · ").Append(string.IsNullOrWhiteSpace(quest.Objective) ? "Continue the quest" : quest.Objective);
-                int marks = ObjectiveCount(view, quest.Handle);
-                if (marks > 0) text.Append("\nMAP · ").Append(marks).Append(marks == 1 ? " quest mark" : " quest marks");
-                string progress = QuestTracker.Progress(quest);
-                if (!string.IsNullOrEmpty(progress)) text.Append("\nPROGRESS · ").Append(progress);
-            }
-            return shown == 0 ? "No open quests delivered." : text.ToString();
+            return text.Length == 0 ? "No open quests delivered." : text.ToString();
         }
 
-        static int ObjectiveCount(QuestView view, QuestHandle handle)
+        static void Write(StringBuilder text, QuestView view, QuestRowView q)
         {
-            int count = 0;
+            if (text.Length > 0) text.Append("\n\n");
+            text.Append(q.Name ?? "Quest").Append('\n');
+            var step = QuestDirection.Read(view, q);
+            if (!q.OwnerAccepted)
+            {
+                text.Append("ACCEPT · Visit ").Append(string.IsNullOrWhiteSpace(q.GiverLabel) ? "quest giver" : q.GiverLabel);
+                return;
+            }
+            text.Append(step.Choosing ? "REWARD · " : q.OwnerReady ? "TURN IN · " : "NEXT · ").Append(step.Step);
+            string progress = QuestDirection.Progress(q);
+            if (!q.OwnerReady && !string.IsNullOrEmpty(progress)) text.Append("\nPROGRESS · ").Append(progress);
+            if (step.SearchingBrush)
+                text.Append(q.OwnerProgress == 0
+                    ? "\nGrass marks · start in Rime (Frost)"
+                    : "\nGrass marks · move close to search");
+            if (step.Interaction) text.Append("\nJ · Quest actions");
+            int marks = 0;
             for (int i = 0; i < view.Objectives.Count; i++)
-                if (view.Objectives[i].Quest.Equals(handle)) count++;
-            return count;
+                if (view.Objectives[i].Quest.Equals(q.Handle)) marks++;
+            if (marks > 0) text.Append("\nMAP · ").Append(marks).Append(marks == 1 ? " quest mark" : " quest marks");
         }
     }
 }

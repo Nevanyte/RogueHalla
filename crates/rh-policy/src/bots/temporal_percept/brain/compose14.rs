@@ -2206,6 +2206,10 @@ pub(crate) fn brain_map(arena: &Arena) -> super::config::BrainMap {
             camps: strategy_camps,
             coliseum: ColiseumDef {
                 centre,
+                inside: data.map_or(centre, |d| {
+                    let p = d.coliseum.inside();
+                    Vec2::new(p.x, p.y)
+                }),
                 inner_spawns: inner,
             },
             width: f64::from(open.w),

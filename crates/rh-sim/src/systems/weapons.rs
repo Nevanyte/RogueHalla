@@ -96,6 +96,12 @@ pub(crate) fn update(cx: &mut Cx) {
 fn step_weapon(cx: &mut Cx, ix: FighterIx) {
     let now = cx.w.server_time;
     let id = cx.w.core(ix).id;
+    if let Some(leap) = cx.w.core(ix).weapon.action.and_then(|a| a.leap) {
+        if super::fire_leap::broken(cx.w, cx.w.core(ix), &leap) {
+            cancel_action(cx.w.core_mut(ix), now);
+            cx.ev.push(Event::AttackCancelled { id });
+        }
+    }
     use crate::quests::board::rewards::effects;
     if effects::weapon_stopped(cx.w, id) {
         return;
@@ -122,6 +128,11 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
     let zombie_profile = super::plague_zombies::attack_profile(cx.k, cx.w, cx.w.core(ix).id);
     let sheet = cx.w.paced_faction_spec(ix);
     let base_hp = cx.w.faction_spec(ix).map(|f| f.hp);
+    let leap = if starts {
+        super::fire_leap::begin(cx.k, cx.w, ix, weapon)
+    } else {
+        None
+    };
     let p = cx.w.core_mut(ix);
     if starts {
         let (tm, packet) = if let Some((tm, packet)) = zombie_profile {
@@ -163,6 +174,7 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
             tm,
             packet,
             range_mult,
+            leap,
         );
         let id = p.id;
         if planted {
@@ -182,7 +194,7 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
             crate::hooks::HookArgs::AttackStarted(id),
         );
         let p = cx.w.core_mut(ix);
-        if tm.windup == 0.0 {
+        if tm.windup == 0.0 && leap.is_none() {
             if let Some(act) = p.weapon.action {
                 land(cx, ix, act);
             }
@@ -190,7 +202,8 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
     }
 }
 
-// The sim's step (P-TICK-1b) and Plant Your Feet's range factor (P-SIM-PLANT) each joined the legacy argument list.
+// The sim's step (P-TICK-1b), Plant Your Feet's range factor (P-SIM-PLANT) and Fire's leap (P-FIRE-LEAP-1) each joined
+// the legacy argument list.
 #[allow(clippy::too_many_arguments)]
 fn start_attack(
     p: &mut FighterCore,
@@ -201,6 +214,7 @@ fn start_attack(
     tm: Timings,
     packet: crate::state::Packet,
     range_mult: f64,
+    leap: Option<super::fire_leap::Leap>,
 ) {
     let start = if p.weapon.pressed_at <= p.weapon.ready_at {
         // A press buffered before `ready_at` starts then, or at most one step of the sim back.
@@ -209,7 +223,11 @@ fn start_attack(
         now
     };
     p.weapon.buffered_until = 0.0;
-    let lands_at = start + tm.windup * 1000.0;
+    let windup_ms = match leap {
+        Some(_) => super::fire_leap::FIRE_LEAP_FLIGHT_MS,
+        None => tm.windup * 1000.0,
+    };
+    let lands_at = start + windup_ms;
     let kind = match (weapon, weapon_shape(weapon)) {
         (_, Shape::Arc { .. }) => ActionKind::Swing,
         (WeaponId::Bow, _) => ActionKind::Draw,
@@ -230,8 +248,13 @@ fn start_attack(
         packet,
         roam_armed: false,
         range_mult,
+        leap,
     });
     p.weapon.ready_at = start + tm.interval * 1000.0;
+    if leap.is_some() {
+        // The burst is spent late in the smash's step: an attack started in that step would leap on it again.
+        p.weapon.ready_at = p.weapon.ready_at.max(lands_at + tick_ms);
+    }
     if tm.root > 0.0 {
         p.weapon.root_until = start + tm.root * 1000.0;
     }
@@ -259,7 +282,13 @@ fn land(cx: &mut Cx, ix: FighterIx, act: PendingAction) {
     p.weapon.action = None;
     match act.kind {
         ActionKind::Swing => {
-            let rewind_t = now - MAX_REWIND_MS.min(cx.k.tick_ms().max(p.weapon.lag_ms));
+            // A leap's press lies a whole flight back: its lag would put her own origin back into the air.
+            let lag_ms = if act.leap.is_some() {
+                0.
+            } else {
+                p.weapon.lag_ms
+            };
+            let rewind_t = now - MAX_REWIND_MS.min(cx.k.tick_ms().max(lag_ms));
             let attacker = p.id;
             cx.s.melee.push(MeleeReq {
                 attacker,

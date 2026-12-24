@@ -292,6 +292,7 @@ fn map_with_camps() -> StrategyMap {
         ],
         coliseum: ColiseumDef {
             centre: Vec2::new(500., 500.),
+            inside: Vec2::new(500., 500.),
             inner_spawns: vec![Vec2::new(450., 500.), Vec2::new(550., 500.)],
         },
         width: 160.,

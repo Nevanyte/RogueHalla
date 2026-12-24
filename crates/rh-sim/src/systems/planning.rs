@@ -3,6 +3,8 @@ pub(crate) mod deal;
 #[cfg(test)]
 mod native_tests;
 #[cfg(test)]
+mod round_arena_tests;
+#[cfg(test)]
 mod source_tests;
 #[cfg(test)]
 mod tests;

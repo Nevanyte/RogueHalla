@@ -152,8 +152,8 @@ namespace Roguehalla.Net.Ui
         {
             if (locked && suddenDeathAt > 0d)
             {
-                if (serverMs >= suddenDeathAt) { tone = ArenaLineTone.Danger; return "Coliseum \u00b7 sudden death"; }
-                tone = ArenaLineTone.Warn; return "Coliseum " + FmtSeconds(suddenDeathAt - serverMs);
+                if (serverMs >= suddenDeathAt) { tone = ArenaLineTone.Danger; return "Burning until somebody dies"; }
+                tone = ArenaLineTone.Warn; return "Gates shut \u00b7 fire in " + FmtSeconds(suddenDeathAt - serverMs);
             }
             if (patienceEndsAt.HasValue && patienceEndsAt.Value > 0d) { tone = ArenaLineTone.Warn; return "Coliseum " + FmtSeconds(patienceEndsAt.Value - serverMs); }
             tone = ArenaLineTone.None; return null;

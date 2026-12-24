@@ -13,6 +13,8 @@ mod trade_view;
 pub(crate) use trade_view::project_into as trade_view_into;
 pub use trade_view::{MerchantView, TradeView, ViewError};
 #[cfg(test)]
+mod round_arena_tests;
+#[cfg(test)]
 mod view_tests;
 
 // Weapon display names are durable client labels, part of the traders content table.

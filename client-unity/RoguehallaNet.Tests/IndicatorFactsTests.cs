@@ -72,21 +72,21 @@ namespace Roguehalla.Net.Tests
         [Test] public void After_the_lock_the_coliseum_line_counts_down_to_sudden_death_in_amber()
         {
             Indicators.ArenaLineTone tone;
-            Assert.AreEqual("Coliseum 4:59", Arena(1000, 300000, true, null, out tone), "locked: counts to suddenDeathAt");
+            Assert.AreEqual("Gates shut · fire in 4:59", Arena(1000, 300000, true, null, out tone), "locked: counts to suddenDeathAt");
             Assert.AreEqual(Indicators.ArenaLineTone.Warn, tone, "locked countdown is amber");
-            Assert.AreEqual("Coliseum 5:00", Arena(1, 300000, true, null, out tone), "299.999 s left rounds up to 5:00");
-            Assert.AreEqual("Coliseum 0:01", Arena(299999, 300000, true, null, out tone), "1 ms before sudden death reads 0:01");
+            Assert.AreEqual("Gates shut · fire in 5:00", Arena(1, 300000, true, null, out tone), "299.999 s left rounds up to 5:00");
+            Assert.AreEqual("Gates shut · fire in 0:01", Arena(299999, 300000, true, null, out tone), "1 ms before sudden death reads 0:01");
             // hud.ts:265 checks the lock first: a patience time still present while locked is not read.
-            Assert.AreEqual("Coliseum 4:59", Arena(1000, 300000, true, 73000, out tone), "locked with a sudden-death time: patienceEndsAt is ignored");
+            Assert.AreEqual("Gates shut · fire in 4:59", Arena(1000, 300000, true, 73000, out tone), "locked with a sudden-death time: patienceEndsAt is ignored");
             Assert.AreEqual(Indicators.ArenaLineTone.Warn, tone, "locked countdown is amber");
         }
 
         [Test] public void At_sudden_death_the_coliseum_line_reads_the_legacy_text_in_red()
         {
             Indicators.ArenaLineTone tone;
-            Assert.AreEqual("Coliseum " + Dot + " sudden death", Arena(300000, 300000, true, null, out tone), "at suddenDeathAt (>=): legacy text with a middle dot");
+            Assert.AreEqual("Burning until somebody dies", Arena(300000, 300000, true, null, out tone), "at suddenDeathAt (>=)");
             Assert.AreEqual(Indicators.ArenaLineTone.Danger, tone, "sudden death is red (style.css:320 .hud-arena.sudden)");
-            Assert.AreEqual("Coliseum " + Dot + " sudden death", Arena(400000, 300000, true, null, out tone), "after suddenDeathAt: same text");
+            Assert.AreEqual("Burning until somebody dies", Arena(400000, 300000, true, null, out tone), "after suddenDeathAt: same text");
             Assert.AreEqual(Indicators.ArenaLineTone.Danger, tone, "after sudden death: red");
         }
 
@@ -149,9 +149,9 @@ namespace Roguehalla.Net.Tests
             Assert.AreEqual("Coliseum 1:00", line, "two minutes into the run the strip still counts down, never up");
             StringAssert.DoesNotContain("RAID", line, "no elapsed RAID clock");
             line = Indicators.PhaseLine(MatchPhase.Active, 200000, ArenaAt(raidStartedAt: 5000, locked: true, suddenDeathAt: 260000), 6, 2, out tone);
-            Assert.AreEqual("Coliseum 1:00", line, "active, locked: only the countdown to sudden death");
+            Assert.AreEqual("Gates shut · fire in 1:00", line, "active, locked: only the countdown to sudden death");
             line = Indicators.PhaseLine(MatchPhase.Active, 260000, ArenaAt(raidStartedAt: 5000, locked: true, suddenDeathAt: 260000), 6, 2, out tone);
-            Assert.AreEqual("Coliseum " + Dot + " sudden death", line, "active, sudden death: the legacy text alone");
+            Assert.AreEqual("Burning until somebody dies", line, "active, sudden death: that text alone");
             Assert.AreEqual(Indicators.ArenaLineTone.Danger, tone, "sudden death is red");
             line = Indicators.PhaseLine(MatchPhase.Active, 60000, ArenaAt(raidStartedAt: 5000), 6, 2, out tone);
             Assert.IsNull(line, "active without any deadline: no strip text (legacy hides the line)");
