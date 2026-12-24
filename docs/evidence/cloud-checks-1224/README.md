@@ -17,6 +17,7 @@ repairs the content-hash pins, and `abb2ad4a2` changes only what watchers are to
 | 4 | `rh-sim` `walk_hint` `active_hint_…allocate_zero` and `disabled_hint_…allocate_zero` (`#[ignore]`, in no gate) | allocations `[0, 1, 1]` instead of `[0, 0, 0]` | yes, every time | yes | The test, not the game: its schedule log reserves 256 entries the first time it is cleared after a copy (`TraceLog::clear`), inside the measured window. |
 | 5 | `scripts/readability_check.py` and the test that runs it | `art/` has no `README.md` and is not named in the root `README.md` | yes | yes | A README for `art/` and a line in the root one. |
 | 6 | `tools/unity-readiness/check-inventory.test.mjs` tests 8 and 9 (in no gate) | "source differs from reviewed revision `5a42cf59…`" instead of the expected message | yes | yes | An old pin of a reviewed revision. |
+| 7 | `rh-headless` `elite_bench` `the_whole_sample_regenerates_identically` (`#[ignore]`, in no gate, 13 minutes) | the 80 sampled bot matches no longer give the builds in `tools/balance-camps/minute5_builds.json` | yes | yes | The file is from 19 November and the bots' matches have changed since. `camp_bench`'s `bot_sample` column therefore shows old builds. Regenerate it before the balance update. |
 
 **Red once, but not a fault of the code:**
 
@@ -41,8 +42,11 @@ Every count is in `tables/checks.csv`. All tests ran to the end, also after a fa
 | `rh-server`, default features (with `percept_witness`) | 537 passed, 1 failed (row 2), 3 only under load |
 | `rh-server` with PostgreSQL 16 | 617 passed, 1 failed (row 2), 1 only here (locale, root) |
 | `rh-placement` with PostgreSQL 16 and fault injection | 236 passed |
-| Release-only tests | 71 passed in 11 files; `elite_bench` and `camp_bench` 28 passed with and without their feature; three long ones still running at this commit |
+| Release-only tests of `rh-headless` and `rh-sim`, also the slow `#[ignore]` ones | 137 passed, 1 failed (row 7) |
+| The release suite of `rh-sim`, `rh-policy`, `rh-headless` that `determinism.yml` runs | 3,364 passed in 222 files, 7 failed (row 1), 42 ignored |
 | Parity report; determinism sweep; three headless runs | 109 scenarios and 300 path queries match; 6 scenarios with 16 restores identical; clean |
+| The legacy simulation captured again | matches all 124 checked-in files |
+| Status corpora (4), `map-bench`, abilities with `schedule-trace`, hosting node tests | passed |
 | C# library; `sync-net.sh --check` | 2,827 passed; in step |
 | JS decoder checks (7), Unity tool tests, release identity | passed, except rows 1 and 6 |
 | Checks against the legacy sources that need only Node 22.23.4 | 44 of 44 passed |
@@ -155,11 +159,12 @@ How many times faster Fire clears than each other faction, same seeds and camps:
 ## 4. What could not be run here
 
 - **Unity** EditMode tests, builds and the newest client: not here by design.
-- **The 96 source witnesses that run in Docker** (`tools/*/capture*.sh --check`): there is no Docker daemon here. The 44 that need only Node ran.
+- **The 96 source witnesses that run in Docker** (`tools/*/capture*.sh --check`), the two NPC context runs and `hosting/infra/fleet/validate.sh`:
+  there is no Docker daemon here. The 44 witnesses that need only Node ran.
 - **Determinism against arm64:** one architecture here; the sweep passes on x86-64.
 - **Browser proof and perfproof:** not started. They need a server and a client build together and prove nothing about these two questions.
 - **Tests that need foreign tools:** `age` (3), the glbridge binary (1), the two durable PostgreSQL clusters (2), valgrind measurements (1).
-- **Helpers that print or rewrite pins, maps and reports:** left out on purpose.
+- **Left out on purpose:** helpers that print or rewrite pins, maps and reports; `hosting/scripts/test-aws-scripts.sh`, which rehearses deployments.
 
 ## 5. Files and how to repeat
 

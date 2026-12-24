@@ -23,6 +23,23 @@ rh-server,"--features postgres, PostgreSQL 16, the files in tests/",55,284,1,5,f
 release only,"rh-headless, release build, the files with release-only tests",11,71,0,6,passed,
 release only,"rh-headless elite_bench and camp_bench, release build, default features",,28,0,2,passed,
 release only,"rh-headless elite_bench and camp_bench, release build, --features elite-bench",,28,0,2,passed,
+release only,"rh-sim world_round_arena_rate, release build",1,1,0,0,passed,
+release only,"rh-headless --features elite-bench raid_camp_clear, release build",1,1,0,0,passed,
+"release only, #[ignore]",source_arena_soak full_map_bot_matches_with_archetype_hitboxes_run_to_completion_deterministically,,1,0,0,passed,177 s
+"release only, #[ignore]",source_arena_soak full_map_bot_matches_with_zombie_churn_run_to_completion_deterministically,,1,0,0,passed,107 s
+"release only, #[ignore]",bot_loot live_fill_bots_pick_up_weapons_and_choose_chest_rewards,,1,0,0,passed,27 s
+"release only, #[ignore]",brain_bots early_survival_on_live_bot_seats,,1,0,0,passed,350 s
+"release only, #[ignore]",elite_bench the_whole_sample_regenerates_identically,,0,1,0,failed,"783 s; an old pinned sample, same on feature/unity-rework"
+"release only, #[ignore]",brain_bots the_replay_of_a_long_brain_match_verifies,,1,0,0,passed,138 s
+"release only, #[ignore]",rh_server room::tests::bot_fill::alpha_raid_bot_plays_and_survives_on_real_fill_seats,,1,0,0,passed,102 s
+"release only, #[ignore]",rh_server room::tests::bot_fill::alpha_raid_bot_reaches_elite_and_chest_gameplay,,1,0,0,passed,32 s
+"release only, #[ignore]",camp_bench full_run_reports_every_cell_and_exits_zero,,1,0,0,passed,824 s
+release suite,"rh-sim, rh-policy, rh-headless as in determinism.yml, without the files listed under release only",222,3364,7,42,failed: frost_wall_content regolden_content,
+rh-sim,"--features trusted-status-probes,schedule-trace, library tests of the abilities",,54,0,2,passed,
+status corpora,"status-probes on the four files of parity/status, and their two validators",,,,,passed,
+legacy captures,parity/legacy-capture tests; the whole legacy simulation captured again and compared,,8,0,,passed,
+map benchmark,cargo check --locked --manifest-path tools/map-bench/Cargo.toml,,,,,passed,
+hosting,"five node test files, latency render test, cost table; no AWS script was started",,45,0,0,passed,
 parity report,parity-report,,,,,passed,"109 scenarios, 300 pathfinding queries, all MATCH"
 determinism sweep,"determinism_sweep ci, x86-64 only",,,,,passed,"6 scenarios, 1323 ticks, 16 restores"
 headless smoke,the gate's run and CI's two,,,,,passed,
@@ -31,7 +48,7 @@ C# library,dotnet test client-unity/RoguehallaNet.Tests,,2827,0,,passed,
 C# library,client-unity/sync-net.sh --check,,,,,passed,
 JS decoder,tools/protocol-js: seven check-*.mjs,,,,,passed,
 JS,node --test tools/unity-browser-reload-proof,,50,1,,failed: test 51,known: stale content hash
-JS,"Unity tool tests, release identity, protocol14-ui, latency",,,,,passed,
+JS,"Unity tool tests, release identity, protocol14-ui, latency and its saved measurements",,,,,passed,
 JS,tools/unity-readiness/check-inventory.test.mjs (in no gate),,8,2,,failed: tests 8 and 9,same on feature/unity-rework
 legacy sources,the 44 CI steps that need only Node 22.23.4 (tools/*-fixtures --check),,44,0,,passed,
 offline checks,"card provenance, staging, NPC witness context, determinism comparator, account guard, gate.test.sh, agent-worktrees.test.sh, map-bench format",,,,,passed,
