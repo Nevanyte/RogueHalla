@@ -639,6 +639,7 @@ fn a_steady_state_step_allocates_nothing() {
     holy_crowded();
     wind_hot();
     potion_hot_ticks();
+    fire_leaps();
     frost_crowded();
     sentenced_crowded();
     sentenced_denial_refills();
@@ -854,4 +855,75 @@ fn potion_hot_ticks() {
     eprintln!("potion Hot: {measured} measured steps, {heals} heals, {allocations} allocations");
     assert!(heals >= 17, "the three Hots ticked until the pool filled");
     assert_eq!(allocations, 0, "potion Hot ticks allocate nothing");
+}
+
+/// Fire's leap (P-FIRE-LEAP-1): press, flight with a walk order planned again on every step, smash and burst. The first
+/// leap grows the reused buffers, the next two are counted; between them she rests until her burst is armed again.
+fn fire_leaps() {
+    let seat = |profile: &str, faction, x| Placement {
+        profile: profile.into(),
+        faction,
+        bot: false,
+        at: Vec2::new(x, 144.),
+        hp: None,
+        weapon0: None,
+        weapon1: None,
+    };
+    let mut sim = Sim::reset_active(
+        SimConfig {
+            combat_pace: rh_sim::CombatPace::Raid,
+            faction_mode: rh_sim::FactionMode::EngagementHolyPlagueFireFrostSentencedFireRoam,
+            ..SimConfig::default()
+        },
+        rh_sim::arenas::practice_arena(),
+        Secrets::from_seed(3),
+        &[
+            seat("leaper", FactionId::Fire, 400.),
+            seat("target", FactionId::Holy, 470.),
+        ],
+    );
+    let mut out = Vec::with_capacity(64);
+    for round in 0..3 {
+        for _ in 0..800 {
+            #[cfg(feature = "schedule-trace")]
+            sim.clear_schedule_trace();
+            out.clear();
+            sim.step_into(&mut out);
+        }
+        let mut order = |raw| sim.submit(PlayerId(1), validate(raw).unwrap()).unwrap();
+        order(RawCommand::Move {
+            x: 300.,
+            y: 300.,
+            seq: None,
+        });
+        order(RawCommand::Attack { a: 0., t: None });
+        order(RawCommand::Release { a: 0., t: None });
+        let (mut in_flight, mut smashes, mut allocations) = (0u32, 0u32, 0u64);
+        for _ in 0..12 {
+            #[cfg(feature = "schedule-trace")]
+            sim.clear_schedule_trace();
+            out.clear();
+            let before = dhat::HeapStats::get().total_blocks;
+            sim.step_into(&mut out);
+            allocations += dhat::HeapStats::get().total_blocks - before;
+            let action = sim.players()[0].weapon.action;
+            in_flight += u32::from(action.is_some_and(|a| a.leap.is_some()));
+            smashes += out
+                .iter()
+                .filter(|e| matches!(e, Event::Swing { .. }))
+                .count() as u32;
+        }
+        eprintln!("fire leap {round}: {in_flight} steps in flight, {allocations} allocations");
+        assert!(
+            in_flight >= 5 && smashes == 1,
+            "leap {round} flew and landed"
+        );
+        assert!(round == 0 || allocations == 0, "leap {round} allocates");
+        let back = RawCommand::Move {
+            x: 400.,
+            y: 144.,
+            seq: None,
+        };
+        sim.submit(PlayerId(1), validate(back).unwrap()).unwrap();
+    }
 }
