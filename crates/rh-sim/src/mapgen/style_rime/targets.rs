@@ -259,20 +259,7 @@ pub fn mouth_lake_holds(map: &GameMapData, frame: &LandmarkFrame) -> bool {
     if !(rule.size.0..=rule.size.1).contains(&l.lake.len()) {
         return false;
     }
-    let n = l.lake.len() as f64;
-    let centroid = (
-        l.lake.iter().map(|&i| pt(i).0).sum::<f64>() / n,
-        l.lake.iter().map(|&i| pt(i).1).sum::<f64>() / n,
-    );
-    let along = l.line.along_pt(centroid);
-    let crossed = l
-        .lake
-        .iter()
-        .any(|&i| l.line.along_pt(pt(i)) > 0.0 && l.line.side_pt(pt(i)).abs() <= 0.5);
-    if l.line.side_pt(centroid).abs() > f64::from(rule.axis_offset)
-        || !(along > 0.0 && along < l.line.reach)
-        || !crossed
-    {
+    if off_line(&l) {
         return false;
     }
     let want = rule.mouth_gap + 1;
@@ -352,4 +339,134 @@ pub fn second_lake_holds(map: &GameMapData, frame: &LandmarkFrame) -> bool {
     (rule.second.0..=rule.second.1).contains(&two.len())
         && two.len() < l.lake.len()
         && cheb_sets(two, &l.lake) > rule.spacing
+}
+
+/// Which parts of the lake rule a finished map breaks: a name, what is wrong in plain words, and the tiles that are the
+/// trouble where at most `mend` of them are. Empty exactly when `mouth_lake_holds`, `dry_way_holds` and
+/// `second_lake_holds` all hold.
+pub fn lake_problems(
+    map: &GameMapData,
+    frame: &LandmarkFrame,
+    mend: usize,
+) -> Vec<(&'static str, String, Vec<usize>)> {
+    let rule = lake_rule();
+    let Some(l) = lakes(map, frame) else {
+        return vec![("lake-mouth", "the cave has no mouth".into(), Vec::new())];
+    };
+    if l.lake.is_empty() {
+        return vec![("lake-size", "there is no lake".into(), Vec::new())];
+    }
+    let mut out = Vec::new();
+    // The shore: ice to take away from a lake that is too big, dry floor to flood beside one that is too small.
+    let shore = |lake: &[usize], (low, high): (usize, usize)| -> Vec<usize> {
+        let n = lake.len();
+        if (low..=high).contains(&n) || low.saturating_sub(n).max(n.saturating_sub(high)) > mend {
+            return Vec::new();
+        }
+        let inside = |i: usize| lake.contains(&i);
+        let mut edge: Vec<usize> = Vec::new();
+        for &i in lake {
+            let (x, y) = xy(i);
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let Some(j) = at(x + dx, y + dy).filter(|&j| !inside(j)) else {
+                    continue;
+                };
+                if n > high {
+                    edge.push(i);
+                } else if map.tiles[j] == TILE_FLOOR && map.feature_grid[j] == 0 {
+                    edge.push(j);
+                }
+            }
+        }
+        edge.sort_unstable();
+        edge.dedup();
+        edge
+    };
+    let mouth: Vec<usize> = l.mouth.iter().filter_map(|&(x, y)| at(x, y)).collect();
+    if !mouth_lake_holds(map, frame) {
+        let (n, before) = (l.lake.len(), out.len());
+        if !(rule.size.0..=rule.size.1).contains(&n) {
+            let what = format!(
+                "the lake before the cave has {n} tiles of ice, {} to {} wanted",
+                rule.size.0, rule.size.1
+            );
+            out.push(("lake-size", what, shore(&l.lake, rule.size)));
+        }
+        let want = rule.mouth_gap + 1;
+        let near: Vec<usize> = l
+            .ice
+            .iter()
+            .copied()
+            .filter(|&i| cheb_sets(&mouth, &[i]) < want)
+            .collect();
+        let gap = cheb_sets(&mouth, &l.lake);
+        let walk = floor_steps(map, &l.mouth, &l.lake).map(|n| n as i32);
+        if gap != want || !near.is_empty() || walk != Some(want) {
+            let foot = walk.map_or("no way on foot".into(), |n| format!("{} on foot", n - 1));
+            let what = format!(
+                "{} dry tiles from the cave's mouth to the lake and {foot}, {} wanted for both",
+                gap - 1,
+                rule.mouth_gap
+            );
+            let few = if near.len() <= mend { near } else { Vec::new() };
+            out.push(("lake-gap", what, few));
+        }
+        if out.len() == before || off_line(&l) {
+            let what = "the lake does not lie between the cave's mouth and the coliseum";
+            out.push(("lake-line", what.into(), Vec::new()));
+        }
+    }
+    if !dry_way_holds(map, frame) {
+        let what = format!(
+            "no dry way {} tiles wide leads round the lake to the cave's mouth",
+            rule.way_width
+        );
+        out.push(("lake-way", what, Vec::new()));
+    }
+    if !second_lake_holds(map, frame) {
+        let sizes: Vec<usize> = l.others.iter().map(Vec::len).collect();
+        let what = format!(
+            "besides the lake before the cave there are lakes of {sizes:?} tiles, one of {} to {} wanted, over {} tiles away",
+            rule.second.0, rule.second.1, rule.spacing
+        );
+        // Without its scraps, a map with one lake of the right size would do.
+        let right = |n: usize| (rule.second.0..=rule.second.1).contains(&n);
+        let tiles = match l.others.as_slice() {
+            [one] => shore(one, rule.second),
+            many => {
+                let scraps: Vec<usize> = many
+                    .iter()
+                    .filter(|g| !right(g.len()))
+                    .flatten()
+                    .copied()
+                    .collect();
+                let one = many.iter().filter(|g| right(g.len())).count() == 1;
+                if one && scraps.len() <= mend {
+                    scraps
+                } else {
+                    Vec::new()
+                }
+            }
+        };
+        out.push(("lake-second", what, tiles));
+    }
+    out
+}
+
+/// Whether the mouth lake's middle lies too far off the line from the mouth to the coliseum, or not between the two, or
+/// the line misses it.
+fn off_line(l: &Lakes) -> bool {
+    let n = l.lake.len() as f64;
+    let centroid = (
+        l.lake.iter().map(|&i| pt(i).0).sum::<f64>() / n,
+        l.lake.iter().map(|&i| pt(i).1).sum::<f64>() / n,
+    );
+    let along = l.line.along_pt(centroid);
+    let crossed = l
+        .lake
+        .iter()
+        .any(|&i| l.line.along_pt(pt(i)) > 0.0 && l.line.side_pt(pt(i)).abs() <= 0.5);
+    l.line.side_pt(centroid).abs() > f64::from(lake_rule().axis_offset)
+        || !(along > 0.0 && along < l.line.reach)
+        || !crossed
 }

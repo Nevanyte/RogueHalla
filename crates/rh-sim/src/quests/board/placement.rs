@@ -52,6 +52,15 @@ pub(super) fn plan_with_fallback(
             .check_start(at)
             .map_err(|reason| format!("quest board fallback spawn {number} is {reason}"))?;
     }
+    fill(&mut sites, selected, spread)
+}
+
+/// The places of the `selected` quests on a map with nothing reserved yet.
+fn fill(
+    sites: &mut Sites<'_>,
+    selected: Vec<QuestId>,
+    spread: bool,
+) -> Result<Vec<BoardSite>, String> {
     let mut board = Vec::with_capacity(selected.len());
     // Reserve quest geography first, then fit givers around it. The draw
     // fixes quest order. Within a map, distance ties stay row-major.
@@ -76,6 +85,53 @@ pub(super) fn plan_with_fallback(
         }
     }
     Ok(board)
+}
+
+/// Each quest that finds no place on the map: by itself, or, when each does by itself, beside one other quest of its
+/// region. The twenty boards tried for that hold every ordered pair of every region.
+pub(super) fn unplaced(map: &TileMap, starts: &[Vec2]) -> Vec<(String, String)> {
+    let mut sites = match Sites::new(map) {
+        Ok(sites) => sites,
+        Err(why) => return vec![("board".into(), why)],
+    };
+    let mut out = Vec::new();
+    for (number, &at) in starts.iter().enumerate() {
+        if let Err(why) = sites.check_start(at) {
+            out.push(("board".into(), format!("start {number} is {why}")));
+        }
+    }
+    for quest in QuestId::ALL {
+        sites.reserved.fill(false);
+        sites.givers.clear();
+        let placed = sites
+            .objectives(quest)
+            .and_then(|_| sites.giver(quest.home(), None));
+        if let Err(why) = placed {
+            out.push((format!("quest-{quest:?}"), why.to_owned()));
+        }
+    }
+    if !out.is_empty() {
+        return out;
+    }
+    for pair in 0..20 {
+        let (first, second) = (f64::from(pair / 4), f64::from(pair % 4));
+        let mut turn = 0;
+        let selected = draw(&mut || {
+            turn += 1;
+            if turn % 2 == 1 {
+                (first + 0.5) / 5.
+            } else {
+                (second + 0.5) / 4.
+            }
+        });
+        sites.reserved.fill(false);
+        sites.givers.clear();
+        let board = fill(&mut sites, selected, true);
+        if let Err(why) = board {
+            out.push(("board".into(), format!("board of pair {pair}: {why}")));
+        }
+    }
+    out
 }
 
 struct Sites<'a> {

@@ -21,7 +21,9 @@ use crate::mapgen::{
 };
 pub use guarantees::guarantees;
 pub use rules::{default_definition, visit_content, Definition};
-pub use targets::{dry_way_holds, lake_rule, mouth_lake_holds, second_lake_holds, LakeRule};
+pub use targets::{
+    dry_way_holds, lake_problems, lake_rule, mouth_lake_holds, second_lake_holds, LakeRule,
+};
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct LakePlan {

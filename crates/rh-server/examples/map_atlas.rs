@@ -1,24 +1,29 @@
 //! Makes and reviews the saved natural maps (P-MAP-ATLAS-1).
 //!
 //! `cargo run --release -p rh-server --example map_atlas -- <command>`
-//! * `candidates <first-seed> <count> <out-dir> [--threads N] [--pick N]`: measure every seed, draw the ones that pass
-//!   the hard limits, make ranked contact sheets and suggest a spread of `--pick` (50). Run again with the same folder to
+//! * `candidates <first-seed> <count> <out-dir> [--threads N] [--pick N]`: judge and measure every seed
+//!   (`review::judge`), draw the ones that are good enough or fail only in small things, make ranked contact sheets and suggest a spread of `--pick` (50). Run again with the same folder to
 //!   go on: seeds already in `scores.csv` are skipped.
 //! * `sheet <dir> <seed>... [--threads N]`: a large picture of each seed (`close/`) and contact sheets of the list.
 //! * `save <candidates-dir> <dir> <seed>...`: write the saved-map folder from these seeds, numbered in the order given. A
 //!   seed whose map differs from the one `candidates` pictured (its content hash) is refused. Each `<seed>.touch` in the
-//!   folder is replayed; `--drop-touch <seed>` allows losing that seed's earlier touch-up.
+//!   folder is replayed; `--drop-touch <seed>` allows losing that seed's earlier touch-up. A map with anything
+//!   wrong is refused; `--provisional` saves it all the same if it can be played.
 //! * `touch <candidates-dir> <seed> <file>`: try a touch-up file (P-MAP-ATLAS-2) on a passing candidate: print the
 //!   measures and checks before and after and the one-tile passages it makes, and draw `touched/<seed>.png`.
-//! * `check [dir]`: open the folder against its manifest and replay its `.touch` files; generates nothing.
+//! * `check [dir]`: open the folder against its manifest, replay its `.touch` files and list what is wrong with each map;
+//!   generates nothing.
+//! * `export <dir> <seed> <file.json>`: write a saved map as the `rh-map/2` file `balance_lab --map` reads.
 use rh_server::map_pool::{
-    admit,
     atlas::{content_hash, Atlas},
     review::{self, Measures, Print},
     touch::{self, Change, TouchUp},
     NaturalMaker,
 };
-use rh_sim::mapdata::{FeatureKind, MapExport, Zone};
+use rh_sim::{
+    mapdata::{FeatureKind, MapExport, Zone},
+    mapgen::acceptance::Report,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,8 +33,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// Hard limit: boards every candidate must take (with a certified map that loads).
-const BOARDS: u64 = 64;
 /// The suggested pick's size.
 const PICK: usize = 50;
 /// Cells of a contact sheet, across and down.
@@ -40,6 +43,7 @@ const MAPS_FOLDER: &str = "maps/natural";
 const HEADER: &str = "seed,status,reason,ms,score,floor,fire,sentenced,plague,frost,holy,camp_spread,chest_spread,\
 centre_spread,longest_border,rocks_fire,rocks_sentenced,rocks_plague,rocks_frost,rocks_holy,lake_tiles,lake_dry_gap,\
 other_lakes,other_sizes,lake_size_ok,lake_line_ok,lake_gap_ok,lake_mouth_ok,lake_way_ok,lake_second_ok,lake_rule_met,\
+lava_way,border_share,dial_marks,\
 content_hash";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -355,7 +359,7 @@ enum Mark {
 struct Card {
     seed: u32,
     score: f64,
-    lake_met: bool,
+    accepted: bool,
     lines: Vec<String>,
     width: usize,
     /// Run-length coded palette index per tile.
@@ -365,7 +369,13 @@ struct Card {
     print: Print,
 }
 
-fn card(seed: u32, map: &MapExport, m: &Measures, score: f64, hash: &str) -> Card {
+fn card(
+    seed: u32,
+    map: &MapExport,
+    m: &Measures,
+    (score, accepted): (f64, bool),
+    hash: &str,
+) -> Card {
     let d = &map.map;
     let mut cells: Vec<(u8, u16)> = Vec::new();
     for i in 0..d.tiles.len() {
@@ -437,7 +447,7 @@ fn card(seed: u32, map: &MapExport, m: &Measures, score: f64, hash: &str) -> Car
     Card {
         seed,
         score,
-        lake_met: lake.rule_met,
+        accepted,
         lines,
         width: d.w as usize,
         cells,
@@ -842,12 +852,18 @@ fn touch_png(sheet: &Sheet) -> Vec<u8> {
 fn judged_touch(seed: u32, name: &str, map: &MapExport) -> Result<(Card, Vec<String>), String> {
     let measures = review::measure(map)?;
     let hash = content_hash(map)?;
-    let card = card(seed, map, &measures, review::score(&measures), &hash);
-    let failed = touch::check(map);
-    let result = if failed.is_empty() {
-        format!("{name}: CHECKS PASS")
+    let report = review::judge(map);
+    let card = card(
+        seed,
+        map,
+        &measures,
+        (review::score(&measures), report.accepted()),
+        &hash,
+    );
+    let result = if report.accepted() {
+        format!("{name}: NOTHING IS WRONG")
     } else {
-        format!("{name}: CHECKS FAIL: {}", failed.join(", "))
+        format!("{name}: {}", review::reasons(&report))
     };
     println!("{result}");
     for line in &card.lines {
@@ -858,7 +874,7 @@ fn judged_touch(seed: u32, name: &str, map: &MapExport) -> Result<(Card, Vec<Str
 }
 
 fn touch_up(candidates: &Path, seed: u32, file: &Path) -> Result<(), String> {
-    let (seen, _) = reviewed(candidates)?.remove(&seed).ok_or_else(|| {
+    let seen = reviewed(candidates)?.remove(&seed).ok_or_else(|| {
         format!(
             "seed {seed}: not a passing candidate in {}",
             candidates.display()
@@ -949,12 +965,15 @@ struct Judged {
     card: Option<(Card, bool)>,
 }
 
-fn row(seed: u32, reason: &str, ms: u128, measured: Option<(&Measures, f64, &str)>) -> String {
-    let status = if reason.is_empty() { "ok" } else { "rejected" };
-    let reason = reason.replace([',', '\n'], ";");
+fn row(
+    seed: u32,
+    (status, reason): (&str, &str),
+    ms: u128,
+    measured: Option<(&Measures, f64, &str, &Report)>,
+) -> String {
     let mut out = format!("{seed},{status},{reason},{ms}");
     match measured {
-        Some((m, score, hash)) => {
+        Some((m, score, hash, report)) => {
             out += &format!(",{score:.4},{:.4}", m.floor_share);
             for share in m.region_share {
                 out += &format!(",{share:.4}");
@@ -985,46 +1004,50 @@ fn row(seed: u32, reason: &str, ms: u128, measured: Option<(&Measures, f64, &str
             ] {
                 out += if ok { ",yes" } else { ",no" };
             }
-            out += &format!(",{hash}");
+            let marks: Vec<String> = report
+                .dials
+                .iter()
+                .map(|d| format!("{}:{}/{}", d.zone.as_str(), d.tile.x, d.tile.y))
+                .collect();
+            out += &format!(
+                ",{},{:.1},{},{hash}",
+                report.lava_way.map_or("-".into(), |n| n.to_string()),
+                report.borders.share(),
+                marks.join(" ")
+            );
         }
         None => out += &",".repeat(HEADER.split(',').count() - 4),
     }
     out
 }
 
-/// Every measure and the hard limits: certified, loads, takes `BOARDS` boards.
+/// Every measure, and the shared answer whether the map is good enough (`review::judge`).
 fn judge(seed: u32) -> Judged {
     let start = Instant::now();
-    let work = || -> Result<(MapExport, Measures, String, String), String> {
+    let work = || -> Result<(MapExport, Measures, Report, String), String> {
         let map = NaturalMaker.export(seed)?.ok_or("no attempt certified")?;
         let measures = review::measure(&map)?;
-        let loads = map
-            .clone()
-            .validate()
-            .map_err(|e| e.to_string())
-            .and_then(|v| v.into_arena().map_err(|e| e.to_string()))
-            .and_then(admit);
-        let reason = match loads {
-            Err(e) => format!("does not load: {e}"),
-            Ok(_) => review::first_refused_board(&map, BOARDS)
-                .map_or(String::new(), |k| format!("refuses board {k}")),
-        };
+        let report = review::judge(&map);
         let hash = content_hash(&map)?;
-        Ok((map, measures, reason, hash))
+        Ok((map, measures, report, hash))
     };
     let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
         .unwrap_or_else(|_| Err("the generator panicked".into()));
     let ms = start.elapsed().as_millis();
     match done {
-        Ok((map, m, reason, hash)) => {
+        Ok((map, m, report, hash)) => {
             let score = review::score(&m);
+            let verdict = (review::verdict(&report), &*review::reasons(&report));
             Judged {
-                row: row(seed, &reason, ms, Some((&m, score, &hash))),
-                card: Some((card(seed, &map, &m, score, &hash), reason.is_empty())),
+                row: row(seed, verdict, ms, Some((&m, score, &hash, &report))),
+                card: Some((
+                    card(seed, &map, &m, (score, report.accepted()), &hash),
+                    report.accepted() || report.touchable(),
+                )),
             }
         }
         Err(e) => Judged {
-            row: row(seed, &e, ms, None),
+            row: row(seed, ("rejected", &e.replace([',', '\n'], ";")), ms, None),
             card: None,
         },
     }
@@ -1135,7 +1158,8 @@ fn earlier_rows(out: &Path) -> BTreeMap<u32, String> {
             let seed: u32 = fields.first()?.parse().ok()?;
             let whole = fields.len() == columns
                 && (fields[1] == "rejected"
-                    || fields[1] == "ok" && read_card(&card_path(out, seed)).is_some());
+                    || matches!(fields[1], "ok" | "touch")
+                        && read_card(&card_path(out, seed)).is_some());
             whole.then(|| (seed, line.to_owned()))
         })
         .collect()
@@ -1254,23 +1278,23 @@ fn candidates(
 fn rank(out: &Path, rows: &BTreeMap<u32, String>, want: usize) -> Result<(), String> {
     let mut cards: Vec<Card> = rows
         .iter()
-        .filter(|(_, row)| row.split(',').nth(1) == Some("ok"))
+        .filter(|(_, row)| matches!(row.split(',').nth(1), Some("ok" | "touch")))
         .filter_map(|(&seed, _)| read_card(&card_path(out, seed)))
         .collect();
     cards.sort_by(|a, b| {
-        b.lake_met
-            .cmp(&a.lake_met)
+        b.accepted
+            .cmp(&a.accepted)
             .then(b.score.total_cmp(&a.score))
             .then(a.seed.cmp(&b.seed))
     });
     let all: Vec<&Card> = cards.iter().collect();
     let pages = sheets(out, "sheet", &all)?;
-    let met = cards.iter().filter(|c| c.lake_met).count();
+    let met = cards.iter().filter(|c| c.accepted).count();
     println!(
-        "{} of {} seeds pass; {met} of them meet the lake rule; {pages} sheets (sheet-NN.png, lake rule first, then by \
-         score)",
-        cards.len(),
-        rows.len()
+        "{met} of {} seeds are good enough, {} more fail only in small things; {pages} sheets (sheet-NN.png, the good ones \
+         first, then by score)",
+        rows.len(),
+        cards.len() - met
     );
     let pool = &all[..met];
     let scores: Vec<f64> = pool.iter().map(|c| c.score).collect();
@@ -1283,7 +1307,7 @@ fn rank(out: &Path, rows: &BTreeMap<u32, String>, want: usize) -> Result<(), Str
         format!("{}\n", seeds.join(" ")).as_bytes(),
     )?;
     println!(
-        "suggested {} of {want} (lake rule met, spread apart; suggested-NN.png): {}",
+        "suggested {} of {want} (good enough, spread apart; suggested-NN.png): {}",
         seeds.len(),
         seeds.join(" ")
     );
@@ -1335,14 +1359,10 @@ fn close_look(dir: &Path, seeds: &[u32], threads: usize) -> Result<(), String> {
     }
 }
 
-/// The content hash and lake verdict `candidates` recorded for each seed that passed.
-fn reviewed(candidates: &Path) -> Result<BTreeMap<u32, (String, bool)>, String> {
+/// The content hash `candidates` recorded for each seed it kept: good enough, or wrong only in small things.
+fn reviewed(candidates: &Path) -> Result<BTreeMap<u32, String>, String> {
     let column = |name: &str| HEADER.split(',').position(|c| c == name);
-    let (Some(status), Some(lake), Some(hash)) = (
-        column("status"),
-        column("lake_rule_met"),
-        column("content_hash"),
-    ) else {
+    let (Some(status), Some(hash)) = (column("status"), column("content_hash")) else {
         return Err("the table's columns are missing".into());
     };
     let path = candidates.join("scores.csv");
@@ -1355,18 +1375,19 @@ fn reviewed(candidates: &Path) -> Result<BTreeMap<u32, (String, bool)>, String> 
         .filter_map(|line| {
             let fields: Vec<&str> = line.split(',').collect();
             let seed = fields.first()?.parse().ok()?;
-            (fields.get(status) == Some(&"ok")).then_some(()).and(Some((
-                seed,
-                (
-                    (*fields.get(hash)?).to_owned(),
-                    fields.get(lake) == Some(&"yes"),
-                ),
-            )))
+            let kept = matches!(fields.get(status), Some(&"ok" | &"touch"));
+            kept.then_some((seed, (*fields.get(hash)?).to_owned()))
         })
         .collect())
 }
 
-fn save(candidates: &Path, dir: &Path, seeds: &[u32], drop: &[i64]) -> Result<(), String> {
+fn save(
+    candidates: &Path,
+    dir: &Path,
+    seeds: &[u32],
+    drop: &[i64],
+    provisional: bool,
+) -> Result<(), String> {
     let commit = commit()?;
     let reviewed = reviewed(candidates)?;
     let mut maps = Vec::with_capacity(seeds.len());
@@ -1374,26 +1395,38 @@ fn save(candidates: &Path, dir: &Path, seeds: &[u32], drop: &[i64]) -> Result<()
         if seeds[..i].contains(&seed) {
             return Err(format!("seed {seed} is listed twice"));
         }
-        let (seen, lake_met) = reviewed.get(&seed).ok_or_else(|| {
-            format!(
+        let seen = reviewed.get(&seed);
+        if seen.is_none() && !provisional {
+            return Err(format!(
                 "seed {seed}: not a passing candidate in {}",
                 candidates.display()
-            )
-        })?;
+            ));
+        }
         let map = NaturalMaker
             .export(seed)?
             .ok_or_else(|| format!("seed {seed}: no attempt certified"))?;
         let now = content_hash(&map)?;
-        if now != *seen {
+        if seen.is_some_and(|seen| now != *seen) {
             return Err(format!(
-                "seed {seed}: the generator now makes {now}, the reviewed map is {seen}; review it again"
+                "seed {seed}: the generator now makes {now}, the reviewed map is another; review it again"
             ));
         }
-        if !lake_met {
-            println!("WARNING: seed {seed} misses the Frost lake rule");
-        }
-        if let Some(k) = review::first_refused_board(&map, BOARDS) {
-            return Err(format!("seed {seed}: refuses board {k}"));
+        // What will be served: the map with its touch-up replayed.
+        let path = dir.join(format!("{seed}.touch"));
+        let served = match std::fs::read_to_string(&path) {
+            Ok(text) => TouchUp::parse(&text)
+                .and_then(|up| up.apply(&map))
+                .map_err(|e| format!("{}: {e}", path.display()))?,
+            Err(_) => map.clone(),
+        };
+        let report = review::judge_touched(&map, &served);
+        if !report.accepted() {
+            let why = format!("seed {seed}: {}", review::reasons(&report));
+            let playable = report.problems.iter().all(|p| !p.rule.must_hold());
+            if !provisional || !playable {
+                return Err(why);
+            }
+            println!("PROVISIONAL {why}");
         }
         maps.push(map);
     }
@@ -1406,9 +1439,28 @@ fn save(candidates: &Path, dir: &Path, seeds: &[u32], drop: &[i64]) -> Result<()
     check(dir)
 }
 
+/// Writes the saved map of `seed` as an `rh-map/2` file.
+fn export(dir: &Path, seed: u32, out: &Path) -> Result<(), String> {
+    let atlas = Atlas::open(dir)?;
+    let map = atlas
+        .maps
+        .iter()
+        .find(|m| m.export.map.seed == i64::from(seed))
+        .ok_or_else(|| format!("{}: no saved map of seed {seed}", dir.display()))?;
+    write(out, &map.rh_map()?)?;
+    println!(
+        "map {} of seed {seed}: {}; play it with `balance_lab --map {}`",
+        map.number,
+        out.display(),
+        out.display()
+    );
+    Ok(())
+}
+
 fn check(dir: &Path) -> Result<(), String> {
     let atlas = Atlas::open(dir)?;
     let lines = atlas.check_touches(dir)?;
+    let mut good = 0;
     for (m, (_, changes)) in atlas.maps.iter().zip(&lines) {
         let size = std::fs::metadata(dir.join(&m.file)).map_or(0, |f| f.len());
         let zones: Vec<&str> = m
@@ -1427,14 +1479,25 @@ fn check(dir: &Path) -> Result<(), String> {
             zones.join(" ")
         );
         m.assets().map_err(|e| format!("{}: {e}", m.file))?;
+        let props = m.dressing().map_err(|e| format!("{}: {e}", m.file))?;
+        let report = review::judge_served(&m.export, &props);
+        for problem in &report.problems {
+            println!("     {problem}");
+        }
+        good += usize::from(report.accepted());
     }
-    println!("{} maps in {} are sound", atlas.maps.len(), dir.display());
+    println!(
+        "{} maps in {} load; {good} of them are good enough to be chosen",
+        atlas.maps.len(),
+        dir.display()
+    );
     Ok(())
 }
 
 const USAGE: &str = "usage: map_atlas candidates <first-seed> <count> <out-dir> [--threads N] [--pick N]\n       \
-map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <candidates-dir> <dir> <seed>... [--drop-touch <seed>]\n       \
-map_atlas touch <candidates-dir> <seed> <file>\n       map_atlas check [dir]";
+map_atlas sheet <dir> <seed>... [--threads N]\n       map_atlas save <candidates-dir> <dir> <seed>... [--drop-touch <seed>] [--provisional]\n       \
+map_atlas touch <candidates-dir> <seed> <file>\n       map_atlas check [dir]\n       \
+map_atlas export <dir> <seed> <file.json>";
 
 fn run(mut args: Vec<String>) -> Result<(), String> {
     let mut option = |name: &str| -> Result<Option<usize>, String> {
@@ -1460,6 +1523,10 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         drop.push(seed.ok_or("--drop-touch needs a seed")?);
         args.drain(i..i + 2);
     }
+    let provisional = args.iter().position(|a| a == "--provisional");
+    if let Some(i) = provisional {
+        args.remove(i);
+    }
     let number = |s: &String| s.parse::<u32>().map_err(|_| format!("not a number: {s}"));
     let numbers = |s: &[&String]| s.iter().map(|s| number(s)).collect::<Result<Vec<_>, _>>();
     let args: Vec<&String> = args.iter().collect();
@@ -1479,6 +1546,12 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             Path::new(dir.as_str()),
             &numbers(seeds)?,
             &drop,
+            provisional.is_some(),
+        ),
+        [c, dir, seed, out] if *c == "export" => export(
+            Path::new(dir.as_str()),
+            number(seed)?,
+            Path::new(out.as_str()),
         ),
         [c, candidates, seed, file] if *c == "touch" => touch_up(
             Path::new(candidates.as_str()),

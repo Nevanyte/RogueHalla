@@ -170,6 +170,33 @@ pub fn prepare(mut export: MapExport, secrets: Secrets) -> Result<MapExport, Str
     Ok(export)
 }
 
+/// Board seeds a map must take as a room would fit them, after every quest has found its place.
+pub fn board_seeds() -> u64 {
+    64
+}
+
+/// Whether the map can take the board drawn from `secrets`, as a room would fit it.
+pub fn takes(export: &MapExport, arena: &Arena, secrets: Secrets) -> Result<(), String> {
+    if needs_repair(arena, secrets)? {
+        prepare(export.clone(), secrets)?;
+    }
+    Ok(())
+}
+
+/// Every quest the map has no place for, alone or beside another of its region, by name with the reason; then, when all
+/// have one, the first of the `board_seeds` a room could not fit. Empty when every board can be filled.
+pub fn refusals(export: &MapExport, arena: &Arena) -> Vec<(String, String)> {
+    let mut out = placement::unplaced(&arena.map, &arena.spawns);
+    if out.is_empty() {
+        let refused = (0..board_seeds()).find_map(|k| {
+            let why = takes(export, arena, Secrets::from_seed(k)).err()?;
+            Some(("board".to_owned(), format!("board {k}: {why}")))
+        });
+        out.extend(refused);
+    }
+    out
+}
+
 /// Try consecutive attempts for this public seed up to a caller-owned bound.
 /// Each geometry uses the same reward salt, even if the generator refuses
 /// an attempt or a selected quest's landmark cannot be reached.
