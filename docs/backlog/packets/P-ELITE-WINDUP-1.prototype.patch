@@ -1,0 +1,176 @@
+diff --git a/crates/rh-sim/src/combat_policy.rs b/crates/rh-sim/src/combat_policy.rs
+index 34000f8f7..9613b496f 100644
+--- a/crates/rh-sim/src/combat_policy.rs
++++ b/crates/rh-sim/src/combat_policy.rs
+@@ -129,7 +129,7 @@ pub(crate) fn decide(input: Input, walkable: impl Fn(Vec2, Vec2) -> bool) -> Dec
+ /// [`decide`] for a creature with its own melee reach.
+ pub(crate) fn decide_own(
+     input: Input,
+-    own: Option<f64>,
++    own: Option<&crate::manner::Manner>,
+     walkable: impl Fn(Vec2, Vec2) -> bool,
+ ) -> Decision {
+     let Input {
+@@ -142,10 +142,13 @@ pub(crate) fn decide_own(
+         lock,
+         delay,
+     } = input;
+-    let p = spacing_own(w, lock, own);
++    let p = spacing_own(w, lock, own.and_then(|m| m.reach));
+     // A creature with a long warning strikes at where the target stands when the blow starts.
+     let lag = delay
+-        + if w == WeaponId::Bow || own.is_some() {
++        + if own.is_some() {
++            // The aim is fixed two thirds into the warning: only the rest is led.
++            windup * (1. - crate::manner::AIM_FIXED)
++        } else if w == WeaponId::Bow {
+             0.
+         } else {
+             windup
+@@ -192,7 +195,9 @@ pub(crate) fn decide_own(
+     } else {
+         Move::Stop
+     };
+-    let reach = if p.lead > 0. && flight > 0. {
++    let reach = if own.is_some() {
++        d
++    } else if p.lead > 0. && flight > 0. {
+         flight * p.lead
+     } else {
+         hypot(to_hit.x - origin.x, to_hit.y - origin.y)
+diff --git a/crates/rh-sim/src/manner.rs b/crates/rh-sim/src/manner.rs
+index 69affe6eb..019d15bb5 100644
+--- a/crates/rh-sim/src/manner.rs
++++ b/crates/rh-sim/src/manner.rs
+@@ -15,15 +15,42 @@ pub(crate) struct Manner {
+     /// A stagger neither cancels the blow nor stops the disease.
+     pub steady: bool,
+ }
+-static MANNERS: [Manner; 1] = [Manner {
+-    ty: MobTypeId::PoxBehemoth,
+-    windup: POX_BEHEMOTH_WINDUP,
+-    interval: POX_BEHEMOTH_INTERVAL,
+-    floor: POX_BEHEMOTH_INTERVAL_FLOOR,
+-    reach: Some(POX_BEHEMOTH_REACH),
+-    move_mult: Some(POX_BEHEMOTH_MOVE_MULT),
+-    steady: true,
+-}];
++/// The share of the warning after which the direction of the blow stands.
++pub(crate) const AIM_FIXED: f64 = 2. / 3.;
++pub(crate) fn aim_fixed_at(a: &crate::state::PendingAction) -> f64 {
++    a.started_at + (a.lands_at - a.started_at) * AIM_FIXED
++}
++const fn row(ty: MobTypeId, windup: f64, interval: f64) -> Manner {
++    Manner {
++        ty,
++        windup,
++        interval,
++        floor: interval,
++        reach: None,
++        move_mult: None,
++        steady: true,
++    }
++}
++static MANNERS: [Manner; 10] = [
++    Manner {
++        ty: MobTypeId::PoxBehemoth,
++        windup: POX_BEHEMOTH_WINDUP,
++        interval: POX_BEHEMOTH_INTERVAL,
++        floor: POX_BEHEMOTH_INTERVAL_FLOOR,
++        reach: Some(POX_BEHEMOTH_REACH),
++        move_mult: Some(POX_BEHEMOTH_MOVE_MULT),
++        steady: true,
++    },
++    row(MobTypeId::Wyrmling, 0.85, 1.7),
++    row(MobTypeId::AshDrake, 0.79, 1.185),
++    row(MobTypeId::Executioner, 0.82, 1.64),
++    row(MobTypeId::Gaoler, 0.84, 1.68),
++    row(MobTypeId::RatOgre, 1.05, 1.575),
++    row(MobTypeId::GlacialWarden, 0.99, 1.98),
++    row(MobTypeId::AvalancheTroll, 1.02, 2.04),
++    row(MobTypeId::BloodSaint, 0.84, 1.26),
++    row(MobTypeId::Archon, 0.9, 1.8),
++];
+ impl Manner {
+     pub(crate) fn interval(&self, as_mult: f64) -> f64 {
+         (self.interval / as_mult).max(self.floor)
+diff --git a/crates/rh-sim/src/systems/mob_ai.rs b/crates/rh-sim/src/systems/mob_ai.rs
+index 78b01a3c8..bcd7f4705 100644
+--- a/crates/rh-sim/src/systems/mob_ai.rs
++++ b/crates/rh-sim/src/systems/mob_ai.rs
+@@ -313,13 +313,19 @@ fn fight(cx: &mut Cx, id: PlayerId, b: &mut Brain) {
+             lock: false,
+             delay: cx.k.tick_ms() / 1000.,
+         },
+-        own.and_then(|m| m.reach),
++        own,
+         |a, to| {
+             leash(cx.k, camp, home, to, MOB_LEASH_MARGIN)
+                 && distance(to, at) > distance(a, at)
+                 && crate::geometry::segment_clear(map, a, to, PLAYER_RADIUS, MASK_MOVE)
+         },
+     );
++    let mut out = out;
++    if let Some(a) = own.and(cx.w.core(ix).weapon.action) {
++        if now >= crate::manner::aim_fixed_at(&a) {
++            out.aim = a.a;
++        }
++    }
+     if b.last_aim
+         .is_none_or(|a| wrap_angle(out.aim - a).abs() >= MOB_AIM_DEADBAND)
+     {
+diff --git a/crates/rh-sim/src/systems/sentenced.rs b/crates/rh-sim/src/systems/sentenced.rs
+index a71c4bce3..fd81316fa 100644
+--- a/crates/rh-sim/src/systems/sentenced.rs
++++ b/crates/rh-sim/src/systems/sentenced.rs
+@@ -555,7 +555,10 @@ fn npc_pulse(
+     let weight = f.rate
+         * crate::content::weapon(weapon).dps_mult
+         * speed
+-        * crate::content::attack_interval(&f, weapon, speed);
++        * crate::manner::of(w, c.id).map_or_else(
++            || crate::content::attack_interval(&f, weapon, speed),
++            |m| m.interval(speed),
++        );
+     pct * hp * weight * if near { 1. } else { MARK_FAR_SHARE }
+ }
+ pub(crate) fn weapon_swapped(hx: &mut Hx, args: &HookArgs) {
+diff --git a/crates/rh-sim/src/systems/weapons.rs b/crates/rh-sim/src/systems/weapons.rs
+index 5ca9d7c65..625b56f41 100644
+--- a/crates/rh-sim/src/systems/weapons.rs
++++ b/crates/rh-sim/src/systems/weapons.rs
+@@ -101,6 +101,16 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
+         return;
+     }
+     let weapon = cx.w.core(ix).active_weapon();
++    if crate::manner::of(cx.w, id).is_some() {
++        // A creature with its own warning turns with its target for two thirds of it, then the blow's direction stands.
++        let p = cx.w.core_mut(ix);
++        let aim = p.weapon.aim;
++        if let Some(a) = p.weapon.action.as_mut() {
++            if now < crate::manner::aim_fixed_at(a) {
++                a.a = aim;
++            }
++        }
++    }
+     if let Some(act) = cx.w.core(ix).weapon.action {
+         if now + TIE_EPS_MS >= act.lands_at {
+             land(cx, ix, act);
+@@ -262,6 +272,8 @@ fn land(cx: &mut Cx, ix: FighterIx, act: PendingAction) {
+         .and_then(|id| cx.w.fighter_idx(id))
+         .filter(|&other| cx.w.standing(other) && other != ix)
+         .map(|other| (cx.w.core(other).id, cx.w.core(other).pos()));
++    let id = cx.w.core(ix).id;
++    let own = crate::manner::of(cx.w, id).is_some();
+     let p = cx.w.core_mut(ix);
+     p.weapon.action = None;
+     match act.kind {
+@@ -281,7 +293,7 @@ fn land(cx: &mut Cx, ix: FighterIx, act: PendingAction) {
+             p.weapon.last_shot_at = Some(now);
+             let aim = if let Some((_, at)) = target {
+                 crate::math::atan2(at.y - p.body.y, at.x - p.body.x)
+-            } else if act.kind == ActionKind::Draw {
++            } else if act.kind == ActionKind::Draw && !own {
+                 p.weapon.aim
+             } else {
+                 act.a
