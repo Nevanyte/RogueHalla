@@ -24,15 +24,18 @@ pub enum Rule {
     /// Natural rock makes no start walk a long way round.
     RockWay,
     Borders,
+    /// Scenery leaves enough calm ground in every region. Asked by the server, which knows the props a map is served with
+    /// (`rh_mapdress::calm_ground`); `judge` here never names it.
+    CalmGround,
     /// Each landmark's dial has open ground where the shadow of its pointer ends.
     Dials,
 }
 
 impl Rule {
-    pub fn all() -> [Self; 8] {
+    pub fn all() -> [Self; 9] {
         use Rule::*;
         [
-            Loads, Generator, Quests, FrostLake, LavaWay, RockWay, Borders, Dials,
+            Loads, Generator, Quests, FrostLake, LavaWay, RockWay, Borders, CalmGround, Dials,
         ]
     }
 
@@ -45,6 +48,7 @@ impl Rule {
             Self::LavaWay => "lava-way",
             Self::RockWay => "rock-way",
             Self::Borders => "borders",
+            Self::CalmGround => "calm-ground",
             Self::Dials => "dials",
         }
     }
