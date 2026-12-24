@@ -49,6 +49,21 @@ impl ArchetypeId {
     pub const SKELETON_MAGE: Self = Self(11);
     pub const ZOMBIE: Self = Self(12);
     pub const POX_BEHEMOTH: Self = Self(13);
+    pub const SMALL: Self = Self(14);
+    pub const BEAST: Self = Self(15);
+    pub const WYRMLING: Self = Self(16);
+    pub const PILGRIM: Self = Self(17);
+    pub const COAT: Self = Self(18);
+    pub const STONE: Self = Self(19);
+    pub const DRAKE: Self = Self(20);
+    pub const HEADSMAN: Self = Self(21);
+    pub const SLENDER: Self = Self(22);
+    pub const SAINT: Self = Self(23);
+    pub const OGRE: Self = Self(24);
+    pub const ICE: Self = Self(25);
+    pub const ZEALOT: Self = Self(26);
+    pub const TROLL: Self = Self(27);
+    pub const COMPANION: Self = Self(28);
 
     /// The row, or `None` for an id this build does not know.
     pub fn get(self) -> Option<&'static Archetype> {
@@ -141,7 +156,8 @@ pub enum Hull {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Archetype {
     pub id: ArchetypeId,
-    /// The Unity catalog appearance key the row was measured from (`legacy_circle` has no art).
+    /// The Unity catalog appearance key the row was measured from (`legacy_circle` has no art); from row 13 on the figure, or
+    /// the group of figures, that `tools/hitbox-measure/figures.py` measured.
     pub key: &'static str,
     pub hull: Hull,
     /// How far above the feet (north, -y) this fighter's projectiles fly. For a mob-only look it is the body box centre;
@@ -193,7 +209,7 @@ const fn with_chest(
 /// The table (ADR0024 Decision 2). `boxes|player(id, key, bx, by, centre)`: body half-extents and the measured body
 /// centre, with the body offset `(0, -centre)`; the box top is `centre + by` north of the feet and its bottom
 /// `by - centre` south of them. `player` rows fly projectiles at [`PLAYER_CHEST`], `boxes` rows at the centre.
-pub const ARCHETYPES: [Archetype; 14] = [
+pub const ARCHETYPES: [Archetype; 29] = [
     Archetype {
         id: ArchetypeId(0),
         key: "legacy_circle",
@@ -213,6 +229,23 @@ pub const ARCHETYPES: [Archetype; 14] = [
     boxes(11, "mob-skeleton-mage", 13.0, 23.0, 21.0),
     boxes(12, "mob-zombie", 9.0, 21.0, 21.0),
     boxes(13, "pox-behemoth", 44.0, 54.0, 46.0),
+    // Fitted to the sculpted figures by tools/hitbox-measure/figures.py: creatures of nearly the same size share a row, since
+    // the Welcome carries at most 32.
+    boxes(14, "small", 10.0, 15.0, 15.0),
+    boxes(15, "beast", 13.0, 15.0, 15.0),
+    boxes(16, "wyrmling", 17.0, 18.0, 13.0),
+    boxes(17, "pilgrim", 12.0, 20.0, 20.0),
+    boxes(18, "coat", 10.0, 24.0, 19.0),
+    boxes(19, "stone", 15.0, 22.0, 21.0),
+    boxes(20, "drake", 22.0, 22.0, 22.0),
+    boxes(21, "headsman", 13.0, 27.0, 19.0),
+    boxes(22, "slender", 10.0, 24.0, 23.0),
+    boxes(23, "saint", 10.0, 25.0, 21.0),
+    boxes(24, "ogre", 22.0, 29.0, 19.0),
+    boxes(25, "ice", 15.0, 27.0, 21.0),
+    boxes(26, "zealot", 15.0, 25.0, 24.0),
+    boxes(27, "troll", 19.0, 28.0, 24.0),
+    boxes(28, "companion", 17.0, 41.0, 34.0),
 ];
 
 impl Archetype {
@@ -290,40 +323,40 @@ pub fn assign(mode: HitboxMode, identity: Identity) -> ArchetypeId {
         },
         Identity::Player(FighterAffiliation::Neutral) => A::KNIGHT,
         Identity::Dummy => A::KNIGHT,
-        Identity::Zombie => A::ZOMBIE,
+        Identity::Zombie => A::COMPANION,
         Identity::QuestGiver => A::HERO,
-        // Today's art mapping (Unity ShowcaseActorLook), in MobTypeId order.
+        // Fitted to the figures by tools/hitbox-measure/figures.py, in MobTypeId order.
         Identity::Mob(t) => match t {
-            M::EmberImp => A::GOBLIN,
-            M::CinderHound => A::ANTLION,
-            M::MagmaBrute => A::GOBLIN_ELITE,
-            M::FlameCaller => A::SKELETON_MAGE,
-            M::Wyrmling => A::GOBLIN_ELITE,
-            M::AshDrake => A::ANTLION,
-            M::Bailiff => A::SKELETON,
-            M::ChainWarden => A::GOBLIN_ELITE,
-            M::Inquisitor => A::SKELETON_ARCHER,
-            M::Pardoner => A::SKELETON_MAGE,
-            M::Executioner => A::GOBLIN_ELITE,
-            M::Gaoler => A::SKELETON_MAGE,
-            M::PlagueRat => A::ANTLION,
-            M::Bloatfly => A::ANTLION,
-            M::RotMonk => A::ZOMBIE,
-            M::MiasmaWitch => A::MAGE_FEMALE,
-            M::RatOgre => A::GOBLIN_ELITE,
+            M::EmberImp => A::SMALL,
+            M::CinderHound => A::BEAST,
+            M::MagmaBrute => A::STONE,
+            M::FlameCaller => A::SLENDER,
+            M::Wyrmling => A::WYRMLING,
+            M::AshDrake => A::DRAKE,
+            M::Bailiff => A::COAT,
+            M::ChainWarden => A::COAT,
+            M::Inquisitor => A::COAT,
+            M::Pardoner => A::COAT,
+            M::Executioner => A::HEADSMAN,
+            M::Gaoler => A::HEADSMAN,
+            M::PlagueRat => A::BEAST,
+            M::Bloatfly => A::SMALL,
+            M::RotMonk => A::SLENDER,
+            M::MiasmaWitch => A::COAT,
+            M::RatOgre => A::OGRE,
             M::PoxBehemoth => A::POX_BEHEMOTH,
-            M::FrostWisp => A::SKELETON_MAGE,
-            M::IceGolem => A::GOBLIN_ELITE,
-            M::RimeStalker => A::SKELETON_ARCHER,
-            M::FrostbowSentry => A::SKELETON_ARCHER,
-            M::GlacialWarden => A::SKELETON,
-            M::AvalancheTroll => A::GOBLIN_ELITE,
-            M::Acolyte => A::MAGE,
-            M::SeraphShard => A::SKELETON_MAGE,
-            M::Penitent => A::ZOMBIE,
-            M::Zealot => A::HERO,
-            M::BloodSaint => A::MAGE_FEMALE,
-            M::Archon => A::HERO_FEMALE,
+            M::FrostWisp => A::SMALL,
+            M::IceGolem => A::ICE,
+            M::RimeStalker => A::BEAST,
+            M::FrostbowSentry => A::SLENDER,
+            M::GlacialWarden => A::ICE,
+            M::AvalancheTroll => A::TROLL,
+            M::Acolyte => A::SLENDER,
+            M::SeraphShard => A::SMALL,
+            M::Penitent => A::PILGRIM,
+            M::Zealot => A::ZEALOT,
+            M::BloodSaint => A::SAINT,
+            M::Archon => A::SLENDER,
         },
     }
 }
@@ -507,7 +540,7 @@ mod tests {
             assert_eq!(assign(HitboxMode::LegacyCircle, id), ArchetypeId(0));
             assert!(assign(HitboxMode::Archetypes, id).get().is_some());
         }
-        assert_eq!(ArchetypeId(14).get(), None);
+        assert_eq!(ArchetypeId(29).get(), None);
     }
 
     #[test]

@@ -144,7 +144,9 @@ if (args.has('--check')) {
   // The looks a player can have (archetype::assign for every faction and for no faction).
   const PLAYER_LOOKS = new Set(['hero', 'hero-female', 'mage', 'mage-female', 'knight']);
   // Creatures measured on their figure instead: they have no sprite sheet, so there is nothing here to compare with.
-  const NO_SHEET = new Set(['pox-behemoth']);
+  const NO_SHEET = new Set(
+    ('pox-behemoth small beast wyrmling pilgrim coat stone drake headsman slender saint ogre ice zealot troll companion').split(' '),
+  );
   for (const r of rows) {
     const t = table.get(r.key);
     if (!t) {

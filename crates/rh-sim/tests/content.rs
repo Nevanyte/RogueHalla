@@ -273,6 +273,21 @@ const TABLES_FOLDED_BY_HASH: &[(&str, &str, &str)] = &[
     ("archetype.rs", "SKELETON_MAGE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
     ("archetype.rs", "ZOMBIE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
     ("archetype.rs", "POX_BEHEMOTH", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "SMALL", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "BEAST", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "WYRMLING", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "PILGRIM", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "COAT", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "STONE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "DRAKE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "HEADSMAN", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "SLENDER", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "SAINT", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "OGRE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "ICE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "ZEALOT", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "TROLL", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "COMPANION", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
     ("manner.rs", "AIM_TURNS", "P-MOB-BEHEMOTH-1: the share of a creature's own warning in which its blow turns with its target, folded by manner::visit_content under creature-manners/1"),
     ("manner.rs", "MANNERS", "P-MOB-BEHEMOTH-1: a creature's own rhythm, reach and pace, folded row by row by manner::visit_content under creature-manners/1"),
     ("abilities/mod.rs", "CANCELLED_BY", "executable Wish catalog/blink policy folded by abilities::visit_content"),
@@ -636,7 +651,7 @@ fn hash_golden() {
         content_hash()
     );
 }
-const GOLDEN_CONTENT_HASH: u64 = 0x049a_abf7_54b2_189c;
+const GOLDEN_CONTENT_HASH: u64 = 0x50ac_989e_0f25_b11c;
 
 #[test]
 fn every_registry_row_perturbs_the_hash() {

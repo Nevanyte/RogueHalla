@@ -3,6 +3,6 @@ namespace Roguehalla.Client
 {
     public static class BakedContent
     {
-        public const ulong Hash = 0x049aabf754b2189cUL;
+        public const ulong Hash = 0x50ac989e0f25b11cUL;
     }
 }
