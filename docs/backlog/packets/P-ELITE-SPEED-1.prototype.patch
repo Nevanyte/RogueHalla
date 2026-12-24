@@ -1,0 +1,26 @@
+diff --git a/crates/rh-sim/src/constants.rs b/crates/rh-sim/src/constants.rs
+index 60afbd2ed..f47a3b277 100644
+--- a/crates/rh-sim/src/constants.rs
++++ b/crates/rh-sim/src/constants.rs
+@@ -700,4 +700,5 @@ content! {
+     POX_BEHEMOTH_INTERVAL_FLOOR: f64 = 2.2, "s";
+     POX_BEHEMOTH_REACH: f64 = 128., "u";
+     POX_BEHEMOTH_MOVE_MULT: f64 = 0.53, "multiplier";
++    GLACIAL_WARDEN_MOVE_MULT: f64 = 0.753, "multiplier";
+ }
+diff --git a/crates/rh-sim/src/manner.rs b/crates/rh-sim/src/manner.rs
+index 99e58cb3c..7279b2420 100644
+--- a/crates/rh-sim/src/manner.rs
++++ b/crates/rh-sim/src/manner.rs
+@@ -46,7 +46,10 @@ static MANNERS: [Manner; 10] = [
+     row(MobTypeId::Executioner, 0.82, 1.64),
+     row(MobTypeId::Gaoler, 0.84, 1.68),
+     row(MobTypeId::RatOgre, 1.05, 1.575),
+-    row(MobTypeId::GlacialWarden, 0.99, 1.98),
++    Manner {
++        move_mult: Some(GLACIAL_WARDEN_MOVE_MULT),
++        ..row(MobTypeId::GlacialWarden, 0.99, 1.98)
++    },
+     row(MobTypeId::AvalancheTroll, 1.02, 2.04),
+     row(MobTypeId::BloodSaint, 0.84, 1.26),
+     row(MobTypeId::Archon, 0.9, 1.8),
