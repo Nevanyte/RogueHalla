@@ -255,7 +255,7 @@
     }
   },
   "checkpoint": "rh-checkpoint/39",
-  "contentHash": "f390989678d8a72d",
+  "contentHash": "049aabf754b2189c",
   "format": "rh-ability-hash-tape/2",
   "note": "63 admitted source cases executed without catch-and-drop; native digests rebound for the combined layout, not legacy expected gameplay",
   "observationVersion": 37

@@ -636,7 +636,7 @@ fn hash_golden() {
         content_hash()
     );
 }
-const GOLDEN_CONTENT_HASH: u64 = 0xf390_9896_78d8_a72d;
+const GOLDEN_CONTENT_HASH: u64 = 0x049a_abf7_54b2_189c;
 
 #[test]
 fn every_registry_row_perturbs_the_hash() {

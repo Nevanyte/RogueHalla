@@ -29,15 +29,42 @@ pub(crate) struct Manner {
     pub steady: bool,
 }
 
-static MANNERS: [Manner; 1] = [Manner {
-    ty: MobTypeId::PoxBehemoth,
-    windup: POX_BEHEMOTH_WINDUP,
-    interval: POX_BEHEMOTH_INTERVAL,
-    floor: POX_BEHEMOTH_INTERVAL_FLOOR,
-    reach: Some(POX_BEHEMOTH_REACH),
-    move_mult: Some(POX_BEHEMOTH_MOVE_MULT),
-    steady: true,
-}];
+/// The ten elites warn by size: 0.50 s + 0.60 s x the cube root of the body's volume (Pox Behemoth = 1). From blow to blow
+/// at least twice the warning for whoever strikes with its body, one and a half times for the three that shoot. Every number
+/// is a multiple of 0.05 s, the length of a step: a blow then lands on the very step its warning announced.
+static MANNERS: [Manner; 10] = [
+    Manner {
+        ty: MobTypeId::PoxBehemoth,
+        windup: POX_BEHEMOTH_WINDUP,
+        interval: POX_BEHEMOTH_INTERVAL,
+        floor: POX_BEHEMOTH_INTERVAL_FLOOR,
+        reach: Some(POX_BEHEMOTH_REACH),
+        move_mult: Some(POX_BEHEMOTH_MOVE_MULT),
+        steady: true,
+    },
+    elite(MobTypeId::RatOgre, 1.05, 1.6),
+    elite(MobTypeId::AvalancheTroll, 1.05, 2.1),
+    elite(MobTypeId::GlacialWarden, 1., 2.),
+    elite(MobTypeId::Archon, 0.9, 1.8),
+    elite(MobTypeId::Wyrmling, 0.85, 1.7),
+    elite(MobTypeId::BloodSaint, 0.85, 1.3),
+    elite(MobTypeId::Gaoler, 0.85, 1.7),
+    elite(MobTypeId::Executioner, 0.8, 1.6),
+    elite(MobTypeId::AshDrake, 0.8, 1.2),
+];
+
+/// An elite with a rhythm of its own and its weapon's reach. Attack speed does not hurry it, and no stagger ends its blow.
+const fn elite(ty: MobTypeId, windup: f64, interval: f64) -> Manner {
+    Manner {
+        ty,
+        windup,
+        interval,
+        floor: interval,
+        reach: None,
+        move_mult: None,
+        steady: true,
+    }
+}
 
 /// The share of a warning in which the blow turns with its target. After it the direction stands.
 const AIM_TURNS: f64 = 2. / 3.;
@@ -133,6 +160,13 @@ mod tests {
         for (i, m) in MANNERS.iter().enumerate() {
             assert!(MANNERS[..i].iter().all(|o| o.ty != m.ty), "one row a type");
             assert!(0. < m.windup && m.windup <= m.floor && m.floor <= m.interval);
+            for v in [m.windup, m.interval, m.floor] {
+                let steps = v / 0.05;
+                assert!(
+                    (steps - steps.round()).abs() < 1e-9,
+                    "{v} s falls between two steps"
+                );
+            }
             assert!(m.reach.is_none_or(|r| r > 0.));
             assert!(m.move_mult.is_none_or(|v| v > 0.));
         }

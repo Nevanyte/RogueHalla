@@ -294,6 +294,9 @@ fn land(cx: &mut Cx, ix: FighterIx, act: PendingAction) {
         .and_then(|id| cx.w.fighter_idx(id))
         .filter(|&other| cx.w.standing(other) && other != ix)
         .map(|other| (cx.w.core(other).id, cx.w.core(other).pos()));
+    // A legacy draw follows the aim to the last moment; the draw of a creature with a warning of its own stands before.
+    let live_draw =
+        act.kind == ActionKind::Draw && crate::manner::of(cx.w, cx.w.core(ix).id).is_none();
     let p = cx.w.core_mut(ix);
     p.weapon.action = None;
     match act.kind {
@@ -319,7 +322,7 @@ fn land(cx: &mut Cx, ix: FighterIx, act: PendingAction) {
             p.weapon.last_shot_at = Some(now);
             let aim = if let Some((_, at)) = target {
                 crate::math::atan2(at.y - p.body.y, at.x - p.body.x)
-            } else if act.kind == ActionKind::Draw {
+            } else if live_draw {
                 p.weapon.aim
             } else {
                 act.a
