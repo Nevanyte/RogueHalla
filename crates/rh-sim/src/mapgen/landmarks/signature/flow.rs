@@ -1094,6 +1094,16 @@ impl<'a> Ctx<'a> {
 /// The longest walk between two floor tiles that face each other across at most 6 tiles of `lava`, with `solid` (indices)
 /// closed too; more than `most` when there is a longer one or none.
 pub(super) fn detour(tiles: &[u8], lava: &[usize], solid: &[usize], most: u32) -> u32 {
+    worst_detour(tiles, lava, solid, most).0
+}
+
+/// [`detour`] and the two tiles it lies between; `[0, 0]` without any pair.
+pub(super) fn worst_detour(
+    tiles: &[u8],
+    lava: &[usize],
+    solid: &[usize],
+    most: u32,
+) -> (u32, [usize; 2]) {
     let mut shut: Vec<bool> = tiles.iter().map(|&t| t != TILE_FLOOR).collect();
     let mut wet = vec![false; W * H];
     for &i in lava {
@@ -1119,7 +1129,7 @@ pub(super) fn detour(tiles: &[u8], lava: &[usize], solid: &[usize], most: u32) -
     }
     pairs.sort_unstable();
     pairs.dedup();
-    let mut worst = 0;
+    let mut worst = (0, [0, 0]);
     let mut seen = vec![(0u32, 0u32); W * H];
     for (n, (a, b)) in pairs.into_iter().enumerate() {
         let mark = n as u32 + 1;
@@ -1147,8 +1157,10 @@ pub(super) fn detour(tiles: &[u8], lava: &[usize], solid: &[usize], most: u32) -
                 }
             }
         }
-        worst = worst.max(got);
-        if worst > most {
+        if got > worst.0 {
+            worst = (got, [a, b]);
+        }
+        if worst.0 > most {
             break;
         }
     }

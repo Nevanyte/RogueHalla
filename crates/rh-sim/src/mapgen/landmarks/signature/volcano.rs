@@ -12,7 +12,7 @@ use super::blueprint::{Blueprint, Cell, Landing};
 use super::spec::Spec;
 use super::{at, flow, pick, Built, Owned, Piece, Site, TerrainCodes};
 use crate::map::{TILE_FLOOR, TILE_LOW};
-use crate::mapdata::{FeatureJob, FeatureKind};
+use crate::mapdata::{FeatureJob, FeatureKind, GameMapData};
 use crate::mapgen::coliseum::{H, W};
 use crate::rng::{hash_seed, Mulberry32};
 
@@ -133,6 +133,25 @@ pub(super) fn streams(
             }),
     );
     Some(())
+}
+
+/// The longest walk on the finished `map` between two floor tiles that face each other across at most 6 tiles of the
+/// volcano's flows and ponds (steps; 0 without any) and those two tiles, whatever later steps put in the way; `None`
+/// when two such tiles are not joined at all. `LavaField::detour` holds only for the field as it is laid.
+pub fn way_round_lava(map: &GameMapData) -> (Option<u32>, [usize; 2]) {
+    let flows = |i: usize| {
+        let kind = usize::from(map.feature_grid[i])
+            .checked_sub(1)
+            .and_then(|k| map.features.get(k))
+            .map(|f| f.kind);
+        matches!(kind, Some(FeatureKind::LavaStream | FeatureKind::LavaPool))
+    };
+    let lava: Vec<usize> = (0..map.tiles.len())
+        .filter(|&i| map.tiles[i] == TILE_LOW && flows(i))
+        .collect();
+    let most = (W * H) as u32;
+    let (steps, ends) = flow::worst_detour(&map.tiles, &lava, &[], most);
+    (Some(steps).filter(|&n| n <= most), ends)
 }
 
 /// What `SignatureContext::intact` accepts on the tiles the volcano's streams and pools own (no drawing writes them;

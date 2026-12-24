@@ -5,9 +5,20 @@
 //! Pure reads: no draw, nothing written. Places come from the map (its anchors, features and grids), never from a
 //! landmark's drawing. Limits and pointers are functions returning literals, with no `const` item: `tests/content.rs`
 //! reads every `const` as a tunable of the match, and no match reads these.
-//!
-//! STUB: `judge`, `pointers`, `dial_marks`, `dial_marks_by` and `limits` are the implementer's (docs/backlog/packets/P-MAP-ACCEPT-1.md).
-use crate::mapdata::{FeatureKind, GameMapData, MapExport, TilePt, Zone};
+mod borders;
+mod dials;
+mod walks;
+
+pub use borders::{border_runs, BorderRuns};
+pub use dials::{dial_marks, dial_marks_by, pointers, DialMark, Pointer, Spot, Stand, Sun};
+pub(super) use walks::hazard;
+
+use super::coliseum::{self, H, W};
+use super::landmarks::signature::{self, frame::LandmarkFrame, SignatureContext};
+use super::{certify, spawns, style_rime, style_zones, tail, terrain_gate};
+use crate::map::TILE_LOW;
+use crate::mapdata::{GameMapData, MapExport, TilePt, Zone};
+use crate::quests::board::map_admission;
 use std::fmt;
 
 /// What a problem is about, in the order `judge` asks.
@@ -73,6 +84,15 @@ pub struct Problem {
 }
 
 impl Problem {
+    fn new(rule: Rule, name: impl Into<String>, what: impl Into<String>, tiles: &[usize]) -> Self {
+        Self {
+            rule,
+            name: name.into(),
+            what: what.into(),
+            tiles: tiles.iter().map(|&i| point(i)).collect(),
+        }
+    }
+
     /// Whether changing a few tiles can put it right.
     pub fn small(&self) -> bool {
         !self.rule.must_hold() && !self.tiles.is_empty()
@@ -131,76 +151,8 @@ impl Report {
     }
 }
 
-/// The borders between the five regions of a finished map, in tile edges.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BorderRuns {
-    pub edges: usize,
-    /// Edges that lie in straight runs of at least six.
-    pub straight: usize,
-    pub longest: usize,
-}
-
-impl BorderRuns {
-    /// Edges in straight runs, of a hundred.
-    pub fn share(&self) -> f64 {
-        100.0 * self.straight as f64 / self.edges.max(1) as f64
-    }
-}
-
-/// A region's sun: where the shadow of a thing falls.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sun {
-    /// Degrees south of east.
-    pub south_of_east: f64,
-    /// Tiles of shadow for each tile of height.
-    pub reach: f64,
-}
-
-/// Where a mark lies, in tiles from the middle of the landmark's box, x east, y south: as on the map, never turned.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Spot {
-    /// At the end of the shadow of a point standing at x and y, so high; or back along the shadow in half tiles, at most
-    /// `back`: to where the landmark's own shadow begins.
-    Shadow { point: (f64, f64, f64), back: f64 },
-    /// A mark of fixed shape with its middle tile here; it may step one tile to any side when its place is taken.
-    Place { at: (f64, f64) },
-}
-
-/// The spot of a landmark's mark for some of the ways it faces (unit vectors, x east, y south).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Stand {
-    pub fronts: &'static [(i32, i32)],
-    pub spot: Spot,
-}
-
-/// One landmark's dial.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Pointer {
-    pub zone: Zone,
-    /// The ways the landmark may face: a map where it faces another way is refused for that alone (`front-<region>`).
-    pub faces: &'static [(i32, i32)],
-    pub sun: Sun,
-    /// Empty for a landmark whose shadow ends on its own stones and asks for no ground.
-    pub stands: &'static [Stand],
-    /// Free tiles round the mark's own on every side.
-    pub margin: i32,
-    /// Whether the tiles round the mark have to lie in the landmark's region too, not only its own tile.
-    pub own_ground: bool,
-    /// The feature whose box is under a roof: no mark lies there.
-    pub roof: Option<FeatureKind>,
-}
-
-/// Where a dial's mark goes on this map.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DialMark {
-    pub zone: Zone,
-    pub tile: TilePt,
-    /// The tiles this far round it stay free as well.
-    pub margin: i32,
-}
-
 /// The limits of the rules that no other module owns.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Limits {
     /// Owner: steps from one side of the lava to the other.
     pub lava_way: u32,
@@ -215,26 +167,268 @@ pub struct Limits {
 }
 
 pub fn limits() -> Limits {
-    Limits::default()
+    Limits {
+        lava_way: 50,
+        rock_way: 1080,
+        straight_share: 42.0,
+        straight_run: 16,
+        lake_mend: 30,
+    }
+}
+
+fn point(i: usize) -> TilePt {
+    TilePt {
+        x: (i % W) as i32,
+        y: (i / W) as i32,
+    }
+}
+
+/// A landmark frame as the guarantees read it, rebuilt from the finished map: the anchor, and the LOW lava the volcano
+/// wrote.
+fn frames(map: &GameMapData) -> Vec<LandmarkFrame> {
+    let lava = signature::catalog_codes().lava;
+    let cells: Vec<(u32, u8, u8)> = (0u32..)
+        .zip(map.tiles.iter().zip(&map.terrain))
+        .filter(|(_, (&tile, &terrain))| tile == TILE_LOW && terrain == lava)
+        .map(|(i, (&tile, &terrain))| (i, tile, terrain))
+        .collect();
+    map.anchors
+        .iter()
+        .map(|anchor| LandmarkFrame {
+            anchor: anchor.clone(),
+            landing: None,
+            marks: Vec::new(),
+            features: Vec::new(),
+            cells: cells.clone(),
+        })
+        .collect()
+}
+
+/// The generator's own rules for a finished map: what its last gates ask with (`Pipeline::build_attempt`).
+pub(super) struct Promises<'a> {
+    pub tail: &'a tail::Definition,
+    /// `None` leaves the shape rule out (`Options::shape_gates` off).
+    pub zone: Option<&'a [u8]>,
+    pub styled: bool,
+    pub signature: &'a SignatureContext<'a>,
+    /// The landmark frames; `None` for a map without signature landmarks, which is not certified here.
+    pub frames: Option<&'a [LandmarkFrame]>,
+    pub guarantees: fn(Zone) -> &'static [style_zones::Guarantee],
+}
+
+/// Which gate a list of problems belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Gate {
+    Shape,
+    Terrain,
+    /// The landmarks stand whole and the certifier has nothing to say.
+    Landmarks,
+    Guarantee(Zone, &'static str),
+}
+
+impl Promises<'_> {
+    /// Every gate that does not hold with its problems, in the generator's order; only the first when `first`.
+    pub(super) fn broken(
+        &self,
+        map: &GameMapData,
+        first: bool,
+    ) -> Result<Vec<(Gate, Vec<Problem>)>, &'static str> {
+        let named = |name: &str, what: String| Problem::new(Rule::Generator, name, what, &[]);
+        let mut out = Vec::new();
+        if let Some(zone) = self.zone {
+            if let Some(r) = tail::shape_gate(self.tail, &map.tiles, &map.feature_grid, zone)
+                .map_err(|_| "shape admission")?
+            {
+                out.push((
+                    Gate::Shape,
+                    vec![named("shape", r.source_reason().to_owned())],
+                ));
+            }
+        }
+        if first && !out.is_empty() {
+            return Ok(out);
+        }
+        let terrain = terrain_gate::validate(
+            map,
+            &terrain_gate::Options {
+                styled: self.styled,
+                prop_kinds: None,
+            },
+        )
+        .map_err(|_| "terrain gate admission")?;
+        if !terrain.is_empty() {
+            let list = terrain.into_iter().map(|p| named("terrain", p)).collect();
+            out.push((Gate::Terrain, list));
+        }
+        let Some(frames) = self.frames else {
+            return Ok(out);
+        };
+        if first && !out.is_empty() {
+            return Ok(out);
+        }
+        let mut whole = Vec::new();
+        if !self.signature.intact(map) {
+            let what = "a landmark is no longer as it was built, or something stands too near it";
+            whole.push(named("signature-intact", what.to_owned()));
+        }
+        if !(first && !whole.is_empty()) {
+            let strict = certify::Options {
+                styled: true,
+                zone: true,
+                strict: certify::Strict::All,
+            };
+            match certify::certify(map, &strict) {
+                Ok(c) => whole.extend(c.failures.into_iter().map(|f| {
+                    let what = if f.subject.is_empty() {
+                        f.message
+                    } else {
+                        format!("{} ({})", f.message, f.subject)
+                    };
+                    named(f.rule, what)
+                })),
+                Err(e) => whole.push(named("certify", format!("{e:?}"))),
+            }
+        }
+        if !whole.is_empty() {
+            out.push((Gate::Landmarks, whole));
+        }
+        for frame in frames {
+            let zone = frame.zone();
+            for g in (self.guarantees)(zone) {
+                if first && !out.is_empty() {
+                    return Ok(out);
+                }
+                if !(g.check)(map, frame) {
+                    let what = format!("the {} region breaks this rule", zone.as_str());
+                    out.push((Gate::Guarantee(zone, g.rule), vec![named(g.rule, what)]));
+                }
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// Everything that is wrong with a finished natural map.
-pub fn judge(_export: &MapExport) -> Report {
-    Report::default()
+pub fn judge(export: &MapExport) -> Report {
+    let m = &export.map;
+    let mut out = Report::default();
+    let fault = |name: &str, what: String| Problem::new(Rule::Loads, name, what, &[]);
+    let whole = [
+        m.tiles.len(),
+        m.terrain.len(),
+        m.region_grid.len(),
+        m.feature_grid.len(),
+    ];
+    if (m.w as usize, m.h as usize) != (W, H) || whole.iter().any(|&n| n != W * H) {
+        let what = format!("the map is {} by {} tiles, {W} by {H} wanted", m.w, m.h);
+        out.problems.push(fault("size", what));
+        return out;
+    }
+    let arena = export
+        .clone()
+        .validate()
+        .map_err(|e| e.to_string())
+        .and_then(|v| v.into_arena().map_err(|e| e.to_string()));
+    let arena = arena
+        .map_err(|e| out.problems.push(fault("validate", e)))
+        .ok();
+    if m.features.len() < m.feature_grid.iter().copied().max().unwrap_or(0).into() {
+        return out;
+    }
+
+    // A saved map may hold either grand arena.
+    let fixed = if m.coliseum.is_round() {
+        coliseum::round_layout()
+    } else {
+        coliseum::grand_layout()
+    };
+    let signature = SignatureContext::new(&fixed);
+    let zone: Vec<u8> = m
+        .region_grid
+        .iter()
+        .map(|&r| if r <= 5 { r } else { 0 })
+        .collect();
+    let frames = frames(m);
+    let promises = Promises {
+        tail: &tail::DEFAULT_DEFINITION,
+        zone: Some(&zone),
+        styled: true,
+        signature: &signature,
+        frames: Some(&frames),
+        guarantees: style_zones::guarantees,
+    };
+    match promises.broken(m, false) {
+        Ok(broken) => out.problems.extend(broken.into_iter().flat_map(|b| b.1)),
+        Err(e) => {
+            let what = e.to_owned();
+            out.problems
+                .push(Problem::new(Rule::Generator, "gates", what, &[]));
+        }
+    }
+    let have: Vec<Zone> = m.anchors.iter().map(|a| a.zone).collect();
+    for zone in signature::reserved_zones() {
+        if !have.contains(&zone) {
+            let what = format!("the {} region has no landmark", zone.as_str());
+            out.problems
+                .push(Problem::new(Rule::Generator, "landmark-missing", what, &[]));
+        }
+    }
+    out.problems
+        .extend(walks::problems(m, &spawns::DEFAULT_DEFINITION));
+
+    if let Some(arena) = &arena {
+        for (name, why) in map_admission::refusals(export, arena) {
+            out.problems
+                .push(Problem::new(Rule::Quests, name, why, &[]));
+        }
+    }
+
+    match frames.iter().find(|f| f.zone() == Zone::Frost) {
+        Some(frost) => {
+            let lakes = style_rime::lake_problems(m, frost, limits().lake_mend);
+            out.problems.extend(
+                lakes
+                    .into_iter()
+                    .map(|(name, what, tiles)| Problem::new(Rule::FrostLake, name, what, &tiles)),
+            );
+        }
+        None => out.problems.push(Problem::new(
+            Rule::FrostLake,
+            "lake-mouth",
+            "there is no cave mouth to lie before",
+            &[],
+        )),
+    }
+
+    let (steps, ends) = signature::way_round_lava(m);
+    out.lava_way = steps;
+    if steps.is_none_or(|n| n > limits().lava_way) {
+        let what = match steps {
+            Some(n) => format!(
+                "{n} steps from one side of the lava to the other, {} at most",
+                limits().lava_way
+            ),
+            None => "two sides of the lava are not joined".to_owned(),
+        };
+        let ends: &[usize] = if steps.is_some() { &ends } else { &[] };
+        out.problems
+            .push(Problem::new(Rule::LavaWay, "lava-way", what, ends));
+    }
+
+    let (longest, round) = walks::rock_way(m, limits().rock_way);
+    out.rock_way = longest;
+    out.problems.extend(round);
+
+    out.borders = border_runs(m);
+    out.problems.extend(borders::problems(&out.borders));
+
+    let (marks, blocked) = dial_marks(m);
+    out.dials = marks;
+    out.problems.extend(blocked);
+    out
 }
 
-/// Where the mark of every dial goes, and what is wrong where one has no place. A landmark that is missing is not judged
-/// here.
-pub fn dial_marks(_map: &GameMapData) -> (Vec<DialMark>, Vec<Problem>) {
-    (Vec::new(), Vec::new())
-}
-
-/// [`dial_marks`] by another table.
-pub fn dial_marks_by(_map: &GameMapData, _table: &[Pointer]) -> (Vec<DialMark>, Vec<Problem>) {
-    (Vec::new(), Vec::new())
-}
-
-/// The dial of each landmark, in region order.
-pub fn pointers() -> Vec<Pointer> {
-    Vec::new()
+/// The index of the feature that owns tile `i`.
+fn owner(map: &GameMapData, i: usize) -> Option<usize> {
+    usize::from(map.feature_grid[i]).checked_sub(1)
 }

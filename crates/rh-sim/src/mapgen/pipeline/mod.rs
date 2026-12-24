@@ -1,7 +1,7 @@
 //! The actual thirteen-stage attempt, with plain and five-faction styled entry points.
 //! Default faction landmarks and elite bushes remain enabled. No I/O, clock, entropy or global cache.
 use super::{
-    attempt, bushes,
+    acceptance, attempt, bushes,
     coliseum::{FixedLayout, TilePt, H, W},
     landmarks::{recipes, signature, stage},
     records, repair, spawns, spots, style_runtime, style_zones, tail, terrain_gate, zones,
@@ -841,44 +841,25 @@ impl<'f> Pipeline<'f> {
             self.signature.finish(&mut map, &p.frames);
         }
         observe(Phase::Records, &frame.rng, &kept);
-        if options.shape_gates {
-            if let Some(r) =
-                tail::shape_gate(&self.tail, &map.tiles, &map.feature_grid, &state.zone)
-                    .map_err(|_| Error::Leaf("shape admission"))?
-            {
-                return Ok(AttemptReport::refused(Refusal::Shape(
-                    r.source_reason().into(),
-                )));
-            }
-        }
-        if !terrain_gate::validate(
-            &map,
-            &terrain_gate::Options {
-                styled,
-                prop_kinds: None,
-            },
-        )
-        .map_err(|_| Error::Leaf("terrain gate admission"))?
-        .is_empty()
-        {
-            return Ok(AttemptReport::refused(Refusal::Terrain));
-        }
-        if let Some(p) = &placed {
-            // G5: a signature map is kept only whole and certified clean; otherwise the next attempt is tried.
-            if !self.signature.intact(&map) || !certifies(&map) {
-                return Ok(AttemptReport::refused(Refusal::SignatureDiscarded));
-            }
-            // P-MAPGEN-GUARANTEES-1: then each landmark frame's zone's guarantees, frames in placement order, each list
-            // in order; the first that fails names the refusal. Pure reads of the finished map: no draw.
-            for f in &p.frames {
-                let zone = f.zone();
-                if let Some(g) = (self.guarantees)(zone).iter().find(|g| !(g.check)(&map, f)) {
-                    return Ok(AttemptReport::refused(Refusal::Guarantee {
-                        zone,
-                        rule: g.rule,
-                    }));
-                }
-            }
+        // The rules every finished map is judged by, hand touch-ups and saved maps too (`acceptance`): a map is kept only
+        // whole (G5), certified clean and with each landmark frame's zone's guarantees, frames in placement order; the
+        // first gate that fails names the refusal. Pure reads of the finished map: no draw.
+        let promises = acceptance::Promises {
+            tail: &self.tail,
+            zone: options.shape_gates.then_some(&state.zone[..]),
+            styled,
+            signature: &self.signature,
+            frames: placed.as_ref().map(|p| &p.frames[..]),
+            guarantees: self.guarantees,
+        };
+        let broken = promises.broken(&map, true).map_err(Error::Leaf)?;
+        if let Some((gate, problems)) = broken.into_iter().next() {
+            return Ok(AttemptReport::refused(match gate {
+                acceptance::Gate::Shape => Refusal::Shape(problems[0].what.clone()),
+                acceptance::Gate::Terrain => Refusal::Terrain,
+                acceptance::Gate::Landmarks => Refusal::SignatureDiscarded,
+                acceptance::Gate::Guarantee(zone, rule) => Refusal::Guarantee { zone, rule },
+            }));
         }
         observe(Phase::Gates, &frame.rng, &kept);
         Ok(AttemptReport {
@@ -894,18 +875,6 @@ fn world(t: usize) -> WorldPt {
         y: (t / W) as f64 * TILE + TILE / 2.0,
     }
 }
-/// Zero failures under the strictest certification (every zone strict).
-fn certifies(map: &GameMapData) -> bool {
-    super::certify::certify(
-        map,
-        &super::certify::Options {
-            styled: true,
-            zone: true,
-            strict: super::certify::Strict::All,
-        },
-    )
-    .is_ok_and(|c| c.failures.is_empty())
-}
 fn first_attempt<T, E>(
     limit: u64,
     mut attempt: impl FnMut(u64) -> Result<Option<T>, E>,
@@ -918,7 +887,7 @@ fn first_attempt<T, E>(
     Ok(None)
 }
 /// Length and tiles of each spawn's walk to the tile `inside` the arena, in pool order; no tiles when there is no walk.
-fn spawn_walks(
+pub(super) fn spawn_walks(
     tiles: &[u8],
     pool: &[usize],
     inside: TilePt,
@@ -979,15 +948,9 @@ fn spawn_gate(
     if walks.iter().any(|(_, crossed)| crossed.is_empty()) {
         return Ok(Err(Refusal::SpawnWalk));
     }
-    let hazard = |i: usize| {
-        matches!(
-            kinds.kinds[terrain[i] as usize].key,
-            "ember" | "bog" | "ice"
-        )
-    };
     let hazards: Vec<u32> = walks
         .iter()
-        .map(|(_, crossed)| crossed.iter().filter(|&&i| hazard(i)).count() as u32)
+        .map(|(_, crossed)| acceptance::hazard(crossed, terrain, kinds))
         .collect();
     let lengths: Vec<f64> = walks.into_iter().map(|(length, _)| length).collect();
     Ok(

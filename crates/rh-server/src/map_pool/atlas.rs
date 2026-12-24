@@ -60,9 +60,8 @@ impl SavedMap {
     }
 
     /// The map as an `rh-map/2` file, which `balance_lab --map` and `rh-headless --map` read: a bot match on a saved map.
-    /// STUB (P-MAP-ACCEPT-1).
     pub fn rh_map(&self) -> Result<Vec<u8>, String> {
-        Err("not written yet".into())
+        serde_json::to_vec(&self.export).map_err(|e| e.to_string())
     }
 
     /// The decoration of `export`: this map, or a copy repaired for a quest board.

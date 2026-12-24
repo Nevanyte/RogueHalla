@@ -52,15 +52,17 @@ use super::recipe_support::DIR16;
 use super::stage::LandmarkStage;
 use blueprint::{Blueprint, Legality, Orientation, Placement, Target, Write};
 
-use self::definition::{axis, fan_rect, slot_of};
+pub(crate) use self::definition::axis;
 pub use self::definition::{
     band, landmark_kind, relabel_sites, relabelled_zones, reserved_zones, t5_exempt, wind_dir16,
     Band, Definition, LavaField, ReservedSite,
 };
+use self::definition::{fan_rect, slot_of};
 pub(crate) use self::site::{at, front, Built, Piece, Site};
 use self::site::{
     bounds, camp_halo, centred_camps, entrance_door, hall_params, mark_halo, pick, stamp, written,
 };
+pub use self::volcano::way_round_lava;
 
 // Stays in this file: `crates/rh-sim/tests/content.rs` reads the tunables from `signature/mod.rs` by path.
 pub const DEFAULT_DEFINITION: Definition = Definition {
