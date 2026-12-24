@@ -112,10 +112,10 @@ fn fan_side() -> i32 {
     14
 }
 
-/// The Fire zone's lava per map, inclusive. The cone holds 136 lava tiles (130 `~`, 6 `O`). 200-270 until P-MAP-LAVA-1,
-/// which gives the flows width (the upper end approved by the coordinator, 2026-12-22).
+/// The Fire zone's lava per map, inclusive. The cone holds 105 lava tiles (99 `~`, 6 `O`). 200-310 with the 136 of the
+/// drawing before P-MAP-LAVA-3 (owner, 2026-12-23): 31 fewer at both ends leave the flows the room they had.
 fn provisional_lava_window() -> (usize, usize) {
-    (200, 310)
+    (169, 279)
 }
 
 /// The attempts `certified_styled` tries per seed.
@@ -1053,7 +1053,7 @@ fn the_fire_lava_lies_in_the_provisional_window() {
 // ---------------------------------------------------------------------------------------------------------------------
 
 /// Guard. The generator's copy of the drawing is byte-equal to the approved file, and the drawing is what this oracle
-/// reads: 22 x 22; 322 wall tiles (146 `#`, 96 `X`, 80 `H`), 130 `~`, 6 `O`, 26 `.` (the four cut corners); the `O`
+/// reads: 22 x 22; 298 wall tiles (181 `#`, 103 `X`, 14 `H`), 99 `~`, 6 `O`, 81 `.`; the `O`
 /// tiles exactly the three runs of the front row; the outlet table of `Definition` is the owner's (headings 45 degrees
 /// left, straight, 45 degrees right; lengths 7-10, 10-14, 7-10); the fan's depth and side are the owner's (14, 14).
 #[test]
@@ -1069,7 +1069,7 @@ fn guard_the_drawing_and_the_outlet_table_are_the_owners() {
     let count = |ch: u8| tiles_of(&[ch]).len();
     assert_eq!(
         b"#XH~O.".map(count),
-        [136, 146, 40, 130, 6, 26],
+        [181, 103, 14, 99, 6, 81],
         "glyph counts"
     );
     assert_eq!(tiles_of(b"O"), runs().concat(), "the outlet runs");
