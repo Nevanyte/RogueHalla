@@ -612,3 +612,53 @@ fn a_stasis_that_ends_a_leap_tells_the_watchers() {
     assert_eq!(cancels_told(Award::Stasis, 0, true), 1);
     assert_eq!(cancels_told(Award::Stasis, 0, false), 0);
 }
+
+/// The Swap Stick changes the weapon in the victim's hand: a leap in flight ends with it, and the watchers hear of it.
+#[test]
+fn a_swap_stick_that_ends_a_leap_tells_the_watchers() {
+    let mut sim = room_with(
+        SimConfig {
+            abilities: crate::abilities::Mode::Full,
+            combat_pace: crate::CombatPace::Raid,
+            faction_mode: crate::FactionMode::EngagementHolyPlagueFireFrostSentencedFireRoam,
+            ..SimConfig::default()
+        },
+        FactionId::Fire,
+    );
+    sim.step();
+    let (leaper, holder) = players(&sim);
+    grant(&mut sim, holder, Award::SwapStick);
+    sim.w.players[0].roam.ready = true;
+    let a = crate::math::PI;
+    issue(&mut sim, leaper, RawCommand::Attack { a, t: None });
+    sim.step();
+    issue(&mut sim, leaper, RawCommand::Release { a, t: None });
+    let action = |sim: &Sim| sim.players()[0].weapon.action;
+    assert!(action(&sim).is_some_and(|a| a.leap.is_some()), "premise");
+    let at = position(&sim, leaper);
+    issue(
+        &mut sim,
+        holder,
+        RawCommand::Cast {
+            slot: crate::abilities::Slot::Q,
+            x: at.x,
+            y: at.y,
+            id: Some(leaper),
+            t: None,
+            seq: None,
+        },
+    );
+    let ev = sim.step();
+    assert_eq!(
+        sim.player(leaper).unwrap().active_weapon(),
+        WeaponId::Axe,
+        "premise: the stick took her sword"
+    );
+    assert!(action(&sim).is_none(), "the leap is over");
+    let told = |id| {
+        ev.iter()
+            .filter(|e| matches!(e, crate::Event::AttackCancelled { id: who } if *who == id))
+            .count()
+    };
+    assert_eq!((told(leaper), told(holder)), (1, 0));
+}

@@ -877,3 +877,92 @@ const PINNED: [u64; 12] = [
     0x8faa853cce7d0ca8,
     0x0848400d0bae9214,
 ];
+
+// ---- the watchers ----
+
+/// How often watchers are told that seat 0's announced blow does not come.
+fn told(ev: &[Event], who: PlayerId) -> usize {
+    ev.iter()
+        .filter(|e| matches!(e, Event::AttackCancelled { id } if *id == who))
+        .count()
+}
+
+/// The rest of the flight and a little more after `ev`: no blow, and exactly `n` words about it.
+fn ends_with_word(sim: &mut Sim, mut ev: Vec<Event>, n: usize) {
+    let me = id(sim, 0);
+    ev.extend(sim.step());
+    assert!(!leaping(sim), "the leap is over");
+    assert_eq!(told(&ev, me), n, "at once, not when the flight would end");
+    let left = flight_steps(sim) + 4;
+    ev.extend(rest(sim, left));
+    assert_eq!(swings(&ev, me), 0, "no smash");
+    assert_eq!(told(&ev, me), n, "one end, one word");
+    assert!(armed(sim), "the burst stays armed");
+}
+
+#[test]
+fn a_stun_that_ends_a_leap_tells_the_watchers() {
+    let mut sim = duel(Some(WeaponId::Sword), FAR);
+    take_off(&mut sim, 0.);
+    let before = sim.step();
+    assert_eq!(told(&before, id(&sim, 0)), 0, "premise: still in the air");
+    afflict(&mut sim, StatusKind::Stun, 100.);
+    ends_with_word(&mut sim, Vec::new(), 1);
+}
+
+#[test]
+fn a_swap_between_two_swords_that_ends_a_leap_tells_the_watchers() {
+    let mut sim = duel(Some(WeaponId::Sword), FAR);
+    sim.w.players[0].weapon.weapon1 = Some(WeaponId::Sword);
+    take_off(&mut sim, 0.);
+    order(&mut sim, 0, RawCommand::Swap { slot: Some(1) });
+    ends_with_word(&mut sim, Vec::new(), 1);
+    assert_eq!(sim.players()[0].weapon.slot, 1, "premise: she swapped");
+}
+
+#[test]
+fn a_cannon_that_ends_a_leap_tells_the_watchers_once() {
+    let mut sim = duel(Some(WeaponId::Sword), Vec2::new(START.x, START.y + 200.));
+    let kind = crate::state::ContainerKind::Cannon;
+    let cannon = super::items::add_container(&mut sim.w, kind, START, [None, None], 0, true);
+    let row = sim.w.containers.iter_mut().find(|c| c.id == cannon);
+    row.expect("the cannon stands").target = Some(FAR);
+    take_off(&mut sim, 0.);
+    order(
+        &mut sim,
+        0,
+        RawCommand::Pickup {
+            container_id: cannon,
+        },
+    );
+    ends_with_word(&mut sim, Vec::new(), 1);
+    assert!(
+        dist(pos(&sim, 0), FAR) < TILE,
+        "premise: the cannon took her"
+    );
+}
+
+/// Only a leap is announced to everybody. A wand's cast and a bow's draw end as silently as they always did.
+#[test]
+fn guard_a_stun_or_a_swap_ends_an_ordinary_attack_without_a_word() {
+    for weapon in [WeaponId::Wand, WeaponId::Bow] {
+        for stun in [true, false] {
+            let mut sim = duel(Some(weapon), FAR);
+            sim.w.players[0].weapon.weapon1 = Some(WeaponId::Sword);
+            let mut ev = press(&mut sim, 0, 0.);
+            assert!(
+                action(&sim).is_some_and(|a| a.leap.is_none()),
+                "{weapon:?}: premise: an ordinary attack in the making"
+            );
+            if stun {
+                afflict(&mut sim, StatusKind::Stun, 100.);
+            } else {
+                order(&mut sim, 0, RawCommand::Swap { slot: Some(1) });
+            }
+            ev.extend(sim.step());
+            assert!(action(&sim).is_none(), "{weapon:?}: it is over");
+            ev.extend(rest(&mut sim, 4));
+            assert_eq!(told(&ev, id(&sim, 0)), 0, "{weapon:?}, stun {stun}");
+        }
+    }
+}
