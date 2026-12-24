@@ -17,7 +17,12 @@ fn fold(h: u64, bytes: &[u8]) -> u64 {
 
 /// FNV-1a 64 over every attempt: the map's JSON, or the refusal. The last gates' order decides which refusal is named.
 fn digest(natural: bool, options: pipeline::Options) -> u64 {
-    let fixed = coliseum::grand_layout();
+    // Natural maps as the server makes them; the others as their own pins do.
+    let fixed = if natural {
+        coliseum::round_layout()
+    } else {
+        coliseum::grand_layout()
+    };
     let plain = pipeline::Pipeline::new(&fixed);
     let generator = if natural {
         plain.with_natural_geography()

@@ -26,7 +26,8 @@ fn export(map: GameMapData) -> MapExport {
     }
 }
 
-/// The natural maps of seeds 1 to `SEEDS`, each with its report.
+/// The natural maps of seeds 1 to `SEEDS`, each with its report; round the round arena on even seeds, as new maps are made,
+/// and round the older one on odd seeds, as in the maps saved before.
 fn maps() -> &'static [(MapExport, Report)] {
     static MAPS: OnceLock<Vec<(MapExport, Report)>> = OnceLock::new();
     MAPS.get_or_init(|| {
@@ -34,8 +35,7 @@ fn maps() -> &'static [(MapExport, Report)] {
             let hands: Vec<_> = (0..4)
                 .map(|hand| {
                     s.spawn(move || {
-                        let fixed = coliseum::grand_layout();
-                        let natural = pipeline::Pipeline::new(&fixed).with_natural_geography();
+                        let layouts = [coliseum::round_layout(), coliseum::grand_layout()];
                         let options = pipeline::Options {
                             decor: false,
                             signature: true,
@@ -44,6 +44,9 @@ fn maps() -> &'static [(MapExport, Report)] {
                         (1..=SEEDS)
                             .filter(|n| n % 4 == hand)
                             .map(|n| {
+                                let fixed = &layouts[(n % 2) as usize];
+                                let natural =
+                                    pipeline::Pipeline::new(fixed).with_natural_geography();
                                 let map = natural.certified_styled(n.into(), options).unwrap();
                                 let map = export(map.expect("a certified map"));
                                 let report = judge(&map);
@@ -394,7 +397,8 @@ fn rock_that_makes_a_start_walk_round_is_named() {
         .expect("natural rock");
     let open = |m: &GameMapData| {
         let mut seen = vec![false; W * W];
-        let mut left = vec![W / 2 * W + W / 2];
+        let inside = m.coliseum.inside();
+        let mut left = vec![tile(inside.x, inside.y)];
         while let Some(t) = left.pop() {
             if m.tiles[t] == TILE_FLOOR && !std::mem::replace(&mut seen[t], true) {
                 left.extend([t - 1, t + 1, t - W, t + W]);
