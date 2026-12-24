@@ -39,7 +39,8 @@ x 3 to 4 of row 21, so the three tiles straight ahead of it (x 3, y 22 to 24) be
 table in code: `crates/rh-sim/tests/support/mine_yard.rs`.
 
 ## 2. Dependencies
-- P-MAP-LAVA-1 and P-MAP-NATURAL-3 (both in the base). Not P-MAP-LAVA-2.
+- P-MAP-LAVA-1 (in the base), P-MAP-NATURAL-3, P-MAP-QUEST-LAND-1 and `oracle/map-attempts-rate` merged first (coordinator, 2026-12-23).
+  Not P-MAP-LAVA-2.
 - **The client packet lands together with this one, in one merge.** The client places its volcano model only where all 484
   tiles match the plan in its own table (`ReliefPlans.cs`, `Scorch`; `ReliefLayout.cs` `Fits`). With only the generator changed
   it finds no volcano and draws plain rock walls. This packet therefore also renews that one row (section 5): then today's
@@ -97,7 +98,6 @@ Prototype and base were measured with the same binaries. The prototype passes al
 | `the_yard_is_joined_to_the_main_floor` | a walker two tiles wide gets to every tile of it | | every map |
 | `no_quest_stands_in_the_yard` | 12 dealt boards on each natural map | 232 of 3371 boards | 0 of 3176; 27 of 3056 before the quests kept off |
 | `a_map_without_its_yard_is_refused` | `SignatureContext::intact` refuses one tile of rock in it | passes it | refuses |
-| `the_plan_and_its_yard_cost_no_tries` | the same 144 tries: 45 maps or more, no reason named more than 4 times above the base | 49 maps | 52 maps |
 | `two_ways_lead_past_the_volcano` | with either flank shut, the ground behind is still joined | | every map |
 | `no_floor_pocket_at_the_foot_is_narrower_than_two_tiles` | every floor tile of the box | | every map |
 | `a_flow_ends_in_one_fan_and_not_in_two_lobes` | width over length of a toe: middle at most 1.05, over 1.2 for at most a quarter | 1.43; 23 of 30 | about 0.81; about 1 in 26 |
@@ -123,12 +123,10 @@ free from the Landmarks phase on, the prototype has the **whole** yard on all of
 
 So the new plan does not make maps cheaper, as was hoped; it costs about the same.
 
-**The limit of 14 attempts on eight seeds cannot be promised.** `world_natural_borders.rs`
-`the_land_certifies_and_walks_as_before` (17 on the base, 13 with the prototype, 18 with an earlier version of it) and `world_natural_formations.rs`
-`the_formations_certify_and_leave_room` (24 on the base, 18 with the prototype) ask for at most 14 on seeds 1-8. Over twelve
-groups of eight seeds the base needs 12 to 33 attempts, 22 on average, and stays within 14 in one group of twelve. The two
-tests are left as they are, as asked: they stay red unless the maps happen to fall well. Do not search for a lucky key. The
-144-try test above is the honest measure. **Coordinator: decide what happens to the 14.**
+**Tries are judged by the shared test** `maps_come_as_often_as_before` in `world_natural_borders.rs` and `world_natural_formations.rs`
+(branch `oracle/map-attempts-rate`, which must be in the base before this packet starts): the same 144 tries give at most 14 maps
+fewer than pinned. It replaces the limit of 14 attempts on eight seeds, which chance alone broke. This packet's own test of the
+same tries is dropped: its allowance (4 maps) was tighter than the scatter (about 7).
 
 ### Existing tests that change
 Amended here, each in an `oracle-amend:` commit, red until the new drawing is in:

@@ -407,50 +407,6 @@ fn a_map_without_its_yard_is_refused() {
     }
 }
 
-/// The plan and its yard cost no tries. The same 144 tries (seeds 1-48, the first three of each) on the base gave 49 maps;
-/// per reason `base` counts what they were refused for. Single tries fall either way when the ground changes, so each reason
-/// may be named four times more. The sum over a few seeds' first maps says less: it swings by a third with no change at all.
-#[test]
-fn the_plan_and_its_yard_cost_no_tries() {
-    let fixed = coliseum::grand_layout();
-    let generator = Pipeline::new(&fixed).with_natural_geography();
-    let base = |reason: &str| match reason {
-        "Prefix" => 41,
-        "SpawnRatio" => 18,
-        "Repair(RadiusPost)" => 13,
-        "Signature" => 10,
-        "SpawnPool" => 6,
-        "Guarantee" => 5,
-        "SignatureDiscarded" | "Shape" => 1,
-        _ => 0,
-    };
-    let (mut made, mut refused) = (0, BTreeMap::<String, usize>::new());
-    for seed in 1..=48 {
-        for n in 0..3 {
-            let (report, _) = generator
-                .styled_attempt_with_trace(seed, n, options())
-                .expect("generator error");
-            let Some(why) = report.refusal else {
-                made += 1;
-                continue;
-            };
-            let why = format!("{why:?}");
-            let name = match why.split([' ', '{']).next().unwrap() {
-                shape if shape.starts_with("Shape") => "Shape",
-                name => name,
-            };
-            *refused.entry(name.to_string()).or_insert(0) += 1;
-        }
-    }
-    println!("{made} maps of 144 tries, refused {refused:?}");
-    let more: Vec<_> = refused.iter().filter(|(r, &n)| n > base(r) + 4).collect();
-    assert!(
-        more.is_empty(),
-        "refused more often than on the base: {more:?}"
-    );
-    assert!(made >= 45, "{made} maps of 144 tries, 49 on the base");
-}
-
 // ---- the ground round it -------------------------------------------------------------------------------------------
 
 /// Two ways on foot lead past the volcano: with either flank shut from the box to the edge of the map, the floor behind
