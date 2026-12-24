@@ -27,7 +27,7 @@ struct Sweep {
 fn sweep() -> &'static Sweep {
     static SWEEP: OnceLock<Sweep> = OnceLock::new();
     SWEEP.get_or_init(|| {
-        let fixed = coliseum::grand_layout();
+        let fixed = coliseum::round_layout();
         let next = AtomicI64::new(1);
         let out = Mutex::new(Sweep {
             maps: vec![],
@@ -121,7 +121,7 @@ fn the_shore_is_not_a_drawn_figure() {
 /// states it for maps that are not natural.
 #[test]
 fn the_ice_share_stays_within_a_fifth_of_option_off() {
-    let fixed = coliseum::grand_layout();
+    let fixed = coliseum::round_layout();
     let plain = Pipeline::new(&fixed);
     let options = Options {
         signature: false,
