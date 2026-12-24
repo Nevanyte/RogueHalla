@@ -158,7 +158,7 @@ fn source_helper_command(sim: &mut Sim, command: &Value, map: &mut BTreeMap<Stri
         }
         "helper-raiseOrGrowZombie" => {
             let owner = source_helper_ref(map, &command["owner"]);
-            crate::systems::plague_zombies::raise_or_grow(&sim.k, &mut sim.w, owner);
+            crate::systems::plague_zombies::raise_or_grow(&sim.k, &mut sim.w, owner, crate::Vec2::new(0., 0.));
             let id = crate::systems::plague_zombies::zombie_of(&sim.w, owner).unwrap();
             source_helper_bind(map, command, id);
         }

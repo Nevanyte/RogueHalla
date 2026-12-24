@@ -149,7 +149,7 @@ fn dead_and_immune_players_do_not_consume_the_hit() {
 #[test]
 fn the_holders_own_zombie_is_friendly() {
     let mut s = fight(8, Plague, Holy, 200., 224.);
-    plague_zombies::raise_or_grow(&s.k, &mut s.w, holder());
+    plague_zombies::raise_or_grow(&s.k, &mut s.w, holder(), crate::Vec2::new(0., 0.));
     let pet = plague_zombies::zombie_of(&s.w, holder()).unwrap();
     strike(&mut s, true);
     let ix = s.w.fighter_idx(pet).unwrap();

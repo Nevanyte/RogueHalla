@@ -2815,7 +2815,12 @@ mod tests {
             plague,
             crate::cards::CardId::Vitality1,
         ));
-        crate::systems::plague_zombies::raise_or_grow(&sim.k, &mut sim.w, plague);
+        crate::systems::plague_zombies::raise_or_grow(
+            &sim.k,
+            &mut sim.w,
+            plague,
+            crate::Vec2::new(0., 0.),
+        );
         let zombie =
             crate::systems::plague_zombies::zombie_of(&sim.w, plague).expect("owned zombie");
         assert!(

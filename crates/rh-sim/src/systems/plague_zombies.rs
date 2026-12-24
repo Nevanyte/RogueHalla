@@ -144,8 +144,9 @@ fn sync_stats(w: &mut World, owner_id: PlayerId, zid: PlayerId, revive: bool) {
     }
 }
 
-/// Called after an authorized corpse is removed and its owner's max-health growth has folded.
-pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId) {
+/// Called after an authorized corpse is removed and its owner's max-health growth has folded. `_body`: where it lay
+/// (P-ZOMBIE-RISE-1; stub: read by nobody yet, and never in a world without the rising).
+pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId, _body: Vec2) {
     let Some(owner_ix) = w.idx(owner_id) else {
         return;
     };
