@@ -21,15 +21,19 @@ pub enum Rule {
     Quests,
     FrostLake,
     LavaWay,
+    /// Natural rock makes no start walk a long way round.
+    RockWay,
     Borders,
     /// Each landmark's dial has open ground where the shadow of its pointer ends.
     Dials,
 }
 
 impl Rule {
-    pub fn all() -> [Self; 7] {
+    pub fn all() -> [Self; 8] {
         use Rule::*;
-        [Loads, Generator, Quests, FrostLake, LavaWay, Borders, Dials]
+        [
+            Loads, Generator, Quests, FrostLake, LavaWay, RockWay, Borders, Dials,
+        ]
     }
 
     pub fn name(self) -> &'static str {
@@ -39,6 +43,7 @@ impl Rule {
             Self::Quests => "quests",
             Self::FrostLake => "frost-lake",
             Self::LavaWay => "lava-way",
+            Self::RockWay => "rock-way",
             Self::Borders => "borders",
             Self::Dials => "dials",
         }
@@ -100,6 +105,9 @@ pub struct Report {
     pub dials: Vec<DialMark>,
     /// The longest walk between two sides of the lava, in steps; `None` when there is none.
     pub lava_way: Option<u32>,
+    /// The longest walk from a start to the arena's middle over the same walk without natural rock, in permille; `None`
+    /// when a start has no way.
+    pub rock_way: Option<u32>,
     pub borders: BorderRuns,
 }
 
@@ -192,6 +200,8 @@ pub struct DialMark {
 pub struct Limits {
     /// Owner: steps from one side of the lava to the other.
     pub lava_way: u32,
+    /// Permille of its walk without natural rock that a start may walk.
+    pub rock_way: u32,
     /// Of a hundred tile edges of border, those in straight runs of six or more.
     pub straight_share: f64,
     /// Tiles in the longest straight run of border.
