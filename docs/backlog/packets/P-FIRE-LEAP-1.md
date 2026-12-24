@@ -67,11 +67,12 @@ C-TICK (no row added or moved), C-RNG (no draw), C-INPUT, C-OBS, ADR 0007, `crat
 | Already within the gap | leaps on the spot, full flight time | same warning for the foe at every distance |
 | Walking input | ignored in the air; the last order is kept and re-planned from where she is, so she runs on | legacy paths are walked without a collision test, so a path planned elsewhere would cut a wall |
 | Aim, facing | the press's aim; later presses turn neither the leap nor her | the foe can read it |
-| Taunt | takes hold after the landing | she is in the air |
+| Taunt (Warhorn) | ends the leap at once, with `AttackCancelled`; burst stays armed | it cancels every pending attack of its victims (corrected by P-FIRE-LEAP-1-fix; "after the landing" before) |
 | Slow in flight | no effect | same |
 | Root | in flight: takes the rest of the way, the smash still comes on time; at the press: no way | a root stops walking and never the weapon |
 | Stagger, stun, death, weapon change, own cast | break it off through the existing cancels; burst stays armed | fair. Stagger immunity protects her as it protects any pending swing |
-| Hook, shove, cannon, any displacement, stasis | break it off in the next weapons phase, with `AttackCancelled` | `displace_seq` differs from the leap's; watchers must learn that no blow comes |
+| Hook, shove, cannon, any displacement | break it off in the next weapons phase, with `AttackCancelled` | `displace_seq` differs from the leap's; watchers must learn that no blow comes |
+| Stasis | ends the leap at once, with `AttackCancelled` | it cancels its caster's pending attack when cast (corrected by P-FIRE-LEAP-1-fix) |
 | After a break | she stays where it caught her; the cooldown is not given back | as a cancelled mob swing today |
 | Buffering | unchanged (150 ms, or the held trigger) | |
 | Cooldown | from the press, as today, but the next attack is ready at the earliest one step after the smash | the burst is spent late in the smash's step; a blow started in that step would read "armed" and leap again |
