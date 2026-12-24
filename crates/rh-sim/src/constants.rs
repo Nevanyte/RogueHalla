@@ -700,4 +700,5 @@ content! {
     POX_BEHEMOTH_INTERVAL_FLOOR: f64 = 2.2, "s";
     POX_BEHEMOTH_REACH: f64 = 128., "u";
     POX_BEHEMOTH_MOVE_MULT: f64 = 0.53, "multiplier";
+    GLACIAL_WARDEN_MOVE_MULT: f64 = 0.753, "multiplier";
 }

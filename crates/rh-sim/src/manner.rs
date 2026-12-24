@@ -44,7 +44,10 @@ static MANNERS: [Manner; 10] = [
     },
     elite(MobTypeId::RatOgre, 1.05, 1.6),
     elite(MobTypeId::AvalancheTroll, 1.05, 2.1),
-    elite(MobTypeId::GlacialWarden, 1., 2.),
+    Manner {
+        move_mult: Some(GLACIAL_WARDEN_MOVE_MULT),
+        ..elite(MobTypeId::GlacialWarden, 1., 2.)
+    },
     elite(MobTypeId::Archon, 0.9, 1.8),
     elite(MobTypeId::Wyrmling, 0.85, 1.7),
     elite(MobTypeId::BloodSaint, 0.85, 1.3),
