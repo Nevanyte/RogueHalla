@@ -322,9 +322,21 @@ fn runs(
     seeds: std::ops::RangeInclusive<u64>,
     prices: Prices,
 ) -> Vec<(u64, Run)> {
+    runs_at(members, 1.0, from, potions, seeds, prices)
+}
+
+/// [`runs`] with the fighter's health share at the start.
+fn runs_at(
+    members: usize,
+    hp: f64,
+    from: f64,
+    potions: u8,
+    seeds: std::ops::RangeInclusive<u64>,
+    prices: Prices,
+) -> Vec<(u64, Run)> {
     seeds
         .map(|seed| {
-            let s = scene(seed, members, from, 1.0, potions);
+            let s = scene(seed, members, from, hp, potions);
             (seed, run(&s, raid(prices), MAX_TICKS, &prices))
         })
         .collect()
@@ -377,12 +389,16 @@ fn a_potion_is_drunk_within_a_second_of_hp_crossing_the_drink_threshold() {
     }
 }
 
-/// Scene 2, Disengage. A four-member camp fought with no potion: the control fights on and dies on some seeds (the death
-/// model says the fight is lost about 100 ticks before it does); with sustain on, the fighter walks away from the
-/// nearest member within a second of the fight turning, and survives on at least two of the seeds the control died.
+/// Scene 2, Disengage. A five-member camp met with 70% health and no potion: the death model calls it lost as soon as the
+/// fighter is in reach. The control fights on and dies on some seeds; with sustain on, the fighter walks away from the
+/// nearest member within a second, and survives on at least two of the seeds the control died.
+///
+/// Until P-HITBOX-NEW-MODELS-1 it was a four-member camp at full health, whose fight turned on one seed of 14; with boxes
+/// fitted to the figures it turned on none, so nothing was tested. Here it is lost on all 14, with today's boxes and with
+/// the fitted ones. The floors are unchanged.
 #[test]
 fn a_fight_the_death_model_says_is_lost_is_left_within_a_second() {
-    let off = runs(4, 100., 0, MANY, reckless());
+    let off = runs_at(5, 0.7, 100., 0, MANY, reckless());
     let fell: Vec<u64> = off
         .iter()
         .filter(|(_, r)| r.died.is_some())
@@ -398,7 +414,7 @@ fn a_fight_the_death_model_says_is_lost_is_left_within_a_second() {
             .all(|(_, r)| r.turned.is_some_and(|t| r.died.is_some_and(|d| d > t))),
         "control: every death comes after the model said the fight was lost: {off:#?}"
     );
-    let on = runs(4, 100., 0, MANY, sustained(reckless()));
+    let on = runs_at(5, 0.7, 100., 0, MANY, sustained(reckless()));
     let turned: Vec<_> = on.iter().filter(|(_, r)| r.turned.is_some()).collect();
     assert!(
         !turned.is_empty(),
