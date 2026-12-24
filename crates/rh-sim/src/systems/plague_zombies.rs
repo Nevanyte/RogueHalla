@@ -12,6 +12,21 @@ use crate::state::{Player, PlayerId, Status, World};
 use crate::statics::MatchStatic;
 use crate::systems::{weapons, Cx};
 
+/// Time from the consumed body to standing (P-ZOMBIE-RISE-1, live world only).
+#[allow(dead_code)] // stub: the implementer reads it
+pub const PLAGUE_RISE_MS: f64 = 1600.0;
+/// Wind-up of his blow in the live world: 0.80 s times his size (owner, 2026-12-23), a plan value until his volume is
+/// measured.
+#[allow(dead_code)] // stub: the implementer reads it
+pub const PLAGUE_RAID_WINDUP_MS: f64 = 500.0;
+
+/// Does he rise at the body in this match? Only at the live combat pace; the default and every parity world raise him at
+/// once beside the owner, as legacy does.
+#[allow(dead_code)] // stub: the implementer calls it
+pub(crate) fn rises(k: &MatchStatic) -> bool {
+    k.config.combat_pace == crate::CombatPace::Raid
+}
+
 pub(crate) fn hostile(w: &World, a: PlayerId, b: PlayerId) -> bool {
     if a == b || crate::quests::giver::is_giver(w, a) || crate::quests::giver::is_giver(w, b) {
         return false;

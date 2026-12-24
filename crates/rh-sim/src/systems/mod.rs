@@ -42,6 +42,8 @@ pub(crate) mod mobs;
 pub(crate) mod movement;
 pub(crate) mod plague;
 pub(crate) mod plague_corpses;
+#[cfg(test)]
+mod plague_rise_tests;
 pub(crate) mod plague_zombies;
 pub(crate) mod potions;
 pub(crate) mod projectiles;

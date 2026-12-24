@@ -293,6 +293,7 @@ impl<'a, const CHECK: bool> ser::Serializer for &'a mut HashSer<CHECK> {
             is_sim_config: CHECK && name == "SimConfig",
             is_player: CHECK && name == "Player",
             is_action: CHECK && name == "PendingAction",
+            is_zombie: CHECK && name == "ZombieRt",
         })
     }
     fn serialize_struct_variant(
@@ -344,6 +345,7 @@ pub(crate) struct HashStruct<'a, const CHECK: bool> {
     is_sim_config: bool,
     is_player: bool,
     is_action: bool,
+    is_zombie: bool,
 }
 
 impl<const CHECK: bool> ser::SerializeStruct for HashStruct<'_, CHECK> {
@@ -357,13 +359,16 @@ impl<const CHECK: bool> ser::SerializeStruct for HashStruct<'_, CHECK> {
         v.serialize(&mut *self.hasher)
     }
     fn skip_field(&mut self, key: &'static str) -> R {
-        // Legacy pacing, an unarmed optional route and a swing that is no leap write no word. An armed route
-        // carries RouteOrigin's unique tag, and check_world ties it to ThemedFocus. A leap starts with the
-        // option's tag word 1, which is no value of the clock that follows a plain action (root_until, as f64 bits).
+        // Legacy pacing, an unarmed optional route, a swing that is no leap and a companion who is not rising write no
+        // word. An armed route carries RouteOrigin's unique tag, and check_world ties it to ThemedFocus. A leap starts
+        // with the option's tag word 1, which is no value of the clock that follows a plain action (root_until, as f64
+        // bits). A rising starts with the same tag word and only on a dead companion with health, a state the restore
+        // refuses without it.
         if CHECK
             && !(self.is_sim_config && key == "combat_pace"
                 || self.is_player && key == "last_route_camp"
-                || self.is_action && key == "leap")
+                || self.is_action && key == "leap"
+                || self.is_zombie && key == "rising_until")
         {
             self.hasher.at = key;
             self.hasher.violation("skipped field (skip_serializing_if)");
