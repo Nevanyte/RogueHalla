@@ -508,9 +508,14 @@ fn stop_attacking(cx: &mut Cx, id: PlayerId) {
     if let Some(ix) = cx.w.fighter_idx(id) {
         let now = cx.w.server_time;
         let p = cx.w.core_mut(ix);
+        let leaped = p.weapon.action.is_some_and(|a| a.leap.is_some());
         crate::systems::weapons::cancel_action(p, now);
         p.weapon.held = false;
         p.weapon.buffered_until = 0.;
+        if leaped {
+            // A leap was announced a whole flight ahead: whoever saw it learns that no smash comes.
+            cx.ev.push(crate::Event::AttackCancelled { id });
+        }
     }
 }
 

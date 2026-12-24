@@ -2,22 +2,28 @@ use super::*;
 use crate::{Arena, FactionId, Placement, RawCommand, Secrets, Sim, SimConfig, TileMap, WeaponId};
 
 fn room() -> Sim {
-    let seats =
-        [(320., 320., WeaponId::Sword), (455., 320., WeaponId::Axe)].map(|(x, y, weapon)| {
-            Placement {
-                profile: format!("seat-{x}"),
-                faction: FactionId::Holy,
-                bot: false,
-                at: Vec2::new(x, y),
-                hp: None,
-                weapon0: Some(weapon),
-                weapon1: None,
-            }
-        });
     let config = SimConfig {
         abilities: crate::abilities::Mode::Full,
         ..SimConfig::default()
     };
+    room_with(config, FactionId::Holy)
+}
+
+/// The first seat plays `faction`, the second Holy.
+fn room_with(config: SimConfig, faction: FactionId) -> Sim {
+    let seats = [
+        (320., faction, WeaponId::Sword),
+        (455., FactionId::Holy, WeaponId::Axe),
+    ]
+    .map(|(x, faction, weapon)| Placement {
+        profile: format!("seat-{x}"),
+        faction,
+        bot: false,
+        at: Vec2::new(x, 320.),
+        hp: None,
+        weapon0: Some(weapon),
+        weapon1: None,
+    });
     let arena = Arena {
         map: TileMap::new(72, 30, vec![0; 72 * 30]).unwrap(),
         spawns: vec![seats[0].at, seats[1].at],
@@ -538,4 +544,71 @@ fn checkpoint_rejects_excess_pending_tornadoes() {
         super::checkpoint::validate(&sim.k, &sim.w),
         Err("too many pending Top25 tornadoes".into())
     );
+}
+
+/// A Fire player's attack away from her rival, then `award` cast by seat `caster` one step later: how often watchers are
+/// told that no blow comes. With `armed` the attack is a leap (P-FIRE-LEAP-1), else an ordinary swing long over by then.
+fn cancels_told(award: Award, caster: usize, armed: bool) -> usize {
+    let mut sim = room_with(
+        SimConfig {
+            abilities: crate::abilities::Mode::Full,
+            combat_pace: crate::CombatPace::Raid,
+            faction_mode: crate::FactionMode::EngagementHolyPlagueFireFrostSentencedFireRoam,
+            ..SimConfig::default()
+        },
+        FactionId::Fire,
+    );
+    sim.step();
+    let leaper = sim.players()[0].id;
+    let caster = sim.players()[caster].id;
+    grant(&mut sim, caster, award);
+    sim.w.players[0].roam.ready = armed;
+    let a = crate::math::PI;
+    issue(&mut sim, leaper, RawCommand::Attack { a, t: None });
+    sim.step();
+    issue(&mut sim, leaper, RawCommand::Release { a, t: None });
+    let leaps = |sim: &Sim| {
+        let action = sim.players()[0].weapon.action;
+        action.is_some_and(|act| act.leap.is_some())
+    };
+    assert_eq!(leaps(&sim), armed, "premise");
+    let at = position(&sim, caster);
+    issue(
+        &mut sim,
+        caster,
+        RawCommand::Cast {
+            slot: crate::abilities::Slot::Q,
+            x: at.x,
+            y: at.y,
+            id: None,
+            t: None,
+            seq: None,
+        },
+    );
+    let mut told = 0;
+    for _ in 0..12 {
+        for e in sim.step() {
+            match e {
+                crate::Event::AttackCancelled { id } if id == leaper => told += 1,
+                crate::Event::Swing { by, .. } => {
+                    assert!(!armed || by != leaper, "{award:?} ends the leap: no smash");
+                }
+                _ => {}
+            }
+        }
+        assert!(!leaps(&sim), "{award:?} ends the leap at once");
+    }
+    told
+}
+
+#[test]
+fn a_warhorn_that_ends_a_leap_tells_the_watchers() {
+    assert_eq!(cancels_told(Award::Warhorn, 1, true), 1);
+    assert_eq!(cancels_told(Award::Warhorn, 1, false), 0);
+}
+
+#[test]
+fn a_stasis_that_ends_a_leap_tells_the_watchers() {
+    assert_eq!(cancels_told(Award::Stasis, 0, true), 1);
+    assert_eq!(cancels_told(Award::Stasis, 0, false), 0);
 }

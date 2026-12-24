@@ -96,7 +96,9 @@ fn way_to_a_foe(k: &MatchStatic, w: &World, me: FighterIx, (dx, dy): (f64, f64),
     way
 }
 
-/// Has something else moved her since the press, or does something hold her weapon? Then no blow comes.
+/// Has something else moved her since the press, or does something hold her weapon? Then no blow comes. Warhorn and
+/// Stasis never get this far: they end the swing themselves, and tell the watchers, when they are cast
+/// (`effects::stop_attacking`).
 pub(crate) fn broken(w: &World, p: &FighterCore, leap: &Leap) -> bool {
     leap.displace_seq != p.motion.displace_seq
         || crate::quests::board::rewards::effects::weapon_stopped(w, p.id)

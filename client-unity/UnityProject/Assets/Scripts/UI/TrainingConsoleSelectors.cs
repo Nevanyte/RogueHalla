@@ -30,8 +30,8 @@ namespace Roguehalla.Client
             new MobChoice(5, "ashDrake", "Ash Drake"),
             new MobChoice(6, "bailiff", "Bailiff"),
             new MobChoice(7, "chainWarden", "Chain Warden"),
-            new MobChoice(8, "inquisitor", "Inquisitor"),
-            new MobChoice(9, "pardoner", "Pardoner"),
+            new MobChoice(8, "inquisitor", "Examiner"),
+            new MobChoice(9, "pardoner", "Adjourner"),
             new MobChoice(10, "executioner", "Executioner"),
             new MobChoice(11, "gaoler", "Gaoler"),
             new MobChoice(12, "plagueRat", "Plague Rat"),
@@ -47,10 +47,10 @@ namespace Roguehalla.Client
             new MobChoice(22, "glacialWarden", "Glacial Warden"),
             new MobChoice(23, "avalancheTroll", "Avalanche Troll"),
             new MobChoice(24, "acolyte", "Acolyte"),
-            new MobChoice(25, "seraphShard", "Seraph Shard"),
+            new MobChoice(25, "seraphShard", "Sun Shard"),
             new MobChoice(26, "penitent", "Penitent"),
             new MobChoice(27, "zealot", "Zealot"),
-            new MobChoice(28, "bloodSaint", "Blood Saint"),
+            new MobChoice(28, "bloodSaint", "Hollow Saint"),
             new MobChoice(29, "archon", "Archon"),
         };
         static readonly ReadOnlyCollection<MobChoice> MobView = Array.AsReadOnly(MobData);
