@@ -345,7 +345,15 @@ pub fn score(m: &Measures) -> f64 {
 
 /// Everything that is wrong with a finished map: the one answer the generator, a touch-up and the choice of the saved
 /// maps share (`rh_sim::mapgen::acceptance`), and whether the server can send it. STUB (P-MAP-ACCEPT-1).
+///
+/// The props are those an untouched map is served with; a touched one is judged by [`judge_served`].
 pub fn judge(map: &MapExport) -> Report {
+    judge_served(map, &rh_mapdress::Dressing::default())
+}
+
+/// [`judge`] with the props the map is really served with (`SavedMap::dressing`): a region with too little calm ground is
+/// one problem. STUB (P-MAP-ACCEPT-1).
+pub fn judge_served(map: &MapExport, _served: &rh_mapdress::Dressing) -> Report {
     acceptance::judge(map)
 }
 
