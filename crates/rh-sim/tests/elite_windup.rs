@@ -352,7 +352,8 @@ fn a_sword_does_not_talk_an_elite_out_of_its_blow() {
     }
 }
 
-/// Positions, facing and the hero's health of a fight with every ordinary creature, step by step.
+/// Positions, facing and the hero's health of a fight with every ordinary creature, step by step. The value was
+/// 35a4c2e394176879 until P-HITBOX-NEW-MODELS-1 fitted their boxes: the hero's blows meet them a step sooner or later.
 #[test]
 fn ordinary_creatures_do_not_change_in_a_single_bit() {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
@@ -380,5 +381,5 @@ fn ordinary_creatures_do_not_change_in_a_single_bit() {
         }
     }
     assert_eq!(kinds, 20);
-    assert_eq!(format!("{h:016x}"), "35a4c2e394176879");
+    assert_eq!(format!("{h:016x}"), "9f6aea17252c5f98");
 }
