@@ -49,14 +49,14 @@ namespace Roguehalla.Net.Tests
             var rows = Rows();
             Assert.That(rows.Length, Is.EqualTo(Size)); Assert.That(rows.All(r => r.Length == Size), Is.True);
             var all = string.Concat(rows);
-            Assert.That(all.Count(c => c == '#'), Is.EqualTo(136), "foot ring");
-            Assert.That(all.Count(c => c == 'X'), Is.EqualTo(146), "slope ring");
-            Assert.That(all.Count(c => c == 'H'), Is.EqualTo(40), "rim ring");
-            Assert.That(all.Count(c => c == '~'), Is.EqualTo(130), "lava");
+            Assert.That(all.Count(c => c == '#'), Is.EqualTo(181), "foot ring");
+            Assert.That(all.Count(c => c == 'X'), Is.EqualTo(103), "slope ring");
+            Assert.That(all.Count(c => c == 'H'), Is.EqualTo(14), "rim ring");
+            Assert.That(all.Count(c => c == '~'), Is.EqualTo(99), "lava");
             Assert.That(all.Count(c => c == 'O'), Is.EqualTo(6), "outlet lava");
-            Assert.That(all.Count(c => c == '.'), Is.EqualTo(26), "floor (the four cut corners)");
-            Assert.That(all.Count(IsLava), Is.EqualTo(136), "the lava tile count inside the box");
-            Assert.That(all.Count(IsWall), Is.EqualTo(322), "the cone's wall tiles");
+            Assert.That(all.Count(c => c == '.'), Is.EqualTo(81), "floor (outside the uneven foot)");
+            Assert.That(all.Count(IsLava), Is.EqualTo(105), "the lava tile count inside the box");
+            Assert.That(all.Count(IsWall), Is.EqualTo(298), "the cone's wall tiles");
         }
 
         [TestCaseSource(nameof(Orientations))]
@@ -69,7 +69,7 @@ namespace Roguehalla.Net.Tests
                 if (IsLava(rows[y][x])) lava++;
                 if (rows[y][x] == 'O') outlets.Add((x, y));
             }
-            Assert.That(lava, Is.EqualTo(136));
+            Assert.That(lava, Is.EqualTo(105));
             Assert.That(outlets.Count, Is.EqualTo(6));
             // All six on one border line of the box (the front edge), as three runs of exactly two.
             bool onX0 = outlets.All(o => o.x == 0), onX1 = outlets.All(o => o.x == Size - 1), onY0 = outlets.All(o => o.y == 0), onY1 = outlets.All(o => o.y == Size - 1);
@@ -137,7 +137,7 @@ namespace Roguehalla.Net.Tests
                 bool all = true; for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) all &= IsLava(rows[y + dy][x + dx]);
                 if (all) core.Add((x, y));
             }
-            Assert.That(core.Count, Is.EqualTo(58), "the lake core");
+            Assert.That(core.Count, Is.EqualTo(28), "the lake core");
             var d = new double[Size * Size];
             for (int i = 0; i < d.Length; i++) d[i] = core.Min(c => Math.Sqrt((c.x - i % Size) * (c.x - i % Size) + (c.y - i / Size) * (c.y - i / Size)));
             return d;
@@ -147,16 +147,16 @@ namespace Roguehalla.Net.Tests
         public void TheTierRuleReproducesTheDrawingsRingsAndPutsEveryRimTileNearerTheLakeThanEveryFootTile(int k)
         {
             var rows = Orient(Rows(), k); var t = Tiers(rows); var lake = LakeDistance(rows);
-            Assert.That(t.Count(v => v == 0), Is.EqualTo(136), "foot tiles (the drawing draws 136)");
-            Assert.That(t.Count(v => v == 1), Is.EqualTo(146), "slope tiles (the drawing draws 146)");
-            Assert.That(t.Count(v => v == 2), Is.EqualTo(40), "rim tiles (the drawing draws 40)");
+            Assert.That(t.Count(v => v == 0), Is.EqualTo(181), "foot tiles (the drawing draws 181)");
+            Assert.That(t.Count(v => v == 1), Is.EqualTo(103), "slope tiles (the drawing draws 103)");
+            Assert.That(t.Count(v => v == 2), Is.EqualTo(14), "rim tiles (the drawing draws 14)");
             int wrong = 0;
             for (int i = 0; i < t.Length; i++)
             {
                 char c = rows[i / Size][i % Size];
                 if (IsWall(c) && "#XH".IndexOf(c) != t[i]) wrong++;
             }
-            Assert.That(wrong, Is.EqualTo(0), "orientation " + k + ": the rule reproduces the drawn rings on all 322 wall tiles");
+            Assert.That(wrong, Is.EqualTo(0), "orientation " + k + ": the rule reproduces the drawn rings on all 298 wall tiles");
             double rimFar = 0, footNear = double.MaxValue;
             for (int i = 0; i < t.Length; i++)
             {
