@@ -1,6 +1,6 @@
 # Cloud lane: maps
 
-You implement two finished packets one after the other in the Rust map generator, as `implementer-opus` (`CLAUDE.md`, `AGENTS.md`,
+You implement four packets one after the other in the Rust map generator, as `implementer-opus` (`CLAUDE.md`, `AGENTS.md`,
 `crates/rh-sim/AGENTS.md`). There is no Unity here and none is needed.
 
 **Start:** `git fetch origin && git checkout -b cloud/maps-lake origin/cloud-task/P-MAP-LAKE-1` (not from `main`).
@@ -15,13 +15,34 @@ You implement two finished packets one after the other in the Rust map generator
    `round`: its comparison with the un-natural map is outdated and stops at seed 1: remove the comparison, keep the walks.
 1. **P-MAP-LAKE-1:** the Frost lake keeps the owner's rule by the way it is laid, and with it both watchtowers stand (today 143 of 639
    maps refuse the Watchtowers quest). Brief `docs/backlog/packets/P-MAP-LAKE-1.md`; the failing tests are in the `oracle:` commits of
-   the start branch and read-only for you. A working, unreviewed prototype: `origin/cloud-proto/P-MAP-LAKE-1`. Read it with your own
-   eyes, take what is right, don't copy what is wrong, say what you changed. It has to call `spawns::prepare_from` and walk to
-   `coliseum.inside()`, because the arena's middle tile is stone.
-2. **P-MAP-ACCEPT-1,** when the first is done and pushed: one shared judgement about a finished map, with two strict rules for every
-   saved map (calm ground of at least 0.22 in every region; no start walks more than 1080 permille round natural rock). Brief and tests
-   `origin/cloud-task/P-MAP-ACCEPT-1`, prototype `origin/cloud-proto/P-MAP-ACCEPT-1`. Both packets touch `style_rime`: lay its commits
-   on top of your finished first packet (`git cherry-pick`), branch `cloud/maps-accept`.
+   the start branch and read-only for you. An unreviewed prototype, moved to this base and **not compiled there**:
+   `origin/cloud-proto/P-MAP-LAKE-1-b`. Read it with your own eyes, take what is right, say what you changed. It has to call
+   `spawns::prepare_from` and walk to `coliseum.inside()`, because the arena's middle tile is stone.
+   Not in the brief: every number in it comes from the old octagon, so take its table anew first, on the base and on the prototype
+   (`world_natural_lake -- --include-ignored print_the_measures`), also the limit of 748 attempts; `examples/lakeprobe.rs` still measures
+   the octagon; Frost with a lake uses `towers_beside`, everything else keeps `apply_natural`; once both towers stand, the filter that
+   leaves the Watchtowers out in `tests/support/natural_quests.rs` goes. Branch `cloud/maps-lake`.
+2. **P-MAP-ICEHALL-1:** the ice hall stands on a new plan, `docs/cloud/icehall-plan.txt` (29 x 29, the present one is
+   `docs/landmarks/blueprints/cave.txt`; it opens 30 wall tiles at the edge). No packet yet: write a short brief and red tests first
+   (own commits, `brief:` and `oracle:`, in the form of the other packets), then build. Watch: `geography::banks::cave` counts every floor
+   gap in the edge of the box as a mouth, so the notches have to be left out; the lake of packet 1 must still find its way to the real
+   mouth (`D`); a free place of 5 x 5 tiles near the hall is reserved for a marker that comes later (it was free on 104 of 128 maps);
+   signature pins and digests are renewed by their documented commands only. Say clearly in the report that this may land only together
+   with the client's new model. Branch `cloud/maps-icehall`, on top of `cloud/maps-lake`.
+3. **P-MAP-LAVA-3:** one fixed volcano on a new plan with a yard. Brief and tests `origin/cloud-task/P-MAP-LAVA-3`, prototype
+   `origin/cloud-proto/P-MAP-LAVA-3` (older base, not reviewed). First amend its tests (`oracle-amend:`): they build the octagon and walk
+   from `coliseum.centre`; they need `round_layout()` and `inside()`, and new before-figures. The rock formations and barrows are newer than
+   the prototype and must keep off the yard outside the volcano's box. Also only together with the client's model. Branch
+   `cloud/maps-lava`, on top of the ice hall.
+4. **P-MAP-ACCEPT-1, last,** because the others change the maps and with them its guard digest: one shared judgement about a finished map,
+   with strict rules for every saved map (every quest accepted; calm ground of at least 0.22 in every region; no start walks more than
+   1080 permille round natural rock). Brief and tests `origin/cloud-task/P-MAP-ACCEPT-1`, prototype `origin/cloud-proto/P-MAP-ACCEPT-1-b`
+   (**not compiled** on this base). Not in the brief: `rh-sim` can't see the props, so the server asks for calm ground
+   (`review::judge_served`), and a touched-up map is judged with `SavedMap::dressing()`; `judge` chooses the layout by
+   `coliseum.is_round()`; seed 1027 in section 8 is from the old maps, choose a new one; the pass rates are old, too. Branch
+   `cloud/maps-accept`.
+
+Push after each packet; the coordinator has each one reviewed as it comes, you go on meanwhile.
 
 **What matters:** determinism. No new or reordered RNG draw for maps without the natural option, their digest tests stay green to the
 byte, ordered iteration, no platform math. No oracle file changed, nothing outside the brief's write scope. Attempts per map may rise by
@@ -34,7 +55,7 @@ release, then `rh-sim`, `rh-policy`, `rh-server` (Postgres suites may be skipped
 every quest including the Watchtowers, before and after; pictures of maps 1 to 6 if the repository's map drawing example runs, small,
 under `docs/evidence/cloud-maps/`.
 
-**Done:** `cloud/maps-lake` and `cloud/maps-accept` pushed, one or two commits each (`P-MAP-LAKE-1: ...`), and the report.
+**Done:** the four branches pushed, one or two commits each (`P-MAP-LAKE-1: ...`), and a report for each.
 
 ## Rules for every cloud lane
 
