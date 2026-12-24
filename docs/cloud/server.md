@@ -41,6 +41,7 @@ have sub-agents. Push after each packet; the coordinator has each one reviewed a
 - The repository is PUBLIC. Push only your own branches named below, never `main`, `feature/unity-rework`, `integration/**` or
   anybody else's branch. No force-push, no pull request, no merge, no deploy, no workflow change.
 - No edits to `packages/`, `hosting/`, `.github/`, `.claude/`, any `AGENTS.md` or `CLAUDE.md`, `parity/**`, `protocol/fixtures/**`.
+  Exception for this lane: golden vectors, archetype rows and pinned hashes that a brief names, written only by their documented commands.
 - Nothing about the game's story in comments, commit messages, names or documents. No attribution lines in commits. No secrets, no
   personal data.
 - `integration/cloud-1224` holds the newest server, maps and network library on top of `feature/unity-rework`. The newest Unity client
