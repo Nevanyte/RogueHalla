@@ -14,7 +14,7 @@ use crate::systems::{weapons, Cx};
 
 /// Time from the consumed body to standing (P-ZOMBIE-RISE-1, live world only).
 #[allow(dead_code)] // stub: the implementer reads it
-pub const PLAGUE_RISE_MS: f64 = 1600.0;
+pub const PLAGUE_RISE_MS: f64 = 1800.0;
 /// Wind-up of his blow in the live world: 0.80 s times his size (owner, 2026-12-23), a plan value until his volume is
 /// measured.
 #[allow(dead_code)] // stub: the implementer reads it
