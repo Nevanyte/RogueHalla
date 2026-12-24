@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const EXPECTED_PROTOCOL = 24;
-const EXPECTED_CONTENT_HASH = 'cb811d19ebed6dfe';
+const EXPECTED_CONTENT_HASH = '9ff492ac959a4de0';
 const MAX_COMMANDS = 16;
 const MAX_EVENT_ROWS = 512;
 const PROFILE_RE = /^[A-Za-z0-9_-]{2,16}$/;
