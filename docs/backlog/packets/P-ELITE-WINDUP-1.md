@@ -9,7 +9,7 @@
 ## 1. ID and outcome
 
 Under `HitboxMode::Archetypes` each of the ten elites raises its blow for **0.50 s + 0.60 s x size** (size: the cube root of its body's volume,
-Pox Behemoth = 1), strikes at the end of that time and only there, and turns with its target for the first two thirds of it. From blow to blow at
+Pox Behemoth = 1), brought to a multiple of 0.05 s, strikes at the end of that time and only there, and turns with its target for the first two thirds of it. From blow to blow at
 least **2.0 x the warning** pass for those who strike with their body (time to catch the step and shoulder the weapon again) and 1.5 x for the three
 that shoot. The blow grows with the pause: damage a second on a target that stands still stays within 3%. One blow never takes more than a third of
 a fresh hero's health. Ordinary creatures and heroes do not change in a bit.
@@ -31,15 +31,19 @@ practice room. "One blow, share": the heaviest blow of a practice elite on a fre
 | Elite, weapon | size | warning today | new | pause today | new | one blow | share |
 |---|---|---|---|---|---|---|---|
 | Pox Behemoth, axe | 1.00 | 0.097 | 1.10 | 0.386 | 2.200 | x5.70 | 3.6% |
-| Rat Ogre, bow | 0.92 | 0.255 | 1.05 | 0.277 | 1.575 | x5.69 | 2.6% |
-| Avalanche Troll, axe | 0.87 | 0.250 | 1.02 | 1.587 | 2.040 | x1.29 | 5.7% |
-| Glacial Warden, shield | 0.81 | 0.100 | 0.99 | 1.389 | 1.980 | x1.43 | 6.4% |
+| Rat Ogre, bow | 0.92 | 0.255 | 1.05 | 0.277 | 1.600 | x5.78 | 2.6% |
+| Avalanche Troll, axe | 0.87 | 0.250 | 1.05 | 1.587 | 2.100 | x1.32 | 5.9% |
+| Glacial Warden, shield | 0.81 | 0.100 | 1.00 | 1.389 | 2.000 | x1.44 | 6.5% |
 | Archon, sword | 0.66 | 0.100 | 0.90 | 0.490 | 1.800 | x3.67 | 6.8% |
 | Wyrmling, axe | 0.59 | 0.250 | 0.85 | 1.190 | 1.700 | x1.43 | 3.8% |
-| Blood Saint, wand | 0.57 | 0.400 | 0.84 | 0.638 | 1.260 | x1.97 | 4.6% |
-| Gaoler, shield | 0.57 | 0.100 | 0.84 | 0.658 | 1.680 | x2.55 | 3.9% |
-| Executioner, sword | 0.54 | 0.100 | 0.82 | 0.490 | 1.640 | x3.35 | 4.8% |
-| Ash Drake, wand | 0.48 | 0.400 | 0.79 | 1.010 | 1.185 | x1.17 | 3.3% |
+| Blood Saint, wand | 0.57 | 0.400 | 0.85 | 0.638 | 1.300 | x2.04 | 4.7% |
+| Gaoler, shield | 0.57 | 0.100 | 0.85 | 0.658 | 1.700 | x2.58 | 3.9% |
+| Executioner, sword | 0.54 | 0.100 | 0.80 | 0.490 | 1.600 | x3.27 | 4.7% |
+| Ash Drake, wand | 0.48 | 0.400 | 0.80 | 1.010 | 1.200 | x1.19 | 3.3% |
+
+**Every warning and every pause is a multiple of 0.05 s** (amended 2026-12-24 at the coordinator's request; seven of the ten were not):
+the server steps in 0.05 s, live raids in 0.025 s, and the client's figure waits for a picture when a warning ends between two steps. The blow follows
+from the pause, so its last two columns moved with it (computed from the first table, not measured again).
 
 **The limit of a third is nowhere near**, so it never argues with the pause. Not measured: elites late in a match, whose damage grows; the limit is
 meant for a fresh hero. Attack speed (chill lifted, blessings) never shortens a pause below the table: `floor` is the pause itself.
@@ -76,7 +80,7 @@ to each side and are left outwards, not sideways. So two thirds stay. **The cure
 a hero who answers after 0.40 s from 90 u, reach would have to be warning minus 0.40 s, times 170 u, plus 73 u: about 145 u for the Executioner and
 190 u for the Behemoth, more than their figures can show. So no reach is changed here; it belongs to the owner's balance update.
 
-**The sideways step.** With the direction fixed for the last third a hero moves 45 u (0.79 s) to 62 u (1.10 s). At 95 u that is 27 to 37 degrees; the blows cover 45 (sword),
+**The sideways step.** With the direction fixed for the last third a hero moves 45 u (0.80 s) to 62 u (1.10 s). At 95 u that is 27 to 37 degrees; the blows cover 45 (sword),
 60 (shield) and 90 degrees (axe) to each side. So a step aside does not leave a melee blow, only stepping *out* does; it does leave an arrow or a bolt. The law's
 sentence "so that stepping aside works" is true for the three ranged elites alone. Kept as it is: narrower blows would be a new rule for the weapons.
 
@@ -128,7 +132,7 @@ None beyond `docs/evidence/elite-windup-2026-12/` (bench tables, lab report).
 As P-MOB-BEHEMOTH-1. **Content hash changes. No save, hash layout or wire format changes:** the direction of a raised blow is the existing `PendingAction::a`.
 
 **Proposed DEVIATIONS row (unsigned):** balance: legacy mobs warn by weapon (`weapons.ts:273-290`; sword, shield 0.10 s, axe up to 0.25, wand up to 0.40, bow up to 0.60).
-Under `HitboxMode::Archetypes` the ten elites warn 0.50 s + 0.60 s x cube root of volume (0.79 to 1.10 s); pause at least 2.0 x warning (1.5 x for ranged ones) with the blow scaled so that
+Under `HitboxMode::Archetypes` the ten elites warn 0.50 s + 0.60 s x cube root of volume, in steps of 0.05 s (0.80 to 1.10 s); pause at least 2.0 x warning (1.5 x for ranged ones) with the blow scaled so that
 damage a second is unchanged; the direction stands after two thirds; a stagger does not cancel the blow. Legacy circle unchanged. Reversal: empty the table.
 
 ## 7. Behaviour to preserve, and the new rule
@@ -149,9 +153,9 @@ damage a second is unchanged; the direction stands after two thirds; a stagger d
 
 ## Oracle files (read-only for implementers)
 
-- `crates/rh-sim/tests/elite_windup.rs`: the law at 50 and 25 ms; damage a second within 3%; one blow at most a third of a fresh hero; the direction; the sword (a fence, green before); every ordinary creature by digest `35a4c2e394176879` (a fence, green before and after).
+- `crates/rh-sim/tests/elite_windup.rs`: the law at 50 and 25 ms; the hit falls on exactly the announced step (added 2026-12-24); damage a second within 3%; one blow at most a third of a fresh hero; the direction; the sword (a fence, green before); every ordinary creature by digest `35a4c2e394176879` (a fence; on the joined branches it pins the value after P-HITBOX-NEW-MODELS-1 and is red until that packet).
 - `crates/rh-sim/tests/pox_behemoth.rs` (`oracle-amend:`, **for the owner**): `his_numbers_are_content_and_nobody_else_changes` asked for the old warning of the
-  Avalanche Troll under `Archetypes`, which this packet raises to 1.02 s. It now asks it of an ordinary axe bearer in both modes and of the Troll under the
+  Avalanche Troll under `Archetypes`, which this packet raises to 1.05 s. It now asks it of an ordinary axe bearer in both modes and of the Troll under the
   legacy circle; the ten elites under `Archetypes` are held by `elite_windup.rs`.
 - `docs/backlog/packets/P-ELITE-WINDUP-1.md`, `docs/backlog/packets/P-ELITE-WINDUP-1.prototype.patch`.
 

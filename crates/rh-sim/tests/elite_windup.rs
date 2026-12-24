@@ -1,8 +1,10 @@
 //! P-ELITE-WINDUP-1 oracle: an elite warns in proportion to its size, and its danger over time stays what it was.
 //!
 //! The law (owner, 2026-12-24: "really winding up and feeling the weight"): warning = 0.50 s + 0.60 s x size, the size being
-//! the cube root of the body's volume with the Pox Behemoth = 1. From blow to blow at least twice the warning for whoever strikes
-//! with his body, one and a half times for the three that shoot. `LegacyCircle` keeps the legacy creatures and is "today".
+//! the cube root of the body's volume with the Pox Behemoth = 1, brought to a multiple of 0.05 s. From blow to blow at least twice
+//! the warning for whoever strikes with his body, one and a half times for the three that shoot. The server steps in 0.05 s (live
+//! raids in 0.025 s): a warning that ended between two steps would make the client's figure wait for the hit.
+//! `LegacyCircle` keeps the legacy creatures and is "today".
 use rh_sim::archetype::HitboxMode;
 use rh_sim::events::Event;
 use rh_sim::math::{atan2, cos, hypot, sin};
@@ -19,15 +21,15 @@ use MobTypeId as M;
 /// Elite, warning and pause between two blows in seconds.
 const LAW: [(MobTypeId, f64, f64); 10] = [
     (M::PoxBehemoth, 1.10, 2.200),
-    (M::RatOgre, 1.05, 1.575),
-    (M::AvalancheTroll, 1.02, 2.040),
-    (M::GlacialWarden, 0.99, 1.980),
+    (M::RatOgre, 1.05, 1.600),
+    (M::AvalancheTroll, 1.05, 2.100),
+    (M::GlacialWarden, 1.00, 2.000),
     (M::Archon, 0.90, 1.800),
     (M::Wyrmling, 0.85, 1.700),
-    (M::BloodSaint, 0.84, 1.260),
-    (M::Gaoler, 0.84, 1.680),
-    (M::Executioner, 0.82, 1.640),
-    (M::AshDrake, 0.79, 1.185),
+    (M::BloodSaint, 0.85, 1.300),
+    (M::Gaoler, 0.85, 1.700),
+    (M::Executioner, 0.80, 1.600),
+    (M::AshDrake, 0.80, 1.200),
 ];
 
 struct Room {
@@ -247,6 +249,75 @@ fn every_elite_warns_by_its_size_and_a_player_can_read_it() {
                     f.warning(),
                     f.pause()
                 ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Announced milliseconds = steps until the hit x length of a step. The bow announces by its draw, which gives no event: there
+/// the draw's own end is what the client counts to. A blow of the body hurts in that step, a shot leaves in it.
+#[test]
+fn a_blow_lands_on_exactly_the_step_its_warning_announced() {
+    let mut wrong = Vec::new();
+    for (kind, warning, _) in LAW {
+        for tick_ms in [50, 25] {
+            let step = f64::from(tick_ms);
+            let mut r = room(Archetypes, kind, tick_ms);
+            r.meet(90.);
+            // Length of the announced warning in milliseconds and steps gone since it was announced.
+            let mut raised: Option<(f64, u32)> = None;
+            let mut before = r.blow().map(|a| a.started_at);
+            let mut landed = 0;
+            for _ in 0..(12_000 / tick_ms) {
+                let events = r.sim.step();
+                if let Some((_, steps)) = raised.as_mut() {
+                    *steps += 1;
+                }
+                let (mut lands, mut hurts, mut shoots, mut announced) = (false, false, false, None);
+                for e in &events {
+                    match e {
+                        Event::Swing { by, .. } if *by == r.foe => lands = true,
+                        Event::ProjectileLaunched(l) if l.owner == r.foe => {
+                            (lands, shoots) = (true, true);
+                        }
+                        Event::Hit {
+                            victim,
+                            by: Some(by),
+                            weapon: Some(_),
+                            passive: false,
+                            ..
+                        } if *victim == r.me && *by == r.foe => hurts = true,
+                        Event::Windup { by, ms, .. } if *by == r.foe => announced = Some(*ms),
+                        _ => {}
+                    }
+                }
+                if lands {
+                    if let Some((ms, steps)) = raised.take() {
+                        landed += 1;
+                        if ms != f64::from(steps) * step || !(hurts || shoots) {
+                            wrong.push(format!(
+                                "{} at {tick_ms} ms: announced {ms} ms, landed after {steps} steps, hurt: {hurts}",
+                                kind.as_str()
+                            ));
+                        }
+                    }
+                }
+                let blow = r.blow();
+                if let Some(a) = blow.filter(|a| Some(a.started_at) != before) {
+                    let ms = announced.unwrap_or(a.lands_at - r.now());
+                    if ms != (warning * 1000.).round() {
+                        wrong.push(format!(
+                            "{} at {tick_ms} ms: announces {ms} ms, the law says {warning} s",
+                            kind.as_str()
+                        ));
+                    }
+                    raised = Some((ms, 0));
+                }
+                before = blow.map(|a| a.started_at);
+            }
+            if landed < 4 {
+                wrong.push(format!("{} at {tick_ms} ms: {landed} blows", kind.as_str()));
             }
         }
     }
