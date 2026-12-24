@@ -255,10 +255,11 @@ fn without_content_hash(relative: &str) -> Value {
 fn the_carry_changes_only_the_content_hash_field_of_the_tape_and_the_archetype_golden() {
     // The tape digest pin proved the content packet changed nothing in the tape but the content hash; retired on
     // 2026-11-14 at the wire merge (the tape moves with every observation version): `ability_hash_tape_matches_the_base` guards it.
+    // The archetype digest was 7626003ed67bd3d7 until P-MOB-BEHEMOTH-1 appended row 13 (pox-behemoth) and mapped him to it.
     let archetypes = without_content_hash("protocol/fixtures/archetypes_v1.json");
     assert_eq!(
         hex(digest(&archetypes)),
-        "7626003ed67bd3d7",
+        "f1f69d8d546a0e09",
         "protocol/fixtures/archetypes_v1.json changed beyond contentHash"
     );
 }
