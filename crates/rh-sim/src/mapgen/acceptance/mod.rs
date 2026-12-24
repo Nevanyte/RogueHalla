@@ -6,8 +6,8 @@
 //! landmark's drawing. Limits and pointers are functions returning literals, with no `const` item: `tests/content.rs`
 //! reads every `const` as a tunable of the match, and no match reads these.
 //!
-//! STUB: `judge`, `dial_marks` and `limits` are the implementer's (docs/backlog/packets/P-MAP-ACCEPT-1.md).
-use crate::mapdata::{GameMapData, MapExport, TilePt, Zone};
+//! STUB: `judge`, `pointers`, `dial_marks`, `dial_marks_by` and `limits` are the implementer's (docs/backlog/packets/P-MAP-ACCEPT-1.md).
+use crate::mapdata::{FeatureKind, GameMapData, MapExport, TilePt, Zone};
 use std::fmt;
 
 /// What a problem is about, in the order `judge` asks.
@@ -135,6 +135,49 @@ impl BorderRuns {
     }
 }
 
+/// A region's sun: where the shadow of a thing falls.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sun {
+    /// Degrees south of east.
+    pub south_of_east: f64,
+    /// Tiles of shadow for each tile of height.
+    pub reach: f64,
+}
+
+/// Where a mark lies, in tiles from the middle of the landmark's box, x east, y south: as on the map, never turned.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spot {
+    /// At the end of the shadow of a point standing at x and y, so high; or back along the shadow in half tiles, at most
+    /// `back`: to where the landmark's own shadow begins.
+    Shadow { point: (f64, f64, f64), back: f64 },
+    /// A mark of fixed shape with its middle tile here; it may step one tile to any side when its place is taken.
+    Place { at: (f64, f64) },
+}
+
+/// The spot of a landmark's mark for some of the ways it faces (unit vectors, x east, y south).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stand {
+    pub fronts: &'static [(i32, i32)],
+    pub spot: Spot,
+}
+
+/// One landmark's dial.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pointer {
+    pub zone: Zone,
+    /// The ways the landmark may face: a map where it faces another way is refused for that alone (`front-<region>`).
+    pub faces: &'static [(i32, i32)],
+    pub sun: Sun,
+    /// Empty for a landmark whose shadow ends on its own stones and asks for no ground.
+    pub stands: &'static [Stand],
+    /// Free tiles round the mark's own on every side.
+    pub margin: i32,
+    /// Whether the tiles round the mark have to lie in the landmark's region too, not only its own tile.
+    pub own_ground: bool,
+    /// The feature whose box is under a roof: no mark lies there.
+    pub roof: Option<FeatureKind>,
+}
+
 /// Where a dial's mark goes on this map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DialMark {
@@ -170,4 +213,14 @@ pub fn judge(_export: &MapExport) -> Report {
 /// here.
 pub fn dial_marks(_map: &GameMapData) -> (Vec<DialMark>, Vec<Problem>) {
     (Vec::new(), Vec::new())
+}
+
+/// [`dial_marks`] by another table.
+pub fn dial_marks_by(_map: &GameMapData, _table: &[Pointer]) -> (Vec<DialMark>, Vec<Problem>) {
+    (Vec::new(), Vec::new())
+}
+
+/// The dial of each landmark, in region order.
+pub fn pointers() -> Vec<Pointer> {
+    Vec::new()
 }
