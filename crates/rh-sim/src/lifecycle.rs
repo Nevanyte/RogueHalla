@@ -60,7 +60,7 @@ pub(crate) fn remove(cx: &mut Cx, id: PlayerId) {
         systems::settle::resolve_egg_death(cx.w, cx.ev, id, death);
     }
     removed_hook(cx, id);
-    crate::quests::board::rewards::effects::departed(cx.w, id);
+    crate::quests::board::rewards::effects::departed(cx.w, id, cx.ev);
     crate::quests::board::attempts::departed(cx.w, id);
     cx.w.players.remove(id);
     systems::planning::leave(cx.w, cx.ev, id);
@@ -92,7 +92,7 @@ pub(crate) fn abandon(cx: &mut Cx, id: PlayerId) -> u32 {
     // A void run is frozen. This administrative path returns GV without emitting a RunResult.
     cx.w.rebirth_eggs.clear();
     removed_hook(cx, id);
-    crate::quests::board::rewards::effects::departed(cx.w, id);
+    crate::quests::board::rewards::effects::departed(cx.w, id, cx.ev);
     crate::quests::board::attempts::departed(cx.w, id);
     cx.w.players.remove(id);
     systems::planning::leave(cx.w, cx.ev, id);

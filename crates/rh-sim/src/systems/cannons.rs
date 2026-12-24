@@ -64,7 +64,7 @@ pub(crate) fn use_cannon(cx: &mut Cx, ix: FighterIx, i: usize) {
     p.weapon.targeting.target = None;
     p.weapon.targeting.attack_move = None;
     p.weapon.held = false;
-    items::weapon_changed(p, now);
+    items::weapon_changed(p, now, cx.ev);
     cx.ev.push(Event::CannonNotice {
         id,
         notice: CannonNotice::Blast,

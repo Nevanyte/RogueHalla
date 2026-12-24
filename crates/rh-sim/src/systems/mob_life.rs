@@ -498,7 +498,7 @@ fn award_weapon(k: &MatchStatic, w: &mut World, ev: &mut Vec<Event>, a: &Award) 
         } else {
             p.weapon.weapon1 = Some(a.weapon)
         }
-        super::items::weapon_changed(p, w.server_time);
+        super::items::weapon_changed(p, w.server_time, ev);
         let id = p.id;
         crate::hooks::fire(
             &mut crate::hooks::Hx {

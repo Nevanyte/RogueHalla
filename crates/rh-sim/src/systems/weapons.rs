@@ -98,8 +98,7 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
     let id = cx.w.core(ix).id;
     if let Some(leap) = cx.w.core(ix).weapon.action.and_then(|a| a.leap) {
         if super::fire_leap::broken(cx.w, cx.w.core(ix), &leap) {
-            cancel_action(cx.w.core_mut(ix), now);
-            cx.ev.push(Event::AttackCancelled { id });
+            cancel_told(cx.w.core_mut(ix), now, cx.ev);
         }
     }
     use crate::quests::board::rewards::effects;
@@ -375,6 +374,16 @@ pub(super) fn cancel_locked(p: &mut FighterCore, now: f64, ev: &mut Vec<Event>) 
     if let Some(act) = p.weapon.action.filter(|a| a.target.is_some()) {
         p.weapon.ready_at = act.started_at;
         cancel_action(p, now);
+        ev.push(Event::AttackCancelled { id: p.id });
+    }
+}
+
+/// [`cancel_action`], and the end of a leap is told. A leap was announced a whole flight ahead: whoever saw it learns that
+/// no smash comes. An ordinary attack ends without a word, as in legacy.
+pub(crate) fn cancel_told(p: &mut FighterCore, now: f64, ev: &mut Vec<Event>) {
+    let leaped = p.weapon.action.is_some_and(|a| a.leap.is_some());
+    cancel_action(p, now);
+    if leaped {
         ev.push(Event::AttackCancelled { id: p.id });
     }
 }

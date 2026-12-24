@@ -215,7 +215,7 @@ pub(crate) fn on_applied(hx: &mut Hx, args: &HookArgs) {
     };
     let now = hx.w.server_time;
     if kind == StatusKind::Stun && hx.w.core(i).weapon.action.is_some() {
-        super::weapons::cancel_action(hx.w.core_mut(i), now);
+        super::weapons::cancel_told(hx.w.core_mut(i), now, hx.ev);
     }
     if let Some(c) = hx.w.core(i).statuses.cast {
         let cancel = match kind {

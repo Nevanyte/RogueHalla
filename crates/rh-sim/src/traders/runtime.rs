@@ -339,7 +339,7 @@ pub(crate) fn handle_trade(cx: &mut Cx, ix: crate::fighter::FighterIx, cmd: &Act
             p.weapon.weapon1 = Some(second);
         }
         if p.weapon.slot == empty {
-            crate::systems::items::weapon_changed(p, now);
+            crate::systems::items::weapon_changed(p, now, cx.ev);
         }
     } else {
         let Some(held) = held else {
@@ -363,7 +363,7 @@ pub(crate) fn handle_trade(cx: &mut Cx, ix: crate::fighter::FighterIx, cmd: &Act
         } else {
             p.weapon.weapon1 = if pick == 0 { Some(first) } else { None };
         }
-        crate::systems::items::weapon_changed(p, now);
+        crate::systems::items::weapon_changed(p, now, cx.ev);
     }
     if let Some(rt) = cx.w.traders.as_mut() {
         match rt.barter_at.iter_mut().find(|(who, _)| *who == id) {
