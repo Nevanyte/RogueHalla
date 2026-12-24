@@ -40,9 +40,10 @@ You implement five packets one after the other in the Rust map generator, as `im
    parameters) and in a test of `ruins.rs`; the 180 new floor tiles raise the bar for every region's floor share, so check the rates of
    `world_natural_rates.rs` for the formations elsewhere. *Church:* the fences round the graves go, 18 low bench tiles come; benches need a
    sign of their own in `spec.rs`, because `+` belongs to the graveyard; check the certifier's fence rules against them. *A free place of
-   7 x 7 tiles near the church* is reserved by the generator for a marker (its place for each facing: `x 20.5 to 27.5, z 0.5 to 7.5` in the
-   church's own frame when the door looks south, turned with the building), and a church whose door looks west keeps at least 4 more tiles
-   to the map's edge. Only together with the client's models. Branch `cloud/maps-faith`.
+   7 x 7 tiles near the church* is reserved by the generator for a marker. **It does not turn with the building** (it follows the sun, which
+   is the same on every map). In tiles from the middle of the 29 x 29 plan, x east, z south, as on the finished map: door south or north
+   `x 20.5 to 27.5, z 0.5 to 7.5`; door west or east `x 16.5 to 23.5, z 4.5 to 11.5`. So every church needs that room inside the map to its
+   east. Only together with the client's models. Branch `cloud/maps-faith`.
 5. **P-MAP-ACCEPT-1, last,** because the others change the maps and with them its guard digest: one shared judgement about a finished map,
    with strict rules for every saved map (every quest accepted; calm ground of at least 0.22 in every region; no start walks more than
    1080 permille round natural rock). Brief and tests `origin/cloud-task/P-MAP-ACCEPT-1`, prototype `origin/cloud-proto/P-MAP-ACCEPT-1-b`
