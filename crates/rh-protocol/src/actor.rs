@@ -227,7 +227,28 @@ pub struct WireActor {
     pub walk_ticks: u8,
 }
 
+/// What the row of a Plague companion (kind 2) tells beside an ordinary actor's (P-ZOMBIE-RISE-2, protocol 25).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WireCompanion {
+    /// His growth, 1..=3.
+    pub stage: u8,
+    /// Goes on by one with each further body, modulo 4: a change plays the growing. Not a count.
+    pub bodies: u8,
+    /// While he rises: the low byte of the server tick in which he was called. The time since is `tick - this`, modulo 256.
+    pub rise_tick: Option<u8>,
+}
+
 impl WireActor {
+    /// STUB (P-ZOMBIE-RISE-2): the implementer adds the field. `None` for everybody who is no companion.
+    pub fn companion(&self) -> Option<WireCompanion> {
+        None
+    }
+
+    /// STUB (P-ZOMBIE-RISE-2): this row with the companion's facts.
+    pub fn with_companion(self, _companion: Option<WireCompanion>) -> Self {
+        self
+    }
+
     /// The walk hint `(walk_dir, walk_ticks)` (protocol 19). `(0, 0)` is no hint.
     pub fn walk_hint(&self) -> (u8, u8) {
         (self.walk_dir, self.walk_ticks)

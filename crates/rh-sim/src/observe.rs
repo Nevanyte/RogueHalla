@@ -174,6 +174,25 @@ pub struct ActorView {
     pub walk: WalkHint,
 }
 
+/// The public facts of a Plague companion beside an ordinary row (P-ZOMBIE-RISE-2): how he looks and since when he rises.
+/// Never the number of bodies, which is his owner's own fact ([`SelfView::corpse_stacks`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CompanionRow {
+    /// 1..=3, by `plague_zombies::PLAGUE_STAGE_BODIES`.
+    pub stage: u8,
+    /// Bodies modulo 4.
+    pub bodies: u8,
+    /// The tick in which he was called, while he rises.
+    pub rise_tick: Option<u32>,
+}
+
+impl ActorView {
+    /// STUB (P-ZOMBIE-RISE-2): the implementer adds the field and fills it in `mob_view`.
+    pub fn companion(&self) -> Option<CompanionRow> {
+        None
+    }
+}
+
 /// The public copy of a player's walk hint ([`crate::systems::walk_hint`]): the heading of the walk the server will continue
 /// (256ths of a turn) and the whole ticks it is committed to (a lower bound). Presentation only: nothing in the sim or a
 /// policy decides on it. Canonical: `dir` is 0 whenever `ticks` is 0 (legacy `schema.ts`: `walkDir` is meaningful only

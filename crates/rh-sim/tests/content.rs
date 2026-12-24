@@ -79,6 +79,7 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("systems/fire_leap_tests.rs", "PINNED", "cfg(test)-only pinned digests of today's behaviour of the leap's tests; never read by gameplay"),
     ("systems/plague_zombies.rs", "PLAGUE_RISE_MS", "the Plague companion (P-ZOMBIE-RISE-1, owner request 2026-12-23): rising time; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
     ("systems/plague_zombies.rs", "PLAGUE_RAID_WINDUP_MS", "the Plague companion (P-ZOMBIE-RISE-1, owner request 2026-12-23): wind-up; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/plague_zombies.rs", "PLAGUE_STAGE_BODIES", "the Plague companion (P-ZOMBIE-RISE-2): bodies from which his figure grows; presentation only, no outcome reads it"),
     ("systems/plague_rise_tests.rs", "OWNER", "cfg(test)-only a seat's place of the rising's tests; never read by gameplay"),
     ("systems/plague_rise_tests.rs", "BODY", "cfg(test)-only the body's place of the rising's tests; never read by gameplay"),
     ("systems/plague_rise_tests.rs", "RIVAL", "cfg(test)-only a seat's place of the rising's tests; never read by gameplay"),

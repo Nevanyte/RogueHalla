@@ -20,6 +20,10 @@ pub const PLAGUE_RISE_MS: f64 = 1800.0;
 #[allow(dead_code)] // stub: the implementer reads it
 pub const PLAGUE_RAID_WINDUP_MS: f64 = 500.0;
 
+/// From this many bodies on he has his second and his third stage of growth (P-ZOMBIE-RISE-2, coordinator 2026-12-24).
+#[allow(dead_code)] // stub: the implementer reads it
+pub const PLAGUE_STAGE_BODIES: [u16; 2] = [3, 6];
+
 /// Does he rise at the body in this match? Only at the live combat pace; the default and every parity world raise him at
 /// once beside the owner, as legacy does.
 #[allow(dead_code)] // stub: the implementer calls it
