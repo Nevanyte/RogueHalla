@@ -68,7 +68,10 @@ A client that sees him for the first time takes over stage and counter without p
 
 - **C# names** (declared in the stub, always null until this packet is implemented): `WireCompanion { byte Stage; byte Bodies; byte? RiseTick; }` with
   `RisingFor(tick)`, `WireCompanion? Companion` on `WireActor` and on `InterpActor`, the row `Session` hands on.
-- Scene time = `RisingFor(tick of the snapshot the row is in)` x tick length. "Dead with health above 0" stays true while he rises.
+- The implementer turns `Companion` into a public **field** on both structs: the client packet's test for a late viewer
+  (`ZombieRiseOracleTests.WhoComesLaterSeesTheRest`) is skipped while it is a property without a setter. `SnapshotBuffer` copies it from the
+  newer snapshot next to `DisplaceSeq`, and it goes into every row the client keeps for a creature.
+- Scene time = `RisingFor(Snapshots.Newest.Tick)` x tick length: the newest snapshot's tick, never one worked out from milliseconds. "Dead with health above 0" stays true while he rises.
 - His facing is fixed from the first tick of the rising to the last; he may turn from the tick in which he stands.
 - **The body and his row.** The server takes the corpse away and raises him in one step and sends both in one push: first the State frame
   without the corpse (its owner alone had it), then the snapshot with his row. But the client applies a State at once and draws actors in the past
@@ -95,7 +98,7 @@ Existing tests that pin what changes. None is an oracle of this packet: the impl
 | `rh-server` `protocol_18_stamp`, `ending_metadata`, `walk_hint_wire` | protocol 24 |
 | `rh-protocol` `size.rs`, `delta.rs` | largest actor record, `AD_ALL` |
 | `rh-sim` `observe/{hud_clock,panel,panel_tooltip,readouts_view}_tests.rs`, `reward_chests/trophy_observer_tests.rs`; `rh-policy` `hud_roam_terms.rs` | observation 37, contract 33 |
-| C# `GarbageTests.cs` `WireActorIsAPackedValueType` | `WireActor` 40 bytes, `InterpActor` 48: keep the two bytes raw behind the `Companion` property, then raise the numbers by what the padding asks |
+| C# `GarbageTests.cs` `WireActorIsAPackedValueType` | `WireActor` 40 bytes, `InterpActor` 48: a nullable field makes both larger: raise the two numbers to the measured sizes |
 | `parity/abilities/hash-tape.json` | the observation version (`scripts/regolden-content.sh`) |
 | `tools/unity-browser-reload-proof/protocol-23-stamp.test.mjs` and the stamps beside it | protocol |
 
