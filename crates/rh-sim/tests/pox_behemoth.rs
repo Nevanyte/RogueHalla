@@ -439,11 +439,18 @@ fn his_numbers_are_content_and_nobody_else_changes() {
         let got = row(name).unwrap_or_else(|| panic!("{name} is a registered content row"));
         assert!((low..=high).contains(&got), "{name} = {got}");
     }
-    // Another big axe bearer keeps the shared timing in both modes.
-    for mode in [LegacyCircle, Archetypes] {
-        let mut r = room(mode, MobTypeId::AvalancheTroll, 50);
+    // Nobody else's numbers change but those P-ELITE-WINDUP-1 names (the ten elites, only under `Archetypes`; its own test
+    // `elite_windup.rs` holds them): an ordinary axe bearer keeps the shared timing in both modes, another big elite with
+    // an axe under the legacy circle.
+    for (mode, kind) in [
+        (LegacyCircle, MobTypeId::MagmaBrute),
+        (Archetypes, MobTypeId::MagmaBrute),
+        (LegacyCircle, MobTypeId::AvalancheTroll),
+    ] {
+        let mut r = room(mode, kind, 50);
         r.meet(90.);
         let b = watch(&mut r, 6., |_| {});
+        assert!(!b.warnings.is_empty(), "{} fights", kind.as_str());
         assert!(b.warnings.iter().all(|w| w.1 <= 251.), "{b:?}");
     }
     // The legacy circle keeps the legacy creature.
