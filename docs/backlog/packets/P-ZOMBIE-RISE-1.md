@@ -5,8 +5,7 @@
   looking zombie"; and, the same night, "keep warm ups for all elites proportional to size/volume".
 - **Implementer tier:** implementer-opus (tick state, save and hash)
 - **Reviewer:** reviewer-opus
-- **Integration base:** `tmp/world-merge-1223n` @ 51bc62e9a. Independent of P-FIRE-LEAP-1; both add one exception to
-  `hash.rs` `skip_field` and rows to the list in `tests/content.rs` (keep both sides in the merge).
+- **Integration base:** the merge of P-ELITE-SPEED-1 (branch `packet/P-ZOMBIE-RISE-1-v2`, stacked on `packet/P-ELITE-SPEED-1-v2`)
 - **D-rules touched:** D1 loose proof; an intentional difference from legacy. D2 the balance lab (section 8). D5/D6/D9 none.
 
 ## 1. ID and outcome
