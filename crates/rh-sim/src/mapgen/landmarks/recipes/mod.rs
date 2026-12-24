@@ -82,6 +82,16 @@ impl<'a> Recipes<'a> {
             _ => self.apply(rt, inputs),
         }
     }
+    /// A natural map's Frost zone: the watchtowers beside the settled lake `lake`, off the tiles `kept`.
+    pub(in crate::mapgen) fn towers_beside(
+        &self,
+        rt: &mut LandmarkRuntime<'_>,
+        inputs: &RecipeInputs<'_>,
+        lake: &[usize],
+        kept: impl Iterator<Item = usize>,
+    ) {
+        self.rime.apply_beside(rt, inputs, lake, kept);
+    }
     pub fn apply(&self, rt: &mut LandmarkRuntime<'_>, inputs: &RecipeInputs<'_>) {
         use crate::mapdata::Zone;
         match rt.geometry().info.faction {

@@ -139,6 +139,8 @@ pub(super) fn run(cb: &Callbacks<'_>, c: &mut ShapeContext<'_, '_>) -> Result<Pl
     let anchor = signature_anchor(c.base());
     let mut book = routes::RouteBook::new(&b, &corridor, cb.fixed, d);
     let mut sig = None;
+    // On a natural map's bed the headlands and the spire stand behind the shore, not in the water.
+    let mut outset = d.head_outset;
     let mut lakes = match anchor.as_ref() {
         Some(a) => {
             for (i, v) in allow.iter_mut().enumerate() {
@@ -146,11 +148,22 @@ pub(super) fn run(cb: &Callbacks<'_>, c: &mut ShapeContext<'_, '_>) -> Result<Pl
                     *v = 0;
                 }
             }
-            match mouth_lake::build(cb, &b, &c.streams.noise, &clr, &allow, &mut book, a)
+            let laid = bed::laid(b.landmark);
+            let on_bed = laid.is_some();
+            if let Some((lakes, _)) = &laid {
+                for (r, l) in lakes.iter().flat_map(|l| l.set.iter().enumerate()) {
+                    if *l == 1 {
+                        book.band[r] = 0;
+                    }
+                }
+            }
+            match laid
+                .or_else(|| mouth_lake::build(cb, &b, &c.streams.noise, &clr, &allow, &mut book, a))
                 .filter(|(l, _)| l.first().is_some_and(|m| m.area >= d.lake_min))
             {
                 Some((l, s)) => {
                     sig = Some(s);
+                    outset = if on_bed { 5.0 } else { outset };
                     l
                 }
                 None => {
@@ -288,9 +301,9 @@ pub(super) fn run(cb: &Callbacks<'_>, c: &mut ShapeContext<'_, '_>) -> Result<Pl
                 let (ox, oy) = (x as f64 - lcx, y as f64 - lcy);
                 let len = crate::math::sqrt(ox * ox + oy * oy);
                 let len = if len == 0.0 { 1.0 } else { len };
-                let centre = (y + js_round((oy / len) * d.head_outset) as i32) * w as i32
+                let centre = (y + js_round((oy / len) * outset) as i32) * w as i32
                     + x
-                    + js_round((ox / len) * d.head_outset) as i32;
+                    + js_round((ox / len) * outset) as i32;
                 if !core_free(c, &book.band, centre) {
                     continue;
                 }
