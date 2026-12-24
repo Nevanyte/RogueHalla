@@ -347,7 +347,7 @@ pub fn floor_share(m: &GameMapData) -> f64 {
     100.0 * m.tiles.iter().filter(|&&t| t == TILE_FLOOR).count() as f64 / m.tiles.len() as f64
 }
 
-/// Walk of every pool spawn to the arena's centre over its walk with all natural rock lifted, in permille: what the
+/// Walk of every pool spawn to the arena over its walk with all natural rock lifted, in permille: what the
 /// formations cost a route. A 5-7 field over floor, no corner cut.
 pub fn stretch(m: &GameMapData) -> Vec<i64> {
     let rock = natural_rock(m);
@@ -364,7 +364,9 @@ pub fn stretch(m: &GameMapData) -> Vec<i64> {
 fn field(m: &GameMapData, open: impl Fn(usize) -> bool) -> Vec<i64> {
     let w = w(m) as i64;
     let mut best = vec![i64::MAX; m.tiles.len()];
-    let start = (i64::from(m.h) / 2 * w + w / 2) as usize;
+    // The arena's middle tile is stone in the round arena: the walks start at the tile inside.
+    let inside = m.coliseum.inside();
+    let start = (inside.y / 32.0) as usize * w as usize + (inside.x / 32.0) as usize;
     let mut heap = BinaryHeap::from([(Reverse(0), start)]);
     best[start] = 0;
     while let Some((Reverse(d), i)) = heap.pop() {

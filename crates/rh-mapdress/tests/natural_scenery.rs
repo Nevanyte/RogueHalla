@@ -39,9 +39,9 @@ fn rules() -> &'static Rules {
     RULES.get_or_init(Rules::starter)
 }
 
-/// A natural map as `rh-server`'s `NaturalMaker` makes it: grand layout, natural geography, signature, no decor.
+/// A natural map as `rh-server`'s `NaturalMaker` makes it: round arena, natural geography, signature, no decor.
 fn natural(seed: i64) -> Natural {
-    let layout = coliseum::grand_layout();
+    let layout = coliseum::round_layout();
     let generator = pipeline::Pipeline::new(&layout).with_natural_geography();
     let options = pipeline::Options {
         signature: true,
@@ -309,12 +309,13 @@ fn scenery_stands_in_groups() {
 /// Until 2026-12-23 every region of eight maps had to reach 22% in its one deal, which chance decided: before the rock
 /// formations of P-MAP-NATURAL-3, 17 of 960 deals fell short, enough to fail about every second set of eight maps. Now the
 /// average counts, with the limit unchanged; the cap on single deals catches ground that gets fuller while the average
-/// still holds. The saved maps are held to the limit in every region of the one deal they are served with
+/// still holds. Over 640 maps round the round arena 37.6 of 960 deals fall short; 24 of these maps give 8 more or fewer, and
+/// more than 62 by chance less than once in two hundred times (round the old arena 29 fell short, and the cap was 55). The saved maps are held to the limit in every region of the one deal they are served with
 /// (P-MAP-ACCEPT-1), by the same measure (`calm_ground`).
 #[test]
 fn every_region_has_calm_ground() {
-    /// Measured 41 of 960 (Fire 1, Sentenced 2, Frost 24, Holy 14).
-    const SHORT: usize = 55;
+    /// Measured 57 of 960 (Fire 2, Sentenced 3, Frost 28, Holy 24).
+    const SHORT: usize = 62;
     let mut sum = [0.0; 5];
     let mut short = [0usize; 5];
     for n in deals() {
@@ -331,7 +332,7 @@ fn every_region_has_calm_ground() {
     );
     assert!(
         short.iter().sum::<usize>() <= SHORT,
-        "{} of 960 single deals under {CALM_MIN} by region {short:?}: at most {SHORT}, measured 41 on 2026-12-23. The \
+        "{} of 960 single deals under {CALM_MIN} by region {short:?}: at most {SHORT}, measured 57 on 2026-12-24. The \
          ground is getting fuller",
         short.iter().sum::<usize>()
     );

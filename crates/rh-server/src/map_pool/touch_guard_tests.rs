@@ -1,7 +1,7 @@
 //! P-MAP-ATLAS-2 review notes: a touch-up cannot vanish or go stale without a word, bushes count and keep chests,
 //! spawns and camps off them, and the Fire lava rule is judged. The seed is `touch_tests`'s.
 use super::atlas::{content_hash, Atlas};
-use super::touch::{check, TouchUp, MAX_MOVES};
+use super::touch::{check, TouchUp, MAX_MOVE, MAX_MOVES};
 use super::touch_tests::seed;
 use super::*;
 use rh_sim::{
@@ -198,9 +198,10 @@ fn a_bush_taken_away_counts_toward_the_limit() {
     );
 }
 
-#[test]
-fn a_chest_spawn_or_camp_may_not_move_onto_a_bush() {
-    let map = live(seed());
+/// Every chest and every camp of a map moved onto every bush tile within a move's reach, and the twelve closest pairs in any
+/// case: how many of these moves the bush rule itself refuses. None may be let through. Another rule may speak first, as on
+/// ground that may not change or across a border. The lines are only drafted: the checks of the whole map come after them.
+fn refused_for_the_bush(map: &MapExport) -> [usize; 2] {
     let m = &map.map;
     let w = m.w as i32;
     let bushes: Vec<(i32, i32)> = bush_tiles(m)
@@ -216,25 +217,49 @@ fn a_chest_spawn_or_camp_may_not_move_onto_a_bush() {
         .camps
         .iter()
         .map(|c| (format!("camp {}", c.id), tile(c.x, c.y)));
-    for (kind, things) in [
-        ("chest", chests.collect::<Vec<_>>()),
-        ("camp", camps.collect()),
-    ] {
-        // The pairs of a thing and a bush that lie closest together. Another rule may speak first on some of them.
+    [chests.collect::<Vec<_>>(), camps.collect()].map(|things| {
         let mut pairs: Vec<_> = things
             .iter()
             .flat_map(|(name, at)| bushes.iter().map(move |to| (name, at, to)))
             .collect();
         pairs.sort_by_key(|(_, at, to)| (at.0 - to.0).pow(2) + (at.1 - to.1).pow(2));
+        let in_reach = |at: &(i32, i32), to: &(i32, i32)| {
+            at.0.abs_diff(to.0).max(at.1.abs_diff(to.1)) <= MAX_MOVE
+        };
         let mut named = 0;
-        for (name, _, (x, y)) in pairs.into_iter().take(12) {
-            match apply(&map, &[format!("move {name} to {x},{y} : hide")]) {
-                Ok(_) => panic!("{name} moved onto the bush at {x},{y}"),
-                Err(error) => named += usize::from(error.contains("is in a bush")),
+        for (k, (name, at, (x, y))) in pairs.into_iter().enumerate() {
+            if k >= 12 && !in_reach(at, &(*x, *y)) {
+                continue;
+            }
+            let line = format!("move {name} to {x},{y} : hide");
+            let up = TouchUp::parse(&file(map, &[line])).unwrap();
+            match up.draft(map).unwrap().error {
+                None => panic!("seed {}: {name} moved onto the bush at {x},{y}", m.seed),
+                Some(error) => named += usize::from(error.contains("is in a bush")),
             }
         }
-        assert!(named > 0, "no {kind} was refused for the bush itself");
+        named
+    })
+}
+
+/// On one map another rule may speak first on every pair of a kind, so further maps are asked until the bush rule has
+/// spoken for a chest and for a camp.
+#[test]
+fn a_chest_spawn_or_camp_may_not_move_onto_a_bush() {
+    let mut named = [0; 2];
+    for at in seed()..seed() + 12 {
+        let style = NaturalMaker.quest_map_style();
+        let Some(map) = style.generate(at, true).unwrap() else {
+            continue;
+        };
+        let more = refused_for_the_bush(&map);
+        println!("seed {at}: refused for the bush: {more:?} moves of chests and of camps");
+        named = [named[0] + more[0], named[1] + more[1]];
+        if named.iter().all(|&n| n > 0) {
+            return;
+        }
     }
+    panic!("on twelve maps the bush rule refused {named:?} moves of chests and of camps, at least one each");
 }
 
 #[test]
