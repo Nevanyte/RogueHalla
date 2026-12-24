@@ -3,8 +3,8 @@
 - **Serves:** not in the plan: coordinator request 2026-12-24, after the companion's box was found too small for his figure
 - **Implementer tier:** implementer-opus (rules content, fixtures shared with C#)
 - **Reviewer:** reviewer-opus
-- **Integration base:** the merge of P-MOB-BEHEMOTH-1 and P-ELITE-WINDUP-1 (branch `packet/P-HITBOX-NEW-MODELS-1-linear`, stacked on
-  `packet/P-ELITE-WINDUP-1-linear`, which stands on `tmp/world-merge-1223o` @ 7a54013e6)
+- **Integration base:** the merge of P-MOB-BEHEMOTH-1 and P-ELITE-WINDUP-1 (branch `packet/P-HITBOX-NEW-MODELS-1-v2`, stacked on
+  `packet/P-ELITE-WINDUP-1-v2`, which stands on `tmp/world-merge-1223o` @ 7a54013e6)
 - **D-rules touched:** D1 loose proof · D2 `camp_bench` before and after (section 8) · D5 owner-directed · D6/D9 none
 
 ## 1. ID and outcome
@@ -183,7 +183,7 @@ the box at this distance. Without the new box a wand needs about twice as long a
 
 ## 8. Acceptance checks
 
-- `scripts/gate.sh --quick --oracle packet/P-HITBOX-NEW-MODELS-1-linear --base <the merge> --regen-fixtures --allow-artefacts`.
+- `scripts/gate.sh --quick --oracle packet/P-HITBOX-NEW-MODELS-1-v2 --base <the merge> --regen-fixtures --allow-artefacts`.
 - `scripts/regolden-content.sh --check`; the archetype golden differs only in `contentHash`, the new rows and the mapping.
 - By the coordinator: `camp_bench --seed 1` and `--elite --fighter both` (release) before and after, against the table in section 7.
 
