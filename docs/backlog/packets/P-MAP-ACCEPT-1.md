@@ -67,20 +67,24 @@ map's edge belong to churches that face west (146 of the 395 maps; 58 of those h
    the 20 boards that hold every ordered pair of every region; then the 64 board seeds as a room fits them (`board`).
 4. `frost-lake`: `lake-size`, `lake-gap`, `lake-line` (together exactly `mouth_lake_holds`), `lake-way`, `lake-second`.
 5. `lava-way`: at most 50 steps, on the finished map.
-6. `borders`: at most 42% in straight runs of six or more (`border-share`); each run over 16 tiles is one `border-run`.
-7. `dials`: section 4.
+6. `rock-way`: no start walks more than 1080 permille of what it would walk to the middle without the natural rock (the
+   measure of `tests/support/natural_shape.rs`, `stretch`; crater rims, barrows, headlands, spires and infill count as
+   natural). Each start that does is one problem and names its tile. Of the generator the same number is only a rate: it
+   breaks it on 13 of 638 maps, the longest walk 1121 (`world_natural_formations.rs`, coordinator 2026-12-24).
+7. `borders`: at most 42% in straight runs of six or more (`border-share`); each run over 16 tiles is one `border-run`.
+8. `dials`: section 4.
 
 **Hard and soft.** `loads`, `generator` and `quests` must hold (`Rule::must_hold`): a touch-up may neither start from a map
-that breaks one nor end in one, as today. The other four say whether a sound map is good enough. A soft problem with tiles
+that breaks one nor end in one, as today. The other five say whether a sound map is good enough. A soft problem with tiles
 is `small`: `touchable` is a map whose every problem is small. A touch-up may start from a map with soft problems and may
 not add one (compared by problem name); today `apply` does not look.
 
-**Tiles.** Named for: a start; the run of a straight border (one side of it); the lake's shore when its size is at most 30
+**Tiles.** Named for: a start (also one that walks far round the rock); the run of a straight border (one side of it); the lake's shore when its size is at most 30
 tiles off; ice too near the mouth and the scraps of a third lake, up to 30 tiles; the two ends of a long way round the
 lava; what stands on a dial's mark. Empty where no small change helps.
 
 **The table.** `status` is `ok`, `touch` (only small things) or `rejected`; `reason` holds every problem, without commas;
-new columns `lava_way`, `border_share`, `dial_marks`. Cards and pictures for `ok` and `touch`. `save` refuses a map that is
+new columns `lava_way`, `rock_way`, `border_share`, `dial_marks`. Cards and pictures for `ok` and `touch`. `save` refuses a map that is
 not accepted after its touch-up; `--provisional` saves one that breaks no hard rule (the six maps shipped today).
 
 ## 4. Dials
