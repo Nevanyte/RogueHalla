@@ -5,7 +5,7 @@
   needed. Please have a sub agent rigorously review each one."
 - **Implementer tier:** implementer-opus (two crates, the generator's last gates)
 - **Reviewer:** reviewer-opus
-- **Integration base:** tmp/world-merge-1223i @ 2e63e55a2
+- **Integration base:** `coord/maps-1224` @ e80cc5f5f (written on tmp/world-merge-1223i, moved on 2026-12-24)
 - **D-rules touched:** D1 loose proof · D2 n/a · D5/D6/D9 none (no tick, state, wire or client change)
 
 ## 1. ID and outcome
@@ -32,10 +32,12 @@ hash changes.
 - Legacy has no saved maps and no such function (DEV-049): there is no legacy behaviour to port.
 - `tests/content.rs` reads every `const` under `rh-sim/src` as a tunable of the match: limits and tables here are functions
   that return literals, as `style_rime::lake_rule` is.
-- Two tests of `crates/rh-sim/tests/world_natural_borders.rs` (`maps_without_natural_mode_do_not_change`,
-  `the_land_certifies_and_walks_as_before`) are red on this base. Not this packet's.
+- Since the round arena (P-MAP-COLISEUM-2) the arena's middle may be stone. Every walk goes to `ColiseumDef::inside()`, never
+  to `centre`, and a saved map may hold either grand arena: `judge` takes the layout by `coliseum.is_round()`, as
+  `touch::check` does. Half of the oracle's maps have the round arena.
+- `rh-mapdress` depends on `rh-sim`, so the shared `judge` cannot see the props. The calm ground is asked by the server.
 
-### How many maps pass today (seeds 1001 to 1400, 395 maps; 5 seeds gave none)
+### How many maps pass (seeds 1001 to 1400, 395 maps; 5 seeds gave none; taken on the old base)
 | Rule | Maps that pass | |
 |---|---|---|
 | `loads`, `generator`, `lava-way` | 395, 395, 395 | 100% (longest way 50 steps) |
@@ -67,15 +69,20 @@ map's edge belong to churches that face west (146 of the 395 maps; 58 of those h
    the 20 boards that hold every ordered pair of every region; then the 64 board seeds as a room fits them (`board`).
 4. `frost-lake`: `lake-size`, `lake-gap`, `lake-line` (together exactly `mouth_lake_holds`), `lake-way`, `lake-second`.
 5. `lava-way`: at most 50 steps, on the finished map.
-6. `rock-way`: no start walks more than 1080 permille of what it would walk to the middle without the natural rock (the
+6. `rock-way`: no start walks more than 1080 permille of what it would walk into the arena without the natural rock (the
    measure of `tests/support/natural_shape.rs`, `stretch`; crater rims, barrows, headlands, spires and infill count as
    natural). Each start that does is one problem and names its tile. Of the generator the same number is only a rate: it
    breaks it on 13 of 638 maps, the longest walk 1121 (`world_natural_formations.rs`, coordinator 2026-12-24).
 7. `borders`: at most 42% in straight runs of six or more (`border-share`); each run over 16 tiles is one `border-run`.
-8. `dials`: section 4.
+8. `calm-ground`, in the server only (`review::judge`, `judge_served`): every region keeps at least `rh_mapdress::CALM_MIN`
+   (0.22) of its scenery floor clear of props by four tiles (`rh_mapdress::calm_ground`), with the props the map is really
+   served with: an untouched map's own deal, a touched one's `SavedMap::dressing`. One problem a region, `calm-<region>`, with
+   the share and without tiles. Of the generator it is an average; a region falls short in about 1 deal of 23, so about one map
+   in five is refused for it (coordinator 2026-12-23).
+9. `dials`: section 4.
 
 **Hard and soft.** `loads`, `generator` and `quests` must hold (`Rule::must_hold`): a touch-up may neither start from a map
-that breaks one nor end in one, as today. The other five say whether a sound map is good enough. A soft problem with tiles
+that breaks one nor end in one, as today. The other six say whether a sound map is good enough. A soft problem with tiles
 is `small`: `touchable` is a map whose every problem is small. A touch-up may start from a map with soft problems and may
 not add one (compared by problem name); today `apply` does not look.
 
@@ -125,17 +132,16 @@ the same way, whichever way the landmark is turned, so the front decides where t
 - Compared with the designers' script on the same 395 maps: 0 differing verdicts for the four landmarks.
 
 ## 5. What the implementer does
-The branch `proto/P-MAP-ACCEPT-1` is a working prototype (oracle green, existing map tests green). Use it as a reference.
+The branch `proto/P-MAP-ACCEPT-1-1224` is a working prototype on this base. Use it as a reference.
 1. `mapgen/acceptance/`: the stubbed module, split by rule. `Promises::broken(map, first)` holds the generator's own gates;
    `build_attempt` asks it for the first broken gate and maps it to today's `Refusal`, with today's test seam
    (`with_guarantees`) and frames. Never a second copy of the list.
 2. Leave `spawn_walks` where it is, visible to `mapgen` (three other packets edit its callers); share the hazard count.
 3. `signature::way_round_lava` over the finished map, on `flow::detour`. P-MAP-LAVA-2 (on hold) has a function of that name:
-   one of them stays. `geography::border_runs` of P-MAP-NATURAL-3 measures the same as `acceptance::border_runs`: when
-   both are in the tree, keep one.
+   one of them stays. `geography::border_runs` measures the same as `acceptance::border_runs`: keep one.
 4. `quests/board`: `placement` tries each quest and the 20 pair boards on one `Sites`; `map_admission` adds the 64 seeds.
 5. `style_rime`: the lake's faults by name, from the same facts as the three `_holds` checks.
-6. `rh-server`: `review::{judge, verdict, reasons}`, `touch::{check, apply}`, `SavedMap::rh_map`, the tool, README lines.
+6. `rh-server`: `review::{judge, judge_served, verdict, reasons}`, `touch::{check, apply}`, `SavedMap::rh_map`, the tool, README lines.
 
 ## 6. Exclusive write scope
 - `crates/rh-sim/src/mapgen/acceptance/**`, `mapgen/mod.rs`, `mapgen/pipeline/mod.rs`,
@@ -162,8 +168,7 @@ Not: any generator step, limit or guarantee; landmark drawings; `content.rs`; wi
 - `tests/mapgen_land_frost.rs`: the three lake checks.
 
 ## 8. Acceptance checks
-- `scripts/gate.sh --quick --oracle packet/P-MAP-ACCEPT-1 --base tmp/world-merge-1223i` passes but for the two red tests
-  named in section 2.
+- `scripts/gate.sh --quick --oracle packet/P-MAP-ACCEPT-1 --base coord/maps-1224` passes.
 - `map_atlas candidates 1025 4 <dir>`: seed 1027 is `ok`, each other row lists all its problems.
 - `map_atlas save <dir> <atlas> 1027`, then `map_atlas export <atlas> 1027 <file>.json`, then
   `cargo run -p rh-headless --bin balance_lab -- --seeds 1..2 --map <file>.json` plays a match.
@@ -171,8 +176,8 @@ Not: any generator step, limit or guarantee; landmark drawings; `content.rs`; wi
 
 ## Oracle files (read-only for implementers)
 - `crates/rh-sim/tests/mapgen_acceptance.rs` (red on the stub)
-- `crates/rh-sim/tests/mapgen_acceptance_guard.rs` (green before and after: 36 attempts each of natural maps, maps with
-  landmarks and maps without). A generator packet that is merged first or later makes it red on purpose; the coordinator
+- `crates/rh-sim/tests/mapgen_acceptance_guard.rs` (green before and after: 36 attempts each of natural maps with
+  the round arena, maps with landmarks and maps without). A generator packet that is merged first or later makes it red on purpose; the coordinator
   takes the new numbers with the command in its head, in an `oracle-amend:` commit.
 - `crates/rh-server/src/map_pool/acceptance_tests.rs` (red on the stub)
 - `docs/backlog/packets/P-MAP-ACCEPT-1.md`
