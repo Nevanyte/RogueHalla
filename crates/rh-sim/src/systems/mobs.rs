@@ -242,6 +242,9 @@ pub(crate) fn role_move(
     if w.mobs.get(core.id).is_some_and(|m| m.zombie.is_some()) {
         return 1.;
     }
+    if let Some(own) = crate::manner::of(w, core.id).and_then(|m| m.move_mult) {
+        return own;
+    }
     w.mobs
         .get(core.id)
         .and_then(|m| m.mob_type)

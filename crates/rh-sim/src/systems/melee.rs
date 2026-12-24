@@ -72,6 +72,7 @@ fn resolve_swings(cx: &mut Cx) {
         let Shape::Arc { reach, half_arc } = weapon_shape(req.weapon) else {
             continue;
         };
+        let reach = crate::manner::reach(crate::manner::of(w, req.attacker), reach);
         // Plant Your Feet scales the reach at bodies, not the body radius (legacy melee.ts:64 `shape.reach * rangeMult`);
         // a swing meets balls with the catalog reach (melee.ts:124).
         let body_reach = reach * req.range_mult;

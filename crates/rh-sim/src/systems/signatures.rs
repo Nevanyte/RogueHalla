@@ -338,7 +338,10 @@ pub(crate) fn before_damage(cx: &mut Cx) {
         let t = w.core(ti);
         let weapon = p.active_weapon();
         let (reach, mask) = match content::weapon(weapon).shape {
-            Shape::Arc { reach, .. } => (reach + PLAYER_RADIUS, MASK_MELEE),
+            Shape::Arc { reach, .. } => (
+                crate::manner::reach(crate::manner::of(w, p.id), reach) + PLAYER_RADIUS,
+                MASK_MELEE,
+            ),
             Shape::Projectile { range, .. } => (range + PLAYER_RADIUS + RANGED_SLACK, MASK_SIGHT),
         };
         let in_reach = crate::math::hypot(t.body.x - p.body.x, t.body.y - p.body.y) <= reach
@@ -353,7 +356,8 @@ pub(crate) fn before_damage(cx: &mut Cx) {
             let p = w.core(i);
             // Source cadence returns zero when factionOf has no spec (e.g. a zombie recipient).
             w.paced_faction_spec(i).map_or(0., |sheet| {
-                content::attack_interval(&sheet, p.active_weapon(), 1.) / p.signature.chill
+                let own = crate::manner::of(w, p.id);
+                crate::manner::interval(own, &sheet, p.active_weapon(), 1.) / p.signature.chill
             })
         };
         let trade = ENGAGE_TRADE_SECONDS

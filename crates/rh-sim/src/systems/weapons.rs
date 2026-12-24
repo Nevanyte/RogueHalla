@@ -4,7 +4,7 @@
 //! queue.
 
 use crate::constants::*;
-use crate::content::{mirror_timings, weapon, Shape, Timings, WeaponId};
+use crate::content::{weapon, Shape, Timings, WeaponId};
 use crate::events::Event;
 use crate::fighter::{FighterCore, FighterIx};
 use crate::input::ActionCmd;
@@ -106,6 +106,17 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
         return;
     }
     let weapon = cx.w.core(ix).active_weapon();
+    let own = crate::manner::of(cx.w, id);
+    if own.is_some() {
+        // A creature with a warning of its own turns with its target while the direction of the blow does not stand yet.
+        let hand = &mut cx.w.core_mut(ix).weapon;
+        let aim = hand.aim;
+        if let Some(a) = hand.action.as_mut() {
+            if !crate::manner::aim_stands(a, now) {
+                a.a = aim;
+            }
+        }
+    }
     if let Some(act) = cx.w.core(ix).weapon.action {
         if now + TIE_EPS_MS >= act.lands_at {
             land(cx, ix, act);
@@ -142,18 +153,24 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
             };
             let base_hp = base_hp.expect("faction sheet has base HP");
             let f = sheet;
-            let tm = mirror_timings(
+            let speed = crate::stat_fold::decode_mult(p.modifiers.attack_rate_wire());
+            let tm = crate::manner::timings(
+                own,
                 &f,
                 weapon,
-                crate::stat_fold::decode_mult(p.modifiers.attack_rate_wire()),
+                speed,
                 p.modifiers.mirrors().windup_mult,
                 npc,
             );
-            let packet = if npc {
+            let mut packet = if npc {
                 crate::modifiers::packet_with_sheet(p, weapon, &sheet, base_hp)
             } else {
                 crate::modifiers::packet(p, weapon)
             };
+            if own.is_some() {
+                // The same damage a second: a blow grows with the pause before the next.
+                packet.raw *= tm.interval / crate::content::attack_interval(&f, weapon, speed);
+            }
             (tm, packet)
         };
         // The armed attack carries `1 + bonus` range and damage (the table's bonus: `k.cards`); the damage factor is

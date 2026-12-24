@@ -172,7 +172,8 @@ pub(crate) fn after_damage(k: &MatchStatic, w: &mut World, ev: &mut Vec<Event>, 
                     continue;
                 };
                 let mirrors = p.modifiers.mirrors();
-                content::mirror_timings(
+                crate::manner::timings(
+                    crate::manner::of(w, p.id),
                     &sheet,
                     weapon,
                     mirrors.as_mult,

@@ -695,4 +695,9 @@ content! {
     RAID_ELITE_ARCHON_DEFENSE_SHARE: f64 = 1.55, "share of normal camp age defense";
     RAID_ELITE_WARDEN_SAINT_DEFENSE_SHARE: f64 = 1., "share of normal camp age defense";
     RAID_ELITE_TROLL_BEHEMOTH_DEFENSE_SHARE: f64 = 0.42, "share of normal camp age defense";
+    POX_BEHEMOTH_WINDUP: f64 = 1.1, "s";
+    POX_BEHEMOTH_INTERVAL: f64 = 2.2, "s";
+    POX_BEHEMOTH_INTERVAL_FLOOR: f64 = 2.2, "s";
+    POX_BEHEMOTH_REACH: f64 = 128., "u";
+    POX_BEHEMOTH_MOVE_MULT: f64 = 0.53, "multiplier";
 }

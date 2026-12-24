@@ -44,6 +44,7 @@ pub(crate) fn damage(
     };
     let tank = 1. + crate::modifiers::DEFINITION.fire_defense_ratio * defense;
     let foe = w.paced_faction_spec(ti);
+    let own = crate::manner::of(w, victim);
     let mut push = |sig, raw, phys, magic| {
         if raw > 0. {
             record_hit(
@@ -85,7 +86,8 @@ pub(crate) fn damage(
         return;
     };
     for a in performed.iter().filter(|a| a.by == victim) {
-        let raw = backlash * content::attack_interval(&foe, a.weapon, 1.) * mult * tank * chill;
+        let pause = crate::manner::interval(own, &foe, a.weapon, 1.);
+        let raw = backlash * pause * mult * tank * chill;
         push(SignatureKind::Backlash, raw, 1., 0.);
     }
 }

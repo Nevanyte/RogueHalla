@@ -32,6 +32,7 @@ pub mod kill_augments;
 mod lifecycle;
 pub mod projectile_view;
 pub use projectile_view::ProjectileView;
+pub(crate) mod manner;
 pub mod map;
 pub mod mapdata;
 pub mod mapgen;

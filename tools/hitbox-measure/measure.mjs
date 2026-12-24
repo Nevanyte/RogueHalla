@@ -143,6 +143,8 @@ if (args.has('--check')) {
   const problems = [];
   // The looks a player can have (archetype::assign for every faction and for no faction).
   const PLAYER_LOOKS = new Set(['hero', 'hero-female', 'mage', 'mage-female', 'knight']);
+  // Creatures measured on their figure instead: they have no sprite sheet, so there is nothing here to compare with.
+  const NO_SHEET = new Set(['pox-behemoth']);
   for (const r of rows) {
     const t = table.get(r.key);
     if (!t) {
@@ -159,12 +161,16 @@ if (args.has('--check')) {
     if (t.chest !== chest) problems.push(`${r.key}: chest is ${t.chest}, the rule gives ${chest}`);
   }
   if (playerChest !== 30) problems.push(`PLAYER_CHEST is ${playerChest}, the stated rule is 30 (the hero's centre)`);
+  for (const key of NO_SHEET) {
+    if (!table.has(key)) problems.push(`${key}: named as a figure without a sheet but missing from archetype.rs`);
+  }
   for (const key of table.keys()) {
+    if (NO_SHEET.has(key)) continue;
     if (!rows.some((r) => r.key === key)) problems.push(`${key}: in archetype.rs but has no art in the receipt`);
   }
   if (problems.length) {
     console.error(`hitbox-measure --check FAILED:\n  ${problems.join('\n  ')}`);
     process.exit(1);
   }
-  console.log(`hitbox-measure --check: ${rows.length} boxed archetypes match crates/rh-sim/src/archetype.rs (player looks fly at PLAYER_CHEST ${playerChest})`);
+  console.log(`hitbox-measure --check: ${rows.length} boxed archetypes match crates/rh-sim/src/archetype.rs (player looks fly at PLAYER_CHEST ${playerChest}); no sheet: ${[...NO_SHEET].join(', ')}`);
 }

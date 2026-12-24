@@ -272,6 +272,9 @@ const TABLES_FOLDED_BY_HASH: &[(&str, &str, &str)] = &[
     ("archetype.rs", "SKELETON_ARCHER", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
     ("archetype.rs", "SKELETON_MAGE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
     ("archetype.rs", "ZOMBIE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "POX_BEHEMOTH", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("manner.rs", "AIM_TURNS", "P-MOB-BEHEMOTH-1: the share of a creature's own warning in which its blow turns with its target, folded by manner::visit_content under creature-manners/1"),
+    ("manner.rs", "MANNERS", "P-MOB-BEHEMOTH-1: a creature's own rhythm, reach and pace, folded row by row by manner::visit_content under creature-manners/1"),
     ("abilities/mod.rs", "CANCELLED_BY", "executable Wish catalog/blink policy folded by abilities::visit_content"),
     ("abilities/mod.rs", "RANGE_SLACK", "executable Wish catalog/blink policy folded by abilities::visit_content"),
     ("abilities/mod.rs", "TELEPORT_GRACE_MS", "executable Wish catalog/blink policy folded by abilities::visit_content"),
@@ -633,7 +636,7 @@ fn hash_golden() {
         content_hash()
     );
 }
-const GOLDEN_CONTENT_HASH: u64 = 0x9ff4_92ac_959a_4de0;
+const GOLDEN_CONTENT_HASH: u64 = 0xf390_9896_78d8_a72d;
 
 #[test]
 fn every_registry_row_perturbs_the_hash() {

@@ -48,6 +48,7 @@ impl ArchetypeId {
     pub const SKELETON_ARCHER: Self = Self(10);
     pub const SKELETON_MAGE: Self = Self(11);
     pub const ZOMBIE: Self = Self(12);
+    pub const POX_BEHEMOTH: Self = Self(13);
 
     /// The row, or `None` for an id this build does not know.
     pub fn get(self) -> Option<&'static Archetype> {
@@ -192,7 +193,7 @@ const fn with_chest(
 /// The table (ADR0024 Decision 2). `boxes|player(id, key, bx, by, centre)`: body half-extents and the measured body
 /// centre, with the body offset `(0, -centre)`; the box top is `centre + by` north of the feet and its bottom
 /// `by - centre` south of them. `player` rows fly projectiles at [`PLAYER_CHEST`], `boxes` rows at the centre.
-pub const ARCHETYPES: [Archetype; 13] = [
+pub const ARCHETYPES: [Archetype; 14] = [
     Archetype {
         id: ArchetypeId(0),
         key: "legacy_circle",
@@ -211,6 +212,7 @@ pub const ARCHETYPES: [Archetype; 13] = [
     boxes(10, "mob-skeleton-archer", 13.0, 24.0, 21.0),
     boxes(11, "mob-skeleton-mage", 13.0, 23.0, 21.0),
     boxes(12, "mob-zombie", 9.0, 21.0, 21.0),
+    boxes(13, "pox-behemoth", 44.0, 54.0, 46.0),
 ];
 
 impl Archetype {
@@ -309,7 +311,7 @@ pub fn assign(mode: HitboxMode, identity: Identity) -> ArchetypeId {
             M::RotMonk => A::ZOMBIE,
             M::MiasmaWitch => A::MAGE_FEMALE,
             M::RatOgre => A::GOBLIN_ELITE,
-            M::PoxBehemoth => A::ZOMBIE,
+            M::PoxBehemoth => A::POX_BEHEMOTH,
             M::FrostWisp => A::SKELETON_MAGE,
             M::IceGolem => A::GOBLIN_ELITE,
             M::RimeStalker => A::SKELETON_ARCHER,
@@ -505,7 +507,7 @@ mod tests {
             assert_eq!(assign(HitboxMode::LegacyCircle, id), ArchetypeId(0));
             assert!(assign(HitboxMode::Archetypes, id).get().is_some());
         }
-        assert_eq!(ArchetypeId(13).get(), None);
+        assert_eq!(ArchetypeId(14).get(), None);
     }
 
     #[test]

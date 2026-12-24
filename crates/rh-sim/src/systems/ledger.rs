@@ -1069,7 +1069,8 @@ fn apply_victim(
     {
         let now = pass.w.server_time;
         let id = pass.w.core(ix).id;
-        if weapons::stagger_immunity(pass.w.core_mut(ix), now) {
+        let steady = crate::manner::of(pass.w, id).is_some_and(|m| m.steady);
+        if !steady && weapons::stagger_immunity(pass.w.core_mut(ix), now) {
             // Legacy weapons.stagger fires world.hooks.staggered after the immunity clock, before the cancel.
             crate::hooks::fire(
                 &mut crate::hooks::Hx {
