@@ -1,0 +1,403 @@
+diff --git a/crates/rh-sim/src/archetype.rs b/crates/rh-sim/src/archetype.rs
+index e05ac4991..48bf9ae6a 100644
+--- a/crates/rh-sim/src/archetype.rs
++++ b/crates/rh-sim/src/archetype.rs
+@@ -48,6 +48,7 @@ impl ArchetypeId {
+     pub const SKELETON_ARCHER: Self = Self(10);
+     pub const SKELETON_MAGE: Self = Self(11);
+     pub const ZOMBIE: Self = Self(12);
++    pub const POX_BEHEMOTH: Self = Self(13);
+ 
+     /// The row, or `None` for an id this build does not know.
+     pub fn get(self) -> Option<&'static Archetype> {
+@@ -192,7 +193,7 @@ const fn with_chest(
+ /// The table (ADR0024 Decision 2). `boxes|player(id, key, bx, by, centre)`: body half-extents and the measured body
+ /// centre, with the body offset `(0, -centre)`; the box top is `centre + by` north of the feet and its bottom
+ /// `by - centre` south of them. `player` rows fly projectiles at [`PLAYER_CHEST`], `boxes` rows at the centre.
+-pub const ARCHETYPES: [Archetype; 13] = [
++pub const ARCHETYPES: [Archetype; 14] = [
+     Archetype {
+         id: ArchetypeId(0),
+         key: "legacy_circle",
+@@ -211,6 +212,7 @@ pub const ARCHETYPES: [Archetype; 13] = [
+     boxes(10, "mob-skeleton-archer", 13.0, 24.0, 21.0),
+     boxes(11, "mob-skeleton-mage", 13.0, 23.0, 21.0),
+     boxes(12, "mob-zombie", 9.0, 21.0, 21.0),
++    boxes(13, "pox-behemoth", 44.0, 54.0, 46.0),
+ ];
+ 
+ impl Archetype {
+@@ -309,7 +311,7 @@ pub fn assign(mode: HitboxMode, identity: Identity) -> ArchetypeId {
+             M::RotMonk => A::ZOMBIE,
+             M::MiasmaWitch => A::MAGE_FEMALE,
+             M::RatOgre => A::GOBLIN_ELITE,
+-            M::PoxBehemoth => A::ZOMBIE,
++            M::PoxBehemoth => A::POX_BEHEMOTH,
+             M::FrostWisp => A::SKELETON_MAGE,
+             M::IceGolem => A::GOBLIN_ELITE,
+             M::RimeStalker => A::SKELETON_ARCHER,
+@@ -505,7 +507,7 @@ mod tests {
+             assert_eq!(assign(HitboxMode::LegacyCircle, id), ArchetypeId(0));
+             assert!(assign(HitboxMode::Archetypes, id).get().is_some());
+         }
+-        assert_eq!(ArchetypeId(13).get(), None);
++        assert_eq!(ArchetypeId(14).get(), None);
+     }
+ 
+     #[test]
+diff --git a/crates/rh-sim/src/combat_policy.rs b/crates/rh-sim/src/combat_policy.rs
+index 6141b3647..34000f8f7 100644
+--- a/crates/rh-sim/src/combat_policy.rs
++++ b/crates/rh-sim/src/combat_policy.rs
+@@ -13,10 +13,14 @@ pub(crate) struct Spacing {
+     pub lead: f64,
+ }
+ pub(crate) fn spacing(w: WeaponId, lock: bool) -> Spacing {
++    spacing_own(w, lock, None)
++}
++/// [`spacing`] for a creature whose melee reach is its own (`own`), not the weapon's.
++pub(crate) fn spacing_own(w: WeaponId, lock: bool, own: Option<f64>) -> Spacing {
+     let mut p = match weapon(w).shape {
+         Shape::Arc { reach, .. } => Spacing {
+-            far: reach * NPC_MELEE_FAR_SHARE,
+-            attack: reach + PLAYER_RADIUS - NPC_MELEE_EDGE,
++            far: own.unwrap_or(reach) * NPC_MELEE_FAR_SHARE,
++            attack: own.unwrap_or(reach) + PLAYER_RADIUS - NPC_MELEE_EDGE,
+             retreat: 0.,
+             lead: 0.,
+         },
+@@ -120,6 +124,14 @@ pub(crate) struct Input {
+     pub delay: f64,
+ }
+ pub(crate) fn decide(input: Input, walkable: impl Fn(Vec2, Vec2) -> bool) -> Decision {
++    decide_own(input, None, walkable)
++}
++/// [`decide`] for a creature with its own melee reach.
++pub(crate) fn decide_own(
++    input: Input,
++    own: Option<f64>,
++    walkable: impl Fn(Vec2, Vec2) -> bool,
++) -> Decision {
+     let Input {
+         from,
+         to,
+@@ -130,8 +142,14 @@ pub(crate) fn decide(input: Input, walkable: impl Fn(Vec2, Vec2) -> bool) -> Dec
+         lock,
+         delay,
+     } = input;
+-    let p = spacing(w, lock);
+-    let lag = delay + if w == WeaponId::Bow { 0. } else { windup };
++    let p = spacing_own(w, lock, own);
++    // A creature with a long warning strikes at where the target stands when the blow starts.
++    let lag = delay
++        + if w == WeaponId::Bow || own.is_some() {
++            0.
++        } else {
++            windup
++        };
+     let (from, to_move) = project(from, to, vel, delay);
+     let (origin, to_hit) = project(from, to, vel, lag);
+     let flight = intercept(origin, to_hit, vel, p.lead);
+diff --git a/crates/rh-sim/src/constants.rs b/crates/rh-sim/src/constants.rs
+index de801cceb..49d1e469f 100644
+--- a/crates/rh-sim/src/constants.rs
++++ b/crates/rh-sim/src/constants.rs
+@@ -695,4 +695,9 @@ content! {
+     RAID_ELITE_ARCHON_DEFENSE_SHARE: f64 = 1.55, "share of normal camp age defense";
+     RAID_ELITE_WARDEN_SAINT_DEFENSE_SHARE: f64 = 1., "share of normal camp age defense";
+     RAID_ELITE_TROLL_BEHEMOTH_DEFENSE_SHARE: f64 = 0.42, "share of normal camp age defense";
++    POX_BEHEMOTH_WINDUP: f64 = 1.1, "s";
++    POX_BEHEMOTH_INTERVAL: f64 = 2.2, "s";
++    POX_BEHEMOTH_INTERVAL_FLOOR: f64 = 2.2, "s";
++    POX_BEHEMOTH_REACH: f64 = 128., "u";
++    POX_BEHEMOTH_MOVE_MULT: f64 = 0.53, "multiplier";
+ }
+diff --git a/crates/rh-sim/src/lib.rs b/crates/rh-sim/src/lib.rs
+index b66824766..c0627e5a6 100644
+--- a/crates/rh-sim/src/lib.rs
++++ b/crates/rh-sim/src/lib.rs
+@@ -32,6 +32,7 @@ pub mod kill_augments;
+ mod lifecycle;
+ pub mod projectile_view;
+ pub use projectile_view::ProjectileView;
++pub(crate) mod manner;
+ pub mod map;
+ pub mod mapdata;
+ pub mod mapgen;
+diff --git a/crates/rh-sim/src/systems/fire.rs b/crates/rh-sim/src/systems/fire.rs
+index 4a2f2572d..98728de81 100644
+--- a/crates/rh-sim/src/systems/fire.rs
++++ b/crates/rh-sim/src/systems/fire.rs
+@@ -44,6 +44,7 @@ pub(crate) fn damage(
+     };
+     let tank = 1. + crate::modifiers::DEFINITION.fire_defense_ratio * defense;
+     let foe = w.paced_faction_spec(ti);
++    let own = crate::manner::of(w, w.core(ti).id).map(|m| m.interval(1.));
+     let mut push = |sig, raw, phys, magic| {
+         if raw > 0. {
+             record_hit(
+@@ -85,7 +86,11 @@ pub(crate) fn damage(
+         return;
+     };
+     for a in performed.iter().filter(|a| a.by == victim) {
+-        let raw = backlash * content::attack_interval(&foe, a.weapon, 1.) * mult * tank * chill;
++        let raw = backlash
++            * own.unwrap_or_else(|| content::attack_interval(&foe, a.weapon, 1.))
++            * mult
++            * tank
++            * chill;
+         push(SignatureKind::Backlash, raw, 1., 0.);
+     }
+ }
+diff --git a/crates/rh-sim/src/systems/ledger.rs b/crates/rh-sim/src/systems/ledger.rs
+index 17a60a094..cb8e1de1b 100644
+--- a/crates/rh-sim/src/systems/ledger.rs
++++ b/crates/rh-sim/src/systems/ledger.rs
+@@ -1069,7 +1069,9 @@ fn apply_victim(
+     {
+         let now = pass.w.server_time;
+         let id = pass.w.core(ix).id;
+-        if weapons::stagger_immunity(pass.w.core_mut(ix), now) {
++        if !crate::manner::of(pass.w, id).is_some_and(|m| m.steady)
++            && weapons::stagger_immunity(pass.w.core_mut(ix), now)
++        {
+             // Legacy weapons.stagger fires world.hooks.staggered after the immunity clock, before the cancel.
+             crate::hooks::fire(
+                 &mut crate::hooks::Hx {
+diff --git a/crates/rh-sim/src/systems/melee.rs b/crates/rh-sim/src/systems/melee.rs
+index ee1b4b26a..fa9726560 100644
+--- a/crates/rh-sim/src/systems/melee.rs
++++ b/crates/rh-sim/src/systems/melee.rs
+@@ -72,6 +72,7 @@ fn resolve_swings(cx: &mut Cx) {
+         let Shape::Arc { reach, half_arc } = weapon_shape(req.weapon) else {
+             continue;
+         };
++        let reach = crate::manner::reach(crate::manner::of(w, req.attacker), reach);
+         // Plant Your Feet scales the reach at bodies, not the body radius (legacy melee.ts:64 `shape.reach * rangeMult`);
+         // a swing meets balls with the catalog reach (melee.ts:124).
+         let body_reach = reach * req.range_mult;
+diff --git a/crates/rh-sim/src/systems/mob_ai.rs b/crates/rh-sim/src/systems/mob_ai.rs
+index fb16f6205..78b01a3c8 100644
+--- a/crates/rh-sim/src/systems/mob_ai.rs
++++ b/crates/rh-sim/src/systems/mob_ai.rs
+@@ -281,8 +281,15 @@ fn fight(cx: &mut Cx, id: PlayerId, b: &mut Brain) {
+     let ix = cx.w.fighter_idx(id).unwrap();
+     let sheet = cx.w.paced_faction_spec(ix).expect("regional faction");
+     let mirrors = cx.w.core(ix).modifiers.mirrors();
+-    let tm =
+-        crate::content::mirror_timings(&sheet, weapon, mirrors.as_mult, mirrors.windup_mult, true);
++    let own = crate::manner::of(cx.w, id);
++    let tm = crate::manner::timings(
++        own,
++        &sheet,
++        weapon,
++        mirrors.as_mult,
++        mirrors.windup_mult,
++        true,
++    );
+     let mask = if matches!(
+         crate::content::weapon(weapon).shape,
+         crate::content::Shape::Arc { .. }
+@@ -295,7 +302,7 @@ fn fight(cx: &mut Cx, id: PlayerId, b: &mut Brain) {
+     // carries the barrier overlay in 78dd8bd4), so a melee mob across one has no line of sight and chases round it.
+     let held = crate::barriers::held(cx.w);
+     let map = crate::barriers::body_map(cx.k, &held, cx.w.rt.gates_locked);
+-    let out = crate::combat_policy::decide(
++    let out = crate::combat_policy::decide_own(
+         crate::combat_policy::Input {
+             from,
+             to: at,
+@@ -306,6 +313,7 @@ fn fight(cx: &mut Cx, id: PlayerId, b: &mut Brain) {
+             lock: false,
+             delay: cx.k.tick_ms() / 1000.,
+         },
++        own.and_then(|m| m.reach),
+         |a, to| {
+             leash(cx.k, camp, home, to, MOB_LEASH_MARGIN)
+                 && distance(to, at) > distance(a, at)
+@@ -431,7 +439,11 @@ fn spacing_step(
+         return Spaced::No;
+     }
+     let (camp, home, foot, room) = (m.camp, m.home, m.core.foot(), super::mob_spacing::room(m));
+-    let p = crate::combat_policy::spacing(weapon, false);
++    let p = crate::combat_policy::spacing_own(
++        weapon,
++        false,
++        crate::manner::of_mob(m).and_then(|m| m.reach),
++    );
+     let band = super::mob_spacing::Band {
+         lo: if p.retreat > 0. {
+             p.retreat + MOB_SPACING_BAND_SLACK
+diff --git a/crates/rh-sim/src/systems/mobs.rs b/crates/rh-sim/src/systems/mobs.rs
+index 9165b17d4..78e53afb6 100644
+--- a/crates/rh-sim/src/systems/mobs.rs
++++ b/crates/rh-sim/src/systems/mobs.rs
+@@ -242,6 +242,9 @@ pub(crate) fn role_move(
+     if w.mobs.get(core.id).is_some_and(|m| m.zombie.is_some()) {
+         return 1.;
+     }
++    if let Some(own) = crate::manner::of(w, core.id).and_then(|m| m.move_mult) {
++        return own;
++    }
+     w.mobs
+         .get(core.id)
+         .and_then(|m| m.mob_type)
+diff --git a/crates/rh-sim/src/systems/plague.rs b/crates/rh-sim/src/systems/plague.rs
+index 7a1b1e6ca..d5db5d41a 100644
+--- a/crates/rh-sim/src/systems/plague.rs
++++ b/crates/rh-sim/src/systems/plague.rs
+@@ -172,7 +172,8 @@ pub(crate) fn after_damage(k: &MatchStatic, w: &mut World, ev: &mut Vec<Event>,
+                     continue;
+                 };
+                 let mirrors = p.modifiers.mirrors();
+-                content::mirror_timings(
++                crate::manner::timings(
++                    crate::manner::of(w, p.id),
+                     &sheet,
+                     weapon,
+                     mirrors.as_mult,
+diff --git a/crates/rh-sim/src/systems/signatures.rs b/crates/rh-sim/src/systems/signatures.rs
+index 65d0e75d6..36a339718 100644
+--- a/crates/rh-sim/src/systems/signatures.rs
++++ b/crates/rh-sim/src/systems/signatures.rs
+@@ -338,7 +338,10 @@ pub(crate) fn before_damage(cx: &mut Cx) {
+         let t = w.core(ti);
+         let weapon = p.active_weapon();
+         let (reach, mask) = match content::weapon(weapon).shape {
+-            Shape::Arc { reach, .. } => (reach + PLAYER_RADIUS, MASK_MELEE),
++            Shape::Arc { reach, .. } => (
++                crate::manner::reach(crate::manner::of(w, p.id), reach) + PLAYER_RADIUS,
++                MASK_MELEE,
++            ),
+             Shape::Projectile { range, .. } => (range + PLAYER_RADIUS + RANGED_SLACK, MASK_SIGHT),
+         };
+         let in_reach = crate::math::hypot(t.body.x - p.body.x, t.body.y - p.body.y) <= reach
+@@ -353,7 +356,10 @@ pub(crate) fn before_damage(cx: &mut Cx) {
+             let p = w.core(i);
+             // Source cadence returns zero when factionOf has no spec (e.g. a zombie recipient).
+             w.paced_faction_spec(i).map_or(0., |sheet| {
+-                content::attack_interval(&sheet, p.active_weapon(), 1.) / p.signature.chill
++                crate::manner::of(w, p.id).map_or_else(
++                    || content::attack_interval(&sheet, p.active_weapon(), 1.),
++                    |m| m.interval(1.),
++                ) / p.signature.chill
+             })
+         };
+         let trade = ENGAGE_TRADE_SECONDS
+diff --git a/crates/rh-sim/src/systems/weapons.rs b/crates/rh-sim/src/systems/weapons.rs
+index 5d1143e7f..5ca9d7c65 100644
+--- a/crates/rh-sim/src/systems/weapons.rs
++++ b/crates/rh-sim/src/systems/weapons.rs
+@@ -4,7 +4,7 @@
+ //! queue.
+ 
+ use crate::constants::*;
+-use crate::content::{mirror_timings, weapon, Shape, Timings, WeaponId};
++use crate::content::{weapon, Shape, Timings, WeaponId};
+ use crate::events::Event;
+ use crate::fighter::{FighterCore, FighterIx};
+ use crate::input::ActionCmd;
+@@ -122,6 +122,7 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
+     let zombie_profile = super::plague_zombies::attack_profile(cx.k, cx.w, cx.w.core(ix).id);
+     let sheet = cx.w.paced_faction_spec(ix);
+     let base_hp = cx.w.faction_spec(ix).map(|f| f.hp);
++    let own = crate::manner::of(cx.w, id);
+     let p = cx.w.core_mut(ix);
+     if starts {
+         let (tm, packet) = if let Some((tm, packet)) = zombie_profile {
+@@ -132,18 +133,24 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
+             };
+             let base_hp = base_hp.expect("faction sheet has base HP");
+             let f = sheet;
+-            let tm = mirror_timings(
++            let tm = crate::manner::timings(
++                own,
+                 &f,
+                 weapon,
+                 crate::stat_fold::decode_mult(p.modifiers.attack_rate_wire()),
+                 p.modifiers.mirrors().windup_mult,
+                 npc,
+             );
+-            let packet = if npc {
++            let mut packet = if npc {
+                 crate::modifiers::packet_with_sheet(p, weapon, &sheet, base_hp)
+             } else {
+                 crate::modifiers::packet(p, weapon)
+             };
++            if own.is_some() {
++                // The same damage a second: a blow grows with the pause before the next.
++                let speed = crate::stat_fold::decode_mult(p.modifiers.attack_rate_wire());
++                packet.raw *= tm.interval / crate::content::attack_interval(&f, weapon, speed);
++            }
+             (tm, packet)
+         };
+         // The armed attack carries `1 + bonus` range and damage (the table's bonus: `k.cards`); the damage factor is
+diff --git a/crates/rh-sim/src/manner.rs b/crates/rh-sim/src/manner.rs
+new file mode 100644
+index 000000000..69affe6eb
+--- /dev/null
++++ b/crates/rh-sim/src/manner.rs
+@@ -0,0 +1,63 @@
++//! Creature manners: a creature with a row here has its own rhythm, reach and pace instead of its weapon's and role's.
++//! Rows are data, keyed by catalog type; only a creature with a boxed body reads one, so the legacy circle never does.
++use crate::{
++    archetype::ArchetypeId, constants::*, content::*, mob_catalog::MobTypeId, mob_runtime::Mob,
++    state::World, PlayerId,
++};
++pub(crate) struct Manner {
++    pub ty: MobTypeId,
++    pub windup: f64,
++    pub interval: f64,
++    /// Attack speed never shortens the pause below this.
++    pub floor: f64,
++    pub reach: Option<f64>,
++    pub move_mult: Option<f64>,
++    /// A stagger neither cancels the blow nor stops the disease.
++    pub steady: bool,
++}
++static MANNERS: [Manner; 1] = [Manner {
++    ty: MobTypeId::PoxBehemoth,
++    windup: POX_BEHEMOTH_WINDUP,
++    interval: POX_BEHEMOTH_INTERVAL,
++    floor: POX_BEHEMOTH_INTERVAL_FLOOR,
++    reach: Some(POX_BEHEMOTH_REACH),
++    move_mult: Some(POX_BEHEMOTH_MOVE_MULT),
++    steady: true,
++}];
++impl Manner {
++    pub(crate) fn interval(&self, as_mult: f64) -> f64 {
++        (self.interval / as_mult).max(self.floor)
++    }
++}
++pub(crate) fn of_mob(m: &Mob) -> Option<&'static Manner> {
++    let ty = m
++        .mob_type
++        .filter(|_| m.core.archetype != ArchetypeId::LEGACY_CIRCLE)?;
++    MANNERS.iter().find(|r| r.ty == ty)
++}
++pub(crate) fn of(w: &World, id: PlayerId) -> Option<&'static Manner> {
++    of_mob(w.mobs.get(id)?)
++}
++/// [`mirror_timings`], or the creature's own.
++pub(crate) fn timings(
++    own: Option<&Manner>,
++    f: &FactionSpec,
++    w: WeaponId,
++    as_mult: f64,
++    windup_mult: f64,
++    npc: bool,
++) -> Timings {
++    let shared = mirror_timings(f, w, as_mult, windup_mult, npc);
++    let Some(m) = own else { return shared };
++    let interval = m.interval(as_mult);
++    let t = Timings {
++        interval,
++        windup: m.windup.min(interval),
++        root: 0.,
++        ranged: shared.ranged,
++    };
++    scale_windup(t, windup_mult)
++}
++pub(crate) fn reach(own: Option<&Manner>, weapon: f64) -> f64 {
++    own.and_then(|m| m.reach).unwrap_or(weapon)
++}
