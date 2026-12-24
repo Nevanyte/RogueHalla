@@ -102,6 +102,9 @@ impl<'a> Sites<'a> {
             reserved: vec![false; map.tiles.len()],
             givers: Vec::with_capacity(10),
         };
+        for (x, y) in crate::mapgen::landmarks::signature::mine_yard(&data.features, &map.tiles, map.w as usize).unwrap_or_default() {
+            this.reserved[y as usize * map.w as usize + x as usize] = true;
+        }
         // Use the first zoned start as the root. The coliseum can belong
         // to a separate floor component and is not an ordinary raid start.
         let first = data

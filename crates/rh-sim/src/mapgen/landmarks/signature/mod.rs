@@ -72,7 +72,7 @@ pub const DEFAULT_DEFINITION: Definition = Definition {
     ice: 6,
     outer_slack: 2.0,
     back_slack: 2.0,
-    lava_budget: (200, 310),
+    lava_budget: (169, 279),
     field: LavaField {
         tries: 40,
         depth: 24,
@@ -725,8 +725,13 @@ impl<'f> SignatureContext<'f> {
         if zone == Zone::Fire {
             // P-MAPGEN-SIG-SCALE-4: the flows continue from the cone's outlet runs, before anything is written
             // (after the write, `near1` holds the cone's own apron). They leave the site: their `Site` is unconfined.
+            let own = yard(&landing);
+            if !own.iter().all(|&(x, y)| site.floor(x, y)) { return None; }
+            let mut shut = stage.masks.near1.clone();
+            for &(x, y) in &own { shut[at(x, y)?] = 1; }
             let open = Site {
                 inner: None,
+                apron: &shut,
                 ..site
             };
             let bp = drawing.as_ref()?;
@@ -738,6 +743,12 @@ impl<'f> SignatureContext<'f> {
                 0x6c61_7661,
             );
             volcano::streams(&open, &mut rng, bp, spec, &landing, &mut built, key)?;
+        }
+        if zone == Zone::Fire {
+            for (x, y) in yard(&landing) {
+                for p in -1..=1 { for q in -1..=1 { if let Some(j) = at(x + p, y + q) { stage.masks.near1[j] = 1; } } }
+                stage.masks.boxes[at(x, y)?] = 1;
+            }
         }
         let landing = Some(landing);
         let mut features = Vec::with_capacity(built.pieces.len());
@@ -967,7 +978,8 @@ impl<'f> SignatureContext<'f> {
                         )
                 })
         });
-        owned_ok && door_ok && apron_ok && self.aprons_apart(map)
+        let yard_ok = map.anchors.iter().filter(|a| a.zone == Zone::Fire).all(|a| yard_open(map, a));
+        owned_ok && door_ok && apron_ok && self.aprons_apart(map) && yard_ok
     }
 
     /// `intact`'s entrance check: every entrance tile of every anchor holds exactly what its landmark's drawing wrote
@@ -1044,4 +1056,39 @@ impl<'f> SignatureContext<'f> {
             })
         })
     }
+}
+
+/// PROTOTYPE: the yard's tiles.
+fn yard(l: &blueprint::Landing) -> Vec<(i32, i32)> {
+    let o = l.orientation;
+    let (x0, x1, y0, y1) = match (o.front, o.mirrored) {
+        ((0, 1), false) => (-2, 1, 9, 20), ((-1, 0), false) => (8, 17, 20, 24), ((0, -1), false) => (5, 15, 21, 24), ((1, 0), false) => (-1, 8, 16, 24),
+        ((0, 1), true) => (-2, 3, 13, 24), ((-1, 0), true) => (6, 15, 20, 24), ((0, -1), true) => (6, 15, 21, 24), _ => (-3, 6, 14, 23),
+    };
+    let rows: Vec<&[u8]> = DEFAULT_DEFINITION.volcano_grid.lines().filter(|r| !r.is_empty() && !r.starts_with(';')).map(str::as_bytes).collect();
+    let mut taken = std::collections::BTreeSet::new();
+    for (y, r) in rows.iter().enumerate() { for (x, &c) in r.iter().enumerate() { if c != b'.' { taken.insert(l.tile((x as i32, y as i32))); } } }
+    for x in [3, 4, 10, 11, 17, 18] { for y in 22..26 { taken.insert(l.tile((x, y))); } }
+    (y0..=y1).flat_map(|y| (x0..=x1).map(move |x| (x, y))).map(|(x, y)| (l.footprint.x + x, l.footprint.y + y)).filter(|c| !taken.contains(c)).collect()
+}
+/// PROTOTYPE
+pub fn mine_yard(features: &[MapFeature], tiles: &[u8], w: usize) -> Option<Vec<(i32, i32)>> {
+    let q = features.iter().find(|f| f.kind == FeatureKind::Volcano)?.bbox;
+    if (q.w, q.h) != (22, 22) { return None; }
+    let rows: Vec<&[u8]> = DEFAULT_DEFINITION.volcano_grid.lines().filter(|r| !r.is_empty() && !r.starts_with(';')).map(str::as_bytes).collect();
+    blueprint::Orientation::all().into_iter().find_map(|o| {
+        let c = [(0, 0), (21, 0), (0, 21), (21, 21)].map(|g| o.turn(g));
+        let m = (c.iter().map(|p| p.0).min().unwrap(), c.iter().map(|p| p.1).min().unwrap());
+        let l = blueprint::Landing { orientation: o, origin: (q.x - m.0, q.y - m.1), footprint: q };
+        let fits = rows.iter().enumerate().all(|(y, r)| r.iter().enumerate().all(|(x, &g)| {
+            let p = l.tile((x as i32, y as i32));
+            (tiles[p.1 as usize * w + p.0 as usize] == 1) == b"#XH".contains(&g)
+        }));
+        fits.then(|| yard(&l))
+    })
+}
+fn yard_open(map: &GameMapData, _: &ZoneAnchor) -> bool {
+    if let Some(y) = mine_yard(&map.features, &map.tiles, W) { for (x, y) in y { let i = at(x, y).unwrap(); if map.tiles[i] != 0 || map.terrain[i] != 0 || map.feature_grid[i] != 0 { eprintln!("YARD {} {} {:?}", map.tiles[i], map.terrain[i], (map.feature_grid[i] as usize).checked_sub(1).map(|k| map.features[k].kind)); } } } else { eprintln!("YARD none"); }
+    mine_yard(&map.features, &map.tiles, W).is_some_and(|y| y.iter().all(|&(x, y)| at(x, y).is_some_and(|i| map.tiles[i] == TILE_FLOOR && map.terrain[i] == 0 && map.feature_grid[i] == 0))
+        && !map.crate_spots.iter().chain(&map.ground_spots).any(|p| y.contains(&((p.x / 32.0) as i32, (p.y / 32.0) as i32))))
 }

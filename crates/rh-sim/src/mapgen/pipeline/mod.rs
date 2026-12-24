@@ -627,12 +627,14 @@ impl<'f> Pipeline<'f> {
             &self.spots,
         )
         .map_err(|_| Error::Leaf("camp spots admission"))?;
+        let mut crate_zone = state.zone.clone();
+        for (x, y) in crate::mapgen::landmarks::signature::mine_yard(&state.features, &state.tiles, W).unwrap_or_default() { crate_zone[y as usize * W + x as usize] = 0; }
         let crates = spots::weapon_crates(
             spots::CrateInput {
                 fixed: self.fixed,
                 tiles: &state.tiles,
                 terrain: &state.terrain,
-                zone: &state.zone,
+                zone: &crate_zone,
                 feature_owner: &state.feature_owner,
                 features: &state.features,
                 pool: &pool,

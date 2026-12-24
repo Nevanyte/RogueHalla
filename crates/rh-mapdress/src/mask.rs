@@ -69,6 +69,7 @@ pub fn keep_clear(map: &GameMapData, rules: &Rules) -> Vec<bool> {
             *slot = true;
         }
     }
+    for (x, y) in rh_sim::mapgen::landmarks::signature::mine_yard(&map.features, &map.tiles, map.w as usize).unwrap_or_default() { out[(y * map.w as i32 + x) as usize] = true; }
     out
 }
 

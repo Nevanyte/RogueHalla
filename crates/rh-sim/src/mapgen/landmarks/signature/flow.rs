@@ -351,7 +351,7 @@ impl Ctx<'_> {
         let bearings: &[f64] = if big {
             &[12.0, -62.0, 78.0, -125.0]
         } else {
-            &[-24.0, 62.0]
+            &[0.0, 62.0]
         };
         let n = if big {
             3 + self.hash(21, salt) as usize % 2
@@ -363,7 +363,7 @@ impl Ctx<'_> {
             .enumerate()
             .map(|(l, b)| {
                 let s = salt * 8 + l as u32;
-                let v = turned(way, flip * b + self.within(22, s, (-16.0, 16.0)));
+                let v = turned(way, flip * b + self.within(22, s, if big { (-16.0, 16.0) } else { (-17.0, 18.0) }));
                 let (far, half) = if big {
                     (
                         self.within(23, s, (2.2, 4.4)),
@@ -371,8 +371,8 @@ impl Ctx<'_> {
                     )
                 } else {
                     (
-                        self.within(23, s, (1.3, 3.0)),
-                        self.within(24, s, (0.95, 1.5)),
+                        self.within(23, s, if l == 0 { (2.0, 3.6) } else { (0.6, 1.3) }),
+                        self.within(24, s, if l == 0 { (1.45, 2.05) } else { (0.9, 1.2) }),
                     )
                 };
                 Line {

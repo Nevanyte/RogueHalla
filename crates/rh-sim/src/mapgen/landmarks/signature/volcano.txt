@@ -14,25 +14,26 @@
 ;   right outlet (x=17-18): 45 degrees to the right, a side stream, 7-10 path tiles
 ; The streams themselves (random bends, a pool at each end) lie OUTSIDE this box and are not drawn.
 ;
+; Owner, 2026-12-23: "Yes, that's it"
+.......#########......
+......###########.....
 ....##############....
-...################...
-..###XXXXXXXXXXXX###..
-.###XXXXXXXXXXXXXX###.
-###XXXXXXXXXXXXXXXX###
-##XXXXHHHHHHHHHHXXXX##
-##XXXHHH~~~~~~HHHXXX##
-##XXXHH~~~~~~~~HHXXX##
-##XXXH~~~~~~~~~~HXXX##
-##XXXH~~~~~~~~~~HXXX##
-##XXXH~~~~~~~~~~HXXX##
-##XXXH~~~~~~~~~~HXXX##
-##XXXH~~~~~~~~~~HXXX##
-##XXXH~~~~~~~~~~HXXX##
-##XXXH~~~~~~~~~~HXXX##
-##XXX~~~~~~~~~~~~XXX##
-##XX~~~HHH~~HHH~~~XX##
-##X~~~XXXX~~XXXX~~~X##
-##X~~XXXXX~~XXXXX~~X##
-###~~XXXXX~~XXXXX~~###
-.##~~#####~~#####~~##.
+...#####XXXXXXX####...
+...####XXXXXXXXX#####.
+..####XXXXXXXXXXX####.
+.####XXXXHHHHHXXX####.
+####XXXXHHHHHHXXX###..
+####XXXX~~~~~HXXX###..
+.####XX~~~~~~~XXX####.
+..###XX~~~~~~~~XXX###.
+..###XX~~~~~~~~XXX####
+.####XX~~~~~~~~XXX####
+.###XX~~~~~~~~~XXX###.
+####XX~~~~~~~~~~XX###.
+####X~~~H~~~~H~~~X###.
+.###~~~XXX~~XXX~~~###.
+.##~~~XXXX~~XXXX~~~##.
+.##~~XXXXX~~XXXXX~~##.
+..#~~#####~~#####~~#..
+..#~~#####~~#####~~#..
 ..#OO#####OO#####OO#..
