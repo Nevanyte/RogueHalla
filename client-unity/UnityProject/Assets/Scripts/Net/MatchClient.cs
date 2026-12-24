@@ -49,6 +49,10 @@ namespace Roguehalla.Client
         float _nextReconLog;
         int _fxSwings, _fxHits;
         bool _attackHeld;
+        // Looks only (ADR 0008, amendment of 2026-12-23): when the own figure starts to gather. The server decides every hit.
+        readonly Roguehalla.Net.Ui.OwnSwing _ownSwing = new Roguehalla.Net.Ui.OwnSwing();
+        double _swingServerMs; WeaponId? _swingWeapon;
+        uint? _stasisTick; // the tick of the own "Used Stasis" notice; the stasis is over when a snapshot from then on has no flag
         bool _traceLatency;
         uint _traceDraw;
         MatchLaunchTarget _sessionTarget;
@@ -177,6 +181,8 @@ namespace Roguehalla.Client
         {
             var old = Session;
             var oldArena = Arena;
+            _wardrobe.Read(null, null);
+            if (oldArena != null) oldArena.Wear(null);
             long retirementGeneration = _joinGeneration;
             var oldCheckpoint = TakeSeatBinding(keepCheckpoint);
             Hud?.UnbindTrainingSession();
@@ -252,22 +258,63 @@ namespace Roguehalla.Client
             _presentationSession = session;
             ResetPresentationTimeline();
             if (session == null) return;
+            session.SnapshotReceived += CarryIds;
             session.FxReceived += PresentFx;
+            session.EventsReceived += NoteOwnStasis;
             session.TimelineReset += ResetPresentationTimeline;
         }
         void UnbindPresentationSession()
         {
             if (_presentationSession == null) return;
+            _presentationSession.SnapshotReceived -= CarryIds;
             _presentationSession.FxReceived -= PresentFx;
+            _presentationSession.EventsReceived -= NoteOwnStasis;
             _presentationSession.TimelineReset -= ResetPresentationTimeline;
             _presentationSession = null;
         }
+        // Creature ids change with every observation, and two can arrive between two pictures: each is carried on as it comes in.
+        void CarryIds(ServerMsg.Snapshot snapshot)
+        {
+            if (Arena != null) Arena.RefreshVisibility(_presentationSession, presentFollows: true);
+        }
+        void NoteOwnStasis(ServerMsg.Events events)
+        {
+            foreach (var e in events.List)
+                if (e.Kind == EventKind.Toast && MoveBook.OwnerNotice(e.ToastText) == InkMove.Stasis) _stasisTick = events.Tick;
+        }
+        // Weapons rest in stasis. The teleport ring sets the same flag and stops nothing, so the notice has to have said which it is.
+        bool InStasis(SelfView me)
+        {
+            if (_stasisTick.HasValue && !me.TeleportImmune && Session.Latest.Tick >= _stasisTick.Value) _stasisTick = null;
+            return _stasisTick.HasValue && me.TeleportImmune;
+        }
         void ResetPresentationTimeline()
         {
+            _stasisTick = null;
             if (Arena != null) Arena.ResetTransientPresentation(Session != null ? Session.ServerTimeMs : 0);
             if (Hud != null) Hud.ResetTransientPresentation();
             var soundscape = GetComponent<ShowcaseSoundscape>();
             if (soundscape != null) soundscape.ResetTransientCues();
+        }
+
+        /// <summary>The own hero gathers at the click, or in time for the next strike of a held button. A pose, never a hit.</summary>
+        void GatherOwnSwing(double now, bool blocked)
+        {
+            var me = Session?.Me;
+            if (me == null || Arena == null) { _ownSwing.Forget(); return; }
+            if (!_attackHeld) _ownSwing.Release();
+            if (_swingServerMs != Session.ServerTimeMs) { _swingServerMs = Session.ServerTimeMs; _ownSwing.Snapshot(now, me.ReadyInMs); }
+            if (_swingWeapon != me.Weapon) { _swingWeapon = me.Weapon; _ownSwing.Forget(); }
+            bool free = !blocked && !InStasis(me) && me.Status == ActorStatus.Alive && (me.Effects & (Roguehalla.Net.Ui.Indicators.Stunned | Roguehalla.Net.Ui.Indicators.Casting)) == 0;
+            if (_ownSwing.Begin(now, Session.Sync.RttMs, Session.Clock.TickMs, free, out double expected))
+                Arena.LocalSwing(Session.PlayerId, _aimAngle, (float)(expected * .001));
+        }
+
+        // A click has queued its command: the figure gathers in this picture, not the next one.
+        void GatherAtClick()
+        {
+            _ownSwing.Press(NowMs());
+            GatherOwnSwing(NowMs(), false);
         }
 
         void PresentFx(ServerMsg.Fx fx)
@@ -289,6 +336,9 @@ namespace Roguehalla.Client
                     if (f.By != s.PlayerId) continue;
                     if (f.Kind == FxKind.Swing) _fxSwings++; else if (f.Kind == FxKind.Hit) _fxHits++;
                 }
+            if (s != null)
+                foreach (var f in fx.List)
+                    if (f.By == s.PlayerId && (f.Kind == FxKind.Swing || f.Kind == FxKind.Windup)) _ownSwing.Landed();
             if (s == null) { Arena.ConfirmedFx(fx); return; }
             var latest = s.Latest;
             double dueMs = latest != null ? latest.ServerMs + ((double)fx.Tick - latest.Tick) * s.Clock.TickMs : double.NaN;
@@ -312,7 +362,10 @@ namespace Roguehalla.Client
             Hud?.ReadUiInput();
             if (!ReferenceEquals(Session, session) || !LaunchVerified) return;
             if (Session.State != SessionState.InMatch && Session.State != SessionState.Ended) return;
-            if (Arena != null && !Arena.HasMap && Session.Map != null) Arena.Build(Session.Map, Session.Vision);
+            // Terrain revisions include confirmed WallBuster removals. Build ignores an unchanged map.
+            // The first time it waits a moment for the building models of this map.
+            if (Arena != null && Session.TerrainMap != null && (Arena.HasMap || ModelShelf.Shared.Ready(Session.TerrainMap, Time.unscaledTime,
+                Session.Phase == MatchPhase.Active ? ModelShelf.PatienceInMatch : ModelShelf.Patience))) Arena.Build(Session.TerrainMap, Session.Vision);
             Session.Remote.Sample(Session.Clock.DrawMs, _actors);
             Spectator.Update(Session);
             // Camera first: the cursor ground point read by ReadInput must use this frame's camera, or aim is a frame stale.
@@ -393,6 +446,7 @@ namespace Roguehalla.Client
             if (mouse != null && !mouse.rightButton.isPressed) _rightHeld = false;
             bool keyboardBlocked = Hud != null && Hud.BlocksKeyboardInput;
             bool blocked = Hud != null && Hud.BlocksPointerInput;
+            GatherOwnSwing(now, keyboardBlocked);
             // Opening a map/menu cancels a held attack immediately; release is never swallowed by UI capture.
             if ((keyboardBlocked || Hud != null && Hud.TacticalMap != null && Hud.TacticalMap.PointerBlocked) && _attackHeld)
             {
@@ -435,6 +489,7 @@ namespace Roguehalla.Client
                     {
                         Session.Input.Target(click.Target);
                         Arena.LockDisplay.Note(click.Target, NowMs());
+                        GatherAtClick(); // only a staff locks a target; its gathering begins with the order
                     }
                     else if (click.Kind == ClickOrderKind.None) { }
                     else
@@ -445,6 +500,7 @@ namespace Roguehalla.Client
                         {
                             Session.Input.Release(_aimAngle, Session.Clock.RenderMs); _attackHeld = false;
                         }
+                        GatherAtClick();
                     }
                 }
                 if (mouse.rightButton.wasPressedThisFrame)
@@ -463,6 +519,10 @@ namespace Roguehalla.Client
             }
             var kb = Keyboard.current;
             if (kb == null) return;
+            // A click (including a placed Wish) may already be queued. Only tag
+            // new commands from this block of direct keyboard shortcuts.
+            var inputs = Session.Input;
+            int firstKey = inputs.PendingCount;
             if (kb.rKey.wasPressedThisFrame)
             {
                 uint target = haveCursor && mouse != null ? VisibleActorAt(mouse.position.ReadValue()) : 0;
@@ -487,6 +547,7 @@ namespace Roguehalla.Client
             }
             if (kb.eKey.wasPressedThisFrame) Session.Input.UseConsumable();
             if (kb.fKey.wasPressedThisFrame) { if (Session.Collections.Focus.HasValue) PickupFocus(); else Hud?.TryInteract(); }
+            if (Hud != null) Hud.RememberHotkeys(inputs, firstKey);
             // Server +y points down the screen. This sends destinations; it never simulates movement. As in legacy
             // keyboardMoveGoal, the destination is the first body-clear straight goal (held heading, then each axis of a
             // diagonal, 64 down to 8 u) so steering into or along a wall slides instead of path-walking around it.
@@ -616,11 +677,15 @@ namespace Roguehalla.Client
         }
 
         // Hit geometry follows ArenaView.Present: remote players are drawn at this frame's render-time sample (_actors),
-        // NPCs and players not yet in that sample at their newest delivered position.
+        // NPCs where their body was last drawn, whoever is not drawn yet at its newest delivered position.
         void DrawnPosition(InterpActor newest, out float x, out float y)
         {
             x = newest.X; y = newest.Y;
-            if (newest.Kind != ActorKind.Player) return;
+            if (newest.Kind != ActorKind.Player)
+            {
+                if (Arena != null && Arena.TryDrawnPlace(newest.Id, out float dx, out float dy)) { x = dx; y = dy; }
+                return;
+            }
             foreach (var drawn in _actors)
                 if (drawn.Id == newest.Id) { x = drawn.X; y = drawn.Y; return; }
         }
@@ -648,6 +713,17 @@ namespace Roguehalla.Client
                 Arena.FollowSmoothed(Cam, Session.Motion.DrawnX, Session.Motion.DrawnY, Time.unscaledDeltaTime, false);
         }
 
+        readonly WardrobeObserver _wardrobe = new WardrobeObserver();
+
+        WardrobeLook SeatLook()
+        {
+            var seat = _seatBinding;
+            if (IsDiagnostic || AccountFlow == null || !CurrentSeatBinding(seat) ||
+                !ReferenceEquals(seat.Session, Session) || !ReferenceEquals(seat.Owner.Owner, AccountOwner) ||
+                !ReferenceEquals(seat.Owner.Flow, AccountFlow)) return _wardrobe.Read(null, null);
+            return _wardrobe.Read(AccountFlow.Snapshot, seat.Owner.Name);
+        }
+
         void Present()
         {
             if (Arena == null) return;
@@ -656,6 +732,7 @@ namespace Roguehalla.Client
             Arena.SetHover(HoverActor());
             Arena.PresentCollections(Session.Collections);
             Arena.WeaponRangeSuppressed = Hud != null && Hud.TacticalMap != null && (Hud.TacticalMap.IsOpen || Hud.TacticalMap.IsPeeking);   // legacy hides the range guide over the map and a peek
+            Arena.Wear(Session.Me != null ? SeatLook() : null);
             Arena.Present(_actors, Session.Me, Session.Motion, _aimAngle);
             if (_traceLatency)
             {

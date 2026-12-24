@@ -5,6 +5,14 @@ You implement two finished packets one after the other in the Rust map generator
 
 **Start:** `git fetch origin && git checkout -b cloud/maps-lake origin/cloud-task/P-MAP-LAKE-1` (not from `main`).
 
+0. **First, small: the map tests judge the arena that is served.** The widened tests in `crates/rh-sim/tests/world_natural_rates.rs` and
+   `crates/rh-mapdress/tests` build on the old octagon; the server makes grand maps with `round_layout()`. Move them to the round arena
+   (`field` in `tests/support/natural_shape.rs` starts at the middle, which is stone there: start at the tile inside) and set the limits by
+   the same reckoning as in their comments. Measured there: calm ground 57 short deals of 960 (limit 55 was reckoned for the octagon's 29),
+   seed 70 has no shrine, seed 14 no barrows (of 300 maps five without barrows, two without a shrine). Decided: the generator may miss a
+   quest's place on at most 3 maps in 100; the strict rule (every quest accepted) belongs to saved maps, so to packet 2. Commit as
+   `oracle-amend:`, each test shown to still catch the fault it was made for. Also `crates/rh-server/examples/world_survey.rs`, option
+   `round`: its comparison with the un-natural map is outdated and stops at seed 1: remove the comparison, keep the walks.
 1. **P-MAP-LAKE-1:** the Frost lake keeps the owner's rule by the way it is laid, and with it both watchtowers stand (today 143 of 639
    maps refuse the Watchtowers quest). Brief `docs/backlog/packets/P-MAP-LAKE-1.md`; the failing tests are in the `oracle:` commits of
    the start branch and read-only for you. A working, unreviewed prototype: `origin/cloud-proto/P-MAP-LAKE-1`. Read it with your own

@@ -231,15 +231,17 @@ namespace Roguehalla.Client
         /// <summary>Feeds one frame. <paramref name="realSeconds"/> is any monotonic clock used only to age the animations.</summary>
         public void Observe(WishView? wish, double serverMs, float realSeconds)
         {
-            if (!wish.HasValue) { _hasPrevious = false; _flashStart = _pulseStart = float.NegativeInfinity; return; }
+            if (!wish.HasValue) { Reset(); return; }
             var w = wish.Value;
-            bool ready = w.Charges > 0 && serverMs >= w.ReadyAt;
+            if (_hasPrevious && _ability != w.Ability) Reset();
             bool cast = w.Cast.HasValue;
-            if (_hasPrevious && _ability == w.Ability)
+            bool ready = !cast && w.Charges > 0 && serverMs >= w.ReadyAt;
+            if (_hasPrevious)
             {
                 bool accepted = (cast && !_previousCast) || w.Charges < _previousCharges || w.ReadyAt > _previousReadyAt + 500d;
+                if (!ready || accepted) _pulseStart = float.NegativeInfinity;
                 if (accepted) _flashStart = realSeconds;
-                if (ready && !_previousReady) _pulseStart = realSeconds;
+                else if (ready && !_previousReady) _pulseStart = realSeconds;
             }
             _ability = w.Ability; _previousReady = ready; _previousReadyAt = w.ReadyAt; _previousCharges = w.Charges; _previousCast = cast;
             _hasPrevious = true;
