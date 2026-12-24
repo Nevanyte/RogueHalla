@@ -3,6 +3,21 @@ using System.Collections.Generic;
 
 namespace Roguehalla.Net.Protocol
 {
+    /// <summary>What the row of a Plague companion tells beside an ordinary actor's (P-ZOMBIE-RISE-2, protocol 25; Rust
+    /// <c>rh_protocol::WireCompanion</c>).</summary>
+    public struct WireCompanion
+    {
+        /// <summary>His growth, 1..3.</summary>
+        public byte Stage;
+        /// <summary>Goes on by one with each further body, modulo 4: a change plays the growing. Not a count.</summary>
+        public byte Bodies;
+        /// <summary>While he rises: the low byte of the server tick in which he was called; else null.</summary>
+        public byte? RiseTick;
+        /// <summary>Whole ticks from the call to server tick <paramref name="tick"/> (that of the snapshot the row is in); null when he
+        /// does not rise.</summary>
+        public byte? RisingFor(uint tick) { return RiseTick.HasValue ? (byte?)unchecked((byte)(tick - RiseTick.Value)) : null; }
+    }
+
     /// <summary>
     /// One visible actor. A value type: a snapshot's actors live inline in its array (no object per actor). The fields are
     /// declared widest first so the struct packs into 28 bytes (including v6 effects/displacement; v7 hunt fields); the wire order is fixed by <see cref="Read"/>/<see cref="Write"/>.
@@ -38,6 +53,9 @@ namespace Roguehalla.Net.Protocol
         /// 256ths of a turn (0 whenever <see cref="WalkTicks"/> is 0), and the whole ticks it is committed to (a lower bound).
         /// Never set on a mob. A plain count: any pair decodes (an encoder refuses a heading without ticks).</summary>
         public byte WalkDir, WalkTicks;
+        /// <summary>STUB (P-ZOMBIE-RISE-2, protocol 25): what a Plague companion's row (kind 2) tells beside an ordinary one's; null
+        /// for everybody else, and always null until the packet's implementer decodes it.</summary>
+        public WireCompanion? Companion { get { return null; } }
 
         // Full actor mask bits (append only): 0 kit, 1 hp, 2 status, 3 bounty, 4 kind ... 10 archetype, 11 flags, 12 off-hand,
         // 13 build marks, 14 mark plate, 15 walk hint (protocol 19: walk dir, walk ticks; set only while the ticks are not 0).

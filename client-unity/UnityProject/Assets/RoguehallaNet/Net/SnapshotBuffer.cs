@@ -38,6 +38,9 @@ namespace Roguehalla.Net
         public StatKey? TopStat1, TopStat2;
         /// <summary>Sentenced mark plate: tier 0..4, brand 0..100, mark tax percent 0..100 (all zero when unmarked).</summary>
         public byte MarkTier, Brand, MarkTax;
+        /// <summary>A Plague companion's growth and rising (protocol 25), from the newer snapshot; null for everybody else.
+        /// STUB (P-ZOMBIE-RISE-2): always null until the packet's implementer copies it.</summary>
+        public WireCompanion? Companion { get { return null; } }
     }
 
     /// <summary>
