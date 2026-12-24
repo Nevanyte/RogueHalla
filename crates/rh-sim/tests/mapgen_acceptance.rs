@@ -10,6 +10,8 @@ use rh_sim::mapgen::{certify, coliseum, map_hash, pipeline};
 use rh_sim::quests::board::map_admission;
 use rh_sim::Secrets;
 use std::sync::OnceLock;
+#[path = "support/natural_shape.rs"]
+mod shape;
 
 const SEEDS: u32 = 16;
 const W: usize = 160;
@@ -86,6 +88,20 @@ fn tile(x: f64, y: f64) -> usize {
 
 fn at(p: &TilePt) -> usize {
     p.y as usize * W + p.x as usize
+}
+
+/// The starts whose walk natural rock makes more than 1080 permille of what it was, by the measure the generator is held
+/// to (`world_natural_formations.rs`).
+fn walks_round(m: &GameMapData) -> Vec<usize> {
+    let starts = m.spawn_pool.iter().map(|s| tile(s.x, s.y));
+    let walks = shape::stretch(m);
+    let mut long: Vec<usize> = starts
+        .zip(walks)
+        .filter(|&(_, s)| s > 1080)
+        .map(|(t, _)| t)
+        .collect();
+    long.sort_unstable();
+    long
 }
 
 /// What the generator lets through keeps every promise of the generator and loads; the measures are taken; a report is
@@ -343,6 +359,83 @@ fn small_faults_name_their_tiles() {
     }
     let r = judge(&export(dry));
     assert!(!named(&r, Rule::FrostLake, "lake-size").small());
+}
+
+/// Of the generator 1080 permille is a rate: it breaks it on two maps in a hundred. A saved map keeps it for every start.
+#[test]
+fn rock_that_makes_a_start_walk_round_is_named() {
+    assert_eq!(limits().rock_way, 1080);
+    let named_starts = |r: &Report| -> Vec<usize> {
+        let mut tiles: Vec<usize> = r
+            .problems
+            .iter()
+            .filter(|p| p.rule == Rule::RockWay)
+            .map(|p| {
+                assert!(p.name == "rock-way" && p.small(), "{p}");
+                at(&p.tiles[0])
+            })
+            .collect();
+        tiles.sort_unstable();
+        tiles
+    };
+    for (map, r) in maps() {
+        let m = &map.map;
+        let longest = shape::stretch(m).into_iter().max().unwrap();
+        assert_eq!(r.rock_way, Some(longest as u32), "seed {}", m.seed);
+        assert_eq!(named_starts(r), walks_round(m), "seed {}", m.seed);
+    }
+
+    // A ridge across the way of a start, longer until some start walks round it.
+    let (whole, _) = with(Rule::RockWay);
+    let rock = 1 + whole
+        .features
+        .iter()
+        .position(|f| f.kind == FeatureKind::Infill)
+        .expect("natural rock");
+    let open = |m: &GameMapData| {
+        let mut seen = vec![false; W * W];
+        let mut left = vec![W / 2 * W + W / 2];
+        while let Some(t) = left.pop() {
+            if m.tiles[t] == TILE_FLOOR && !std::mem::replace(&mut seen[t], true) {
+                left.extend([t - 1, t + 1, t - W, t + W]);
+            }
+        }
+        m.spawn_pool.iter().all(|s| seen[tile(s.x, s.y)])
+    };
+    let ridge = |start: usize, half: i32| {
+        let mut m = whole.clone();
+        let (x, y) = ((start % W) as f64, (start / W) as f64);
+        let (dx, dy) = (80.0 - x, 80.0 - y);
+        let n = (dx * dx + dy * dy).sqrt();
+        for k in -2 * half..=2 * half {
+            let k = f64::from(k) / 2.0;
+            for deep in [7.0, 7.7, 8.4] {
+                let (a, b) = (x + (dx * deep - dy * k) / n, y + (dy * deep + dx * k) / n);
+                let inside = (2.0..158.0).contains(&a) && (2.0..158.0).contains(&b);
+                let t = if inside {
+                    b.round() as usize * W + a.round() as usize
+                } else {
+                    0
+                };
+                if m.tiles[t] == TILE_FLOOR && m.terrain[t] == 0 && m.feature_grid[t] == 0 {
+                    m.tiles[t] = TILE_WALL;
+                    m.feature_grid[t] = rock as u8;
+                }
+            }
+        }
+        m
+    };
+    let map = whole
+        .spawn_pool
+        .iter()
+        .flat_map(|s| (4..24).step_by(2).map(move |half| (tile(s.x, s.y), half)))
+        .map(|(start, half)| ridge(start, half))
+        .find(|m| open(m) && !walks_round(m).is_empty())
+        .expect("a ridge that a start walks round");
+    let long = walks_round(&map);
+    let r = judge(&export(map));
+    assert_eq!(named_starts(&r), long);
+    assert!(!r.accepted() && r.rock_way.is_some_and(|n| n > 1080));
 }
 
 /// The walk round the lava is measured on the finished map: rock that shuts one side of a flow is seen.
