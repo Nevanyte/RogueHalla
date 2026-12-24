@@ -1,5 +1,6 @@
 //! Pure map generation: shared plain/styled orchestration, five faction callbacks and independent hard certification.
 //! Inputs use row-major grids with exactly `w * h` cells and positive dimensions.
+pub mod acceptance;
 pub mod attempt;
 pub mod bushes;
 pub mod certify;

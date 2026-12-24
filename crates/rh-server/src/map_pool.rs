@@ -84,6 +84,8 @@ pub struct MadeMap {
 
 mod natural;
 pub use natural::NaturalMaker;
+#[cfg(test)]
+mod acceptance_tests;
 pub mod atlas;
 pub mod review;
 pub mod touch;

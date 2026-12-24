@@ -3,6 +3,7 @@ use rh_sim::{
     map::{TILE_FLOOR, TILE_WALL},
     mapdata::{FeatureKind, MapExport, Zone},
     mapgen::{
+        acceptance::{self, Report},
         landmarks::signature::frame::LandmarkFrame,
         style_rime::{dry_way_holds, lake_rule, mouth_lake_holds, second_lake_holds},
     },
@@ -340,6 +341,23 @@ pub fn score(m: &Measures) -> f64 {
         + 0.15 * less(f64::from(m.longest_border), 24.0)
         + 0.15 * balance
         + 0.1 * (rocks / 60.0).min(1.0)
+}
+
+/// Everything that is wrong with a finished map: the one answer the generator, a touch-up and the choice of the saved
+/// maps share (`rh_sim::mapgen::acceptance`), and whether the server can send it. STUB (P-MAP-ACCEPT-1).
+pub fn judge(map: &MapExport) -> Report {
+    acceptance::judge(map)
+}
+
+/// The verdict on a candidate: `ok`, `touch` (only small things are wrong) or `rejected`. STUB (P-MAP-ACCEPT-1).
+pub fn verdict(_report: &Report) -> &'static str {
+    "rejected"
+}
+
+/// Every problem in one field of the table: no comma and no line break; empty for an accepted map. STUB
+/// (P-MAP-ACCEPT-1).
+pub fn reasons(_report: &Report) -> String {
+    String::new()
 }
 
 /// Whether the map can take the board drawn from `secrets`, as a room would fit it.
