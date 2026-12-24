@@ -59,6 +59,12 @@ impl SavedMap {
         self.dress(&self.export)
     }
 
+    /// The map as an `rh-map/2` file, which `balance_lab --map` and `rh-headless --map` read: a bot match on a saved map.
+    /// STUB (P-MAP-ACCEPT-1).
+    pub fn rh_map(&self) -> Result<Vec<u8>, String> {
+        Err("not written yet".into())
+    }
+
     /// The decoration of `export`: this map, or a copy repaired for a quest board.
     fn dress(&self, export: &MapExport) -> Result<rh_mapdress::Dressing, String> {
         let rules = crate::runtime::shipped_dress_rules().map_err(str::to_owned)?;
