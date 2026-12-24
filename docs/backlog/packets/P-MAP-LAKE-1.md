@@ -89,8 +89,8 @@ server's natural pool makes them.
 |---|---|---|---|
 | `the_whole_lake_rule_holds_on_nine_maps_in_ten` | mouth lake 231, dry way 250, second lake 250, whole rule 231 | 8, 191, 160, 7 | 237, 256, 256, 237 |
 | `both_watchtowers_stand_and_can_be_reached` | two towers 250; rule and towers 231 | 188; 5 | 256; 237 |
-| `the_shore_is_not_a_drawn_figure` | median share outside the lake's own ellipse at least 0.05 (a drawn ellipse: 0.02 at most); median longest straight shore at most 13; no dry ground ringed on 246 | 0.08; 9; 157 | 0.07; 11; 253 |
-| `the_ice_share_stays_within_a_fifth_of_option_off` | 0.8 to 1.2 | @ICE@ | green, share 0.151 |
+| `the_shore_is_not_a_drawn_figure` | median share outside the lake's own ellipse at least 0.05 (a drawn ellipse: 0.01 at most); median longest straight shore at most 13; no dry ground ringed on 246 | 0.08; 9; 157 | 0.07; 11; 253 |
+| `the_ice_share_stays_within_a_fifth_of_option_off` | 0.8 to 1.2 | 0.69 (0.091 against 0.132) | 1.14 (0.151) |
 | `players_still_start_in_frost` (guard) | 250 | 256 | 253 |
 | `no_map_is_lost_and_few_attempts_are_spent` (guard) | none lost, at most 748 attempts | 0; 748 | 0; 593 |
 
@@ -137,7 +137,8 @@ other test files were not run.
 **Red on the base already** (run there on 2026-12-23), not caused here:
 - `world_natural_borders.rs` `maps_without_natural_mode_do_not_change`: the digest of the signed maps is 9136451023446724223 on
   the base and with the prototype alike, the pin says 13613833313160557032. The pin is older than the base. Until it is renewed
-  this guard cannot protect this packet: compare the digest with the base's by hand. It also stops `scripts/gate.sh`.
+  this guard cannot protect this packet: compare the digest with the base's by hand. It and the next two also stop
+  `scripts/gate.sh --oracle-check` ("red outside the oracle"), which is otherwise clean on this branch.
 - `world_natural_borders.rs` `the_land_certifies_and_walks_as_before` and `world_natural_formations.rs`
   `the_formations_certify_and_leave_room`: red on the base, green with the prototype.
 - `natural_scenery.rs`: `scenery_stands_in_groups` and `every_region_has_calm_ground` red on the base; with the prototype only the
