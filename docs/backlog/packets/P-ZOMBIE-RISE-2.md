@@ -3,8 +3,7 @@
 - **Serves:** not in the plan: owner request 2026-12-23 (the Plague companion with his own rising and growth); small wire packet decided
   by the coordinator 2026-12-24
 - **Implementer tier:** implementer-opus (wire, three decoders) · **Reviewer:** reviewer-opus
-- **Integration base:** the merge of P-ZOMBIE-RISE-1 (this branch is stacked on `packet/P-ZOMBIE-RISE-1-linear`, which stands on
-  `tmp/world-merge-1223o` @ 7a54013e6)
+- **Integration base:** the merge of P-ZOMBIE-RISE-1 (branch `packet/P-ZOMBIE-RISE-2-v2`, stacked on `packet/P-ZOMBIE-RISE-1-v2`)
 - **D-rules touched:** D1 n/a (no legacy behaviour) · D2 n/a · D5 owner-directed · D6/D9 none
 - **Lands with:** the client packet that draws him (`P-ZOMBIE-LOOK-1`). A build with only one of the two refuses the other's protocol.
 
@@ -39,6 +38,7 @@ Legacy has none of this. The pattern is P-NET-DRAWAHEAD-1a (commit cf21211bc, th
 - `crates/rh-policy/src/delivery/projection.rs`, `crates/rh-policy/src/lib.rs` (`POLICY_CONTRACT_VERSION`)
 - `client-unity/RoguehallaNet/**` and its Unity copy (`bash client-unity/sync-net.sh`), `client-unity/RoguehallaNet.Tests/**`
 - (the C# type is declared by the stub; `WireActor.Companion` becomes a decoded field)
+- (the Unity copy under `client-unity/UnityProject/Assets/RoguehallaNet/` is written by the script only; everything else in Unity is the client packet)
 - `crates/rh-server/web/probe.html`, `tools/protocol-js/**`, `tools/unity-browser-reload-proof/**` (version stamps)
 - the version pins named in section 8; `protocol/README.md`
 
@@ -84,7 +84,7 @@ Every other row keeps its bytes: the v24 frames of players and mobs are the same
 
 ## 8. Acceptance checks
 
-- `scripts/gate.sh --quick --oracle packet/P-ZOMBIE-RISE-2 --regen-fixtures`, `dotnet test client-unity/RoguehallaNet.Tests`,
+- `scripts/gate.sh --quick --oracle packet/P-ZOMBIE-RISE-2-v2 --regen-fixtures`, `dotnet test client-unity/RoguehallaNet.Tests`,
   `node tools/protocol-js/check-vectors.mjs`.
 - Golden vectors to add: `snapshot_companion` (one rising, one of stage 3), a delta chain `companion_delta`; refused:
   `snapshot_companion_stage_0`, `_spare_bits`, `_tick_without_rising`, `_on_a_player`. The vectors that stand for "an unknown mask bit" move on
@@ -125,7 +125,7 @@ Opus: small, but three languages must agree, and a delta rebuilt on a wrong base
   its production callers (`observe_into`, and `observe/public.rs` for the public snapshot).
 - `rise_tick` is the tick of the step in which the body was consumed, not the first tick somebody saw him.
 
-**Tried.** `P-ZOMBIE-RISE-2.prototype.patch` beside this file is a rough Rust version of P-ZOMBIE-RISE-1 and of this packet together (applies to
+**Tried.** `P-ZOMBIE-RISE-2.prototype.patch` beside this file (it also applies on top of the four elites' prototypes) is a rough Rust version of P-ZOMBIE-RISE-1 and of this packet together (applies to
 this branch; no C#, no JS, no vectors). With it the 13 tests of the rising, the 3 of the row, the delivery test and 4 of the 5 wire tests are green;
 the fifth waits for `v25.json`. It shows the places; write the real thing cleanly.
 
