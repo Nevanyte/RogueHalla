@@ -1,6 +1,6 @@
 # Cloud lane: maps
 
-You implement four packets one after the other in the Rust map generator, as `implementer-opus` (`CLAUDE.md`, `AGENTS.md`,
+You implement five packets one after the other in the Rust map generator, as `implementer-opus` (`CLAUDE.md`, `AGENTS.md`,
 `crates/rh-sim/AGENTS.md`). There is no Unity here and none is needed.
 
 **Start:** `git fetch origin && git checkout -b cloud/maps-lake origin/cloud-task/P-MAP-LAKE-1` (not from `main`).
@@ -34,7 +34,16 @@ You implement four packets one after the other in the Rust map generator, as `im
    from `coliseum.centre`; they need `round_layout()` and `inside()`, and new before-figures. The rock formations and barrows are newer than
    the prototype and must keep off the yard outside the volcano's box. Also only together with the client's model. Branch
    `cloud/maps-lava`, on top of the ice hall.
-4. **P-MAP-ACCEPT-1, last,** because the others change the maps and with them its guard digest: one shared judgement about a finished map,
+4. **P-MAP-FAITH-2:** temple and church stand on their new plans, `docs/cloud/temple-plan.txt` (37 x 37) and
+   `docs/cloud/church-plan.txt` (29 x 29); both designs are approved by the owner. No packet yet: brief and red tests first, as with the
+   ice hall. *Temple:* 20 of the 32 piers go; "32" is fixed in `mapgen_signature_hall.rs` (glyph counts, `art_faults`, feature
+   parameters) and in a test of `ruins.rs`; the 180 new floor tiles raise the bar for every region's floor share, so check the rates of
+   `world_natural_rates.rs` for the formations elsewhere. *Church:* the fences round the graves go, 18 low bench tiles come; benches need a
+   sign of their own in `spec.rs`, because `+` belongs to the graveyard; check the certifier's fence rules against them. *A free place of
+   7 x 7 tiles near the church* is reserved by the generator for a marker (its place for each facing: `x 20.5 to 27.5, z 0.5 to 7.5` in the
+   church's own frame when the door looks south, turned with the building), and a church whose door looks west keeps at least 4 more tiles
+   to the map's edge. Only together with the client's models. Branch `cloud/maps-faith`.
+5. **P-MAP-ACCEPT-1, last,** because the others change the maps and with them its guard digest: one shared judgement about a finished map,
    with strict rules for every saved map (every quest accepted; calm ground of at least 0.22 in every region; no start walks more than
    1080 permille round natural rock). Brief and tests `origin/cloud-task/P-MAP-ACCEPT-1`, prototype `origin/cloud-proto/P-MAP-ACCEPT-1-b`
    (**not compiled** on this base). Not in the brief: `rh-sim` can't see the props, so the server asks for calm ground
@@ -55,7 +64,7 @@ release, then `rh-sim`, `rh-policy`, `rh-server` (Postgres suites may be skipped
 every quest including the Watchtowers, before and after; pictures of maps 1 to 6 if the repository's map drawing example runs, small,
 under `docs/evidence/cloud-maps/`.
 
-**Done:** the four branches pushed, one or two commits each (`P-MAP-LAKE-1: ...`), and a report for each.
+**Done:** the five branches pushed, one or two commits each (`P-MAP-LAKE-1: ...`), and a report for each.
 
 ## Rules for every cloud lane
 
