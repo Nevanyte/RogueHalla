@@ -42,13 +42,19 @@ hash changes.
 | `quests` | 214 | 54% (missing: Watchtowers 103, PilgrimsPath 75, BarrowRun 45) |
 | `frost-lake` | 6 | 1.5% (size 332, gap 265, line 155, second lake 132, dry way 118) |
 | `borders` | 255 | 65% (a run over 16 tiles: 140; share over 42%: 3) |
-| `dials` | 182 | 46% (church facing west 146, church without room 38, volcano 39, cave 14, tree 0) |
-| all | 2 | 0.5%; 10 more fail only in small things |
-| all but the lake | 59 | 15% |
-| all but the lake and the quests | 117 | 30% |
+| Rule | Maps that pass | |
+|---|---|---|
+| `loads`, `generator`, `lava-way` | 395 | 100.0% (longest way 50 steps) |
+| `quests` | 214 | 54.2% (missing: Watchtowers 103, PilgrimsPath 75, BarrowRun 45) |
+| `frost-lake` | 6 | 1.5% (size 332, gap 265, line 155, second lake 132, dry way 118) |
+| `borders` | 255 | 64.6% (a run over 16 tiles: 140; share over 42%: 3) |
+| `dials` | 219 | 55.4% (no place: fire 32, frost 24, frost-edge 3, sentenced 70, sentenced-edge 71) |
+| all | 2 | 0.5%; 11 more fail only in small things |
+| all but the lake | 78 | 19.7% |
+| all but the lake and the quests | 144 | 36.5% |
 
-P-MAP-LAKE-1 and P-MAP-QUEST-LAND-1 raise the first two; P-MAP-NATURAL-3 the borders. The church is what stays: it faces
-west on 37% of the maps.
+P-MAP-LAKE-1 and P-MAP-QUEST-LAND-1 raise the first two; P-MAP-NATURAL-3 the borders. All 71 places over the
+map's edge belong to churches that face west (146 of the 395 maps; 58 of those have a free place).
 
 ## 3. Behaviour
 **Rules, in this order.** `Report::problems` is sorted by them; nothing stops at the first fault.
@@ -78,34 +84,41 @@ new columns `lava_way`, `border_share`, `dial_marks`. Cards and pictures for `ok
 not accepted after its touch-up; `--provisional` saves one that breaks no hard rule (the six maps shipped today).
 
 ## 4. Dials
-A landmark will carry a tall pointed part, the pointer, and a mark on the ground where the end of the pointer's shadow
-lies. A region's shadows always fall the same way, whichever way the landmark is turned. So the front decides whether the
-mark finds ground. The map keeps that ground free.
+A landmark will carry a tall pointed part and a mark on the ground at the end of its shadow. A region's shadows always fall
+the same way, whichever way the landmark is turned, so the front decides where the mark lies. The map keeps that ground free.
 
-- The end of the shadow: the pointer's place + direction x reach x counted height. Heights count in full up to 8 tiles
-  and a quarter above that. Places are in tiles from the middle of the anchor's `footprint`, x east, y south.
-- The front is the anchor's `front` as one of four directions, as `signature::axis` reads it for the drawing.
+- Places are in tiles from the middle of the anchor's `footprint`, x east, y south, as on the map. The front is the anchor's
+  `front` as one of four directions, as `signature::axis` reads it for the drawing.
+- The end of a shadow: the point's place + direction x reach x counted height. Heights count in full up to 8 tiles and a
+  quarter above that.
 
-| Landmark | Shadow, degrees south of east, tiles per tile of height | Pointer (x, y, height) | Mark: free tiles round it, farthest back |
+| Landmark | Shadow: degrees south of east, tiles per tile of height | The point (x, y, height) | Free tiles round the mark; how far it may give way |
 |---|---|---|---|
-| Fire, front east | 26, 1.25 | 1.0, 7.8, 11.4 | 1, 4 tiles |
-| Fire, other fronts | same | 7.0, -2.75, 12.8 | same |
-| Sentenced | 14, 1.55 | right 4.3, front 0.4, 30 (turns with the building; fronts south, east); left instead of right for fronts east, north | 3, 2.5 tiles |
-| Plague | 38, 0.95 | -18.5, 9.0, 14 | 1, 4 tiles |
-| Frost, front north | 62, 1.6 | 13.0, -5.0, 12 | 1, 4 tiles |
-| Frost, other fronts | same | 5.0, 7.0, 15 | same |
+| Fire, front east | 26, 1.25 | 1.0, 7.8, 12.3 | 1; 3.5 back along the shadow |
+| Fire, other fronts | same | 7.0, -2.75, 12.8 | 1; 4.5 back |
+| Plague | 38, 0.95 | -20.0, 9.0, 14 | 1; none |
+| Frost, front north | 62, 1.6 | 13.0, -5.0, 12 | 1; 3.5 back |
+| Frost, other fronts | same | 5.0, 7.0, 15 | 1; 3.5 back |
 
-- **The church facing west has no dial:** the shadow lies on its own roof. No tiles: no touch-up can mend it.
-- **The temple asks for nothing:** its shadow ends on its own columns whichever way it faces.
-- The mark may lie at the end of the shadow or back along it in half-tile steps. The first place that is free is taken
-  and reported (`Report::dials`: tile and margin; these tiles have to stay free).
-- Free: floor of any region without healing light, on the mark's tile and round it; the mark's own tile lies in the
-  landmark's region, outside the arena and outside the box of a roofed feature (`Church`, `Cave`).
-- When no place is free, the place with the fewest tiles in the way is named. A place blocked by a landmark's own tiles or
-  the arena, in another region or off the map, never becomes free: no tiles.
+| Landmark | Middle tile of the mark's place, x and y from the middle | Free tiles round it; how far it may give way |
+|---|---|---|
+| Sentenced, front south or north | 24, 4 (the 7 x 7 tiles from 20.5 to 27.5 and 0.5 to 7.5) | 3; one tile to any of the four sides |
+| Sentenced, front east or west | 20, 8 (16.5 to 23.5 and 4.5 to 11.5) | same |
+
+- **Which ways a landmark may face** is a value of its entry (`Pointer::faces`), open for all four in every entry (the church
+  facing west was confirmed on 2026-12-23). A way it leaves out is refused as `front-<region>`, without tiles. That is a
+  rule of its own, apart from `dial-<region>`, which asks for the free place whichever way the landmark faces.
+- **The temple asks for no ground:** its shadow ends on its own columns whichever way it faces.
+- The first place that is free is taken and reported (`Report::dials`: tile and margin; these tiles have to stay free).
+- Free: floor of any region without healing light, on the mark's tile and round it. The mark's own tile lies in the
+  landmark's region (the church: all 49 tiles do), outside the arena and outside the box of the `Cave`, which is roofed.
+- No place free: `dial-<region>` names the tiles in the way at the place that has the fewest. A place blocked by a
+  landmark's own tiles or the arena, or in another region, never becomes free: no tiles.
+- **Over the map's edge:** `dial-<region>-edge` names the side and how many tiles are missing. No touch-up helps there;
+  moving the landmark inward does, which is a later generator packet.
 - Only the table is fixed. It is one function (`acceptance::pointers`); a new landmark plan changes a line there and in the
   oracle's `DIALS`, and nothing else: boxes, fronts, roofs and ground are read from the map.
-- Checked against the designers' script on the same 395 maps: the same verdict on every landmark of every map.
+- Compared with the designers' script on the same 395 maps: 0 differing verdicts for the four landmarks.
 
 ## 5. What the implementer does
 The branch `proto/P-MAP-ACCEPT-1` is a working prototype (oracle green, existing map tests green). Use it as a reference.
@@ -147,9 +160,9 @@ Not: any generator step, limit or guarantee; landmark drawings; `content.rs`; wi
 ## 8. Acceptance checks
 - `scripts/gate.sh --quick --oracle packet/P-MAP-ACCEPT-1 --base tmp/world-merge-1223i` passes but for the two red tests
   named in section 2.
-- `map_atlas candidates 1198 4 <dir>`: seed 1200 is `ok`, each other row lists all its problems.
-- `map_atlas save <dir> <atlas> 1200`, then `map_atlas export <atlas> 1200 <file>.json`, then
-  `cargo run -p rh-headless --bin balance_lab -- --seeds 1..1 --map <file>.json` plays a match.
+- `map_atlas candidates 1025 4 <dir>`: seed 1027 is `ok`, each other row lists all its problems.
+- `map_atlas save <dir> <atlas> 1027`, then `map_atlas export <atlas> 1027 <file>.json`, then
+  `cargo run -p rh-headless --bin balance_lab -- --seeds 1..2 --map <file>.json` plays a match.
 - The hand-off gives the time of one `judge` and of one generated attempt before and after.
 
 ## Oracle files (read-only for implementers)
@@ -172,12 +185,17 @@ implementer-opus: the last gates of the generator decide which attempt a seed ke
 - `frames` rebuilt from a finished map carry only the anchor and the LOW lava; the generator passes its own.
 - A map that does not load is not asked for its quests; its other faults are still listed. A wrong grid size ends early.
 - `certify` and `intact` index by the full 160 x 160 grid and by `feature_grid`: check both sizes first.
-- `judge` costs most on a map that takes every board (about 84 boards). Share `Sites` where the board does not repair.
+- `judge` costs most on a map that takes every board: about 2.5 s in a test build against 0.07 s for a map that misses a
+  quest (generating one takes about 1 s). Most of it is the 64 board seeds; share `Sites` where the board does not repair.
 - Seed 10 must stay playable for the existing touch-up tests.
 
 ## Open for the coordinator
-- Frost's shadow reach is 1.6 here (the binding table); the sun packet in work still has 1.5. Both must end up the same.
+- Frost's shadow reach is 1.6 here (the binding table); the sun packet in work had 1.5 when this was written.
 - A straight run of at most 16 tiles is taken from the map review and refuses 35% of the maps; P-MAP-NATURAL-2 allows 40.
-- The church faces west on 37% of the maps, and nothing in work changes that.
+- Frost's point with the front to the north (12 high here, 15 in the newest design) is not final. A change is one table
+  line and one line of the oracle.
+- "One tile to any side" is read as the four sides, not the corners.
+- P-MAP-LAVA-3 brings a table by direction for the ground before the mine. It is that packet's rule; it can join
+  `acceptance` as one more rule when it lands.
 
 ## Notes from previous attempts
