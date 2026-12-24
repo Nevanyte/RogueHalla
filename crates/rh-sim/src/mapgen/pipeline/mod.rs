@@ -355,6 +355,50 @@ impl<'f> Pipeline<'f> {
     ) -> Result<Option<GameMapData>, Error> {
         first_attempt(limit, |n| self.plain_attempt(seed, n, options))
     }
+    /// The settled ground of a natural map's Frost lakes (`style_rime::Bed`): the camps and the borders are fixed, nothing
+    /// else stands yet. The cave is landed on a bare copy of the stage to read its mouth.
+    fn lake_bed(
+        &self,
+        frame: &attempt::AttemptFrame,
+        key: (u32, u32),
+    ) -> Result<Option<super::style_rime::Bed>, Error> {
+        let s = &frame.state;
+        let bare = self
+            .landmarks
+            .apply_with(frame, |_, _, _| {})
+            .map_err(Error::Input)?;
+        let Some(mut bare) = bare else {
+            return Ok(None);
+        };
+        let cave = self
+            .signature
+            .apply_only(frame, &mut bare, Zone::Frost)
+            .map_err(Error::Input)?;
+        let slot = s
+            .order
+            .iter()
+            .position(|f| *f == crate::content::FactionId::Frost);
+        let (Some(cave), Some(slot)) = (cave, slot) else {
+            return Ok(None);
+        };
+        let clear = vec![0; W * H];
+        let camps: Vec<usize> = s.layout.camps.iter().map(|c| c.site).collect();
+        let hard = self
+            .spawns
+            .style_protect(&s.layout.camps, &clear, &vec![0; W * H], &clear);
+        Ok(super::style_rime::Bed::plan(
+            &super::style_rime::Land {
+                fixed: self.fixed,
+                tiles: &s.tiles,
+                zone: &s.partition.zone,
+                slot: slot as u8 + 1,
+                camps: &camps,
+                hard: &hard,
+                anchor: &cave.frames[0].anchor,
+            },
+            crate::rng::hash_seed(key.0, key.1, 0x6265_6400, 0),
+        ))
+    }
     // One orchestrator owns both modes, including the same main RNG, original pool masks and tail.
     fn build_attempt(
         &self,
@@ -394,22 +438,31 @@ impl<'f> Pipeline<'f> {
             );
         }
         observe(Phase::Prefix, &frame.rng, &[]);
+        let mut bed = if natural.pools {
+            self.lake_bed(&frame, natural_key)?
+        } else {
+            None
+        };
         let Some(mut landmark) = self
             .landmarks
-            .apply_with(&frame, |_, rt, inputs| {
-                if natural.places {
+            .apply_with(&frame, |zone, rt, inputs| match &bed {
+                // The lake settles Frost's towers; every other zone, and Frost without a lake, keeps its natural siting.
+                Some(bed) if zone == Zone::Frost => {
+                    self.recipes
+                        .towers_beside(rt, inputs, &bed.lake, bed.kept());
+                }
+                _ if natural.places => {
                     self.recipes
                         .apply_natural(rt, inputs, &frame.state.reserved);
-                } else {
-                    self.recipes.apply(rt, inputs);
                 }
+                _ => self.recipes.apply(rt, inputs),
             })
             .map_err(Error::Input)?
         else {
             return Ok(AttemptReport::refused(Refusal::Landmarks));
         };
         // G1/G2: the signature landmarks join the Landmarks phase before spawns and stylers; own stream only (G6).
-        let placed = if options.signature && styled {
+        let mut placed = if options.signature && styled {
             // The sites were reserved with the definition this phase builds with (`AttemptContext::with_signature`).
             assert_eq!(
                 self.prefix.signature_definition(),
@@ -461,27 +514,84 @@ impl<'f> Pipeline<'f> {
                 &mut state.territory_grid,
             );
         }
-        let picked = spawns::prepare_and_pick(
-            &self.spawns,
-            &spawns::PoolInput {
-                tiles: &state.tiles,
-                zone: &state.zone,
-                landmark_near1: &landmark.masks.near1,
-                camps: &camps,
-            },
-            &mut || frame.rng.next_f64(),
-        );
+        let open = spawns::PoolInput {
+            tiles: &state.tiles,
+            zone: &state.zone,
+            landmark_near1: &landmark.masks.near1,
+            camps: &camps,
+        };
+        let mut random = || frame.rng.next_f64();
+        // Round the lakes: of a few pools the first whose walks are of a length and cross little water, else the best.
+        let picked = match &bed {
+            None => spawns::prepare_and_pick(&self.spawns, &open, &mut random),
+            Some(bed) => {
+                let mut best: Option<(super::style_rime::Worth, spawns::PickedPool)> = None;
+                let pools = super::style_rime::bed_pools();
+                let loose = self.spawns.with_least(pools.least);
+                for crossing in pools.crossing {
+                    let mut closed = landmark.masks.near1.clone();
+                    bed.close_spawns(self.fixed, &state.tiles, crossing, &mut closed);
+                    let input = spawns::PoolInput {
+                        landmark_near1: &closed,
+                        ..open
+                    };
+                    let Some(mut pool) = spawns::prepare_and_pick(&loose, &input, &mut random)
+                    else {
+                        continue;
+                    };
+                    let [even, uneven] = pools.even;
+                    spawns::fill_pool(&loose, &input, &mut pool, pools.full, even);
+                    if pool.pool.len() < pools.enough {
+                        spawns::fill_pool(&loose, &input, &mut pool, pools.full, uneven);
+                    }
+                    if pool.pool.len() < self.shared.spawns.pool_min {
+                        continue;
+                    }
+                    let worth = bed.judge(
+                        &spawn_walks(&state.tiles, &pool.pool, self.fixed.inside())?,
+                        |t| bed.home(&state.zone, t),
+                    );
+                    if best.as_ref().is_none_or(|b| worth > b.0) {
+                        best = Some((worth, pool));
+                    }
+                    if worth.good() {
+                        break;
+                    }
+                }
+                best.map(|b| b.1)
+            }
+        };
         let Some(picked) = picked else {
             return Ok(AttemptReport::refused(Refusal::SpawnPool));
         };
         let pool = picked.pool;
         observe(Phase::Spawns, &frame.rng, &pool);
-        let protect = self.spawns.style_protect(
+        let mut protect = self.spawns.style_protect(
             &camps,
             &landmark.masks.near1,
             &state.feature_owner,
             &picked.protection.halo,
         );
+        if let Some(bed) = &mut bed {
+            let walks: Vec<Vec<usize>> = spawn_walks(&state.tiles, &pool, self.fixed.inside())?
+                .into_iter()
+                .map(|w| w.1)
+                .collect();
+            let cave = placed
+                .iter_mut()
+                .flat_map(|p| &mut p.frames)
+                .find(|f| f.zone() == Zone::Frost);
+            if let Some(cave) = cave {
+                bed.lay_way(&state.tiles, &state.terrain, &cave.anchor);
+                bed.lay_second(
+                    &protect,
+                    &walks,
+                    crate::rng::hash_seed(natural_key.0, natural_key.1, 0x6265_6400, 1),
+                );
+                bed.mark(cave);
+            }
+            bed.way.iter().for_each(|&t| protect[t] = 1);
+        }
         // Stage six: callbacks use private map streams; the attempt's main stream is untouched.
         let mut props: Vec<MapProp> = Vec::new();
         let lies: Vec<super::geography::Lie> = placed
@@ -574,6 +684,7 @@ impl<'f> Pipeline<'f> {
                         boxes: &landmark.masks.boxes,
                         protect: &protect,
                         pool5: &picked.protection.pool5,
+                        bed: bed.as_ref(),
                     },
                     natural_key,
                 );
@@ -599,6 +710,9 @@ impl<'f> Pipeline<'f> {
                 &picked.protection.pool5,
                 &self.terrain,
             )?;
+        }
+        if let Some(bed) = &bed {
+            bed.kept().for_each(|t| protect[t] = 1);
         }
         let empty = vec![Vec::new(); zones::ZONES];
         let input = repair::Input {
@@ -682,6 +796,9 @@ impl<'f> Pipeline<'f> {
                 &picked.protection.pool5,
                 natural_key,
             );
+            if let Some(bed) = &bed {
+                bed.open_way(&mut state.tiles);
+            }
         }
         if natural.corners {
             super::geography::join_corners(&mut state, &input, &nets, &picked.protection.pool5);

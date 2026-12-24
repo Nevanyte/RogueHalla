@@ -60,6 +60,19 @@ impl<'f> SpawnContext<'f> {
             halo: c.halo_offsets().to_vec(),
         }
     }
+    /// The same rules for a pool that may be picked with only `least` places, to be filled afterwards.
+    pub(in crate::mapgen) fn with_least(&self, least: usize) -> Self {
+        Self {
+            fixed: self.fixed,
+            rules: SpawnDefinition {
+                pool_min: least,
+                ..self.rules
+            },
+            ring_road: self.ring_road,
+            clearing: self.clearing.clone(),
+            halo: self.halo.clone(),
+        }
+    }
     pub fn landmark_masks(&self, buildings: &[TileRect]) -> LandmarkMasks {
         let mut out = LandmarkMasks {
             boxes: vec![0; W * H],
@@ -256,13 +269,12 @@ fn zone_count(pool: &[usize], zone: &[u8]) -> usize {
     }
     seen.iter().filter(|&&v| v).count()
 }
-pub fn pick_spawn_pool(
-    context: &SpawnContext<'_>,
+/// The tiles a player may start on, in row order.
+fn candidates(
+    d: &SpawnDefinition,
     input: &PoolInput<'_>,
     preparation: &SpawnPreparation,
-    rng: &mut impl FnMut() -> f64,
-) -> Option<Vec<usize>> {
-    let d = &context.rules;
+) -> Vec<usize> {
     let r0 = W.min(H) as f64 / 2.0;
     let lo = d.ring_lo * r0;
     let hi = d.ring_hi * r0;
@@ -305,6 +317,83 @@ pub fn pick_spawn_pool(
             }
         }
     }
+    candidates
+}
+/// Whether two players may start on these two tiles.
+fn admissible(d: &SpawnDefinition, tiles: &[u8], a: usize, b: usize) -> bool {
+    let distance = f64::from(d2(a, b));
+    if distance >= d.safe_separation * d.safe_separation {
+        true
+    } else if distance < d.separation * d.separation {
+        false
+    } else {
+        segment_blocked(
+            tiles,
+            W,
+            H,
+            (a % W) as i32,
+            (a / W) as i32,
+            (b % W) as i32,
+            (b / W) as i32,
+            crate::map::MASK_SIGHT,
+        )
+    }
+}
+/// Pack a picked pool tighter by the same rules, up to `target` places: a place that is free, or two for one. The longest
+/// walk may be `even` times the shortest. Draws nothing.
+pub(in crate::mapgen) fn fill_pool(
+    context: &SpawnContext<'_>,
+    input: &PoolInput<'_>,
+    picked: &mut PickedPool,
+    target: usize,
+    even: f64,
+) {
+    let d = &context.rules;
+    let walk = &picked.preparation.centre_walk;
+    let pool = &mut picked.pool;
+    let Some(least) = pool.iter().map(|&t| walk[t]).min() else {
+        return;
+    };
+    let most = f64::from(least) * even;
+    let band: Vec<usize> = candidates(d, input, &picked.preparation)
+        .into_iter()
+        .filter(|&t| walk[t] >= least && f64::from(walk[t]) <= most)
+        .collect();
+    while pool.len() < target {
+        let near: Vec<(usize, Vec<usize>)> = band
+            .iter()
+            .map(|&q| {
+                let bars = |&k: &usize| !admissible(d, input.tiles, q, pool[k]);
+                (q, (0..pool.len()).filter(bars).take(2).collect())
+            })
+            .collect();
+        if let Some((free, _)) = near.iter().find(|(_, bars)| bars.is_empty()) {
+            pool.push(*free);
+            continue;
+        }
+        let swap = (0..pool.len()).find_map(|k| {
+            let own: Vec<usize> = near.iter().filter(|n| n.1 == [k]).map(|n| n.0).collect();
+            own.iter().enumerate().find_map(|(n, &a)| {
+                let pair = own[n + 1..]
+                    .iter()
+                    .find(|&&b| admissible(d, input.tiles, a, b));
+                pair.map(|&b| (k, a, b))
+            })
+        });
+        let Some((k, a, b)) = swap else { break };
+        pool[k] = a;
+        pool.push(b);
+    }
+    picked.protection = context.pool_masks(pool);
+}
+pub fn pick_spawn_pool(
+    context: &SpawnContext<'_>,
+    input: &PoolInput<'_>,
+    preparation: &SpawnPreparation,
+    rng: &mut impl FnMut() -> f64,
+) -> Option<Vec<usize>> {
+    let d = &context.rules;
+    let candidates = candidates(d, input, preparation);
     if candidates.is_empty() {
         return None;
     }
@@ -314,26 +403,7 @@ pub fn pick_spawn_pool(
         .collect();
     walks.sort();
     let safe2 = d.safe_separation * d.safe_separation;
-    let sep2 = d.separation * d.separation;
-    let admissible = |a: usize, b: usize| {
-        let distance = f64::from(d2(a, b));
-        if distance >= safe2 {
-            true
-        } else if distance < sep2 {
-            false
-        } else {
-            segment_blocked(
-                input.tiles,
-                W,
-                H,
-                (a % W) as i32,
-                (a / W) as i32,
-                (b % W) as i32,
-                (b / W) as i32,
-                crate::map::MASK_SIGHT,
-            )
-        }
-    };
+    let admissible = |a: usize, b: usize| admissible(d, input.tiles, a, b);
     let mut bands = Vec::new();
     for quantile in d.quantile_first..=d.quantile_last {
         let level = f64::from(walks[((walks.len() - 1) * quantile) / d.quantile_denominator]);

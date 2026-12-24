@@ -1,4 +1,5 @@
 //! Frost stage-six callbacks. All writes use the guarded phase-specific runtime.
+mod bed;
 mod guarantees;
 mod lakes;
 mod mouth_lake;
@@ -19,6 +20,7 @@ use crate::mapgen::{
     },
     terrain_gate::{PropKind, TerrainKind},
 };
+pub(in crate::mapgen) use bed::{pools as bed_pools, Bed, Land, Worth};
 pub use guarantees::guarantees;
 pub use rules::{default_definition, visit_content, Definition};
 pub use targets::{dry_way_holds, lake_rule, mouth_lake_holds, second_lake_holds, LakeRule};

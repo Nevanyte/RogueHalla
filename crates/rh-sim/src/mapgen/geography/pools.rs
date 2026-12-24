@@ -90,6 +90,8 @@ pub(in crate::mapgen) struct Kept<'a> {
     pub boxes: &'a [u8],
     pub protect: &'a [u8],
     pub pool5: &'a [u8],
+    /// The Frost lakes lie on their settled bed (`style_rime::Bed`): their shores are drawn already.
+    pub bed: Option<&'a crate::mapgen::style_rime::Bed>,
 }
 
 /// Lay each bog pool again as one to three thin crescents along the contour round the great stump, dry strings between
@@ -107,6 +109,10 @@ pub(in crate::mapgen) fn shape_pools(
         (FeatureKind::Mere, Zone::Frost),
         (FeatureKind::BogPool, Zone::Plague),
     ] {
+        if let (FeatureKind::Mere, Some(bed)) = (kind, kept.bed) {
+            bed.freeze(state, kept.walks, kept.protect);
+            continue;
+        }
         let Some(lie) = lies.iter().find(|l| l.zone == zone) else {
             continue;
         };
