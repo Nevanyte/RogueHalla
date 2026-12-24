@@ -58,7 +58,10 @@ fn check_and_the_tool_give_the_shared_answer() {
     for seed in 1..=6 {
         let map = live(seed);
         let report = review::judge(&map);
-        assert_eq!(report, acceptance::judge(&map), "seed {seed}");
+        // The server adds what only it can ask: whether the map can be sent, and its props.
+        let mut shared = report.clone();
+        shared.problems.retain(|p| p.rule != Rule::CalmGround);
+        assert_eq!(shared, acceptance::judge(&map), "seed {seed}");
         let mut hard: Vec<&str> = report
             .problems
             .iter()
@@ -89,6 +92,80 @@ fn check_and_the_tool_give_the_shared_answer() {
     few.map.spawn_pool.truncate(1);
     let report = review::judge(&rehash(few));
     assert!(!report.accepted() && !report.holds(Rule::Loads));
+}
+
+/// The regions `report` finds too full, by its calm-ground problems.
+fn full(report: &acceptance::Report) -> Vec<String> {
+    let calm = report
+        .problems
+        .iter()
+        .filter(|p| p.rule == Rule::CalmGround);
+    calm.map(|p| {
+        // No change of a few tiles gives a region its calm back.
+        assert!(!p.small() && !p.what.is_empty(), "{p}");
+        p.name.strip_prefix("calm-").expect("its name").to_owned()
+    })
+    .collect()
+}
+
+/// Of the generator calm ground is an average (`rh-mapdress`, `every_region_has_calm_ground`): one region in twenty-three
+/// falls short in its one deal. A saved map keeps 0.22 in every region, with the props it is served with.
+#[test]
+fn every_region_of_a_saved_map_keeps_its_calm_ground() {
+    use rh_mapdress::{calm_ground, dress_natural, CALM_MIN};
+    assert!(!Rule::CalmGround.must_hold());
+    let rules = crate::runtime::shipped_dress_rules().unwrap();
+    for seed in 1..=8 {
+        let map = live(seed);
+        let served = dress_natural(&map.map, u64::from(map.legacy_map_hash_u32), rules);
+        let short = |d: &rh_mapdress::Dressing| -> Vec<String> {
+            let shares = calm_ground(&map.map, d).into_iter();
+            shares
+                .filter(|s| s.1 < CALM_MIN)
+                .map(|s| s.0.as_str().to_owned())
+                .collect()
+        };
+        let report = review::judge(&map);
+        assert_eq!(full(&report), short(&served), "seed {seed}");
+        assert_eq!(report, review::judge_served(&map, &served), "seed {seed}");
+
+        // The same map with nothing on it, and with one region strewn full.
+        let bare = review::judge_served(&map, &rh_mapdress::Dressing::default());
+        assert_eq!(full(&bare), Vec::<String>::new(), "seed {seed}");
+        let mut strewn = rh_mapdress::Dressing::default();
+        let w = map.map.w as usize;
+        for i in (0..map.map.tiles.len()).filter(|i| i % w % 6 == 0 && i / w % 6 == 0) {
+            if map.map.region_grid[i] == rh_sim::mapdata::Zone::Frost.code() {
+                let mut prop = served.props[0];
+                (prop.x, prop.y) = ((i % w * 32 + 16) as u16, (i / w * 32 + 16) as u16);
+                strewn.props.push(prop);
+            }
+        }
+        assert_eq!(
+            short(&strewn),
+            ["frost"],
+            "seed {seed}: the test's own strewn map"
+        );
+        let report = review::judge_served(&map, &strewn);
+        assert_eq!(full(&report), ["frost"], "seed {seed}");
+        assert!(!report.accepted() && review::reasons(&report).contains("calm-frost"));
+    }
+}
+
+/// A touched-up map is judged by the props it is served with, which are not those of a fresh map of the same tiles.
+#[test]
+fn a_saved_map_is_judged_with_the_props_it_is_served_with() {
+    for saved in &Atlas::embedded().unwrap().maps {
+        let served = saved.dressing().unwrap();
+        let report = review::judge_served(&saved.export, &served);
+        let shares = rh_mapdress::calm_ground(&saved.export.map, &served);
+        let short: Vec<&str> = shares
+            .iter()
+            .filter(|s| s.1 < rh_mapdress::CALM_MIN)
+            .map(|s| s.0.as_str())
+            .collect();
+        assert_eq!(full(&report), short, "map {}", saved.export.map.seed);
+    }
 }
 
 /// A touch-up may not spoil what was good enough before, and is told which rule it spoiled.
