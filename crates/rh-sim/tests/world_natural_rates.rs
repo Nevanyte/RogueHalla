@@ -4,6 +4,8 @@
 //! On the eight sweep maps such a limit is decided by chance. Over 640 seeds, taken eight at a time, 40 fences on eight maps
 //! failed 25 or 26 sets of 80 and no walk over 1080 permille 12 or 13, with one generator as with the next. Each test names
 //! the rate measured, and how often its limit turns red by chance alone.
+#[path = "support/natural_quests.rs"]
+mod quests;
 #[path = "support/natural_shape.rs"]
 mod shape;
 use rh_sim::mapdata::{GameMapData, Zone};
@@ -192,6 +194,24 @@ fn the_shrine_is_sited_from_the_temples_real_front() {
         far.len() * 100 <= maps.len() * 20,
         "{} of {} shrines more than 24 tiles from the way to the temple's entrance, at most 20%: {far:?}",
         far.len(),
+        maps.len()
+    );
+}
+
+/// P-MAP-QUEST-LAND-1: at least 95 of 100 natural maps hold every place a quest visits (the watchtowers are P-MAP-LAKE-1's).
+/// Measured 199 of 200, 99.5% over 640 maps, and 68.5% before that packet. Until 2026-12-24 it was asked of a hundred maps in a release
+/// build, which no gate step runs.
+#[test]
+fn ninety_five_of_a_hundred_natural_maps_hold_every_place() {
+    let maps = maps();
+    let (good, why) = quests::accepted(maps);
+    println!(
+        "{good} of {} maps accept every quest but the watchtowers'",
+        maps.len()
+    );
+    assert!(
+        good * 100 >= maps.len() * 95,
+        "{good} of {} maps accept every quest but the watchtowers'; refusals by seed: {why:?}",
         maps.len()
     );
 }

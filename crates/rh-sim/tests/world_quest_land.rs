@@ -1,17 +1,17 @@
 //! P-MAP-QUEST-LAND-1: a natural map holds the places its quests visit. Every quest that needs a landmark finds it (the
 //! watchtowers are P-MAP-LAKE-1's), the pilgrims' shrine stands beside the way to the temple, and the barrows are a
 //! village with a tunnel. The quest rules themselves are asked (`placement::plan`); nothing here restates them.
+#[path = "support/natural_quests.rs"]
+mod quests;
 #[path = "support/natural_shape.rs"]
 mod shape;
 use rh_sim::map::TILE_FLOOR;
-use rh_sim::mapdata::{FeatureKind, GameMapData, MapExport, MapFeature, Zone};
+use rh_sim::mapdata::{FeatureKind, GameMapData, MapFeature, Zone};
 use rh_sim::mapgen::{
     coliseum,
     geography::Parts,
-    map_hash::map_hash,
     pipeline::{Phase, Pipeline},
 };
-use rh_sim::quests::board::placement;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -43,52 +43,6 @@ fn sweep(seeds: std::ops::RangeInclusive<i64>) -> Vec<GameMapData> {
 fn maps() -> &'static [GameMapData] {
     static MAPS: OnceLock<Vec<GameMapData>> = OnceLock::new();
     MAPS.get_or_init(|| sweep(1..=32))
-}
-
-/// What refuses the map, over twenty boards that deal every ordered pair of every region's five quests. Two watchtowers
-/// are not asked here.
-fn refusals(map: &GameMapData) -> Vec<String> {
-    let arena = MapExport {
-        format: "rh-map/2".into(),
-        legacy_map_hash_u32: u32::from_str_radix(&map_hash(map), 16).unwrap(),
-        map: map.clone(),
-    }
-    .validate()
-    .expect("valid map")
-    .into_arena()
-    .expect("arena");
-    let mut out: Vec<String> = (0..20)
-        .filter_map(|pair| {
-            let words = [f64::from(pair / 4) + 0.5, f64::from(pair % 4) + 0.5];
-            let mut n = 0;
-            placement::plan(&arena.map, &mut || {
-                n += 1;
-                if n % 2 == 1 {
-                    words[0] / 5.0
-                } else {
-                    words[1] / 4.0
-                }
-            })
-            .err()
-        })
-        .filter(|why| !why.contains("Watchtowers"))
-        .collect();
-    out.sort();
-    out.dedup();
-    out
-}
-
-fn accepted(maps: &[GameMapData]) -> (usize, BTreeMap<String, Vec<i64>>) {
-    let mut why: BTreeMap<String, Vec<i64>> = BTreeMap::new();
-    let mut good = 0;
-    for m in maps {
-        let refused = refusals(m);
-        good += usize::from(refused.is_empty());
-        for r in refused {
-            why.entry(r).or_default().push(m.seed);
-        }
-    }
-    (good, why)
 }
 
 fn features(m: &GameMapData, on: impl Fn(&MapFeature) -> bool) -> Vec<(usize, &MapFeature)> {
@@ -123,26 +77,13 @@ fn gap(a: &rh_sim::mapdata::TileRect, b: &rh_sim::mapdata::TileRect) -> i32 {
     x.max(y)
 }
 
-/// The goal on 32 maps, with room for two of them to fail.
+/// The goal on 32 maps, with room for two of them to fail; on 200 it is asked in `world_natural_rates.rs`.
 #[test]
 fn natural_maps_hold_every_place_a_quest_visits() {
     let maps = maps();
-    let (good, why) = accepted(maps);
+    let (good, why) = quests::accepted(maps);
     assert!(
         maps.len() >= 30 && good * 100 >= maps.len() * 93,
-        "{good} of {} maps accept every quest but the watchtowers'; refusals by seed: {why:?}",
-        maps.len()
-    );
-}
-
-/// The goal itself: at least 95 of 100.
-#[test]
-#[cfg_attr(debug_assertions, ignore = "a hundred maps: release only")]
-fn ninety_five_of_a_hundred_natural_maps_hold_every_place() {
-    let maps = sweep(1..=100);
-    let (good, why) = accepted(&maps);
-    assert!(
-        maps.len() >= 98 && good >= 95,
         "{good} of {} maps accept every quest but the watchtowers'; refusals by seed: {why:?}",
         maps.len()
     );
