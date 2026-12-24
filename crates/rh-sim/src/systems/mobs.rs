@@ -391,6 +391,9 @@ pub(crate) fn validate(
                 {
                     return Err("invalid zombie companion".into());
                 }
+                if !super::plague_zombies::valid_rising(k, w.server_time, m) {
+                    return Err("impossible rising of a companion".into());
+                }
             }
             (None, false) => {}
             _ => return Err("zombie owner/state mismatch".into()),
