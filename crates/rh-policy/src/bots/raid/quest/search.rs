@@ -337,10 +337,10 @@ impl Executor for Search {
             }
             Some(row) => {
                 if self.portions.is_empty() {
-                    // At acceptance the view lists the forager first if it lives, then the three portions.
-                    let points = objectives(cx, &row);
-                    let first = points.len().saturating_sub(PARTS);
-                    self.portions = points[first..].to_vec();
+                    // At acceptance the view lists the three portions first, then the forager if it lives
+                    // (`attempts/directions.rs`: the next step leads).
+                    self.portions = objectives(cx, &row);
+                    self.portions.truncate(PARTS);
                 }
                 if row.owner_progress > self.progress {
                     self.desk.answered(FEED);
