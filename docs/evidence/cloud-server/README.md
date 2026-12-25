@@ -1,7 +1,7 @@
 # Measurements of the server lane, December 2026
 
 Seven packets in a row: P-FIRE-LEAP-3, P-MOB-BEHEMOTH-1, P-ELITE-WINDUP-1, P-HITBOX-NEW-MODELS-1, P-ELITE-SPEED-1, P-ZOMBIE-RISE-1 and P-ZOMBIE-RISE-2. **Nothing was
-tuned.** "Before" is `cloud/server-leap` (`842b083d1`: the leap changes no fight of a creature), "after" is `cloud/server-rise-2`. The hand-off reports are in [HANDOFF.md](HANDOFF.md).
+tuned.** "Before" is `cloud/server-leap` (`842b083d1`: the leap changes no fight of a creature), "after" is the end of the row, P-ZOMBIE-RISE-2 (on `cloud/server-lane-open`). The hand-off reports are in [HANDOFF.md](HANDOFF.md).
 
 ## Can a hero walk out of a warning?
 
