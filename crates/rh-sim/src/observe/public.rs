@@ -79,7 +79,12 @@ pub fn try_public_snapshot(sim: &Sim) -> Result<PublicSnapshot, crate::OfferErro
         mobs: sim
             .mobs()
             .iter()
-            .map(|mob| mob_view(&sim.w, mob, sim.server_time()))
+            .map(|mob| {
+                Ok(ActorView {
+                    companion: crate::systems::plague_zombies::row(&sim.k, &sim.w, mob),
+                    ..mob_view(&sim.w, mob, sim.server_time())?
+                })
+            })
             .collect::<Result<_, _>>()?,
         camps: sim.camp_rosters().to_vec(),
         tick: sim.tick(),

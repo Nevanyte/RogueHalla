@@ -19,8 +19,8 @@ namespace Roguehalla.Net.Tests
         [Test] public void CodecSpeaksProtocol18OrLater() { Assert.GreaterOrEqual((int)Wire.ProtocolVersion, 18); }
         /// <summary>P-NET-DRAWAHEAD-1a pinned 19; P-SYNC-ORIGIN-1 merged both protocol-19 wires as 20; origin took 20 and 21
         /// (heal props, tick rate); P-SYNC-ORIGIN-2 merged both lines as 22; origin took 23 (quests); P-SYNC-ORIGIN-3 merged
-        /// both lines as 24.</summary>
-        [Test] public void CodecSpeaksProtocol24() { Assert.AreEqual(24, Wire.ProtocolVersion); }
+        /// both lines as 24; P-ZOMBIE-RISE-2 moved it to 25.</summary>
+        [Test] public void CodecSpeaksProtocol25() { Assert.AreEqual(25, Wire.ProtocolVersion); }
 
         [Test]
         public void V18FixtureExistsAndItsHelloSays18()
@@ -51,12 +51,12 @@ namespace Roguehalla.Net.Tests
         }
 
         [Test]
-        public void AProtocol23WelcomeIsRefusedAndA24WelcomeAccepted()
+        public void AProtocol24WelcomeIsRefusedAndA25WelcomeAccepted()
         {
             // P-WIRE19-A refused 17, P-NET-DRAWAHEAD-1a refused 18; P-SYNC-ORIGIN-1 (protocol 20) refuses both and 19;
             // P-SYNC-ORIGIN-2 (protocol 22) refuses 20 (both lines' 20s) and origin's 21 as well; P-SYNC-ORIGIN-3
-            // (protocol 24) refuses the local 22 and origin's 23.
-            foreach (ushort oldProtocol in new ushort[] { 17, 18, 19, 20, 21, 22, 23 })
+            // (protocol 24) refuses the local 22 and origin's 23; P-ZOMBIE-RISE-2 (protocol 25) refuses 24.
+            foreach (ushort oldProtocol in new ushort[] { 17, 18, 19, 20, 21, 22, 23, 24 })
             {
                 var old = new FakeTransport(); var sOld = NewSession(old);
                 sOld.Connect(); old.Open();
@@ -68,9 +68,9 @@ namespace Roguehalla.Net.Tests
 
             var cur = new FakeTransport(); var sCur = NewSession(cur);
             sCur.Connect(); cur.Open();
-            Assert.AreEqual(24, cur.LastSent<ClientMsg.Hello>().Protocol, "the Hello says 24");
-            cur.Deliver(Welcome(24));
-            Assert.AreEqual(SessionState.InMatch, sCur.State, "a protocol-24 Welcome starts the match");
+            Assert.AreEqual(25, cur.LastSent<ClientMsg.Hello>().Protocol, "the Hello says 25");
+            cur.Deliver(Welcome(25));
+            Assert.AreEqual(SessionState.InMatch, sCur.State, "a protocol-25 Welcome starts the match");
         }
     }
 }

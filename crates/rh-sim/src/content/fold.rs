@@ -121,7 +121,7 @@ pub fn visit_progression_content(word: impl FnMut(u64)) {
 /// [`content_hash_of_card_tables`] seam and `content_hash` share.
 fn visit_progression_content_with(tables: &[CardTableSnapshot<'_>], mut word: impl FnMut(u64)) {
     type Visit = fn(&mut dyn FnMut(u64));
-    let visitors: [(&str, Visit); 11] = [
+    let visitors: [(&str, Visit); 12] = [
         ("cards/1", |f| {
             crate::cards::visit_content(&crate::cards::DEFINITION, f)
         }),
@@ -147,6 +147,7 @@ fn visit_progression_content_with(tables: &[CardTableSnapshot<'_>], mut word: im
         ("hitbox-archetypes/1", |f| {
             crate::archetype::visit_content(f)
         }),
+        ("creature-manners/1", |f| crate::manner::visit_content(f)),
     ];
     for (tag, visit) in visitors {
         word(tag.len() as u64);

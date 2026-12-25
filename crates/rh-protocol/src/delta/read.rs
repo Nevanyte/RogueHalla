@@ -234,6 +234,9 @@ pub(crate) fn read_snapshot_delta(
         if mask & AD_WALK != 0 {
             q.walk = [r.u8()?, r.u8()?];
         }
+        if mask & AD_COMPANION != 0 {
+            q.companion = read_companion(r)?;
+        }
         if let Some(why) = crate::indicator_fault(q.offhand, q.build_marks, q.mark, q.flags) {
             return Err(DecodeError::BadField(why));
         }

@@ -149,6 +149,7 @@ fn observation(
             bounty: 0,
             facts: Default::default(),
             walk: Default::default(),
+            companion: None,
         });
         if recent_hit {
             o.events.push(SeenEvent::Hit {

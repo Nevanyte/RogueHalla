@@ -402,3 +402,42 @@ mod grants {
         assert_eq!(sim.w.player(bot).unwrap().farm.count(EmberImp), had + 3);
     }
 }
+
+#[test]
+fn quest_scenes_owner_gets_a_step_and_keeps_the_original_brief() {
+    let mut raid = raid_with(&[TwoBanners]);
+    let current = |r: &mut Raid| {
+        let (handle, view) = r.entry();
+        view.rows
+            .into_iter()
+            .find(|row| row.handle == handle)
+            .unwrap()
+    };
+    let original = current(&mut raid).objective;
+    raid.accept();
+    let choice = current(&mut raid);
+    assert_eq!(choice.brief, original);
+    assert!(choice.objective.len() <= 34, "{}", choice.objective);
+    raid.action(2, 1);
+    let pickup = current(&mut raid);
+    assert_ne!(choice.objective, pickup.objective);
+    assert!(pickup.objective.to_lowercase().contains("rival"));
+    raid.action_near(3, 0, 0);
+    let home = current(&mut raid);
+    assert_ne!(home.objective, pickup.objective);
+    assert_eq!(home.brief, original);
+    let mut witness = QuestObserver::new(raid.witness);
+    let observer = witness.prepare(&raid.sim).unwrap();
+    let row = observer
+        .view
+        .rows
+        .iter()
+        .find(|r| r.def == home.def)
+        .unwrap();
+    assert_eq!(row.objective, original);
+    assert!(!observer
+        .view
+        .objectives
+        .iter()
+        .any(|o| o.quest == row.handle));
+}

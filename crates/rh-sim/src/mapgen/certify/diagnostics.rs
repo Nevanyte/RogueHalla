@@ -421,16 +421,13 @@ pub(super) fn fixed(x: f64, d: usize) -> String {
 fn path_stats(m: &GameMapData) -> (Vec<f64>, Vec<usize>) {
     let tm = TileMap::new(m.w, m.h, m.tiles.clone()).unwrap();
     let mut pf = Pathfinder::default();
+    let inside = m.coliseum.inside();
+    let inside = Vec2::new(inside.x, inside.y);
     let mut lengths = Vec::new();
     let mut hazards = Vec::new();
     for p in &m.spawn_pool {
         let mut a = Vec2::new(p.x, p.y);
-        let path = pf.find_path(
-            &tm,
-            a,
-            Vec2::new(m.coliseum.centre.x, m.coliseum.centre.y),
-            crate::constants::PLAYER_RADIUS,
-        );
+        let path = pf.find_path(&tm, a, inside, crate::constants::PLAYER_RADIUS);
         let mut length = 0.0;
         let mut seen = vec![false; R.size * R.size];
         for q in path {
@@ -466,7 +463,7 @@ fn detail(m: &GameMapData, o: &Options, f: &Failure) -> Option<String> {
             gates[at(t.x, t.y).unwrap()] = true;
         }
     }
-    let centre = tile(m.coliseum.centre);
+    let start = tile(m.coliseum.inside());
     let walk = |i: usize| m.tiles[i] == 0;
     Some(match f.rule {
         "grid" => {
@@ -490,9 +487,9 @@ fn detail(m: &GameMapData, o: &Options, f: &Failure) -> Option<String> {
         "open-connectivity" => format!("{} components", components(walk, false).0.len()),
         "closed-connectivity" => {
             let (s, l) = components(|i| walk(i) && !gates[i], false);
-            let escaped = (0..n).any(|i| l[i] == l[centre] && m.region_grid[i] != 6);
+            let escaped = (0..n).any(|i| l[i] == l[start] && m.region_grid[i] != 6);
             let stranded =
-                (0..n).any(|i| walk(i) && !gates[i] && m.region_grid[i] == 6 && l[i] != l[centre]);
+                (0..n).any(|i| walk(i) && !gates[i] && m.region_grid[i] == 6 && l[i] != l[start]);
             format!(
                 "escaped {escaped}, stranded {stranded}, {} components",
                 s.len()
@@ -577,10 +574,10 @@ fn detail(m: &GameMapData, o: &Options, f: &Failure) -> Option<String> {
                 && [R.size as i32 / 2 - 1, R.size as i32 / 2].contains(&cy)
                 && m.coliseum.inner_spawns.len() >= R.players;
             let mut keep = vec![false; n];
-            keep[centre] = true;
+            keep[start] = true;
             for &p in &m.coliseum.inner_spawns {
                 let t = tile(p);
-                inner &= centered(p) && m.region_grid[t] == 6 && l[t] == l[centre];
+                inner &= centered(p) && m.region_grid[t] == 6 && l[t] == l[start];
                 for j in square(t, 1) {
                     if let Some(j) = j {
                         keep[j] = true;
@@ -873,7 +870,7 @@ fn detail(m: &GameMapData, o: &Options, f: &Failure) -> Option<String> {
             join(
                 points
                     .iter()
-                    .filter(|(_, p)| l[tile(*p)] != l[centre])
+                    .filter(|(_, p)| l[tile(*p)] != l[start])
                     .take(3)
                     .map(|(w, p)| format!("{w} {},{}", ns(p.x), ns(p.y))),
                 "; ",

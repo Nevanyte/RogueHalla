@@ -561,7 +561,7 @@ fn npc_pulse(
     let weight = f.rate
         * crate::content::weapon(weapon).dps_mult
         * speed
-        * crate::content::attack_interval(&f, weapon, speed);
+        * crate::manner::interval(crate::manner::of_mob(mob), &f, weapon, speed);
     pct * hp * weight * if near { 1. } else { MARK_FAR_SHARE }
 }
 pub(crate) fn weapon_swapped(hx: &mut Hx, args: &HookArgs) {

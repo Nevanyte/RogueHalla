@@ -40,6 +40,8 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("quests/board/special/egg_tests.rs", "PLANTED", "fixture identity or geography used only by the Top 25 acceptance tests"),
     ("quests/board/special/egg_tests.rs", "FALLEN", "fixture identity or geography used only by the Top 25 acceptance tests"),
     ("quests/board/special/egg_tests.rs", "CROWN", "fixture identity or geography used only by the Top 25 acceptance tests"),
+    ("systems/plague_rise_world_tests.rs", "OWNER", "cfg(test)-only place of the owner on the map of the companion's rising tests; never read by gameplay"),
+    ("systems/plague_rise_world_tests.rs", "BODY", "cfg(test)-only place of the fallen body on the map of the companion's rising tests; never read by gameplay"),
     ("barriers_public_tests.rs", "W", "cfg(test)-only room width of the public-wall observation tests; never read by gameplay"),
     ("barriers_public_tests.rs", "H", "cfg(test)-only room height of the public-wall observation tests; never read by gameplay"),
     ("barriers_public_tests.rs", "CASTER", "cfg(test)-only seat index of the public-wall observation tests; never read by gameplay"),
@@ -72,6 +74,23 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("mapgen/coliseum.rs", "GRAND_DEFINITION", "the grand coliseum (P-COLISEUM-GRAND-1, owner request 2026-11-19): read only by coliseum::grand_layout, which the server's map pool selects (default on, --legacy-coliseum off); served maps carry its geometry in the Welcome map blob and in replays; not folded into content_hash until the owner decides (packet brief)"),
     ("systems/heal_pickups.rs", "DEFINITION", "the grand-coliseum heal pickups (P-COLISEUM-HEALS-1, owner request 2026-11-19: respawn time and touch reach): read only on maps whose coliseum is the grand one; the heal itself is the folded potions::DEFINITION; not folded into content_hash until the owner decides (packet brief)"),
     ("mapgen/style_warren/pools.rs", "POOLS", "Plague bog-pool tunables (P-LAND-PLAGUE-1: disc sizes, bands, budget, spacing, ring) read only when the bog tree stands, i.e. behind pipeline::Options::signature (default off); not folded into content_hash until the owner decides (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_FLIGHT_MS", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): flight time; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_WAY_MIN", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): shortest way; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_WAY_MAX", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): longest way; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap.rs", "FIRE_LEAP_STOP", "Fire's leap smash (P-FIRE-LEAP-1, owner request 2026-12-23): gap kept before a target; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/fire_leap_tests.rs", "MELEE", "cfg(test)-only weapon list of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "W", "cfg(test)-only room width of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "H", "cfg(test)-only room height of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "START", "cfg(test)-only a seat's place of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "FAR", "cfg(test)-only a seat's place of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "NEAR_EPS", "cfg(test)-only position tolerance of the leap's tests; never read by gameplay"),
+    ("systems/fire_leap_tests.rs", "PINNED", "cfg(test)-only pinned digests of today's behaviour of the leap's tests; never read by gameplay"),
+    ("systems/plague_zombies.rs", "PLAGUE_RISE_MS", "the Plague companion (P-ZOMBIE-RISE-1, owner request 2026-12-23): rising time; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/plague_zombies.rs", "PLAGUE_RAID_WINDUP_MS", "the Plague companion (P-ZOMBIE-RISE-1, owner request 2026-12-23): wind-up; read only under CombatPace::Raid; not folded into content_hash until the owner has settled the numbers (packet brief)"),
+    ("systems/plague_zombies.rs", "PLAGUE_STAGE_BODIES", "the Plague companion (P-ZOMBIE-RISE-2): bodies from which his figure grows; presentation only, no outcome reads it"),
+    ("systems/plague_rise_tests.rs", "OWNER", "cfg(test)-only a seat's place of the rising's tests; never read by gameplay"),
+    ("systems/plague_rise_tests.rs", "BODY", "cfg(test)-only the body's place of the rising's tests; never read by gameplay"),
+    ("systems/plague_rise_tests.rs", "RIVAL", "cfg(test)-only a seat's place of the rising's tests; never read by gameplay"),
     ("systems/mob_spacing.rs", "GAIN_MIN", "derived: the square of the registered MOB_SPACING_STEP_MIN (the least a spacing step must lower a mob's squared overlap); no value of its own"),
     ("systems/mob_spacing_tests.rs", "LEGACY_FOLD", "cfg(test)-only pinned state-hash fold of the pre-spacing legacy-circle pack run; never read by gameplay"),
     ("projectile_view.rs", "MAX_VISIBLE_PROJECTILES", "complete public projectile representation capacity; never read by game rules"),
@@ -213,6 +232,13 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("vision/golden.rs", "REVEAL_ORIGINS", "sample count of the test-only sight golden generator (cfg(test)); never read by the simulation"),
     ("vision/golden.rs", "REVEAL_SPAN", "tile window each reveal sample covers in the test-only sight golden generator; the rule itself is VISION_RADIUS in the registry"),
     ("vision/golden.rs", "A", "base64 alphabet used to pack the golden file; an encoding table, not a rule"),
+    ("mapgen/geography/borders.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/banks.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/pools.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/formations.rs", "RULES", "P-MAP-NATURAL-3: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/ruins.rs", "RULES", "P-MAP-NATURAL-3: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/geography/mounds.rs", "RULES", "P-MAP-QUEST-LAND-1: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/landmarks/recipes/direct_family/sanctum.rs", "WAY", "P-MAP-QUEST-LAND-1: siting weights of the opt-in natural maps' shrine; generator only, kept out of the content hash by the packet"),
 ];
 
 /// Rules that are tables rather than scalar rows: they are folded by `content_hash` directly (see content.rs). As
@@ -254,6 +280,24 @@ const TABLES_FOLDED_BY_HASH: &[(&str, &str, &str)] = &[
     ("archetype.rs", "SKELETON_ARCHER", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
     ("archetype.rs", "SKELETON_MAGE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
     ("archetype.rs", "ZOMBIE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "POX_BEHEMOTH", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "SMALL", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "BEAST", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "WYRMLING", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "PILGRIM", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "COAT", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "STONE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "DRAKE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "HEADSMAN", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "SLENDER", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "SAINT", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "OGRE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "ICE", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "ZEALOT", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "TROLL", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("archetype.rs", "COMPANION", "ADR0024 archetype id (an identifier); the identity mapping that uses it is folded by archetype::visit_content"),
+    ("manner.rs", "AIM_TURNS", "P-MOB-BEHEMOTH-1: the share of a creature's own warning in which its blow turns with its target, folded by manner::visit_content under creature-manners/1"),
+    ("manner.rs", "MANNERS", "P-MOB-BEHEMOTH-1: a creature's own rhythm, reach and pace, folded row by row by manner::visit_content under creature-manners/1"),
     ("abilities/mod.rs", "CANCELLED_BY", "executable Wish catalog/blink policy folded by abilities::visit_content"),
     ("abilities/mod.rs", "RANGE_SLACK", "executable Wish catalog/blink policy folded by abilities::visit_content"),
     ("abilities/mod.rs", "TELEPORT_GRACE_MS", "executable Wish catalog/blink policy folded by abilities::visit_content"),
@@ -615,7 +659,7 @@ fn hash_golden() {
         content_hash()
     );
 }
-const GOLDEN_CONTENT_HASH: u64 = 0xad62_1876_5af5_766b;
+const GOLDEN_CONTENT_HASH: u64 = 0x1264_8fc6_c796_f722;
 
 #[test]
 fn every_registry_row_perturbs_the_hash() {

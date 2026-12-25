@@ -65,13 +65,14 @@ fn component_at(map: &TileMap, at: Vec2) -> i32 {
     }
 }
 
-/// Source `questHomeComponent`: the component holding the coliseum centre, else the one with most spawn starts, else none.
+/// Source `questHomeComponent`: the component holding the coliseum centre (the floor inside it, where the middle
+/// is stone), else the one with most spawn starts, else none.
 pub fn home_component(map: &TileMap) -> i32 {
     let Some(data) = layers(map) else {
         return -1;
     };
-    let centre = Vec2::new(data.coliseum.centre.x, data.coliseum.centre.y);
-    let home = component_at(map, centre);
+    let inside = data.coliseum.inside();
+    let home = component_at(map, Vec2::new(inside.x, inside.y));
     if home >= 0 {
         return home;
     }

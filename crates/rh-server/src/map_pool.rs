@@ -54,6 +54,11 @@ pub trait MapMaker: Send + Sync + 'static {
         StyledMaker::default()
     }
 
+    /// Preserve opt-in geometry if room admission needs another candidate.
+    fn natural_geography(&self) -> bool {
+        false
+    }
+
     /// [`Self::make`] with the map's decoration (P-DRESS-BAKE-1), computed where the map is made (the worker thread, or
     /// the caller in inline mode). The default computes none here: [`admit_made`] then dresses the arena itself
     /// ([`MapAssets::new`]).
@@ -77,6 +82,16 @@ pub struct MadeMap {
     pub anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
 }
 
+mod natural;
+pub use natural::NaturalMaker;
+pub mod atlas;
+pub mod review;
+pub mod touch;
+#[cfg(test)]
+mod touch_guard_tests;
+#[cfg(test)]
+mod touch_tests;
+
 /// The generator as the server runs it: legacy `certifiedMap(seed, { decor: false })`, the complete styled pipeline. The
 /// generator builds no decor; the server dresses the finished map with `rh_mapdress` (P-DRESS-BAKE-1,
 /// [`MapMaker::make_dressed`]) before it becomes an arena, since the arena drops the landmark anchors the dressing reads.
@@ -84,7 +99,7 @@ pub struct MadeMap {
 pub struct StyledMaker {
     /// Generate every map with the signature landmarks (owner decision 6): the generator's `Options::signature`.
     pub signature: bool,
-    /// Generate around the grand coliseum (`rh_sim::mapgen::coliseum::grand_layout`, P-COLISEUM-GRAND-1) instead of the
+    /// Generate around the grand coliseum (`rh_sim::mapgen::coliseum::round_layout`, P-MAP-COLISEUM-2) instead of the
     /// legacy one (`fixed_layout`). Off in `Default` (existing tests and tools keep their maps); the server's pool sets
     /// it unless `--legacy-coliseum` (`crate::runtime::Settings::styled_maker`).
     pub grand_coliseum: bool,
@@ -105,17 +120,26 @@ impl StyledMaker {
     fn layout(&self) -> rh_sim::mapgen::coliseum::FixedLayout {
         use rh_sim::mapgen::coliseum;
         if self.grand_coliseum {
-            coliseum::grand_layout()
+            coliseum::round_layout()
         } else {
             coliseum::fixed_layout()
         }
     }
 
     /// The certified generator map for `seed` (anchors still on it) and its export hash, `map_hash::map_hash`.
-    fn generate(&self, seed: u32) -> Result<Option<rh_sim::mapdata::MapExport>, String> {
+    fn generate(
+        &self,
+        seed: u32,
+        natural: bool,
+    ) -> Result<Option<rh_sim::mapdata::MapExport>, String> {
         use rh_sim::mapgen::{map_hash, pipeline};
         let fixed = self.layout();
         let generator = pipeline::Pipeline::new(&fixed);
+        let generator = if natural {
+            generator.with_natural_geography()
+        } else {
+            generator
+        };
         let options = self.options();
         let Some(map) = generator
             .certified_styled(i64::from(seed), options)
@@ -143,7 +167,7 @@ fn into_arena(export: rh_sim::mapdata::MapExport) -> Result<Arena, String> {
 
 impl MapMaker for StyledMaker {
     fn make(&self, seed: u32) -> Result<Option<Arena>, String> {
-        self.generate(seed)?.map(into_arena).transpose()
+        self.generate(seed, false)?.map(into_arena).transpose()
     }
 
     fn quest_map_style(&self) -> StyledMaker {
@@ -153,16 +177,21 @@ impl MapMaker for StyledMaker {
     /// Dresses the generator's map with the shipped rules and its own hash BEFORE it becomes an arena: the arena drops
     /// the landmark anchors, and a landmark map dressed without them would get the fallback rings.
     fn make_dressed(&self, seed: u32) -> Result<Option<MadeMap>, String> {
-        let Some(export) = self.generate(seed)? else {
+        let Some(export) = self.generate(seed, false)? else {
             return Ok(None);
         };
-        Ok(Some(dress_export(export)?))
+        Ok(Some(dress_export(export, false)?))
     }
 }
 
-fn dress_export(export: rh_sim::mapdata::MapExport) -> Result<MadeMap, String> {
+fn dress_export(export: rh_sim::mapdata::MapExport, natural: bool) -> Result<MadeMap, String> {
     let rules = crate::runtime::shipped_dress_rules().map_err(str::to_owned)?;
-    let dressing = rh_mapdress::dress(&export.map, u64::from(export.legacy_map_hash_u32), rules);
+    let dress = if natural {
+        rh_mapdress::dress_natural
+    } else {
+        rh_mapdress::dress
+    };
+    let dressing = dress(&export.map, u64::from(export.legacy_map_hash_u32), rules);
     let anchors = export.map.anchors.clone();
     Ok(MadeMap {
         arena: into_arena(export)?,
@@ -176,36 +205,78 @@ fn dress_export(export: rh_sim::mapdata::MapExport) -> Result<MadeMap, String> {
 pub(crate) fn for_quest_board(
     base: MapAssets,
     secrets: rh_sim::Secrets,
+    style: StyledMaker,
+) -> Result<MapAssets, String> {
+    prepare_board(base, secrets, style, false)
+}
+
+fn prepare_board(
+    base: MapAssets,
+    secrets: rh_sim::Secrets,
+    style: StyledMaker,
+    natural: bool,
+) -> Result<MapAssets, String> {
+    prepare_selected(base, secrets, style, natural, Vec::new())
+}
+
+fn prepare_selected(
+    base: MapAssets,
+    secrets: rh_sim::Secrets,
     mut style: StyledMaker,
+    natural: bool,
+    anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
 ) -> Result<MapAssets, String> {
     use rh_sim::mapgen::{coliseum, pipeline};
     use rh_sim::quests::board::map_admission;
     // A cold pool may supply the configured fallback, whose Welcome carries no landmarks.
     let landmarks_match =
         !style.signature || base.welcome_map.anchor_count() == rh_protocol::map::MAX_MAP_ANCHORS;
-    if landmarks_match && map_admission::needs_repair(&base.arena, secrets) == Ok(false) {
+    let repair = landmarks_match.then(|| map_admission::needs_repair(&base.arena, secrets));
+    if matches!(repair, Some(Ok(false))) {
         return Ok(base);
     }
-    let data = base
+    let layers = base
         .arena
         .map
         .layers()
-        .ok_or("quest board requires map layers")?
-        .data();
+        .ok_or("quest board requires map layers")?;
+    let data = layers.data();
+    let mut first = 0;
+    if natural && landmarks_match && anchors.len() == rh_protocol::map::MAX_MAP_ANCHORS {
+        // The maker already found the first certified attempt. Attach that
+        // exact candidate's anchors to a disposable copy, never to the pool.
+        // A rejected placement cannot be fixed by repeating the same layout.
+        if matches!(repair, Some(Ok(true))) {
+            let mut source = layers
+                .to_export(&base.arena.map.tiles)
+                .map_err(|e| e.to_string())?;
+            source.map.anchors = anchors;
+            if let Ok(export) = map_admission::prepare(source, secrets) {
+                return admit_made(dress_export(export, true)?);
+            }
+        }
+        first = data.attempt.saturating_add(1);
+    }
     style.signature |= data
         .features
         .iter()
         .any(|f| f.kind == rh_sim::mapdata::FeatureKind::Volcano);
     let seed = data.seed;
-    // An explicitly configured map can provide its own grand coliseum without a pool.
+    // An explicitly configured map can provide its own grand coliseum without a pool. One with the older octagon is made
+    // anew with the round arena.
     let grand_width = (2. * coliseum::GRAND_DEFINITION.half) as u32;
-    style.grand_coliseum |=
-        data.coliseum.rect.w == grand_width && data.coliseum.rect.h == grand_width;
+    style.grand_coliseum |= data.coliseum.is_round()
+        || (data.coliseum.rect.w == grand_width && data.coliseum.rect.h == grand_width);
     let options = style.options();
     let fixed = style.layout();
     let generator = pipeline::Pipeline::new(&fixed);
-    let export = map_admission::generate(&generator, seed, 0..24, options, secrets)?;
-    admit_made(dress_export(export)?)
+    let generator = if natural {
+        generator.with_natural_geography()
+    } else {
+        generator
+    };
+    let export = map_admission::generate(&generator, seed, first..24, options, secrets)?;
+    admit_made(dress_export(export, natural)?)
 }
 
 /// The arrival check: a map is served only if it fits the wire position range, has a spawn for every seat and encodes as
@@ -365,7 +436,7 @@ impl Drop for AliveGuard {
 }
 
 struct State {
-    queue: VecDeque<(MapAssets, u32)>,
+    queue: VecDeque<ReadyMap>,
     /// Hung workers dropped by the supervisor; each counts until its thread ends.
     abandoned: Vec<Arc<AtomicBool>>,
     stats: MapPoolStats,
@@ -405,6 +476,17 @@ impl Shared {
 pub struct MapPool {
     shared: Arc<Shared>,
     supervisor: Option<thread::JoinHandle<()>>,
+    review_seed: Option<u32>,
+    // The saved natural maps (P-MAP-ATLAS-1): every take is from these, nothing is generated.
+    saved: Option<atlas::Saved>,
+    // Only the natural pool pre-certifies a signed fallback for a cold queue.
+    cold_anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
+}
+
+struct ReadyMap {
+    assets: MapAssets,
+    seed: u32,
+    anchors: Vec<rh_sim::mapdata::ZoneAnchor>,
 }
 
 impl MapPool {
@@ -453,16 +535,21 @@ impl MapPool {
                 .spawn(move || supervise(&s))
                 .expect("spawn the map pool supervisor")
         });
-        Self { shared, supervisor }
-    }
-
-    pub(crate) fn quest_map_style(&self) -> StyledMaker {
-        self.shared.maker.quest_map_style()
+        Self {
+            shared,
+            supervisor,
+            review_seed: None,
+            saved: None,
+            cold_anchors: Vec::new(),
+        }
     }
 
     /// Maps ready to serve.
     pub fn size(&self) -> usize {
-        self.shared.lock().queue.len()
+        match &self.saved {
+            Some(saved) => saved.len(),
+            None => self.shared.lock().queue.len(),
+        }
     }
 
     pub fn stats(&self) -> MapPoolStats {
@@ -483,6 +570,30 @@ impl MapPool {
 
     /// `take` plus the identity of what was served (what the director logs).
     pub fn take_served(&self) -> (MapAssets, Served) {
+        let (assets, served, _) = self.take_selected();
+        (assets, served)
+    }
+
+    fn take_selected(&self) -> (MapAssets, Served, Vec<rh_sim::mapdata::ZoneAnchor>) {
+        // Before the `target` 0 fallback below, which would generate on the caller.
+        if let Some(saved) = &self.saved {
+            let (map, served) = saved.take();
+            self.shared.lock().stats.served += 1;
+            return (map, served, Vec::new());
+        }
+        if let Some(seed) = self.review_seed {
+            self.shared.lock().stats.served += 1;
+            let map = &self.shared.configured;
+            return (
+                map.clone(),
+                Served {
+                    seed: Some(seed),
+                    hash: map_hash(map),
+                    configured: false,
+                },
+                self.cold_anchors.clone(),
+            );
+        }
         let queued = {
             let mut st = self.shared.lock();
             let map = st.queue.pop_front();
@@ -493,19 +604,30 @@ impl MapPool {
         };
         self.shared.wake.notify_all();
         match queued {
-            Some((map, seed)) => {
+            Some(ReadyMap {
+                assets: map,
+                seed,
+                anchors,
+            }) => {
                 let served = Served {
                     seed: Some(seed),
                     hash: map_hash(&map),
                     configured: false,
                 };
-                (map, served)
+                (map, served, anchors)
             }
             None if self.shared.opts.target > 0 => {
                 self.shared.lock().stats.fallbacks += 1;
-                (self.shared.configured.clone(), Served::configured())
+                (
+                    self.shared.configured.clone(),
+                    Served::configured(),
+                    self.cold_anchors.clone(),
+                )
             }
-            None => self.fallback(),
+            None => {
+                let (map, served) = self.fallback();
+                (map, served, Vec::new())
+            }
         }
     }
 
@@ -672,32 +794,43 @@ fn supervise(s: &Shared) {
 
 fn arrive(s: &Shared, worker: &mut Option<Worker>, reply: Reply) {
     match reply {
-        Reply::Map(seed, made) => match admit_made(made) {
-            Ok(map) => {
-                let mut st = s.lock();
-                st.reject_streak = 0;
-                st.crash_streak = 0;
-                if st.queue.len() < s.opts.target {
-                    st.queue.push_back((map, seed));
-                }
-            }
-            Err(e) => {
-                let streak = {
+        Reply::Map(seed, made) => {
+            let anchors = if s.maker.natural_geography() {
+                made.anchors.clone()
+            } else {
+                Vec::new()
+            };
+            match admit_made(made) {
+                Ok(map) => {
                     let mut st = s.lock();
-                    st.stats.rejected += 1;
-                    st.reject_streak += 1;
-                    st.reject_streak
-                };
-                eprintln!("[maps] a worker map failed admission: {e}");
-                if streak >= MAP_REJECT_LIMIT {
-                    fail(
-                        s,
-                        worker,
-                        Failure::Crash(format!("{streak} maps in a row failed admission")),
-                    );
+                    st.reject_streak = 0;
+                    st.crash_streak = 0;
+                    if st.queue.len() < s.opts.target {
+                        st.queue.push_back(ReadyMap {
+                            assets: map,
+                            seed,
+                            anchors,
+                        });
+                    }
+                }
+                Err(e) => {
+                    let streak = {
+                        let mut st = s.lock();
+                        st.stats.rejected += 1;
+                        st.reject_streak += 1;
+                        st.reject_streak
+                    };
+                    eprintln!("[maps] a worker map failed admission: {e}");
+                    if streak >= MAP_REJECT_LIMIT {
+                        fail(
+                            s,
+                            worker,
+                            Failure::Crash(format!("{streak} maps in a row failed admission")),
+                        );
+                    }
                 }
             }
-        },
+        }
         Reply::Discard => s.lock().stats.discards += 1,
         Reply::Error(e) => fail(s, worker, Failure::Crash(format!("generator error: {e}"))),
     }
@@ -745,5 +878,11 @@ fn fail(s: &Shared, worker: &mut Option<Worker>, why: Failure) {
     eprintln!("{msg}");
 }
 
+#[cfg(test)]
+mod atlas_tests;
+#[cfg(test)]
+mod deck_tests;
+#[cfg(test)]
+mod natural_tests;
 #[cfg(test)]
 mod tests;

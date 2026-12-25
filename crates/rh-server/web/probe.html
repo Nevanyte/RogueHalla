@@ -15,14 +15,14 @@
 <body>
 <main>
   <h1>Roguehalla protocol probe</h1>
-  <p>A browser client for protocol v24 over the browser WebSocket API (the transport a Unity Web build uses). It is a test
+  <p>A browser client for protocol v25 over the browser WebSocket API (the transport a Unity Web build uses). It is a test
   harness for Stage 1, not the game client. Click to walk; hold Space to attack toward the cursor.</p>
   <canvas id="c" width="960" height="640"></canvas>
   <pre id="s">connecting…</pre>
 </main>
 <script>
 "use strict";
-// ---- protocol v24 (mirror of crates/rh-protocol; tools/protocol-js/check-vectors.mjs holds this block to protocol/fixtures/v24.json) ----
+// ---- protocol v25 (mirror of crates/rh-protocol; tools/protocol-js/check-vectors.mjs holds this block to protocol/fixtures/v25.json) ----
 class W {
   constructor() { this.b = new Uint8Array(256); this.n = 0; this.v = new DataView(this.b.buffer); }
   need(k) { if (this.n + k > this.b.length) { const nb = new Uint8Array(this.b.length * 2 + k); nb.set(this.b); this.b = nb; this.v = new DataView(nb.buffer); } }
@@ -259,7 +259,7 @@ function checkTerrainAgainstCollision(collisionBuf, collision, terrainBuf, terra
     const take = Math.min(an, bn); an -= take; bn -= take; left -= take;
   }
 }
-const PROTOCOL = 24;
+const PROTOCOL = 25;
 // Protocol 21 (ADR 0029, kept in 22 and 24): a snapshot's server time is tick * tickMs with tickMs = 1000 / Welcome.tickRate; only 20 and 40 Hz
 // are rates. The delta limits keep their wall-clock time: a base at most 3200 ms behind (64 ticks at 20 Hz, 128 at 40 Hz).
 const MAX_DELTA_AGE_MS = 3200;
@@ -408,6 +408,7 @@ function decode(buf, tickRate = 20) {
   if (r.p !== buf.byteLength) throw new Error("trailing bytes");
   if (m.t === "snapshot") {
     validateGiverActors(m.actors, false);
+    validateCompanions(m.actors, false);
     validateOwnerCombatGroup(m.ownerCombat, m.me, m.actors, false);
   }
   return m;
@@ -739,7 +740,7 @@ function decodeBody(r, tickMs) {
       if (prev !== null) { id = prev + field; if (field === 0 || id > 0xffffffff) throw new Error("bad actor order"); }
       prev = id;
       const mask = r.varint();
-      if (mask & ~0xffff) throw new Error("bad actor mask");
+      if (mask & ~0x1ffff) throw new Error("bad actor mask");
       const x = dqPos(r.u16()), y = dqPos(r.u16()), facing = dqAngle(r.u16());
       let faction = 0, weapon = 0;
       if (mask & 1) { const k = r.u8(); faction = k & 15; weapon = k >> 4; }
@@ -758,8 +759,11 @@ function decodeBody(r, tickMs) {
       // Protocol 19: bit 15 the walk hint (walk dir, walk ticks; a plain count, any pair decodes).
       let walkDir = 0, walkTicks = 0;
       if (mask & 0x8000) { walkDir = r.u8(); walkTicks = r.u8(); }
+      // Protocol 25: bit 16 a Plague companion's facts (kind 2 only).
+      const companion = (mask & 0x10000) ? readCompanion(r) : null;
+      if ((mask & 0x10000) && companion === null) throw new Error("bad companion");
       checkIndicators(offhand, buildMarks, markTier, brand, markTax, flags);
-      s.actors.push({ id, faction, x, y, facing, hpPct, status, weapon, bounty, kind, effects, displaceSeq, mobTypeCode, sig, barrierPct: barrier.pct, barrierRingStep: barrier.ring, archetype, flags, offhand, buildMarks, markTier, brand, markTax, walkDir, walkTicks });
+      s.actors.push({ id, faction, x, y, facing, hpPct, status, weapon, bounty, kind, effects, displaceSeq, mobTypeCode, sig, barrierPct: barrier.pct, barrierRingStep: barrier.ring, archetype, flags, offhand, buildMarks, markTier, brand, markTax, walkDir, walkTicks, companion });
     }
     if (head & 0x100000) s.ownerCombat = readOwnerCombat(r);
     return s;
@@ -812,7 +816,7 @@ function decodeBody(r, tickMs) {
       if (prev !== null) { id = prev + field; if (field === 0 || id > 0xffffffff) throw new Error("bad actor order"); }
       prev = id;
       const mask = r.varint();
-      if (mask & ~0x7ffff) throw new Error("bad actor mask");
+      if (mask & ~0xfffff) throw new Error("bad actor mask");
       const a = { id, mask };
       if (mask & 1) a.x = r.u16();
       if (mask & 2) a.y = r.u16();
@@ -835,6 +839,8 @@ function decodeBody(r, tickMs) {
       if (mask & 0x20000) { a.markTier = r.u8(); a.brand = r.u8(); a.markTax = r.u8(); }
       // Protocol 19: bit 18 the walk hint; (0, 0) clears it.
       if (mask & 0x40000) { a.walkDir = r.u8(); a.walkTicks = r.u8(); }
+      // Protocol 25: bit 19 a Plague companion's facts; (0, 0) takes them away.
+      if (mask & 0x80000) a.companion = readCompanion(r);
       checkIndicators(a.offhand ?? 0, a.buildMarks ?? 0, a.markTier ?? 0, a.brand ?? 0, a.markTax ?? 0, a.flags ?? 0);
       d.changed.push(a);
     }
@@ -1384,6 +1390,19 @@ function validateGiverActors(actors, trackerCandidate) {
     throw new Error("bad giver actor");
   }
 }
+// Protocol 25: `stage | bodies << 2 | rising << 4`, then the low byte of the tick in which he was called; (0, 0) is no companion.
+function readCompanion(r) {
+  const facts = r.u8(), tick = r.u8(), rising = (facts & 16) !== 0;
+  if (facts === 0 && tick === 0) return null;
+  if ((facts & 3) === 0 || facts >> 5 !== 0 || (!rising && tick !== 0)) throw new Error("bad companion");
+  return { stage: facts & 3, bodies: facts >> 2 & 3, riseTick: rising ? tick : null };
+}
+// Only a companion (kind 2) carries a companion's facts.
+function validateCompanions(actors, trackerCandidate) {
+  if (actors.every(a => !a.companion || a.kind === 2)) return;
+  if (trackerCandidate) throw refused("companion");
+  throw new Error("bad companion");
+}
 function remoteActorPresentation(a) {
   return a.kind === 4 ? { faction: null, weapon: null, neutral: true }
     : { faction: a.faction, weapon: a.weapon, neutral: false };
@@ -1411,6 +1430,7 @@ class Tracker {
     }
     if (m.t === "snapshot") {
       validateGiverActors(m.actors, false);
+      validateCompanions(m.actors, false);
       validateOwnerCombatGroup(m.ownerCombat, m.me, m.actors, true);
       const ownerCombat = copyOwnerCombat(m.ownerCombat);
       this.base = { tick: m.tick, serverMs: m.serverMs, phase: m.phase, training: m.training, me: m.me, actors: m.actors, ownerCombat };
@@ -1447,6 +1467,7 @@ class Tracker {
       if (ch.mask & 0x10000) n.buildMarks = ch.buildMarks;
       if (ch.mask & 0x20000) { n.markTier = ch.markTier; n.brand = ch.brand; n.markTax = ch.markTax; }
       if (ch.mask & 0x40000) { n.walkDir = ch.walkDir; n.walkTicks = ch.walkTicks; }
+      if (ch.mask & 0x80000) n.companion = ch.companion;
       if (ch.mask & 1) n.x = dqPos(ch.x);
       if (ch.mask & 2) n.y = dqPos(ch.y);
       if (ch.mask & 4) n.facing = dqAngle(ch.facing);
@@ -1464,7 +1485,7 @@ class Tracker {
       } else {
         // A new actor starts from the default actor and must carry its position (bits 0..2).
         if ((ch.mask & 7) !== 7) throw refused("incomplete_new_actor");
-        out.push(upd({ faction: 0, weapon: 0, hpPct: 100, status: 1, bounty: 0, kind: 0, effects: 0, displaceSeq: 0, mobTypeCode:0,sig:0,barrierPct:0,barrierRingStep:0,archetype:0,flags:0,offhand:0,buildMarks:0,markTier:0,brand:0,markTax:0,walkDir:0,walkTicks:0 }, ch));
+        out.push(upd({ faction: 0, weapon: 0, hpPct: 100, status: 1, bounty: 0, kind: 0, effects: 0, displaceSeq: 0, mobTypeCode:0,sig:0,barrierPct:0,barrierRingStep:0,archetype:0,flags:0,offhand:0,buildMarks:0,markTier:0,brand:0,markTax:0,walkDir:0,walkTicks:0,companion:null }, ch));
       }
     }
     flush(null);
@@ -1473,6 +1494,7 @@ class Tracker {
     // Kind and kit are independently optional in a delta. Validate the fully merged
     // candidate before changing the held baseline, so retained identity fields count.
     validateGiverActors(out, true);
+    validateCompanions(out, true);
     let me = null;
     if (m.me) {
       const d = m.me, s = { ...b.me };

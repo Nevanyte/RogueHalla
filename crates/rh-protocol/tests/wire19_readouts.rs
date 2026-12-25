@@ -68,10 +68,10 @@ fn patched(r: usize, at: usize, with: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-fn key_16_is_the_readout_key_inside_protocol_24() {
+fn key_16_is_the_readout_key_inside_protocol_25() {
     assert_eq!(
-        PROTOCOL_VERSION, 24,
-        "decision 1: no bump, v19.json regenerated in place; P-SYNC-ORIGIN-1 carries it as protocol 20, P-SYNC-ORIGIN-2 as 22 (v22.json), P-SYNC-ORIGIN-3 as 24 (v24.json)"
+        PROTOCOL_VERSION, 25,
+        "decision 1: no bump, v19.json regenerated in place; P-SYNC-ORIGIN-1 carries it as protocol 20, P-SYNC-ORIGIN-2 as 22 (v22.json), P-SYNC-ORIGIN-3 as 24 (v24.json), P-ZOMBIE-RISE-2 as 25 (v25.json)"
     );
     // P-AUG-NATIVE-5 (oracle-amend): key 15, the Marked Man rows. P-SYNC-ORIGIN-3: origin's opened terrain keeps key 14,
     // so the readouts move from 14 to 16, the newest key.
@@ -242,13 +242,13 @@ fn named<'a>(text: &'a str, name: &str) -> Option<&'a str> {
 }
 
 #[test]
-fn v24_fixture_carries_the_readout_vectors_and_the_moved_malformed_ones() {
-    let path = fixture_path(24);
+fn v25_fixture_carries_the_readout_vectors_and_the_moved_malformed_ones() {
+    let path = fixture_path(25);
     let v19 = std::fs::read_to_string(&path)
-        .expect("protocol/fixtures/v24.json (cargo run -p rh-protocol --bin protocol-fixtures)");
+        .expect("protocol/fixtures/v25.json (cargo run -p rh-protocol --bin protocol-fixtures)");
     assert!(
-        v19.contains("\n  \"protocol\": 24,\n"),
-        "protocol 20 (P-SYNC-ORIGIN-1), 22 (P-SYNC-ORIGIN-2), 24 (P-SYNC-ORIGIN-3)"
+        v19.contains("\n  \"protocol\": 25,\n"),
+        "protocol 20 (P-SYNC-ORIGIN-1), 22 (P-SYNC-ORIGIN-2), 24 (P-SYNC-ORIGIN-3), 25 (P-ZOMBIE-RISE-2)"
     );
     assert_eq!(named(&v19, "state_readouts"), Some(READOUTS_HEX));
     assert_eq!(named(&v19, "state_readouts_empty"), Some(EMPTY_HEX));

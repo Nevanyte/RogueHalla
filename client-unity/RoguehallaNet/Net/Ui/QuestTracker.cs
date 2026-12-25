@@ -19,7 +19,7 @@ namespace Roguehalla.Net.Ui
         public const int MaxRows = 3, UrgentSeconds = 30, CriticalSeconds = 10, NameChars = 26, ObjectiveChars = 34;
         /// <summary>Clears rows, adds the first MaxRows quests to show, and returns how many accepted quests are running.
         /// A null or unavailable view gives 0.</summary>
-        public static int Build(QuestView view, double serverMs, List<QuestTrackerRow> rows)
+        public static int Build(QuestView view, double serverMs, List<QuestTrackerRow> rows, QuestHandle? tracked = null)
         {
             rows.Clear();
             if (view == null || !view.Available) return 0;
@@ -32,7 +32,7 @@ namespace Roguehalla.Net.Ui
                 running++;
                 // insert after every row that sorts at or before it (stable); keep only the first MaxRows
                 int at = rows.Count;
-                while (at > 0 && Earlier(q, rows[at - 1].Quest)) at--;
+                while (at > 0 && Earlier(q, rows[at - 1].Quest, tracked)) at--;
                 if (at >= MaxRows) continue;
                 rows.Insert(at, new QuestTrackerRow(q, SecondsLeft(q, serverMs)));
                 if (rows.Count > MaxRows) rows.RemoveAt(rows.Count - 1);
@@ -43,8 +43,13 @@ namespace Roguehalla.Net.Ui
         static int Tier(QuestRowView q) { return q.OwnerReady ? 0 : q.ExpiresAt > 0 ? 1 : 2; }
 
         // True when a sorts strictly before b.
-        static bool Earlier(QuestRowView a, QuestRowView b)
+        internal static bool Earlier(QuestRowView a, QuestRowView b, QuestHandle? tracked = null)
         {
+            if (tracked.HasValue)
+            {
+                if (a.Handle.Equals(tracked.Value)) return true;
+                if (b.Handle.Equals(tracked.Value)) return false;
+            }
             int ta = Tier(a), tb = Tier(b);
             if (ta != tb) return ta < tb;
             if (ta == 2) return false;

@@ -90,7 +90,7 @@ fn a_zombie_removed_mid_ledger_pass_does_not_shift_later_victims() {
     use FactionId::*;
     let mut s = scene(&[Plague, Holy, Plague, Plague]);
     for owner in [1, 3, 4] {
-        plague_zombies::raise_or_grow(&s.k, &mut s.w, PlayerId(owner));
+        plague_zombies::raise_or_grow(&s.k, &mut s.w, PlayerId(owner), crate::Vec2::new(0., 0.));
     }
     let (z1, z3, z4) = (zombie_of(&s, 1), zombie_of(&s, 3), zombie_of(&s, 4));
     assert_eq!(

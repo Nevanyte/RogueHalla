@@ -24,6 +24,8 @@ pub enum DeltaError {
     TooManyActors(usize),
     /// A reconstructed kind-4 actor does not carry the contextual Neutral/None tuple.
     InvalidGiverActor(u32),
+    /// A rebuilt row that is no companion (kind 2) carries a companion's facts.
+    InvalidCompanion(u32),
     InvalidOwnerCombat,
 }
 
@@ -39,6 +41,7 @@ impl DeltaError {
             DeltaError::IncompleteNewActor(_) => "incomplete_new_actor",
             DeltaError::TooManyActors(_) => "too_many_actors",
             DeltaError::InvalidGiverActor(_) => "giver_actor",
+            DeltaError::InvalidCompanion(_) => "companion",
             DeltaError::InvalidOwnerCombat => "owner_combat",
         }
     }
@@ -200,6 +203,9 @@ impl SnapshotTracker {
                 {
                     return Err(DeltaError::InvalidGiverActor(id));
                 }
+                if let Some(a) = actors.iter().find(|a| companion_fault(a)) {
+                    return Err(DeltaError::InvalidCompanion(a.id));
+                }
                 if owner_combat_fault(owner_combat.as_ref(), me.is_some(), |id| {
                     actors.binary_search_by_key(&id, |a| a.id).is_ok()
                 })
@@ -265,6 +271,10 @@ impl SnapshotTracker {
         {
             self.scratch = out;
             return Err(DeltaError::InvalidGiverActor(id));
+        }
+        if let Some(id) = out.iter().find(|a| companion_fault(a)).map(|a| a.id) {
+            self.scratch = out;
+            return Err(DeltaError::InvalidCompanion(id));
         }
         let owner_combat = match d.owner_combat {
             Some(owner) => owner,

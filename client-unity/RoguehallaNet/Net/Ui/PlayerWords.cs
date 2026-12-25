@@ -6,6 +6,34 @@ namespace Roguehalla.Net.Ui
     /// <summary>Player-facing words for code values the server delivers; no identifier reaches a player.</summary>
     public static class PlayerWords
     {
+        /// <summary>The words shown for a name or notice the server sent.</summary>
+        public static string ServerText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            if (text == "sudden death") return "the Coliseum fire";
+            return text.Replace("Inquisitor", "Examiner").Replace("Pardoner", "Adjourner")
+                .Replace("Seraph Shard", "Sun Shard").Replace("Blood Saint", "Hollow Saint");
+        }
+
+        /// <summary>The results card's small line for an outcome code; empty for an unknown one.</summary>
+        public static string OutcomeLine(byte outcome)
+        {
+            switch (outcome)
+            {
+                case 0: return "Everybody else has gone back to the Hall.";
+                case 1: return "Nobody was left standing.";
+                case 2: return "You wake up in the Hall. The glory stays yours.";
+                case 3: return "You were not there at the end.";
+                default: return "";
+            }
+        }
+
+        /// <summary>The results card's note, one line: the withheld bonus notice, else the outcome's line.</summary>
+        public static string ResultNote(byte outcome, bool winBonusWithheld)
+        {
+            return winBonusWithheld ? "Win bonus withheld by server" : OutcomeLine(outcome);
+        }
+
         /// <summary>True for the five named values, false for any other byte.</summary>
         public static bool IsNamed(ActorKind kind)
         {

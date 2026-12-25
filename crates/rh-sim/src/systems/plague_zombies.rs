@@ -12,6 +12,21 @@ use crate::state::{Player, PlayerId, Status, World};
 use crate::statics::MatchStatic;
 use crate::systems::{weapons, Cx};
 
+/// Time from the consumed body to standing (P-ZOMBIE-RISE-1, live world only).
+pub const PLAGUE_RISE_MS: f64 = 1800.0;
+/// Wind-up of his blow in the live world: 0.80 s times his size (owner, 2026-12-23), a plan value until his volume is
+/// measured.
+pub const PLAGUE_RAID_WINDUP_MS: f64 = 500.0;
+
+/// From this many bodies on he has his second and his third stage of growth (P-ZOMBIE-RISE-2, coordinator 2026-12-24).
+pub const PLAGUE_STAGE_BODIES: [u16; 2] = [3, 6];
+
+/// Does he rise at the body in this match? Only at the live combat pace; the default and every parity world raise him at
+/// once beside the owner, as legacy does.
+pub(crate) fn rises(k: &MatchStatic) -> bool {
+    k.config.combat_pace == crate::CombatPace::Raid
+}
+
 pub(crate) fn hostile(w: &World, a: PlayerId, b: PlayerId) -> bool {
     if a == b || crate::quests::giver::is_giver(w, a) || crate::quests::giver::is_giver(w, b) {
         return false;
@@ -80,6 +95,64 @@ fn beside_owner(k: &MatchStatic, w: &World, owner: &Player) -> Vec2 {
     from
 }
 
+/// Where he rises for a body at `body`: there if a fighter fits, else on the nearest free ground within 32 units that the
+/// owner can reach in a straight line, else beside the owner. Rings around the body, each begun on the owner's side.
+fn at_body(k: &MatchStatic, w: &World, owner: &Player, body: Vec2) -> Vec2 {
+    let held = crate::barriers::held(w);
+    let map = crate::barriers::body_map(k, &held, w.rt.gates_locked);
+    let from = owner.pos();
+    if circle_clear(map, body, PLAYER_RADIUS, MASK_MOVE) {
+        return body;
+    }
+    let towards = atan2(from.y - body.y, from.x - body.x);
+    for distance in [4., 8., 12., 16., 20., 24., 28., 32.] {
+        for step in [0., 1., -1., 2., -2., 3., -3., 4.] {
+            let a = towards + step * std::f64::consts::FRAC_PI_4;
+            let at = Vec2::new(body.x + cos(a) * distance, body.y + sin(a) * distance);
+            if circle_clear(map, at, PLAYER_RADIUS, MASK_MOVE)
+                && has_line_of_sight(map, from, at, MASK_MOVE)
+            {
+                return at;
+            }
+        }
+    }
+    beside_owner(k, w, owner)
+}
+
+fn rising_until(w: &World, zid: PlayerId) -> Option<f64> {
+    w.mobs.get(zid)?.zombie.as_ref()?.rising_until
+}
+
+/// Can a saved companion be in this state? In a world where he rises, health on a dead one means a rising, and a rising
+/// has a clock that ends within one length of it. Elsewhere nobody rises.
+pub(crate) fn valid_rising(k: &MatchStatic, now: f64, m: &Mob) -> bool {
+    let down = m.status == Status::Dead;
+    let health = m.core.vitals.hp > 0.;
+    match m.zombie.as_ref().and_then(|z| z.rising_until) {
+        Some(end) => {
+            rises(k) && down && health && (0. ..=now + PLAGUE_RISE_MS + TIE_EPS_MS).contains(&end)
+        }
+        None => !(rises(k) && down && health),
+    }
+}
+
+/// What everybody who sees him is told (C-OBS): his stage and a counter of the bodies, never their number, and since when he
+/// rises. A fallen one keeps stage and counter. `None` for every other mob and in a world where nobody rises.
+pub(crate) fn row(k: &MatchStatic, w: &World, m: &Mob) -> Option<crate::observe::CompanionRow> {
+    let z = m.zombie.as_ref().filter(|_| rises(k))?;
+    let bodies = w.player(m.owner?)?.farm.corpse_stacks();
+    let grown = PLAGUE_STAGE_BODIES
+        .iter()
+        .filter(|from| u16::from(bodies) >= **from);
+    Some(crate::observe::CompanionRow {
+        stage: 1 + grown.count() as u8,
+        bodies: bodies % 4,
+        rise_tick: z
+            .rising_until
+            .map(|until| ((until - PLAGUE_RISE_MS) / k.tick_ms()).round() as u32),
+    })
+}
+
 fn reset_combat(w: &mut World, zid: PlayerId) {
     let now = w.server_time;
     if let Some(m) = w.mobs.get_mut(zid) {
@@ -135,8 +208,9 @@ fn sync_stats(
     }
 }
 
-/// Called after an authorized corpse is removed and its owner's max-health growth has folded.
-pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId) {
+/// Called after an authorized corpse is removed and its owner's max-health growth has folded. `body`: where it lay, read
+/// only in a world where he rises there. A body consumed while he rises makes him stronger; clock and place stay.
+pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId, body: Vec2) {
     let Some(owner_ix) = w.idx(owner_id) else {
         return;
     };
@@ -144,10 +218,12 @@ pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId) 
         return;
     }
     let existing = zombie_of(w, owner_id);
+    let born = existing.is_none();
     let (zid, revive) = match existing {
         Some(id) => (
             id,
-            !w.mobs.get(id).is_some_and(|m| m.status == Status::Alive),
+            !w.mobs.get(id).is_some_and(|m| m.status == Status::Alive)
+                && rising_until(w, id).is_none(),
         ),
         None => {
             let id = PlayerId(w.next_id);
@@ -194,6 +270,25 @@ pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId) 
         }
     }
     sync_stats(k.kits, w, owner_id, zid, revive);
+    if rises(k) && (born || revive) {
+        let owner = &w.players[owner_ix];
+        let at = at_body(k, w, owner, body);
+        let from = owner.pos();
+        let facing = if from == at {
+            owner.body.facing
+        } else {
+            atan2(from.y - at.y, from.x - at.x)
+        };
+        place(w, zid, at, facing);
+        let until = w.server_time + PLAGUE_RISE_MS;
+        if let Some(m) = w.mobs.get_mut(zid) {
+            // Every system leaves a dead mob alone: he neither walks nor strikes nor can be hurt or targeted.
+            m.status = Status::Dead;
+            if let Some(z) = &mut m.zombie {
+                z.rising_until = Some(until);
+            }
+        }
+    }
 }
 
 pub(crate) fn hurt(
@@ -322,6 +417,19 @@ pub(crate) fn update(cx: &mut Cx) {
             remove(cx.w, zid);
             continue;
         }
+        if let Some(until) = rising_until(cx.w, zid) {
+            // Damage and walking of this step are over: he stands from the next one on, with the full health of his size.
+            sync_stats(cx.k.kits, cx.w, owner_id, zid, true);
+            if cx.w.server_time + TIE_EPS_MS >= until {
+                if let Some(m) = cx.w.mobs.get_mut(zid) {
+                    m.status = Status::Alive;
+                    if let Some(z) = &mut m.zombie {
+                        z.rising_until = None;
+                    }
+                }
+            }
+            continue;
+        }
         if owner_displace != cx.w.players[owner_ix].motion.displace_seq {
             let at = beside_owner(cx.k, cx.w, &cx.w.players[owner_ix]);
             let facing = cx.w.players[owner_ix].body.facing;
@@ -333,8 +441,11 @@ pub(crate) fn update(cx: &mut Cx) {
                 }
             }
         }
-        sync_stats(cx.k.kits, cx.w, owner_id, zid, false);
         let zombie_ix = cx.w.fighter_idx(zid).unwrap();
+        if !rises(cx.k) || cx.w.standing(zombie_ix) {
+            // Legacy lets a fallen one gain health with his owner. Where he rises, health on a dead one means a rising.
+            sync_stats(cx.k.kits, cx.w, owner_id, zid, false);
+        }
         if !cx.w.standing(zombie_ix)
             || crate::status_runtime::action_blocked(
                 &cx.w.core(zombie_ix).statuses,
@@ -559,6 +670,20 @@ pub(crate) fn fighter_out(hx: &mut Hx, args: &HookArgs) {
 }
 
 pub(crate) fn teleported(hx: &mut Hx, _args: &HookArgs) {
+    // A rising one keeps his place at the body. This teleport does not raise the owner's displacement counter, so the
+    // companion's copy steps off it: once he stands, `update` sets him beside his owner like after any other displacement.
+    for i in 0..hx.w.mobs.as_slice().len() {
+        let m = &hx.w.mobs.as_slice()[i];
+        let (zid, owner) = (m.core.id, m.owner);
+        let seq = owner
+            .and_then(|o| hx.w.player(o))
+            .map(|p| p.motion.displace_seq);
+        if let (Some(seq), Some(m)) = (seq, hx.w.mobs.get_mut(zid)) {
+            if let Some(z) = m.zombie.as_mut().filter(|z| z.rising_until.is_some()) {
+                z.owner_displace_seq = seq.wrapping_sub(1);
+            }
+        }
+    }
     let ids: Vec<_> =
         hx.w.mobs
             .as_slice()
@@ -613,10 +738,15 @@ pub(crate) fn attack_profile(
     m.zombie.as_ref()?;
     let owner = m.owner.and_then(|id| w.player(id))?;
     let (_, damage) = stats(k.kits, owner);
+    let windup = if rises(k) {
+        PLAGUE_RAID_WINDUP_MS
+    } else {
+        PLAGUE_ZOMBIE_WINDUP_MS
+    };
     Some((
         crate::content::Timings {
             interval: PLAGUE_ZOMBIE_INTERVAL_MS / 1000.,
-            windup: PLAGUE_ZOMBIE_WINDUP_MS / 1000.,
+            windup: windup / 1000.,
             root: 0.,
             ranged: false,
         },

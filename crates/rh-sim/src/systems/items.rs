@@ -83,8 +83,10 @@ pub(crate) fn hit_landed(hx: &mut Hx, args: &HookArgs) {
     crate::cards::on_hit::apply(hx, args);
 }
 
-pub(crate) fn weapon_changed(p: &mut FighterCore, now: f64) {
-    weapons::cancel_action(p, now);
+/// The weapon in the hand changed: what was in progress is over (a leap's watchers are told), and the new one is not ready
+/// at once.
+pub(crate) fn weapon_changed(p: &mut FighterCore, now: f64, ev: &mut Vec<Event>) {
+    weapons::cancel_told(p, now, ev);
     p.weapon.ready_at = p.weapon.ready_at.max(now) + SWAP_SECONDS * 1000.0;
     if p.active_weapon() != WeaponId::Wand {
         super::targeting::drop_lock(p);
@@ -110,7 +112,7 @@ pub(crate) fn swap(cx: &mut Cx, ix: FighterIx, cmd: &ActionCmd) {
         && p.weapon.can_swap(target, second_locked)
     {
         p.weapon.slot = target;
-        weapon_changed(p, now);
+        weapon_changed(p, now, cx.ev);
         let id = p.id;
         crate::hooks::fire(
             &mut crate::hooks::Hx {
@@ -272,7 +274,7 @@ pub(crate) fn drop_body(hx: &mut Hx, args: &HookArgs) {
     else {
         return;
     };
-    crate::quests::board::rewards::effects::restore_gear(hx.w, victim);
+    crate::quests::board::rewards::effects::restore_gear(hx.w, victim, hx.ev);
     // A death that a planted Rebirth Egg will hatch keeps both weapons for the return; an egg that never hatches drops
     // them then (`drop_kept_weapons`).
     let keep = crate::quests::board::special::egg::keeps_gear(hx.w, victim);
@@ -470,7 +472,7 @@ fn take(cx: &mut Cx, ix: FighterIx, i: usize) -> Result<(), PickupRefusal> {
     };
     let changed = slot == p.weapon.slot;
     if changed {
-        weapon_changed(p, now);
+        weapon_changed(p, now, cx.ev);
     }
     let id = p.id;
     let at = p.pos();

@@ -134,6 +134,13 @@ fn a_busy_match_with_every_indicator_fact_stays_within_the_frame_bounds() {
         // Protocol 19: a walk hint on every actor (any pair decodes), so `MAX_ACTOR_LEN`/`MAX_ACTOR_DELTA` hold it too.
         walk_dir: 255 - flip as u8,
         walk_ticks: 255 - flip as u8,
+        // Protocol 25: a companion's facts on every actor of kind 2, so the Full frame holds them on each and the delta takes
+        // them away from each (two bytes as well).
+        companion: (!flip).then_some(WireCompanion {
+            stage: 3,
+            bodies: 3,
+            rise_tick: Some(255),
+        }),
     };
     let me = |flip: bool| WireSelf {
         id: u32::MAX,

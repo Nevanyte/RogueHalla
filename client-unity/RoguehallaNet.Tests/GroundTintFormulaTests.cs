@@ -15,7 +15,7 @@ namespace Roguehalla.Net.Tests
     /// coordinate; <see cref="GroundTint.Apply"/> mirrors it, <see cref="GroundTint.Bake"/> decides the texel. Today's shader replaces the colour
     /// (col = lerp(col, vt.rgb, vt.a)) at a warped coordinate, which on rendered pixels (packet "Established facts") gives band steps of 13 to 50 CIE76 units
     /// and keeps 10 to 80 percent of the tile's texture contrast; this file pins the screen numbers the brief asks for, through the mirror, on screen colours
-    /// measured from the Web client and the capture tool (never on albedo). What the gate cannot do (render) is the coordinator's job with
+    /// of the ground in the sun and in shade (never on albedo). What the gate cannot do (render) is the coordinator's job with
     /// client-unity/UnityProject/Tools/ground-tint-measure.py on capture PNGs: edge position, texture contrast and step on real pixels.
     /// </summary>
     public sealed class GroundTintFormulaTests
@@ -110,18 +110,18 @@ namespace Roguehalla.Net.Tests
         [Test]
         public void ADecorationBandIsAQuietStepOnScreenInEveryZone()
         {
-            // The brief: mean colour difference between a band and its untinted neighbour 4 to 10 CIE76 units "on screen"; on the Web client's ground colours 4 to 10, on
-            // the capture tool's (darker Fire and Plague) 2 to 10, and the chroma raised by at most 8 on both. Codes 1 to 6 in every zone.
+            // A band is a quiet step on the ground a player sees: 4 to 10 CIE76 in the sun, 2.5 to 10 in shade, and never more than 8 units more colourful.
+            // Amended by P-LAND-COLOUR-1: judged on the grounds of the 3D world. Before, it was judged on the flat ground of the old client, where Sentenced was almost black.
             for (int z = 0; z < Zones.Length; z++)
                 for (byte v = 1; v <= 6; v++)
                 {
                     var t = Texel(z + 1, v, 3, 5).Value;
-                    foreach (var (set, lo, scr) in new[] { ("Web", 4.0, Web[z].Rgb), ("capture", 2.0, CaptureTool[z].Rgb) })
+                    foreach (var (set, lo, scr) in new[] { ("sunny", 4.0, Sun[z].Rgb), ("shaded", 2.5, Shade[z].Rgb) })
                     {
                         var after = Through(scr, t);
                         double de = DeltaE(scr, after), dc = Chroma(after) - Chroma(scr);
                         string what = Zones[z] + " variant " + v + " on the " + set + " ground " + Rgb(scr) + " -> " + Rgb(after) + " (" + Gn(Gain(t)) + ")";
-                        Assert.That(de, Is.InRange(lo, 10.0), what + ": step " + de.ToString("F1") + " CIE76 must be " + lo + " to 10 (today's flat fill measured " + BeforeDeltaE[z][v - 1].ToString("F1") + " on the capture renders)");
+                        Assert.That(de, Is.InRange(lo, 10.0), what + ": step " + de.ToString("F1") + " CIE76 must be " + lo + " to 10");
                         Assert.That(dc, Is.LessThanOrEqualTo(8.0), what + ": chroma raised by " + dc.ToString("F1") + " (at most 8)");
                     }
                 }
@@ -130,19 +130,19 @@ namespace Roguehalla.Net.Tests
         [Test]
         public void WaterAndMudInPlagueStillReadAsWaterAndMud()
         {
-            // Today (renders): water moves the grass to a blue-green teal, mud to a brown, by 36 and 20 CIE76 units on the capture ground. They may step more than a band: 8 to 25
-            // on the Web ground, 5 to 25 on the (darker) capture ground, and they keep their direction: water turns the ground bluer (B/R at least 1.5 times what it was, and
-            // R/G lower), mud browner (R/G at least 1.25 times and B/R at most 0.85 times).
-            foreach (var (set, lo, scr) in new[] { ("Web", 8.0, Web[2].Rgb), ("capture", 5.0, CaptureTool[2].Rgb) })
+            // Water and mud step more than a band, 8 to 25 CIE76, and keep their direction. Water turns the ground bluer. Mud is damp clay: browner than the meadow.
+            // Amended by P-LAND-COLOUR-1: the meadow now has clay of its own, and the old mud tint made that clay orange. So mud turns the ground less far, and never into a loud colour.
+            foreach (var (set, scr) in new[] { ("sunny", Sun[2].Rgb), ("shaded", Shade[2].Rgb) })
             {
                 var water = Through(scr, Texel(3, 7, 3, 5).Value); var mud = Through(scr, Texel(3, 8, 3, 5).Value);
-                double dw = DeltaE(scr, water), dm = DeltaE(scr, mud);
-                Assert.That(dw, Is.InRange(lo, 25.0), "plague water on the " + set + " ground " + Rgb(scr) + " -> " + Rgb(water) + ": step " + dw.ToString("F1") + " (today 35.8 on the capture renders)");
-                Assert.That(dm, Is.InRange(lo, 25.0), "plague mud on the " + set + " ground " + Rgb(scr) + " -> " + Rgb(mud) + ": step " + dm.ToString("F1") + " (today 20.0 on the capture renders)");
-                Assert.That(water[2] / water[0], Is.GreaterThanOrEqualTo(1.5 * scr[2] / scr[0]), "water on " + set + " ground: B/R " + (water[2] / water[0]).ToString("F2") + " against the ground's " + (scr[2] / scr[0]).ToString("F2") + " (needs 1.5 times)");
-                Assert.That(water[0] / water[1], Is.LessThan(scr[0] / scr[1]), "water on " + set + " ground: R/G " + (water[0] / water[1]).ToString("F2") + " against the ground's " + (scr[0] / scr[1]).ToString("F2") + " (must fall)");
-                Assert.That(mud[0] / mud[1], Is.GreaterThanOrEqualTo(1.25 * scr[0] / scr[1]), "mud on " + set + " ground: R/G " + (mud[0] / mud[1]).ToString("F2") + " against the ground's " + (scr[0] / scr[1]).ToString("F2") + " (needs 1.25 times)");
-                Assert.That(mud[2] / mud[0], Is.LessThanOrEqualTo(.85 * scr[2] / scr[0]), "mud on " + set + " ground: B/R " + (mud[2] / mud[0]).ToString("F2") + " against the ground's " + (scr[2] / scr[0]).ToString("F2") + " (needs 0.85 times or less)");
+                double dw = DeltaE(scr, water), dm = DeltaE(scr, mud); string on = " on the " + set + " meadow " + Rgb(scr);
+                Assert.That(dw, Is.InRange(8.0, 25.0), "water" + on + " -> " + Rgb(water) + ": step " + dw.ToString("F1"));
+                Assert.That(dm, Is.InRange(8.0, 25.0), "mud" + on + " -> " + Rgb(mud) + ": step " + dm.ToString("F1"));
+                Assert.That(water[2] / water[0], Is.GreaterThanOrEqualTo(1.5 * scr[2] / scr[0]), "water is bluer" + on);
+                Assert.That(water[0] / water[1], Is.LessThan(scr[0] / scr[1]), "water is less red" + on);
+                Assert.That(mud[0] / mud[1], Is.GreaterThanOrEqualTo(1.12 * scr[0] / scr[1]), "mud is browner" + on);
+                Assert.That(mud[2] / mud[0], Is.LessThanOrEqualTo(.85 * scr[2] / scr[0]), "mud is warmer" + on);
+                Assert.That(Chroma(mud) - Chroma(scr), Is.LessThanOrEqualTo(8.0), "mud is earth, not orange" + on);
             }
         }
 

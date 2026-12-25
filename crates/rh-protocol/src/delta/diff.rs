@@ -248,6 +248,9 @@ impl ActorDelta {
         if self.mask & AD_WALK != 0 {
             [a.walk_dir, a.walk_ticks] = self.q.walk;
         }
+        if self.mask & AD_COMPANION != 0 {
+            a.companion = self.q.companion;
+        }
         a
     }
 }
@@ -419,5 +422,6 @@ pub(super) fn mask_fields(q: &QActor, mask: u32) -> QActor {
         },
         mark: if mask & AD_MARK != 0 { q.mark } else { [0; 3] },
         walk: if mask & AD_WALK != 0 { q.walk } else { [0; 2] },
+        companion: q.companion.filter(|_| mask & AD_COMPANION != 0),
     }
 }

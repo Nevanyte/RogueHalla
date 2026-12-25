@@ -56,6 +56,9 @@ pub(super) fn snapshot_fault(
         if walk_hint_fault(a) {
             return Some("walk hint");
         }
+        if companion_fault(a) {
+            return Some("companion");
+        }
         if !quant::pos_in_range(a.x) || !quant::pos_in_range(a.y) {
             return Some("position");
         }
@@ -79,6 +82,7 @@ pub(super) fn actor_looks_bad(a: &WireActor, prev: Option<u32>) -> bool {
         || a.barrier_ring_step > 8
         || actor_indicator_fault(a).is_some()
         || walk_hint_fault(a)
+        || companion_fault(a)
         || !(quant::pos_in_range(a.x) && quant::pos_in_range(a.y))
         || prev.is_some_and(|p| a.id <= p)
 }
@@ -99,6 +103,12 @@ pub(super) fn actor_indicator_fault(a: &WireActor) -> Option<&'static str> {
 #[inline(always)]
 pub(crate) fn walk_hint_fault(a: &WireActor) -> bool {
     a.walk_ticks == 0 && a.walk_dir != 0
+}
+
+/// Only a companion (kind 2) carries a companion's facts, and only facts that fit their bits.
+#[inline(always)]
+pub(crate) fn companion_fault(a: &WireActor) -> bool {
+    a.companion.is_some_and(|c| a.kind != 2 || !c.fits())
 }
 
 /// A QuestGiver actor has one contextual sentinel tuple. Other actor kinds and Self retain the full four-bit domains.
@@ -177,6 +187,9 @@ pub(super) fn write_actor(out: &mut Writer, a: &WireActor, prev: Option<u32>) {
     }
     if m & AM_WALK != 0 {
         w.bytes([a.walk_dir, a.walk_ticks]);
+    }
+    if m & AM_COMPANION != 0 {
+        w.bytes(companion_bytes(a.companion));
     }
     w.put(out);
 }

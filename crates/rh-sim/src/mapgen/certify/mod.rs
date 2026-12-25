@@ -336,7 +336,7 @@ pub fn certify(m: &GameMapData, o: &Options) -> Result<Certificate, Refusal> {
         strict_zones: strict,
     };
     let n = R.size * R.size;
-    let centre = tile(m.coliseum.centre);
+    let start = tile(m.coliseum.inside());
     let zone = |c: u8| (1..=5).contains(&c);
     let walk = |i: usize| m.tiles[i] == 0;
     out.check(
@@ -367,12 +367,12 @@ pub fn certify(m: &GameMapData, o: &Options) -> Result<Certificate, Refusal> {
     out.check(
         "closed-connectivity",
         "",
-        walk(centre)
-            && !gates[centre]
+        walk(start)
+            && !gates[start]
             && closed.len() == 2
             && (0..n).all(|i| {
-                !(cl[i] == cl[centre] && m.region_grid[i] != 6)
-                    && !(walk(i) && !gates[i] && m.region_grid[i] == 6 && cl[i] != cl[centre])
+                !(cl[i] == cl[start] && m.region_grid[i] != 6)
+                    && !(walk(i) && !gates[i] && m.region_grid[i] == 6 && cl[i] != cl[start])
             }),
     );
     let sides = [
@@ -385,7 +385,7 @@ pub fn certify(m: &GameMapData, o: &Options) -> Result<Certificate, Refusal> {
         && gates.iter().filter(|v| **v).count() == R.gates * R.gate_width;
     let mut lanes = true;
     let mut keep = vec![false; n];
-    keep[centre] = true;
+    keep[start] = true;
     for g in &m.coliseum.gates {
         let horizontal = matches!(g.side, GateSide::North | GateSide::South);
         let (ox, oy) = match g.side {
@@ -478,7 +478,7 @@ pub fn certify(m: &GameMapData, o: &Options) -> Result<Certificate, Refusal> {
         && m.coliseum.inner_spawns.len() >= R.players;
     for &p in &m.coliseum.inner_spawns {
         let t = tile(p);
-        inner &= centered(p) && m.region_grid[t] == 6 && cl[t] == cl[centre];
+        inner &= centered(p) && m.region_grid[t] == 6 && cl[t] == cl[start];
         for j in square(t, 1) {
             if let Some(j) = j {
                 keep[j] = true;
@@ -582,7 +582,7 @@ pub fn certify(m: &GameMapData, o: &Options) -> Result<Certificate, Refusal> {
     out.check(
         "reachability",
         "",
-        points.iter().all(|p| labels[tile(*p)] == labels[centre]),
+        points.iter().all(|p| labels[tile(*p)] == labels[start]),
     );
     if o.zone {
         out.check(
@@ -898,16 +898,13 @@ fn spawns(m: &GameMapData, tm: &TileMap, out: &mut Certificate) {
         }),
     );
     let mut pf = Pathfinder::default();
+    let inside = m.coliseum.inside();
+    let inside = Vec2::new(inside.x, inside.y);
     let mut lengths = Vec::new();
     let mut hazards = Vec::new();
     for s in pool {
         let mut a = Vec2::new(s.x, s.y);
-        let path = pf.find_path(
-            tm,
-            a,
-            Vec2::new(m.coliseum.centre.x, m.coliseum.centre.y),
-            crate::constants::PLAYER_RADIUS,
-        );
+        let path = pf.find_path(tm, a, inside, crate::constants::PLAYER_RADIUS);
         let mut length = 0.0;
         let mut seen = vec![false; R.size * R.size];
         for q in path {

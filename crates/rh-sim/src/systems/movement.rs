@@ -62,10 +62,14 @@ pub(crate) fn walk_one(
     let dt = dt_ms / 1000.;
     let core = w.core(ix);
     use crate::quests::board::rewards::effects;
+    if w.quests.is_some() && (effects::stasis(w, core.id) || effects::pulled(w, core.id)) {
+        return;
+    }
+    if super::fire_leap::fly(k, w, ix, pf, dt_ms) {
+        return;
+    }
+    let core = w.core(ix);
     if w.quests.is_some() {
-        if effects::stasis(w, core.id) || effects::pulled(w, core.id) {
-            return;
-        }
         if let Some(source) = effects::taunt(w, core.id) {
             effects::walk_taunted(k, w, ix, source, dt, mult);
             return;

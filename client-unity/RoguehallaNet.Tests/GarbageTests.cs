@@ -87,12 +87,16 @@ namespace Roguehalla.Net.Tests
         /// <summary>Bytes allocated per call of <paramref name="body"/>, after a warm-up (JIT, first-use statics).</summary>
         static double PerCall(Action<int> body) => AllocationProbe.PerCall(body, Iterations);
 
+        /// <summary>Bytes of an actor array's rows: 44 B per actor (v12 barrier share; v16 archetype and ADR0026 indicator facts; v25 a
+        /// companion's facts), rounded up to the heap's 8 B.</summary>
+        internal static double Rows(int actors) => (44 * actors + 7) / 8 * 8;
+
         static double DecodeGarbage(int actors, bool me, out string attempts)
         {
             var frame = Snap(BaseTick, actors, me).Encode();
             object sink = null;
             // Exact equality met by any one run: a real allocation is in every run, collector noise only adds.
-            double b = AllocationProbe.PerCallExact(i => { sink = ServerMsg.Decode(frame, frame.Length); }, (me ? 176.0 : 88.0) + 40 * actors, Iterations);
+            double b = AllocationProbe.PerCallExact(i => { sink = ServerMsg.Decode(frame, frame.Length); }, (me ? 176.0 : 88.0) + Rows(actors), Iterations);
             GC.KeepAlive(sink);
             attempts = AllocationProbe.LastAttempts;
             return b;
@@ -105,10 +109,10 @@ namespace Roguehalla.Net.Tests
         {
             double withMe = DecodeGarbage(actors, true, out string withMeLog), spectator = DecodeGarbage(actors, false, out string spectatorLog);
             TestContext.Progress.WriteLine("plain decode, {0} actors: {1} B with a self, {2} B without", actors, withMe, spectator);
-            // Snapshot object (64 B) + array header (24 B) + 40 B per actor (v12 barrier share; v16 archetype and ADR0026 indicator facts);
+            // Snapshot object (64 B) + array header (24 B) + the rows;
             // a self adds one 88 B object (wish and barrier owner facts, indicator facts). No reader object.
-            Assert.AreEqual(40.0 * actors + 88, spectator, spectatorLog);
-            Assert.AreEqual(40.0 * actors + 176, withMe, withMeLog);
+            Assert.AreEqual(Rows(actors) + 88, spectator, spectatorLog);
+            Assert.AreEqual(Rows(actors) + 176, withMe, withMeLog);
         }
 
         /// <summary>Decode into the buffer's spare, as Session does. <paramref name="vary"/> alternates the actor count every
@@ -139,7 +143,7 @@ namespace Roguehalla.Net.Tests
             double steady = PooledGarbage(actors, false), varying = PooledGarbage(actors, true);
             TestContext.Progress.WriteLine("decode into spare, {0} actors: {1} B steady, {2} B when the count changes every snapshot", actors, steady, varying);
             Assert.AreEqual(0.0, steady);
-            Assert.LessOrEqual(varying, 40.0 * (actors + 1) + 64);
+            Assert.LessOrEqual(varying, Rows(actors + 1) + 64);
         }
 
         [Test]
@@ -422,10 +426,11 @@ namespace Roguehalla.Net.Tests
         {
             Assert.IsTrue(typeof(WireActor).IsValueType);
             Assert.IsFalse(typeof(WireSelf).IsValueType, "WireSelf stays a class: Snapshot.Me is null for a spectator");
-            // 31 data bytes through protocol 16's archetype, plus the six ADR0026 indicator bytes, padded to 40.
-            Assert.AreEqual(40, System.Runtime.CompilerServices.Unsafe.SizeOf<WireActor>());
-            Assert.AreEqual(48, System.Runtime.CompilerServices.Unsafe.SizeOf<InterpActor>(),
-                "nullable remote faction/weapon/off-hand/top stats add data bytes and alignment over the 40-byte wire actor");
+            // 31 data bytes through protocol 16's archetype, plus the six ADR0026 indicator bytes, two of the walk hint and five of a
+            // companion's nullable facts (protocol 25), padded to 44.
+            Assert.AreEqual(44, System.Runtime.CompilerServices.Unsafe.SizeOf<WireActor>());
+            Assert.AreEqual(52, System.Runtime.CompilerServices.Unsafe.SizeOf<InterpActor>(),
+                "nullable remote faction/weapon/off-hand/top stats add data bytes and alignment over the wire actor");
         }
 
         [Test]

@@ -197,14 +197,8 @@ pub(crate) fn block_hit(
     // Source packetFor: a fighter without a faction sheet has `{raw: 0, phys: 1}` (no panic on this hook path); otherwise
     // the hit multiplier is folded into raw (`hit === 1 ? base : base * hit`, `total * hit`).
     let (raw, phys) = if p.core.faction_id().is_some() {
-        let hit = p.modifiers.hit_mult();
         let packet = crate::modifiers::packet(hx.k.kits, &p.core, weapon);
-        let raw = if hit == 1. {
-            packet.raw
-        } else {
-            packet.raw * hit
-        };
-        (raw, packet.phys)
+        (packet.raw, packet.phys)
     } else {
         (0., 1.)
     };
@@ -251,10 +245,15 @@ fn run_on_hit(
         crate::constants::PLAIN_ON_HIT_POWER,
         crate::content::on_hit_power,
     ) * applications;
+    // Only Shred and player card rows use the source. Looking up an NPC name can allocate.
+    let axe_shred = hx.k.config.weapon_specials && weapon == Some(crate::content::WeaponId::Axe);
+    if player.is_none() && !axe_shred {
+        return;
+    }
     let Some(name) = hx.w.actor_label(by) else {
         return;
     };
-    if hx.k.config.weapon_specials && weapon == Some(crate::content::WeaponId::Axe) {
+    if axe_shred {
         crate::systems::status::operations::apply_with(
             hx.k,
             hx.w,

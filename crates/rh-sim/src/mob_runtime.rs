@@ -133,6 +133,11 @@ pub struct ZombieRt {
     pub assist_until: f64,
     pub last_move_at: f64,
     pub owner_displace_seq: u8,
+    /// P-ZOMBIE-RISE-1: server time at which he stands up. While it is set he is `Dead` with full health: present and
+    /// seen, but nothing walks, strikes, heals or hurts him. The absent value is not written, so every checkpoint and
+    /// state hash without a rising stays unchanged (`hash.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rising_until: Option<f64>,
 }
 impl Keyed for Mob {
     fn key(&self) -> PlayerId {
@@ -246,6 +251,7 @@ impl Mob {
                 assist_until: 0.,
                 last_move_at: 0.,
                 owner_displace_seq,
+                rising_until: None,
             }),
             display_name: Some(name),
         }

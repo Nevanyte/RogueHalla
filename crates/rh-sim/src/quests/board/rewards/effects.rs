@@ -433,7 +433,7 @@ pub(super) fn cast(
                 until: cx.w.server_time + TOP25.swap_ms,
             };
             if !defended(cx.w, victim) {
-                swap_slots(cx.w, swap);
+                swap_slots(cx.w, swap, cx.ev);
                 state_mut(cx.w).swaps.push(swap);
             }
         }
@@ -508,7 +508,7 @@ fn stop_attacking(cx: &mut Cx, id: PlayerId) {
     if let Some(ix) = cx.w.fighter_idx(id) {
         let now = cx.w.server_time;
         let p = cx.w.core_mut(ix);
-        crate::systems::weapons::cancel_action(p, now);
+        crate::systems::weapons::cancel_told(p, now, cx.ev);
         p.weapon.held = false;
         p.weapon.buffered_until = 0.;
     }
@@ -546,7 +546,7 @@ fn defended(w: &mut World, id: PlayerId) -> bool {
     stasis(w, id) || block_spell(w, id)
 }
 
-fn swap_slots(w: &mut World, swap: Swap) {
+fn swap_slots(w: &mut World, swap: Swap, ev: &mut Vec<crate::Event>) {
     let (Some(a), Some(b)) = (w.idx(swap.a), w.idx(swap.b)) else {
         return;
     };
@@ -566,14 +566,14 @@ fn swap_slots(w: &mut World, swap: Swap) {
         } else {
             p.weapon.weapon1 = weapon;
         }
-        crate::systems::items::weapon_changed(&mut p.core, w.server_time);
+        crate::systems::items::weapon_changed(&mut p.core, w.server_time, ev);
     }
 }
 
-pub(crate) fn restore_gear(w: &mut World, id: PlayerId) {
+pub(crate) fn restore_gear(w: &mut World, id: PlayerId, ev: &mut Vec<crate::Event>) {
     if let Some(i) = state(w).and_then(|s| s.swaps.iter().position(|r| r.a == id || r.b == id)) {
         let row = state_mut(w).swaps.remove(i);
-        swap_slots(w, row);
+        swap_slots(w, row, ev);
     }
 }
 
@@ -927,7 +927,7 @@ pub(crate) fn update(cx: &mut Cx) {
     for i in (0..state(cx.w).unwrap().swaps.len()).rev() {
         let row = state(cx.w).unwrap().swaps[i];
         if row.until <= now {
-            restore_gear(cx.w, row.a);
+            restore_gear(cx.w, row.a, cx.ev);
         }
     }
     state_mut(cx.w).blocked_trails.retain(|r| r.until > now);
@@ -1003,11 +1003,11 @@ fn tornado(cx: &mut Cx, row: Tornado) {
     terrain::pull_turrets(cx, row);
 }
 
-pub(crate) fn departed(w: &mut World, id: PlayerId) {
+pub(crate) fn departed(w: &mut World, id: PlayerId, ev: &mut Vec<crate::Event>) {
     if state(w).is_none() {
         return;
     }
-    restore_gear(w, id);
+    restore_gear(w, id, ev);
     let s = state_mut(w);
     s.buffs.retain(|r| r.id != id);
     s.blocked_trails.retain(|r| r.id != id);

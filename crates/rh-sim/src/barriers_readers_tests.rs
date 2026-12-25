@@ -314,7 +314,12 @@ fn legacy_beside_owner(map: &TileMap, from: Vec2, facing: f64) -> Vec2 {
 
 fn raise_zombie(s: &mut Sim, owner: usize) -> PlayerId {
     let owner_id = id(s, owner);
-    crate::systems::plague_zombies::raise_or_grow(&s.k, &mut s.w, owner_id);
+    crate::systems::plague_zombies::raise_or_grow(
+        &s.k,
+        &mut s.w,
+        owner_id,
+        crate::Vec2::new(0., 0.),
+    );
     crate::systems::plague_zombies::zombie_of(&s.w, owner_id).expect("a zombie was raised")
 }
 

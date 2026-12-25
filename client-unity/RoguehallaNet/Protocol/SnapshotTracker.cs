@@ -122,8 +122,12 @@ namespace Roguehalla.Net.Protocol
             if (di < d.DepartedCount) throw new DeltaException("unknown_departed", d.Departed[di].ToString());
             if (o > Wire.MaxActors) throw new DeltaException("too_many_actors", o.ToString());
             for (int i = 0; i < o; i++)
+            {
                 if (!_next[i].HasValidGiverIdentity)
                     throw new DeltaException("giver_actor", _next[i].Id.ToString());
+                if (!WireCompanion.IsValid(_next[i].Companion, _next[i].Kind))
+                    throw new DeltaException("companion", _next[i].Id.ToString());
+            }
 
             bool hasNextOwnerCombat = d.HasSelf && (d.HasOwnerCombat ? d.OwnerCombat != null : _ownerCombat != null);
             if (hasNextOwnerCombat)
@@ -215,6 +219,7 @@ namespace Roguehalla.Net.Protocol
             if ((ch.Mask & ActorDelta.MBuildMarks) != 0) a.BuildMarks = ch.BuildMarks;
             if ((ch.Mask & ActorDelta.MMark) != 0) { a.MarkTier = ch.MarkTier; a.Brand = ch.Brand; a.MarkTax = ch.MarkTax; }
             if ((ch.Mask & ActorDelta.MWalk) != 0) { a.WalkDir = ch.WalkDir; a.WalkTicks = ch.WalkTicks; }
+            if ((ch.Mask & ActorDelta.MCompanion) != 0) a.Companion = ch.Companion;
             return a;
         }
 

@@ -463,7 +463,12 @@ fn a_plague_holders_zombie_keeps_pace_with_the_share() {
             give(&mut sim, P1(), CardId::Pathfinder);
             set_pathfinder(&mut sim, c);
         }
-        crate::systems::plague_zombies::raise_or_grow(&sim.k, &mut sim.w, P1());
+        crate::systems::plague_zombies::raise_or_grow(
+            &sim.k,
+            &mut sim.w,
+            P1(),
+            crate::Vec2::new(0., 0.),
+        );
         let z = crate::systems::plague_zombies::zombie_of(&sim.w, P1()).expect("a zombie");
         let core = &sim.w.mobs.get(z).unwrap().core;
         crate::systems::plague_zombies::movement(&sim.w, core, 0., Default::default())

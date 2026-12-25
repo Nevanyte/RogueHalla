@@ -1565,6 +1565,10 @@ impl MapFixture {
             camps,
             coliseum: ColiseumDef {
                 centre: Vec2::new(self.data.coliseum.centre.x, self.data.coliseum.centre.y),
+                inside: {
+                    let p = self.data.coliseum.inside();
+                    Vec2::new(p.x, p.y)
+                },
                 inner_spawns: self
                     .data
                     .coliseum

@@ -248,41 +248,361 @@
       },
       "id": 12,
       "key": "mob-zombie"
+    },
+    {
+      "chest": 46.0,
+      "hull": {
+        "body": [
+          44.0,
+          54.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -46.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 13,
+      "key": "pox-behemoth"
+    },
+    {
+      "chest": 15.0,
+      "hull": {
+        "body": [
+          10.0,
+          15.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -15.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 14,
+      "key": "small"
+    },
+    {
+      "chest": 15.0,
+      "hull": {
+        "body": [
+          13.0,
+          15.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -15.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 15,
+      "key": "beast"
+    },
+    {
+      "chest": 13.0,
+      "hull": {
+        "body": [
+          17.0,
+          18.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -13.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 16,
+      "key": "wyrmling"
+    },
+    {
+      "chest": 20.0,
+      "hull": {
+        "body": [
+          12.0,
+          20.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -20.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 17,
+      "key": "pilgrim"
+    },
+    {
+      "chest": 19.0,
+      "hull": {
+        "body": [
+          10.0,
+          24.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -19.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 18,
+      "key": "coat"
+    },
+    {
+      "chest": 21.0,
+      "hull": {
+        "body": [
+          15.0,
+          22.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -21.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 19,
+      "key": "stone"
+    },
+    {
+      "chest": 22.0,
+      "hull": {
+        "body": [
+          22.0,
+          22.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -22.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 20,
+      "key": "drake"
+    },
+    {
+      "chest": 19.0,
+      "hull": {
+        "body": [
+          13.0,
+          27.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -19.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 21,
+      "key": "headsman"
+    },
+    {
+      "chest": 23.0,
+      "hull": {
+        "body": [
+          10.0,
+          24.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -23.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 22,
+      "key": "slender"
+    },
+    {
+      "chest": 21.0,
+      "hull": {
+        "body": [
+          10.0,
+          25.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -21.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 23,
+      "key": "saint"
+    },
+    {
+      "chest": 19.0,
+      "hull": {
+        "body": [
+          22.0,
+          29.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -19.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 24,
+      "key": "ogre"
+    },
+    {
+      "chest": 21.0,
+      "hull": {
+        "body": [
+          15.0,
+          27.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -21.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 25,
+      "key": "ice"
+    },
+    {
+      "chest": 24.0,
+      "hull": {
+        "body": [
+          15.0,
+          25.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -24.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 26,
+      "key": "zealot"
+    },
+    {
+      "chest": 24.0,
+      "hull": {
+        "body": [
+          19.0,
+          28.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -24.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 27,
+      "key": "troll"
+    },
+    {
+      "chest": 34.0,
+      "hull": {
+        "body": [
+          17.0,
+          41.0
+        ],
+        "bodyOffset": [
+          0.0,
+          -34.0
+        ],
+        "foot": [
+          10.0,
+          6.0
+        ],
+        "kind": "boxes"
+      },
+      "id": 28,
+      "key": "companion"
     }
   ],
   "assign": {
     "dummy": 5,
     "mob": {
-      "acolyte": 3,
-      "archon": 2,
-      "ashDrake": 9,
-      "avalancheTroll": 8,
-      "bailiff": 7,
-      "bloatfly": 9,
-      "bloodSaint": 4,
-      "chainWarden": 8,
-      "cinderHound": 9,
-      "emberImp": 6,
-      "executioner": 8,
-      "flameCaller": 11,
-      "frostWisp": 11,
-      "frostbowSentry": 10,
-      "gaoler": 11,
-      "glacialWarden": 7,
-      "iceGolem": 8,
-      "inquisitor": 10,
-      "magmaBrute": 8,
-      "miasmaWitch": 4,
-      "pardoner": 11,
-      "penitent": 12,
-      "plagueRat": 9,
-      "poxBehemoth": 12,
-      "ratOgre": 8,
-      "rimeStalker": 10,
-      "rotMonk": 12,
-      "seraphShard": 11,
-      "wyrmling": 8,
-      "zealot": 1
+      "acolyte": 22,
+      "archon": 22,
+      "ashDrake": 20,
+      "avalancheTroll": 27,
+      "bailiff": 18,
+      "bloatfly": 14,
+      "bloodSaint": 23,
+      "chainWarden": 18,
+      "cinderHound": 15,
+      "emberImp": 14,
+      "executioner": 21,
+      "flameCaller": 22,
+      "frostWisp": 14,
+      "frostbowSentry": 22,
+      "gaoler": 21,
+      "glacialWarden": 25,
+      "iceGolem": 25,
+      "inquisitor": 18,
+      "magmaBrute": 19,
+      "miasmaWitch": 18,
+      "pardoner": 18,
+      "penitent": 17,
+      "plagueRat": 15,
+      "poxBehemoth": 13,
+      "ratOgre": 24,
+      "rimeStalker": 15,
+      "rotMonk": 22,
+      "seraphShard": 14,
+      "wyrmling": 16,
+      "zealot": 26
     },
     "mode": "Archetypes (LegacyCircle assigns id 0 to everyone)",
     "player": {
@@ -294,10 +614,10 @@
     },
     "playerNeutral": 5,
     "questGiver": 1,
-    "zombie": 12
+    "zombie": 28
   },
   "axes": "sim units; +x east, +y south (north is -y); the body box is centred at feet + bodyOffset; chest = -bodyOffset.y",
-  "contentHash": "ad6218765af5766b",
+  "contentHash": "12648fc6c796f722",
   "format": "rh-hitbox-archetypes/1",
   "source": "crates/rh-sim/src/archetype.rs (ADR0024); the live client reads the same table from the protocol-16 Welcome"
 }

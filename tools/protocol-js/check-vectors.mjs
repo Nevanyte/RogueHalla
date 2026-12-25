@@ -481,6 +481,7 @@ function checkSnapshot(m, d, n) {
       eq(s.archetype, e.archetype, `${n} actor ${i}.archetype`);
       // Protocol 16 (ADR0026): the actor's indicator facts.
       for (const k of ["flags", "offhand", "buildMarks", "markTier", "brand", "markTax"]) eq(s[k], e[k], `${n} actor ${i}.${k}`);
+      eqJson(s.companion, e.companion, `${n} actor ${i}.companion`);
     });
 }
 
@@ -899,6 +900,8 @@ const reason = {
   map_ext_trailing: /extension|trailing/, welcome_trailing: /trailing/,
   snapshot_giver_kit_default: /giver actor/, snapshot_giver_kit_half: /giver actor/, snapshot_giver_kit_half_weapon: /giver actor/,
   snapshot_giver_mob_type: /giver actor/,
+  snapshot_companion_stage_0: /bad companion/, snapshot_companion_spare_bits: /bad companion/,
+  snapshot_companion_tick_without_rising: /bad companion/, snapshot_companion_on_a_player: /bad companion/,
   quest_accept_zero: /bad quest handle/, quest_accept_truncated: /./, quest_accept_overlong: /varint/,
   wish_ability_over_4: /bad ability/, wish_charge_count_invalid: /bad Wish charges/, wish_time_nonfinite: /bad Wish clock/,
   wish_option_over_1: /bad option/, wish_cast_time_order: /bad Wish cast order/,

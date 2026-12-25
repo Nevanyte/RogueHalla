@@ -101,6 +101,7 @@ namespace Roguehalla.Net.Protocol
                     WireIndicators.CheckEncoded(a.Offhand, a.BuildMarks, a.MarkTier, a.Brand, a.MarkTax, a.Flags);
                     if (a.WalkTicks == 0 && a.WalkDir != 0) throw new ArgumentException("walk hint");
                     if (!a.HasValidGiverIdentity) throw new ArgumentException("giver actor");
+                    if (!WireCompanion.IsValid(a.Companion, a.Kind)) throw new ArgumentException("companion");
                     if (a.HpPct > 100) throw new ArgumentException("hp_pct");
                     if (!Quant.PosInRange(a.X) || !Quant.PosInRange(a.Y)) throw new ArgumentException("position");
                     if (i > 0 && a.Id <= Actors[i - 1].Id) throw new ArgumentException("actor ids must strictly ascend");
@@ -299,6 +300,7 @@ namespace Roguehalla.Net.Protocol
                     if ((a.Mask & ActorDelta.MBuildMarks) != 0) a.BuildMarks = r.U8();
                     if ((a.Mask & ActorDelta.MMark) != 0) { a.MarkTier = r.U8(); a.Brand = r.U8(); a.MarkTax = r.U8(); }
                     if ((a.Mask & ActorDelta.MWalk) != 0) { a.WalkDir = r.U8(); a.WalkTicks = r.U8(); }
+                    if ((a.Mask & ActorDelta.MCompanion) != 0) a.Companion = WireCompanion.Read(ref r);
                     string fault = a.IndicatorFault();
                     if (fault != null) throw new DecodeException(DecodeError.BadField, fault);
                     d.Changed[i] = a;
@@ -355,6 +357,7 @@ namespace Roguehalla.Net.Protocol
                     if ((a.Mask & ActorDelta.MHp) != 0 && a.HpPct > 100) throw new ArgumentException("hp_pct");
                     string fault = a.IndicatorFault();
                     if (fault != null) throw new ArgumentException(fault);
+                    if ((a.Mask & ActorDelta.MCompanion) != 0 && !WireCompanion.Fits(a.Companion)) throw new ArgumentException("companion");
                     if (i > 0 && a.Id <= Changed[i - 1].Id) throw new ArgumentException("actor ids must strictly ascend");
                 }
                 for (int i = 1; i < DepartedCount; i++) if (Departed[i] <= Departed[i - 1]) throw new ArgumentException("departed ids must strictly ascend");
@@ -410,6 +413,7 @@ namespace Roguehalla.Net.Protocol
                     if ((a.Mask & ActorDelta.MBuildMarks) != 0) w.U8(a.BuildMarks);
                     if ((a.Mask & ActorDelta.MMark) != 0) { w.U8(a.MarkTier); w.U8(a.Brand); w.U8(a.MarkTax); }
                     if ((a.Mask & ActorDelta.MWalk) != 0) { w.U8(a.WalkDir); w.U8(a.WalkTicks); }
+                    if ((a.Mask & ActorDelta.MCompanion) != 0) WireCompanion.Write(w, a.Companion);
                 }
                 if (DepartedCount > 0)
                 {

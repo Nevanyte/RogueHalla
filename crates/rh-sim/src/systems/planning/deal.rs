@@ -42,7 +42,7 @@ pub(crate) fn spawn_walks(map: &TileMap) -> Vec<Option<f64>> {
     let Some(layers) = map.layers() else {
         return Vec::new();
     };
-    let centre = layers.coliseum().centre;
+    let inside = layers.coliseum().inside();
     let mut pf = Pathfinder::default();
     let mut path = Vec::new();
     layers
@@ -54,7 +54,7 @@ pub(crate) fn spawn_walks(map: &TileMap) -> Vec<Option<f64>> {
             pf.find_path_into(
                 map,
                 from,
-                Vec2::new(centre.x, centre.y),
+                Vec2::new(inside.x, inside.y),
                 crate::constants::PLAYER_RADIUS,
                 &mut path,
             );

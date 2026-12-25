@@ -552,3 +552,23 @@ fn bargain_spends_equivalent_stacks_or_the_inactive_weapon_for_real_max_hp() {
         }
     }
 }
+
+#[test]
+fn quest_scenes_chef_damage_matches_the_gain_shown_to_the_owner() {
+    let mut sim = practice(QuestId::LetHimCook);
+    let (owner, other) = (sim.w.players[0].id, sim.w.players[1].id);
+    let hit = |sim: &mut Sim| damage(sim, owner, other, WeaponId::Sword, [0., 0., 1.]);
+    let before = hit(&mut sim);
+    run(&mut sim, |cx| {
+        attempts::accept(cx, 0, owner);
+        for ingredient in 0..3 {
+            attempts::interact(cx, owner, OFFER, 3, ingredient);
+        }
+    });
+    claim(&mut sim, owner);
+    let gain = hit(&mut sim) / before - 1.;
+    assert!(gain > 0.);
+    let summary = |id| crate::build_summary::build_summary(&sim, id).unwrap();
+    close(summary(owner).damage, gain);
+    close(summary(other).damage, 0.);
+}

@@ -112,27 +112,27 @@ async fn a_protocol_18_hello_is_refused_with_protocol_mismatch() {
     let refused = matches!(
         &got,
         Some(ServerMsg::Reject { code: RejectCode::ProtocolMismatch, reason })
-            if reason.contains("server speaks protocol 24, client 18")
+            if reason.contains("server speaks protocol 25, client 18")
     );
     assert!(
         refused,
-        "a protocol-18 Hello gets ProtocolMismatch naming 24 (P-SYNC-ORIGIN-1: 20; P-SYNC-ORIGIN-2: 22; P-SYNC-ORIGIN-3: 24) and 18, got {}",
+        "a protocol-18 Hello gets ProtocolMismatch naming 25 (P-SYNC-ORIGIN-1: 20; P-SYNC-ORIGIN-2: 22; P-SYNC-ORIGIN-3: 24; P-ZOMBIE-RISE-2: 25) and 18, got {}",
         summary(&got)
     );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_protocol_24_hello_is_welcomed_with_protocol_24() {
+async fn a_protocol_25_hello_is_welcomed_with_protocol_25() {
     let url = start().await;
-    let got = answer_to_hello(&url, 24, "new24").await;
+    let got = answer_to_hello(&url, 25, "new25").await;
     let protocol = match &got {
         Some(ServerMsg::Welcome { protocol, .. }) => Some(*protocol),
         _ => None,
     };
     assert_eq!(
         protocol,
-        Some(24),
-        "a protocol-24 Hello is welcomed with a protocol-24 Welcome (P-SYNC-ORIGIN-1: 20; P-SYNC-ORIGIN-2: 22; P-SYNC-ORIGIN-3: 24), got {}",
+        Some(25),
+        "a protocol-25 Hello is welcomed with a protocol-25 Welcome (P-SYNC-ORIGIN-1: 20; P-SYNC-ORIGIN-2: 22; P-SYNC-ORIGIN-3: 24; P-ZOMBIE-RISE-2: 25), got {}",
         summary(&got)
     );
 }

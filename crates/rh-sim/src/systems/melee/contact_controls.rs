@@ -123,7 +123,12 @@ fn ordinary_camp_mates_meet_and_riposte_with_zero_scaled_entries() {
 #[test]
 fn allied_zombie_is_transparent_before_per_target_card_mutation() {
     let mut s = sim();
-    crate::systems::plague_zombies::raise_or_grow(&s.k, &mut s.w, PlayerId(1));
+    crate::systems::plague_zombies::raise_or_grow(
+        &s.k,
+        &mut s.w,
+        PlayerId(1),
+        crate::Vec2::new(0., 0.),
+    );
     let z = crate::systems::plague_zombies::zombie_of(&s.w, PlayerId(1)).unwrap();
     place(
         &mut s,

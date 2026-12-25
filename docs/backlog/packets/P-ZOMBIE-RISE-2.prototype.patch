@@ -1,0 +1,543 @@
+diff --git a/crates/rh-policy/src/delivery/projection.rs b/crates/rh-policy/src/delivery/projection.rs
+index f30e00064..9c74892cf 100644
+--- a/crates/rh-policy/src/delivery/projection.rs
++++ b/crates/rh-policy/src/delivery/projection.rs
+@@ -172,7 +172,13 @@ pub fn wire_actor(a: &ActorView) -> Result<WireActor, &'static str> {
+         barrier_ring_step: a.barrier_ring_step,
+         walk_dir: a.walk.dir,
+         walk_ticks: a.walk.ticks,
+-    })
++        companion_bytes: [0; 2],
++    }
++    .with_companion(a.companion().map(|c| rh_protocol::WireCompanion {
++        stage: c.stage,
++        bodies: c.bodies,
++        rise_tick: c.rise_tick.map(|t| t as u8),
++    })))
+ }
+ 
+ fn ability_code(ability: rh_sim::status_runtime::AbilityId) -> u8 {
+diff --git a/crates/rh-protocol/src/actor.rs b/crates/rh-protocol/src/actor.rs
+index d14ddc84e..c6e8f6db0 100644
+--- a/crates/rh-protocol/src/actor.rs
++++ b/crates/rh-protocol/src/actor.rs
+@@ -225,6 +225,7 @@ pub struct WireActor {
+     /// Whole ticks the server is committed to keep walking along `walk_dir` (a lower bound; legacy `walkTicks`). A plain
+     /// count: decoders accept any value. Never set on a mob by the producer.
+     pub walk_ticks: u8,
++    pub companion_bytes: [u8; 2],
+ }
+ 
+ /// What the row of a Plague companion (kind 2) tells beside an ordinary actor's (P-ZOMBIE-RISE-2, protocol 25).
+@@ -239,13 +240,26 @@ pub struct WireCompanion {
+ }
+ 
+ impl WireActor {
+-    /// STUB (P-ZOMBIE-RISE-2): the implementer adds the field. `None` for everybody who is no companion.
+     pub fn companion(&self) -> Option<WireCompanion> {
+-        None
++        let [c, t] = self.companion_bytes;
++        (c != 0).then_some(WireCompanion {
++            stage: c & 3,
++            bodies: c >> 2 & 3,
++            rise_tick: (c & 16 != 0).then_some(t),
++        })
+     }
+-
+-    /// STUB (P-ZOMBIE-RISE-2): this row with the companion's facts.
+-    pub fn with_companion(self, _companion: Option<WireCompanion>) -> Self {
++    pub fn with_companion(mut self, companion: Option<WireCompanion>) -> Self {
++        self.companion_bytes = companion.map_or([0; 2], |c| {
++            let bad = c.stage == 0 || c.stage > 3 || c.bodies > 3;
++            [
++                if bad {
++                    0xff
++                } else {
++                    c.stage | c.bodies << 2 | (c.rise_tick.is_some() as u8) << 4
++                },
++                c.rise_tick.unwrap_or(0),
++            ]
++        });
+         self
+     }
+ 
+diff --git a/crates/rh-protocol/src/delta.rs b/crates/rh-protocol/src/delta.rs
+index ff0534f1b..1ddcf3407 100644
+--- a/crates/rh-protocol/src/delta.rs
++++ b/crates/rh-protocol/src/delta.rs
+@@ -158,7 +158,8 @@ pub const AD_MARK: u32 = 1 << 17;
+ /// A remote player's walk hint (protocol 19): `walk_dir` u8, `walk_ticks` u8, sent when the pair differs from the base
+ /// (`(0, 0)` clears it).
+ pub const AD_WALK: u32 = 1 << 18;
+-pub const AD_ALL: u32 = 0x7_ffff;
++pub const AD_COMPANION: u32 = 1 << 19;
++pub const AD_ALL: u32 = 0xf_ffff;
+ /// What a new actor (one the base does not hold) must carry: its position. Every other field starts at its default.
+ pub const AD_NEW: u32 = AD_X | AD_Y | AD_FACING;
+ 
+@@ -177,7 +178,7 @@ const MAX_DELTA_HEAD: usize =
+ /// Largest changed-actor record: id 5, mask 3, x/y/facing 6, kit/hp, bounty 3, status/kind, effects 2, displacement/mob type/sig,
+ /// barrier pair, archetype, flags, off-hand, build marks, mark plate 3, walk hint 2.
+ const MAX_ACTOR_DELTA: usize =
+-    5 + 3 + 6 + 1 + 1 + 3 + 1 + 1 + 2 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 3 + 2;
++    5 + 3 + 6 + 1 + 1 + 3 + 1 + 1 + 2 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 3 + 2 + 2;
+ 
+ fn optional_f64_bits_equal(a: Option<f64>, b: Option<f64>) -> bool {
+     match (a, b) {
+diff --git a/crates/rh-protocol/src/delta/actor.rs b/crates/rh-protocol/src/delta/actor.rs
+index 90d0d30d5..fb208d548 100644
+--- a/crates/rh-protocol/src/delta/actor.rs
++++ b/crates/rh-protocol/src/delta/actor.rs
+@@ -33,6 +33,7 @@ pub struct QActor {
+     pub mark: [u8; 3],
+     /// The walk hint (protocol 19): `[walk_dir, walk_ticks]`.
+     pub walk: [u8; 2],
++    pub kin: [u8; 2],
+ }
+ 
+ impl QActor {
+@@ -59,6 +60,7 @@ impl QActor {
+         build_marks: 0,
+         mark: [0; 3],
+         walk: [0; 2],
++        kin: [0; 2],
+     };
+ 
+     /// `a` checked and quantized: the first reason a decoder would reject the actor on its own (a faction, weapon or status over
+@@ -98,6 +100,7 @@ impl QActor {
+             build_marks: a.build_marks,
+             mark: [a.mark_tier, a.brand, a.mark_tax],
+             walk: [a.walk_dir, a.walk_ticks],
++            kin: a.companion_bytes,
+         }
+     }
+ 
+@@ -129,6 +132,7 @@ impl QActor {
+             mark_tax: self.mark[2],
+             walk_dir: self.walk[0],
+             walk_ticks: self.walk[1],
++            companion_bytes: self.kin,
+         }
+     }
+ 
+@@ -184,6 +188,9 @@ impl QActor {
+         if self.walk[1] != 0 {
+             m |= AM_WALK;
+         }
++        if self.kin[0] != 0 {
++            m |= AM_COMPANION;
++        }
+         m
+     }
+ 
+@@ -213,6 +220,7 @@ impl QActor {
+             + (self.build_marks != 0) as usize
+             + 3 * (self.mark != [0; 3]) as usize
+             + 2 * (self.walk[1] != 0) as usize
++            + 2 * (self.kin[0] != 0) as usize
+     }
+ }
+ 
+@@ -275,5 +283,8 @@ pub(super) fn write_full_actor(out: &mut Writer, q: &QActor, prev: Option<u32>)
+     if m & AM_WALK != 0 {
+         w.bytes(q.walk);
+     }
++    if m & AM_COMPANION != 0 {
++        w.bytes(q.kin);
++    }
+     w.put(out);
+ }
+diff --git a/crates/rh-protocol/src/delta/diff.rs b/crates/rh-protocol/src/delta/diff.rs
+index 2a97c0384..09bfce0b0 100644
+--- a/crates/rh-protocol/src/delta/diff.rs
++++ b/crates/rh-protocol/src/delta/diff.rs
+@@ -248,6 +248,9 @@ impl ActorDelta {
+         if self.mask & AD_WALK != 0 {
+             [a.walk_dir, a.walk_ticks] = self.q.walk;
+         }
++        if self.mask & AD_COMPANION != 0 {
++            a.companion_bytes = self.q.kin;
++        }
+         a
+     }
+ }
+@@ -419,5 +422,10 @@ pub(super) fn mask_fields(q: &QActor, mask: u32) -> QActor {
+         },
+         mark: if mask & AD_MARK != 0 { q.mark } else { [0; 3] },
+         walk: if mask & AD_WALK != 0 { q.walk } else { [0; 2] },
++        kin: if mask & AD_COMPANION != 0 {
++            q.kin
++        } else {
++            [0; 2]
++        },
+     }
+ }
+diff --git a/crates/rh-protocol/src/delta/encoder.rs b/crates/rh-protocol/src/delta/encoder.rs
+index ad33d9329..ef222dd19 100644
+--- a/crates/rh-protocol/src/delta/encoder.rs
++++ b/crates/rh-protocol/src/delta/encoder.rs
+@@ -212,6 +212,7 @@ pub(super) fn actor_delta_mask(p: &QActor, q: &QActor) -> u32 {
+         | ((p.build_marks != q.build_marks) as u32) << 16
+         | ((p.mark != q.mark) as u32) << 17
+         | ((p.walk != q.walk) as u32) << 18
++        | ((p.kin != q.kin) as u32) << 19
+ }
+ 
+ /// The mask of a NEW actor: its position, and every other field that is not the default.
+@@ -341,6 +342,9 @@ pub(super) fn write_delta(
+         if mask & AD_WALK != 0 {
+             w.bytes(q.walk);
+         }
++        if mask & AD_COMPANION != 0 {
++            w.bytes(q.kin);
++        }
+         put(out, &w);
+         last = q.id;
+         changed += 1;
+diff --git a/crates/rh-protocol/src/delta/read.rs b/crates/rh-protocol/src/delta/read.rs
+index 9758f85b5..702e7cf1b 100644
+--- a/crates/rh-protocol/src/delta/read.rs
++++ b/crates/rh-protocol/src/delta/read.rs
+@@ -234,6 +234,9 @@ pub(crate) fn read_snapshot_delta(
+         if mask & AD_WALK != 0 {
+             q.walk = [r.u8()?, r.u8()?];
+         }
++        if mask & AD_COMPANION != 0 {
++            q.kin = [r.u8()?, r.u8()?];
++        }
+         if let Some(why) = crate::indicator_fault(q.offhand, q.build_marks, q.mark, q.flags) {
+             return Err(DecodeError::BadField(why));
+         }
+diff --git a/crates/rh-protocol/src/delta/write.rs b/crates/rh-protocol/src/delta/write.rs
+index 47c6715d9..f75210bdf 100644
+--- a/crates/rh-protocol/src/delta/write.rs
++++ b/crates/rh-protocol/src/delta/write.rs
+@@ -179,6 +179,9 @@ pub(crate) fn write_message(w: &mut Writer, d: &SnapshotDelta, tick_ms: u32) {
+         if a.mask & AD_WALK != 0 {
+             w.bytes(&a.q.walk);
+         }
++        if a.mask & AD_COMPANION != 0 {
++            w.bytes(&a.q.kin);
++        }
+     }
+     if !d.departed.is_empty() {
+         write_departed(w, &d.departed);
+diff --git a/crates/rh-protocol/src/encode/record.rs b/crates/rh-protocol/src/encode/record.rs
+index 138c7d136..dae2e9b83 100644
+--- a/crates/rh-protocol/src/encode/record.rs
++++ b/crates/rh-protocol/src/encode/record.rs
+@@ -346,7 +346,7 @@ pub(super) const MAX_HEAD_LEN: usize = 1
+ /// Largest actor: id 5, mask 3, x/y/facing 6, kit/hp/status, bounty 3, kind, effects 2, displacement, mob type, sig, barrier pair,
+ /// archetype, flags, off-hand, build marks, mark plate 3, walk hint 2.
+ pub(crate) const MAX_ACTOR_LEN: usize =
+-    5 + 3 + 6 + 1 + 1 + 1 + 3 + 1 + 2 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 3 + 2;
++    5 + 3 + 6 + 1 + 1 + 1 + 3 + 1 + 2 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 3 + 2 + 2;
+ 
+ /// Writes the self record for the head word `m` ([`head_word`] of `s`), fields in bit order.
+ #[inline]
+@@ -473,6 +473,9 @@ pub(super) fn actor_mask(a: &WireActor) -> u32 {
+     if a.walk_ticks != 0 {
+         m |= AM_WALK;
+     }
++    if a.companion_bytes[0] != 0 {
++        m |= AM_COMPANION;
++    }
+     m
+ }
+ 
+@@ -503,6 +506,7 @@ pub(super) fn actor_len(a: &WireActor, prev: Option<u32>) -> usize {
+         + (m & AM_BUILD_MARKS != 0) as usize
+         + 3 * (m & AM_MARK != 0) as usize
+         + 2 * (m & AM_WALK != 0) as usize
++        + 2 * (m & AM_COMPANION != 0) as usize
+ }
+ 
+ /// The id as written: the first actor's absolute id, then the gap to the previous one (the observation sorts by id, so a
+diff --git a/crates/rh-protocol/src/encode/snapshot.rs b/crates/rh-protocol/src/encode/snapshot.rs
+index 2d98bdc27..5c46eff33 100644
+--- a/crates/rh-protocol/src/encode/snapshot.rs
++++ b/crates/rh-protocol/src/encode/snapshot.rs
+@@ -56,6 +56,9 @@ pub(super) fn snapshot_fault(
+         if walk_hint_fault(a) {
+             return Some("walk hint");
+         }
++        if companion_fault(a) {
++            return Some("companion");
++        }
+         if !quant::pos_in_range(a.x) || !quant::pos_in_range(a.y) {
+             return Some("position");
+         }
+@@ -79,6 +82,7 @@ pub(super) fn actor_looks_bad(a: &WireActor, prev: Option<u32>) -> bool {
+         || a.barrier_ring_step > 8
+         || actor_indicator_fault(a).is_some()
+         || walk_hint_fault(a)
++        || companion_fault(a)
+         || !(quant::pos_in_range(a.x) && quant::pos_in_range(a.y))
+         || prev.is_some_and(|p| a.id <= p)
+ }
+@@ -101,6 +105,11 @@ pub(crate) fn walk_hint_fault(a: &WireActor) -> bool {
+     a.walk_ticks == 0 && a.walk_dir != 0
+ }
+ 
++pub(crate) fn companion_fault(a: &WireActor) -> bool {
++    let [c, t] = a.companion_bytes;
++    [c, t] != [0; 2] && (a.kind != 2 || c & 3 == 0 || c >> 5 != 0 || (c & 16 == 0 && t != 0))
++}
++
+ /// A QuestGiver actor has one contextual sentinel tuple. Other actor kinds and Self retain the full four-bit domains.
+ #[inline(always)]
+ pub(crate) fn giver_actor_fault(a: &WireActor) -> Option<&'static str> {
+@@ -178,6 +187,9 @@ pub(super) fn write_actor(out: &mut Writer, a: &WireActor, prev: Option<u32>) {
+     if m & AM_WALK != 0 {
+         w.bytes([a.walk_dir, a.walk_ticks]);
+     }
++    if m & AM_COMPANION != 0 {
++        w.bytes(a.companion_bytes);
++    }
+     w.put(out);
+ }
+ 
+diff --git a/crates/rh-protocol/src/lib.rs b/crates/rh-protocol/src/lib.rs
+index ff681cb06..c8c406b62 100644
+--- a/crates/rh-protocol/src/lib.rs
++++ b/crates/rh-protocol/src/lib.rs
+@@ -230,7 +230,7 @@ pub use weapon::{
+ /// Rebirth Eggs as prop kind 9 and the opened base-map tiles as State key 14.
+ /// 24 (P-SYNC-ORIGIN-3): origin's 23 with the local 22. Origin's numbers stand; the local own readouts move from State
+ /// key 14 to key 16 (Marked Man keeps key 15). 23 and below are refused.
+-pub const PROTOCOL_VERSION: u16 = 24;
++pub const PROTOCOL_VERSION: u16 = 25;
+ /// Milliseconds per server tick at the default 20 Hz. A Snapshot carries `tick` only: its server time is `tick * tick_ms`
+ /// exactly, with `tick_ms` from the connection's Welcome ([`tick_ms_for_rate`]); this is the 20 Hz value, which every
+ /// rate-less decode and encode uses.
+diff --git a/crates/rh-protocol/src/masks.rs b/crates/rh-protocol/src/masks.rs
+index ea881a544..c5948df71 100644
+--- a/crates/rh-protocol/src/masks.rs
++++ b/crates/rh-protocol/src/masks.rs
+@@ -66,8 +66,10 @@ pub(crate) const AM_MARK: u32 = 1 << 14;
+ /// A remote player's walk hint (protocol 19): `walk_dir` u8, `walk_ticks` u8 after the mark plate. Set only while
+ /// `walk_ticks != 0`; absent decodes to `(0, 0)`.
+ pub(crate) const AM_WALK: u32 = 1 << 15;
++pub(crate) const AM_COMPANION: u32 = 1 << 16;
+ pub(crate) const AM_KNOWN: u32 = AM_ARCHETYPE
+     | AM_WALK
++    | AM_COMPANION
+     | AM_FLAGS
+     | AM_OFFHAND
+     | AM_BUILD_MARKS
+diff --git a/crates/rh-protocol/src/snapshot_read.rs b/crates/rh-protocol/src/snapshot_read.rs
+index 87fbcfc82..7fed45121 100644
+--- a/crates/rh-protocol/src/snapshot_read.rs
++++ b/crates/rh-protocol/src/snapshot_read.rs
+@@ -270,7 +270,13 @@ pub(super) fn read_actor(r: &mut Reader, prev: Option<u32>) -> Result<WireActor,
+     } else {
+         [0; 3]
+     };
+-    let [walk_dir, walk_ticks] = if mask & AM_WALK != 0 {
++    let walk = if mask & AM_WALK != 0 {
++        [r.u8()?, r.u8()?]
++    } else {
++        [0; 2]
++    };
++    let [walk_dir, walk_ticks] = walk;
++    let companion_bytes = if mask & AM_COMPANION != 0 {
+         [r.u8()?, r.u8()?]
+     } else {
+         [0; 2]
+@@ -281,6 +287,7 @@ pub(super) fn read_actor(r: &mut Reader, prev: Option<u32>) -> Result<WireActor,
+     Ok(WireActor {
+         walk_dir,
+         walk_ticks,
++        companion_bytes,
+         archetype,
+         flags,
+         offhand,
+diff --git a/crates/rh-sim/src/observe.rs b/crates/rh-sim/src/observe.rs
+index 3719671cf..eb3a5069f 100644
+--- a/crates/rh-sim/src/observe.rs
++++ b/crates/rh-sim/src/observe.rs
+@@ -172,6 +172,7 @@ pub struct ActorView {
+     pub facts: IndicatorFacts,
+     /// A player's public walk hint (legacy `PlayerExtraState.walkDir`/`walkTicks`); `(0, 0)` on every non-player row.
+     pub walk: WalkHint,
++    pub kin: Option<CompanionRow>,
+ }
+ 
+ /// The public facts of a Plague companion beside an ordinary row (P-ZOMBIE-RISE-2): how he looks and since when he rises.
+@@ -189,7 +190,7 @@ pub struct CompanionRow {
+ impl ActorView {
+     /// STUB (P-ZOMBIE-RISE-2): the implementer adds the field and fills it in `mob_view`.
+     pub fn companion(&self) -> Option<CompanionRow> {
+-        None
++        self.kin
+     }
+ }
+ 
+@@ -1037,6 +1038,7 @@ pub(crate) fn observe_with_tiles(
+                         )
+                     },
+                     walk: WalkHint::player(o),
++                    kin: None,
+                 });
+             }
+         }
+@@ -1070,7 +1072,9 @@ pub(crate) fn observe_with_tiles(
+                 ),
+             };
+             if visible && !crate::status_runtime::hidden(&mob.core.statuses.instances, now) {
+-                out.visible.push(mob_view(&sim.w, mob, now)?);
++                let mut view = mob_view(&sim.w, mob, now)?;
++                view.kin = crate::systems::plague_zombies::row(&sim.k, &sim.w, mob);
++                out.visible.push(view);
+             }
+         }
+     }
+@@ -1243,6 +1247,7 @@ fn mob_view(
+             now,
+         ),
+         walk: WalkHint::default(),
++        kin: None,
+     })
+ }
+ 
+diff --git a/crates/rh-sim/src/systems/mobs.rs b/crates/rh-sim/src/systems/mobs.rs
+index 9165b17d4..5f6305f37 100644
+--- a/crates/rh-sim/src/systems/mobs.rs
++++ b/crates/rh-sim/src/systems/mobs.rs
+@@ -385,6 +385,16 @@ pub(crate) fn validate(
+                     || w.player(owner).is_none()
+                     || w.roster.name(owner).is_none()
+                     || m.display_name.is_none()
++                    || match m.zombie.as_ref().and_then(|z| z.rising_until) {
++                        Some(t) => {
++                            !super::plague_zombies::rises(k)
++                                || m.status != crate::state::Status::Dead
++                                || m.core.vitals.hp <= 0.
++                                || !(0. ..=w.server_time + super::plague_zombies::PLAGUE_RISE_MS)
++                                    .contains(&t)
++                        }
++                        None => m.status == crate::state::Status::Dead && m.core.vitals.hp > 0.,
++                    }
+                 {
+                     return Err("invalid zombie companion".into());
+                 }
+diff --git a/crates/rh-sim/src/systems/plague_zombies.rs b/crates/rh-sim/src/systems/plague_zombies.rs
+index b353be3d1..be7876da5 100644
+--- a/crates/rh-sim/src/systems/plague_zombies.rs
++++ b/crates/rh-sim/src/systems/plague_zombies.rs
+@@ -150,7 +150,38 @@ fn sync_stats(w: &mut World, owner_id: PlayerId, zid: PlayerId, revive: bool) {
+ 
+ /// Called after an authorized corpse is removed and its owner's max-health growth has folded. `_body`: where it lay
+ /// (P-ZOMBIE-RISE-1; stub: read by nobody yet, and never in a world without the rising).
+-pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId, _body: Vec2) {
++fn at_body(k: &MatchStatic, w: &World, owner: &Player, body: Vec2) -> Vec2 {
++    let held = crate::barriers::held(w);
++    let map = crate::barriers::body_map(k, &held, w.rt.gates_locked);
++    for distance in [0., 8., 16., 24., 32.] {
++        for i in 0..8 {
++            let a = f64::from(i) * std::f64::consts::FRAC_PI_4;
++            let at = Vec2::new(body.x + cos(a) * distance, body.y + sin(a) * distance);
++            if circle_clear(map, at, PLAYER_RADIUS, MASK_MOVE)
++                && has_line_of_sight(map, owner.pos(), at, MASK_MOVE)
++            {
++                return at;
++            }
++        }
++    }
++    beside_owner(k, w, owner)
++}
++fn begin_rising(k: &MatchStatic, w: &mut World, owner_ix: usize, zid: PlayerId, body: Vec2) {
++    let at = at_body(k, w, &w.players[owner_ix], body);
++    let o = w.players[owner_ix].pos();
++    let facing = if o == at {
++        w.players[owner_ix].body.facing
++    } else {
++        atan2(o.y - at.y, o.x - at.x)
++    };
++    let until = w.server_time + PLAGUE_RISE_MS;
++    place(w, zid, at, facing);
++    if let Some(m) = w.mobs.get_mut(zid) {
++        m.status = Status::Dead;
++        m.zombie.as_mut().unwrap().rising_until = Some(until);
++    }
++}
++pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId, body: Vec2) {
+     let Some(owner_ix) = w.idx(owner_id) else {
+         return;
+     };
+@@ -161,7 +192,10 @@ pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId,
+     let (zid, revive) = match existing {
+         Some(id) => (
+             id,
+-            !w.mobs.get(id).is_some_and(|m| m.status == Status::Alive),
++            !w.mobs.get(id).is_some_and(|m| {
++                m.status == Status::Alive
++                    || m.zombie.as_ref().is_some_and(|z| z.rising_until.is_some())
++            }),
+         ),
+         None => {
+             let id = PlayerId(w.next_id);
+@@ -208,6 +242,9 @@ pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId,
+         }
+     }
+     sync_stats(w, owner_id, zid, revive);
++    if rises(k) && (revive || existing.is_none()) {
++        begin_rising(k, w, owner_ix, zid, body);
++    }
+ }
+ 
+ pub(crate) fn hurt(
+@@ -336,6 +373,20 @@ pub(crate) fn update(cx: &mut Cx) {
+             remove(cx.w, zid);
+             continue;
+         }
++        if let Some(until) =
++            cx.w.mobs
++                .get(zid)
++                .and_then(|m| m.zombie.as_ref().unwrap().rising_until)
++        {
++            sync_stats(cx.w, owner_id, zid, true);
++            if cx.w.server_time + TIE_EPS_MS < until {
++                continue;
++            }
++            let m = cx.w.mobs.get_mut(zid).unwrap();
++            m.status = Status::Alive;
++            m.zombie.as_mut().unwrap().rising_until = None;
++            continue;
++        }
+         if owner_displace != cx.w.players[owner_ix].motion.displace_seq {
+             let at = beside_owner(cx.k, cx.w, &cx.w.players[owner_ix]);
+             let facing = cx.w.players[owner_ix].body.facing;
+@@ -627,11 +678,14 @@ pub(crate) fn attack_profile(
+     m.zombie.as_ref()?;
+     let owner = m.owner.and_then(|id| w.player(id))?;
+     let (_, damage) = stats(owner);
+-    let _ = k;
+     Some((
+         crate::content::Timings {
+             interval: PLAGUE_ZOMBIE_INTERVAL_MS / 1000.,
+-            windup: PLAGUE_ZOMBIE_WINDUP_MS / 1000.,
++            windup: if rises(k) {
++                PLAGUE_RAID_WINDUP_MS
++            } else {
++                PLAGUE_ZOMBIE_WINDUP_MS
++            } / 1000.,
+             root: 0.,
+             ranged: false,
+         },
+@@ -643,3 +697,15 @@ pub(crate) fn attack_profile(
+         },
+     ))
+ }
++
++pub(crate) fn row(k: &MatchStatic, w: &World, m: &Mob) -> Option<crate::observe::CompanionRow> {
++    let z = m.zombie.as_ref().filter(|_| rises(k))?;
++    let n = u16::from(w.player(m.owner?)?.farm.corpse_stacks());
++    Some(crate::observe::CompanionRow {
++        stage: 1 + PLAGUE_STAGE_BODIES.iter().filter(|b| n >= **b).count() as u8,
++        bodies: (n % 4) as u8,
++        rise_tick: z
++            .rising_until
++            .map(|t| ((t - PLAGUE_RISE_MS) / k.tick_ms()).round() as u32),
++    })
++}

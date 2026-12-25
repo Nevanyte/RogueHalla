@@ -127,7 +127,7 @@ fn consume(
     w.players[ix].vitals.hp = hp_before.min(w.players[ix].vitals.max_hp);
     let amount = crate::content::faction(FactionId::Plague).hp * PLAGUE_CORPSE_HEAL_SHARE;
     heal::apply(w, ev, ix, amount, heal::Kind::Ordinary);
-    plague_zombies::raise_or_grow(k, w, owner_id);
+    plague_zombies::raise_or_grow(k, w, owner_id, crate::Vec2::new(at.0, at.1));
     // P-AUG-NATIVE-1b: the native corpse-harvest hook (both the F action and the auto harvest reach here).
     crate::cards::native::hooks::fire(
         k,

@@ -3,6 +3,7 @@
 use crate::{
     constants::*,
     content::{weapon, Shape, WeaponId},
+    manner::{self, Manner},
     math::{atan2, cos, hypot, sin, sqrt, Vec2},
 };
 #[derive(Clone, Copy, Debug)]
@@ -13,13 +14,20 @@ pub(crate) struct Spacing {
     pub lead: f64,
 }
 pub(crate) fn spacing(w: WeaponId, lock: bool) -> Spacing {
+    spacing_of(w, lock, None)
+}
+/// [`spacing`] of a creature that may have a reach of its own.
+pub(crate) fn spacing_of(w: WeaponId, lock: bool, own: Option<&Manner>) -> Spacing {
     let mut p = match weapon(w).shape {
-        Shape::Arc { reach, .. } => Spacing {
-            far: reach * NPC_MELEE_FAR_SHARE,
-            attack: reach + PLAYER_RADIUS - NPC_MELEE_EDGE,
-            retreat: 0.,
-            lead: 0.,
-        },
+        Shape::Arc { reach, .. } => {
+            let reach = manner::reach(own, reach);
+            Spacing {
+                far: reach * NPC_MELEE_FAR_SHARE,
+                attack: reach + PLAYER_RADIUS - NPC_MELEE_EDGE,
+                retreat: 0.,
+                lead: 0.,
+            }
+        }
         Shape::Projectile { range, speed, .. } => {
             if w == WeaponId::Bow {
                 Spacing {
@@ -120,6 +128,16 @@ pub(crate) struct Input {
     pub delay: f64,
 }
 pub(crate) fn decide(input: Input, walkable: impl Fn(Vec2, Vec2) -> bool) -> Decision {
+    decide_of(input, None, walkable)
+}
+/// [`decide`] of a creature that may have manners of its own. One that has raises its blow at a target in reach now: its
+/// warning is so long that a runner would never be in reach at the end of it. It leads by the part of the warning in
+/// which its direction no longer turns.
+pub(crate) fn decide_of(
+    input: Input,
+    own: Option<&Manner>,
+    walkable: impl Fn(Vec2, Vec2) -> bool,
+) -> Decision {
     let Input {
         from,
         to,
@@ -130,8 +148,13 @@ pub(crate) fn decide(input: Input, walkable: impl Fn(Vec2, Vec2) -> bool) -> Dec
         lock,
         delay,
     } = input;
-    let p = spacing(w, lock);
-    let lag = delay + if w == WeaponId::Bow { 0. } else { windup };
+    let p = spacing_of(w, lock, own);
+    let lag = delay
+        + match own {
+            Some(_) => manner::standing_part(windup),
+            None if w == WeaponId::Bow => 0.,
+            None => windup,
+        };
     let (from, to_move) = project(from, to, vel, delay);
     let (origin, to_hit) = project(from, to, vel, lag);
     let flight = intercept(origin, to_hit, vel, p.lead);
@@ -174,7 +197,9 @@ pub(crate) fn decide(input: Input, walkable: impl Fn(Vec2, Vec2) -> bool) -> Dec
     } else {
         Move::Stop
     };
-    let reach = if p.lead > 0. && flight > 0. {
+    let reach = if own.is_some() {
+        d
+    } else if p.lead > 0. && flight > 0. {
         flight * p.lead
     } else {
         hypot(to_hit.x - origin.x, to_hit.y - origin.y)

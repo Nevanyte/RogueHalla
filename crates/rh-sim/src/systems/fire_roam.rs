@@ -153,7 +153,8 @@ pub(crate) fn hit_landed(hx: &mut Hx, args: &HookArgs) {
     }
     // The source remembers the exact attack packet armed at its start. A projectile carries that mark across the ticks
     // it flies; a melee auto starts and lands in the same weapons phase, so its owner's current armed flag is the start
-    // state (nothing can change it between the two).
+    // state (nothing can change it between the two). Only a leap (`fire_leap.rs`) lands later: it starts armed, and the
+    // flag read here, when its smash lands, says whether the burst is still there to spend.
     let armed = match entry.projectile {
         Some(projectile) => {
             hx.w.projectiles

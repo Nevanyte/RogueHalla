@@ -666,6 +666,12 @@ mod on_hit_salvage2_review_tests;
 mod plant_feet_tests;
 
 #[cfg(test)]
+mod overkill_target_tests;
+
+#[cfg(test)]
+mod weapon_hit_tests;
+
+#[cfg(test)]
 mod wishful_rework_tests;
 
 #[cfg(test)]
@@ -1072,6 +1078,7 @@ mod dot_crit_tests {
             },
             roam_armed: false,
             range_mult: 1.,
+            leap: None,
         });
         let cp = serde_json::to_value(&sim).unwrap();
         let top = 1. + crate::constants::PLANT_FEET_BONUS;

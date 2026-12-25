@@ -281,8 +281,15 @@ fn fight(cx: &mut Cx, id: PlayerId, b: &mut Brain) {
     let ix = cx.w.fighter_idx(id).unwrap();
     let sheet = cx.w.paced_faction_spec(ix).expect("regional faction");
     let mirrors = cx.w.core(ix).modifiers.mirrors();
-    let tm =
-        crate::content::mirror_timings(&sheet, weapon, mirrors.as_mult, mirrors.windup_mult, true);
+    let own = crate::manner::of(cx.w, id);
+    let tm = crate::manner::timings(
+        own,
+        &sheet,
+        weapon,
+        mirrors.as_mult,
+        mirrors.windup_mult,
+        true,
+    );
     let mask = if matches!(
         crate::content::weapon(weapon).shape,
         crate::content::Shape::Arc { .. }
@@ -295,7 +302,7 @@ fn fight(cx: &mut Cx, id: PlayerId, b: &mut Brain) {
     // carries the barrier overlay in 78dd8bd4), so a melee mob across one has no line of sight and chases round it.
     let held = crate::barriers::held(cx.w);
     let map = crate::barriers::body_map(cx.k, &held, cx.w.rt.gates_locked);
-    let out = crate::combat_policy::decide(
+    let mut out = crate::combat_policy::decide_of(
         crate::combat_policy::Input {
             from,
             to: at,
@@ -306,12 +313,19 @@ fn fight(cx: &mut Cx, id: PlayerId, b: &mut Brain) {
             lock: false,
             delay: cx.k.tick_ms() / 1000.,
         },
+        own,
         |a, to| {
             leash(cx.k, camp, home, to, MOB_LEASH_MARGIN)
                 && distance(to, at) > distance(a, at)
                 && crate::geometry::segment_clear(map, a, to, PLAYER_RADIUS, MASK_MOVE)
         },
     );
+    if let Some(a) = own.and(cx.w.core(ix).weapon.action) {
+        if crate::manner::aim_stands(&a, now) {
+            // Its body stands with the blow: what a player sees is where it lands.
+            out.aim = a.a;
+        }
+    }
     if b.last_aim
         .is_none_or(|a| wrap_angle(out.aim - a).abs() >= MOB_AIM_DEADBAND)
     {
@@ -431,7 +445,7 @@ fn spacing_step(
         return Spaced::No;
     }
     let (camp, home, foot, room) = (m.camp, m.home, m.core.foot(), super::mob_spacing::room(m));
-    let p = crate::combat_policy::spacing(weapon, false);
+    let p = crate::combat_policy::spacing_of(weapon, false, crate::manner::of_mob(m));
     let band = super::mob_spacing::Band {
         lo: if p.retreat > 0. {
             p.retreat + MOB_SPACING_BAND_SLACK

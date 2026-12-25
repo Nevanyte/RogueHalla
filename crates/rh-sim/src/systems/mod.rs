@@ -24,6 +24,9 @@ pub(crate) mod displace;
 pub(crate) mod farm_focus;
 pub(crate) mod fields;
 pub(crate) mod fire;
+pub(crate) mod fire_leap;
+#[cfg(test)]
+mod fire_leap_tests;
 pub(crate) mod fire_roam;
 pub(crate) mod frost;
 pub(crate) mod heal;
@@ -39,6 +42,12 @@ pub(crate) mod mobs;
 pub(crate) mod movement;
 pub(crate) mod plague;
 pub(crate) mod plague_corpses;
+#[cfg(test)]
+mod plague_rise_tests;
+#[cfg(test)]
+mod plague_rise_world_tests;
+#[cfg(test)]
+mod plague_row_tests;
 pub(crate) mod plague_zombies;
 pub(crate) mod potions;
 pub(crate) mod projectiles;

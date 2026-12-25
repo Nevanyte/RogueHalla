@@ -106,6 +106,8 @@
 //!     10 archetype u8  11 indicator flags u8  12 off-hand u8 (0 empty, weapon + 1)  13 build marks u8 (two 4-bit stat keys)
 //!     14 mark plate: tier u8, brand u8, tax u8 (protocol 16; ADR0024, ADR0026)
 //!     15 walk hint: walk_dir u8, walk_ticks u8, set only while walk_ticks != 0; absent is (0, 0) (protocol 19)
+//!     16 companion (kind 2 only): stage 1..=3 | bodies modulo 4 << 2 | rising << 4, rise tick modulo 256 u8, 0 unless rising
+//!     (protocol 25); absent is no companion facts
 //!   protocol 16 head bits: 20 owner combat (after the actors)  21 archetype u8  22 indicator flags u8  23 build marks u8
 //!     24 mark plate (tier, brand, tax), self fields in bit order after the barrier pair
 //! SnapshotDelta 0x87, tick varint, base_age varint (tick - base tick, 1..=MAX_DELTA_AGE_MS / tick_ms: 64 at 20 Hz, 128 at 40 Hz), ack_input varint, head varint
@@ -122,6 +124,7 @@
 //!     Protocol 16: delta head bits 24 owner combat, 25 archetype, 26 indicator flags, 27 build marks, 28 mark plate; actor delta
 //!     bits 12 barrier pair, 13 archetype, 14 indicator flags, 15 off-hand, 16 build marks, 17 mark plate (ADR0024, ADR0026).
 //!     Protocol 19: actor delta bit 18 walk hint (walk_dir u8, walk_ticks u8; (0, 0) clears it).
+//!     Protocol 25: actor delta bit 19 companion (the two bytes of the Full bit 16; (0, 0) takes the facts away).
 //!   [departed_count varint (1..=MAX_ACTORS), then the ids: the first's id, then gaps]    only with head bit 7
 //! ```
 //!
@@ -230,7 +233,9 @@ pub use weapon::{
 /// Rebirth Eggs as prop kind 9 and the opened base-map tiles as State key 14.
 /// 24 (P-SYNC-ORIGIN-3): origin's 23 with the local 22. Origin's numbers stand; the local own readouts move from State
 /// key 14 to key 16 (Marked Man keeps key 15). 23 and below are refused.
-pub const PROTOCOL_VERSION: u16 = 24;
+/// 25 (P-ZOMBIE-RISE-2): the row of a Plague companion tells his stage of growth, a counter of the bodies modulo 4 and the
+/// tick in which his rising began. 24 and below are refused.
+pub const PROTOCOL_VERSION: u16 = 25;
 /// Milliseconds per server tick at the default 20 Hz. A Snapshot carries `tick` only: its server time is `tick * tick_ms`
 /// exactly, with `tick_ms` from the connection's Welcome ([`tick_ms_for_rate`]); this is the 20 Hz value, which every
 /// rate-less decode and encode uses.

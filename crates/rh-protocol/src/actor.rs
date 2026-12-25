@@ -225,9 +225,64 @@ pub struct WireActor {
     /// Whole ticks the server is committed to keep walking along `walk_dir` (a lower bound; legacy `walkTicks`). A plain
     /// count: decoders accept any value. Never set on a mob by the producer.
     pub walk_ticks: u8,
+    /// A Plague companion's facts (protocol 25); `None` for everybody else and in a world where he does not rise.
+    pub companion: Option<WireCompanion>,
+}
+
+/// What the row of a Plague companion (kind 2) tells beside an ordinary actor's (P-ZOMBIE-RISE-2, protocol 25).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WireCompanion {
+    /// His growth, 1..=3.
+    pub stage: u8,
+    /// Goes on by one with each further body, modulo 4: a change plays the growing. Not a count.
+    pub bodies: u8,
+    /// While he rises: the low byte of the server tick in which he was called. The time since is `tick - this`, modulo 256.
+    pub rise_tick: Option<u8>,
+}
+
+impl WireCompanion {
+    /// Do the facts fit their bits? What does not would be read back as something else.
+    pub(crate) fn fits(&self) -> bool {
+        (1..=3).contains(&self.stage) && self.bodies <= 3
+    }
+}
+
+/// The two wire bytes: `stage | bodies << 2 | rising << 4`, then the tick (0 when he does not rise). `None` is `0, 0`.
+pub(crate) fn companion_bytes(c: Option<WireCompanion>) -> [u8; 2] {
+    c.map_or([0; 2], |c| {
+        [
+            c.stage | c.bodies << 2 | u8::from(c.rise_tick.is_some()) << 4,
+            c.rise_tick.unwrap_or(0),
+        ]
+    })
+}
+
+/// The inverse of [`companion_bytes`]: refuses a stage of 0, a spare bit and a tick without the rising bit.
+pub(crate) fn read_companion(r: &mut Reader) -> Result<Option<WireCompanion>, DecodeError> {
+    let [facts, tick] = [r.u8()?, r.u8()?];
+    if [facts, tick] == [0; 2] {
+        return Ok(None);
+    }
+    let rising = facts & 1 << 4 != 0;
+    if facts & 3 == 0 || facts >> 5 != 0 || (!rising && tick != 0) {
+        return Err(DecodeError::BadField("companion"));
+    }
+    Ok(Some(WireCompanion {
+        stage: facts & 3,
+        bodies: facts >> 2 & 3,
+        rise_tick: rising.then_some(tick),
+    }))
 }
 
 impl WireActor {
+    pub fn companion(&self) -> Option<WireCompanion> {
+        self.companion
+    }
+
+    pub fn with_companion(self, companion: Option<WireCompanion>) -> Self {
+        Self { companion, ..self }
+    }
+
     /// The walk hint `(walk_dir, walk_ticks)` (protocol 19). `(0, 0)` is no hint.
     pub fn walk_hint(&self) -> (u8, u8) {
         (self.walk_dir, self.walk_ticks)

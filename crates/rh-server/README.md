@@ -34,6 +34,26 @@ DATABASE_URL=... cargo test -p rh-server --features postgres   # adds pg_e2e, le
 
 Features: `postgres` (durable results and the account API), `bench`.
 
+## Saved natural maps
+
+With `--natural-geography` each match takes one of the maps committed in `maps/natural/` and built into the binary, in
+shuffled order, each once before any repeats within one server process (a restart shuffles afresh); no map is generated. `--natural-seed N` generates that one layout live, and
+`--natural-live` (development) a random live pool.
+
+```sh
+# Measure, draw and rank candidates (run again with the same folder to go on where it stopped).
+cargo run --release -p rh-server --example map_atlas -- candidates 1 2000 <out-dir> [--threads N]
+cargo run --release -p rh-server --example map_atlas -- sheet <dir> <seed>...        # large pictures of a shortlist
+cargo run --release -p rh-server --example map_atlas -- save <out-dir> crates/rh-server/maps/natural <seed>...
+cargo run --release -p rh-server --example map_atlas -- check
+# Try a hand touch-up (maps/natural/<seed>.touch; format: docs/backlog/packets/P-MAP-ATLAS-2.md) on a passing
+# candidate; the picture is <out-dir>/touched/<seed>.png. `save` replays the `.touch` files beside the maps and refuses
+# to lose one (`--drop-touch <seed>` says it is meant); `check` replays them on the stored untouched maps.
+cargo run --release -p rh-server --example map_atlas -- touch <out-dir> <seed> <file>
+# After a generator change: which saved maps no longer match it (they still serve as saved).
+cargo test --release -p rh-server --lib saved_maps_match_the_generator -- --ignored
+```
+
 ## Rules
 
 Local rules: [AGENTS.md](AGENTS.md). Admission, auth, the account API and the control surface are security work.

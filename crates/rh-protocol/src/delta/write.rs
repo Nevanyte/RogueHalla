@@ -179,6 +179,9 @@ pub(crate) fn write_message(w: &mut Writer, d: &SnapshotDelta, tick_ms: u32) {
         if a.mask & AD_WALK != 0 {
             w.bytes(&a.q.walk);
         }
+        if a.mask & AD_COMPANION != 0 {
+            w.bytes(&companion_bytes(a.q.companion));
+        }
     }
     if !d.departed.is_empty() {
         write_departed(w, &d.departed);
@@ -267,6 +270,9 @@ pub(crate) fn message_check(d: &SnapshotDelta, tick_ms: u32) -> Result<(), Encod
         }
         if let Some(why) = actor_delta_indicator_fault(a) {
             return bad(why);
+        }
+        if a.mask & AD_COMPANION != 0 && a.q.companion.is_some_and(|c| !c.fits()) {
+            return bad("companion");
         }
         if prev.is_some_and(|p| a.q.id <= p) {
             return bad("actor order");

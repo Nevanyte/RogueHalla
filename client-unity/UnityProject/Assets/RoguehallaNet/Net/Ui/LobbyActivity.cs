@@ -47,10 +47,10 @@ namespace Roguehalla.Net.Ui
     public static class LobbyActivity
     {
         public const int PollMs = 15000, StaleMs = 30000, MaxJsonChars = 65536, MaxNameChars = 24;
-        public const string GameHeading = "Active game", WaitingHeading = "Waiting in the hub";
+        public const string GameHeading = "Active game", WaitingHeading = "Waiting in the Hall";
         public const string PanelTitle = "Lobby activity", Unavailable = "Current players unavailable.";
         public const string StatusStale = "Lobby activity is out of date. Refreshing…", StatusNever = "Lobby activity is unavailable. Retrying…";
-        public const string NoGame = "No active game right now.", NoWaiting = "No players waiting in the hub.", NoPlayers = "Waiting for players to join.";
+        public const string NoGame = "No active game right now.", NoWaiting = "No players waiting in the Hall.", NoPlayers = "Waiting for players to join.";
         const int MaxDepth = 16, MaxRooms = 64, MaxPeople = 256;
 
         public static LobbyActivityModel Parse(string json)
@@ -205,7 +205,7 @@ namespace Roguehalla.Net.Ui
         // One short status line per room, then its humans on one comma-separated line with bots folded into a count, so a busy
         // server (10+ people) still fits the hub card instead of one line per person.
 
-        public const string OnlineTitle = "Players online", HubTitle = "In the hub", NobodyOnline = "Nobody online yet. Start a run and bots fill the empty seats.";
+        public const string OnlineTitle = "Players online", HubTitle = "In the Hall", NobodyOnline = "Nobody online yet. Start a run and bots fill the empty seats.";
         /// <summary>Humans named per group before the rest fold into "+N more".</summary>
         public const int MaxNamesShown = 8;
 

@@ -255,6 +255,7 @@ fn method_world(c: &Value) -> Sim {
             packet,
             roam_armed: false,
             range_mult: 1.0,
+            leap: None,
         });
     }
     if let Some(held) = input["held"].as_bool() {
@@ -1008,6 +1009,7 @@ mod boundary24 {
                     packet,
                     roam_armed: false,
                     range_mult: 1.0,
+                    leap: None,
                 })
             };
         }

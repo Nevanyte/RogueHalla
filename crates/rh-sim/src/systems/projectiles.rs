@@ -1028,6 +1028,7 @@ mod tests {
                 },
                 roam_armed: false,
                 range_mult: 1.0,
+                leap: None,
             });
             let ev = s.step();
             assert_eq!(

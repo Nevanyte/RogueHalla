@@ -3,7 +3,7 @@
 mod rules;
 use crate::map::{MASK_MOVE, TILE_FLOOR, TILE_LOW, TILE_WALL};
 use crate::mapdata::{FeatureJob, FeatureKind, MapFeature, TileRect as FeatureRect, Zone};
-use crate::mapgen::coliseum::{FixedLayout, TilePt, TileRect, CX, CY, H, W};
+use crate::mapgen::coliseum::{FixedLayout, TilePt, TileRect, H, W};
 use crate::mapgen::grid_ops::{enforce_connectivity, NB4, RING_OFF};
 use crate::mapgen::spawns::SpawnDefinition;
 use crate::mapgen::zones::{
@@ -257,7 +257,7 @@ pub fn safety_nets(
     for &t in i.clearing {
         s.tiles[t] = TILE_FLOOR;
     }
-    enforce_connectivity(&mut s.tiles, TilePt { x: CX, y: CY }, None);
+    enforce_connectivity(&mut s.tiles, f.inside(), None);
     clear_buried(d, s, i.styled);
     if i.clearing.iter().any(|&t| s.tiles[t] != TILE_FLOOR) {
         return Ok(Err(Refusal::CampCut));
@@ -282,7 +282,8 @@ pub fn safety_nets(
     }
     Ok(Ok(Nets { before_nets }))
 }
-fn wallable(s: &State, queue: &[usize], keep: &[u8], floor_total: usize) -> bool {
+/// Whether the whole floor but `queue` hangs together from the tile `inside` the arena, and `queue` holds nothing to keep.
+fn wallable(inside: TilePt, s: &State, queue: &[usize], keep: &[u8], floor_total: usize) -> bool {
     if queue.iter().any(|&t| keep[t] != 0) {
         return false;
     }
@@ -290,7 +291,7 @@ fn wallable(s: &State, queue: &[usize], keep: &[u8], floor_total: usize) -> bool
     for &t in queue {
         seen[t] = true;
     }
-    let start = CY as usize * W + CX as usize;
+    let start = inside.y as usize * W + inside.x as usize;
     let mut flood = vec![start];
     seen[start] = true;
     let mut head = 0;
@@ -423,7 +424,7 @@ fn repair(
             let far = best > 0 && queue.iter().any(|&t| d2(i.camps[best - 1].site, t) > max2);
             if queue.len() <= d.wall_up_max
                 && ((best > 0 && far) || (best == 0 && round > 0))
-                && wallable(s, &queue, keep, floor_total)
+                && wallable(f.inside(), s, &queue, keep, floor_total)
             {
                 for &t in &queue {
                     s.tiles[t] = TILE_WALL;

@@ -552,7 +552,7 @@ pub(super) fn collision(d: &LayerData, tiles: &[u8]) -> Result<(), MapDataError>
         let i = point(d, p, path)?;
         require(tiles[i] == 0, path, "gameplay destination must be floor")
     };
-    floor(d.coliseum.centre, "coliseum.centre")?;
+    floor(d.coliseum.inside(), "coliseum.centre")?;
     for g in &d.coliseum.gates {
         for &p in &g.tiles {
             let i = tile(d, p, "coliseum.gates.tiles")?;

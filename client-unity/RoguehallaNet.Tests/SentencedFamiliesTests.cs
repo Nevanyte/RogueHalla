@@ -15,7 +15,7 @@ namespace Roguehalla.Net.Tests
     /// The dispersal tests (shares, purity, neighbour correlation, no period, longest run) are those of the reverted P-UNITY-SENTENCED-TILES-1, which were sound; they
     /// run on <see cref="SentencedTiles.Family"/> and pass on the stub. The colour tests are new: that attempt measured an albedo model and its tiles came out vivid and
     /// flat on screen. Here every colour rule is on SCREEN colours (see <see cref="GroundTintScreen"/>): a family is a gain on the ground's shaded colour, so it is
-    /// evaluated on the Web client's dark slab (39, 34, 39), the capture tool's (30, 26, 31), a lit yard slab (120, 116, 123) and a slab beside a lamp (192, 185, 192).
+    /// evaluated on the brown tile of the paths in the sun, in shade, in a lit yard and beside a lamp (since P-LAND-COLOUR-1; before, on the almost black slab).
     /// </summary>
     public sealed class SentencedFamiliesTests
     {
@@ -155,15 +155,15 @@ namespace Roguehalla.Net.Tests
             }
         }
 
-        // ---- the colours on screen: dark, varied, readable ---------------------------------------------------------------------------
+        // ---- the colours on screen: brown, varied, readable ---------------------------------------------------------------------------
 
-        static readonly double[] WebDark = Web[1].Rgb, CaptureDark = CaptureTool[1].Rgb;
+        static readonly double[] Tile = SentencedTile, TileInShade = Shaded(SentencedTile);
 
         [Test]
         public void TheLighterGreyIsAGreyAboutTwoToThirtyPercentLighterAndStillDark()
         {
             var t = SentencedTiles.Tint(SentencedTiles.LighterGrey);
-            foreach (var (name, s) in new[] { ("Web dark slab", WebDark), ("capture dark slab", CaptureDark) })
+            foreach (var (name, s) in new[] { ("brown tile", Tile), ("brown tile in shade", TileInShade) })
             {
                 var o = Through(s, t); double ratio = LStar(o) / LStar(s), de = DeltaE(s, o);
                 string what = "lighter grey on the " + name + " " + Rgb(s) + " -> " + Rgb(o) + " (" + Gn(Gain(t)) + ")";
@@ -174,28 +174,30 @@ namespace Roguehalla.Net.Tests
         }
 
         [Test]
-        public void TheBrownAndThePurpleAreBrownAndPurpleOnScreenAndNotLighterThanTheSlab()
+        public void TheWarmAndTheDarkTileBelongToTheSameBrownFloor()
         {
-            foreach (var (fam, name, lo, hi) in new[] { (SentencedTiles.Brown, "brown", 20.0, 80.0), (SentencedTiles.Purple, "purple", 270.0, 340.0) })
+            // Amended by P-LAND-COLOUR-1 (it was TheBrownAndThePurpleAreBrownAndPurpleOnScreenAndNotLighterThanTheSlab). The owner's direction of 2026-11-13 asked for "some purples" on a
+            // violet slab; on 2026-12-23 he chose the guard house's colours for this land. All tiles are brown now, and they differ by warmth and brightness, never by violet.
+            foreach (var (fam, name, dark, light) in new[] { (SentencedTiles.Brown, "warm tile", .92, 1.10), (SentencedTiles.DarkTile, "dark tile", .74, .92) })
             {
                 var t = SentencedTiles.Tint(fam);
-                foreach (var (set, s) in new[] { ("Web dark slab", WebDark), ("capture dark slab", CaptureDark), ("lit yard slab", SentencedLit) })
+                foreach (var (set, s) in new[] { ("brown tile", Tile), ("brown tile in shade", TileInShade), ("lit tile", SentencedLit) })
                 {
                     var o = Through(s, t); double ratio = LStar(o) / LStar(s), de = DeltaE(s, o), hue = HueDegrees(o);
                     string what = name + " on the " + set + " " + Rgb(s) + " -> " + Rgb(o) + " (" + Gn(Gain(t)) + ")";
-                    Assert.That(hue, Is.InRange(lo, hi), what + ": CIELAB hue " + hue.ToString("F0") + " degrees must be " + lo + " to " + hi + " (the slab itself is " + HueDegrees(s).ToString("F0") + "; today no change)");
-                    Assert.That(de, Is.GreaterThanOrEqualTo(5.0), what + ": differs from the slab by " + de.ToString("F1") + " CIE76 (needs 5)");
-                    Assert.That(ratio, Is.InRange(.85, 1.25), what + ": L* x" + ratio.ToString("F2") + " (still relatively dark: within 0.85 to 1.25 of the slab)");
+                    Assert.That(hue, Is.InRange(55.0, 95.0), what + ": hue " + hue.ToString("F0") + " degrees must stay brown, 55 to 95 (the tile itself is " + HueDegrees(s).ToString("F0") + ")");
+                    Assert.That(de, Is.GreaterThanOrEqualTo(5.0), what + ": differs from the tile by " + de.ToString("F1") + " CIE76 (needs 5)");
+                    Assert.That(ratio, Is.InRange(dark, light), what + ": L* x" + ratio.ToString("F2") + " (needs " + dark + " to " + light + ")");
                 }
-                Assert.That(Chroma(Through(WebDark, t)), Is.GreaterThanOrEqualTo(5.0), name + " on the Web dark slab must read as a colour: chroma " + Chroma(Through(WebDark, t)).ToString("F1") + " (needs 5)");
             }
         }
 
         [Test]
         public void TheFamiliesStayApartFromEachOtherInDimLightAndUnderALamp()
         {
-            // Away from lamps (the dark slab) a visible step between every pair (2.5); under a lamp, where the same gains act on brighter ground, 5.
-            foreach (var (name, s, min) in new[] { ("Web dark slab", WebDark, 2.5), ("capture dark slab", CaptureDark, 2.5), ("lit yard slab", SentencedLit, 5.0), ("slab beside a lamp", SentencedLampCore, 5.0) })
+            // A visible step between every pair of tiles: 4 on the plain tile and in shade, 5 under a lamp. Amended by P-LAND-COLOUR-1: judged on the brown tile, and so asked for more than
+            // the 2.5 that the almost black slab allowed.
+            foreach (var (name, s, min) in new[] { ("brown tile", Tile, 4.0), ("brown tile in shade", TileInShade, 4.0), ("lit tile", SentencedLit, 5.0), ("tile beside a lamp", SentencedLampCore, 5.0) })
             {
                 var screens = Enumerable.Range(0, SentencedTiles.FamilyCount).Select(f => Through(s, SentencedTiles.Tint(f))).ToArray();
                 for (int a = 0; a < screens.Length; a++)
@@ -207,7 +209,7 @@ namespace Roguehalla.Net.Tests
         [Test]
         public void TheMixOfFamiliesIsNoMoreThanTenPercentLighterThanTheBareSlab()
         {
-            foreach (var (name, s) in new[] { ("Web dark slab", WebDark), ("capture dark slab", CaptureDark) })
+            foreach (var (name, s) in new[] { ("brown tile", Tile), ("brown tile in shade", TileInShade) })
                 foreach (var o in Origins)
                 {
                     var sh = Shares(Grid(o.X, o.Y)); double mean = 0;
@@ -219,9 +221,9 @@ namespace Roguehalla.Net.Tests
         [Test]
         public void ABandedSentencedTileStillShowsItsFamilyAndTheBandStaysQuiet()
         {
-            // The round 10 finding: on a landmark-mode map the server's band covers every open Sentenced tile and, being a replacement, hid the scatter. Both modulate now: on a
-            // tile of family f under band v, the band is still a quiet step on that family's colour (3 to 14 CIE76), and the family is still a step on the banded colour.
-            foreach (var (name, s) in new[] { ("Web dark slab", WebDark), ("lit yard slab", SentencedLit) })
+            // Band and tile both show: on a tile of family f under band v the band is still a quiet step (3 to 14 CIE76), and the tile is still a step on the banded colour.
+            // Amended by P-LAND-COLOUR-1: judged on the brown tile, not on the almost black slab of the old flat client.
+            foreach (var (name, s) in new[] { ("brown tile", Tile), ("lit tile", SentencedLit) })
                 for (int f = 1; f < SentencedTiles.FamilyCount; f++)
                 {
                     var (x, y) = GroundTintFormulaTests.TileOfFamily(f);

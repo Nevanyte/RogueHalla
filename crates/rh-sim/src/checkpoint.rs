@@ -358,6 +358,10 @@ pub(crate) fn check_world(k: &MatchStatic, w: &World) -> Result<(), String> {
             m.core.archetype,
             crate::archetype::assign(k.config.hitboxes, identity),
         )?;
+        // Fire's leap is a player's attack (P-FIRE-LEAP-1): no mob, in whatever world, holds one.
+        if m.core.weapon.action.is_some_and(|a| a.leap.is_some()) {
+            return Err("a mob never leaps".into());
+        }
     }
     crate::quests::giver::validate(k, w)?;
     crate::systems::arena_validation::validate(k, w)?;
@@ -903,6 +907,7 @@ pub(crate) fn check_world(k: &MatchStatic, w: &World) -> Result<(), String> {
                     && !valid_planted_packet(k.cards, pk, a.weapon, a.range_mult))
                 || a.lands_at < a.started_at
                 || (a.roam_armed && p.faction() != crate::FactionId::Fire)
+                || !crate::systems::fire_leap::valid(k, p, &a)
             {
                 return Err(format!(
                     "player {}: pending {:?} action with {:?} (or a non-finite value)",

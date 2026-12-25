@@ -1248,7 +1248,7 @@ impl Strategy {
         {
             return None;
         }
-        let to = ctx.cfg.map.coliseum.centre;
+        let to = ctx.cfg.map.coliseum.inside;
         if distance(ctx.p.self_.pos(), to) < ARRIVED {
             return None;
         }
@@ -1417,7 +1417,7 @@ impl Strategy {
         }
         out.sort_by(|a, b| b.decision.utility.total_cmp(&a.decision.utility));
         out.truncate(4);
-        let middle = ctx.cfg.map.coliseum.centre;
+        let middle = ctx.cfg.map.coliseum.inside;
         if distance(me.pos(), middle) > 2. * ARRIVED {
             out.push(self.scored(
                 ctx,

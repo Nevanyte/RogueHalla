@@ -2,6 +2,7 @@
 //!
 //!   cargo run --release -p rh-server -- --bind 127.0.0.1:7777 [--self-signed | --tls-cert cert.pem --tls-key key.pem]
 //!       [--runtime core|source-arena|training] (one configured profile per endpoint; source-arena requires --map)
+//!       [--map-pool --signature-landmarks --natural-geography [--natural-seed N | --natural-live]] (source-arena, grand only)
 //!       [--hitboxes legacy|archetypes] (ADR0024; default legacy on every path; archetypes opts in to the measured boxes)
 //!       [--tick-ms 50|25] (ADR 0029; else RH_TICK_MS, else 25 since P-TICK-6: every room's step, its Welcome rate and its pacer)
 //!       [--first-playable] (embedded small PvE/loot map; drain at4h, forced process stop by4h+180s)
@@ -249,7 +250,26 @@ async fn main() {
         ),
         ..DirectorConfig::new(sim, arena)
     };
-    if runtime.as_ref().is_some_and(|r| r.map_pool) {
+    if let Some(r) = runtime.as_ref().filter(|r| r.natural_geography) {
+        use rh_server::map_pool::MapPool;
+        let at = std::time::Instant::now();
+        let started = if r.natural_live && r.natural_seed.is_none() {
+            MapPool::start_natural_live()
+        } else {
+            MapPool::start_natural(r.natural_seed)
+        };
+        let pool = started.unwrap_or_else(|e| {
+            eprintln!("[server] natural map initialization failed: {e}");
+            std::process::exit(2);
+        });
+        let source = match pool.saved_maps() {
+            Some(n) => format!("{n} saved maps, loaded in {} ms", at.elapsed().as_millis()),
+            None if r.natural_seed.is_some() => "fixed public layout".to_owned(),
+            None => "live generator".to_owned(),
+        };
+        cfg.map_pool = Some(std::sync::Arc::new(pool));
+        eprintln!("[server] natural Grand signature maps enabled ({source})");
+    } else if runtime.as_ref().is_some_and(|r| r.map_pool) {
         // P-MAP-3: certified maps made ahead on a worker thread; the configured --map is the last resort.
         let configured = rh_server::room::MapAssets::new(cfg.arena.clone())
             .unwrap_or_else(|e| panic!("the configured map encodes as a Welcome: {e:?}"));

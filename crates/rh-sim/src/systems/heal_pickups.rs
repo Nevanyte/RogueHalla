@@ -1,6 +1,6 @@
 //! The four heal pickups at the centre of the grand coliseum (P-COLISEUM-HEALS-1, owner request 2026-11-19: "should
-//! heal 40% HP overtime"). On a map whose coliseum is the grand one, four `ContainerKind::Heal` containers stand on the
-//! four floor tiles around the coliseum centre; a standing, damaged player with no potion heal running who touches an
+//! heal 40% HP overtime"). On a map whose coliseum is a grand one, four `ContainerKind::Heal` containers stand round the
+//! coliseum's middle ([`spots`]); a standing, damaged player with no potion heal running who touches an
 //! available one starts the Large potion's heal over time (`potions::DEFINITION`, legacy `consumables.ts:53-73`) and the
 //! pickup returns after [`DEFINITION`]`.respawn_ms`. Same-tick competitions follow the wind emblem's legacy rule
 //! (`consumables.ts:149-168`: nearest, then `tieRank`). Legacy has no such pickup (packet brief, proposed DEVIATIONS
@@ -25,11 +25,12 @@ pub(crate) const DEFINITION: Definition = Definition {
     reach: 20.,
 };
 
-/// The four pickup positions (NW, NE, SW, SE: the centres of the four tiles around the grand coliseum's middle, tiles
-/// (79,79), (80,79), (79,80), (80,80)) when the arena's coliseum is the grand one (its rect is `GRAND_DEFINITION.half`
-/// tiles around the map centre) and the four tiles are floor, else `None` (legacy coliseum, no layers). The middle is
-/// the rect's geometric centre, a tile corner (the rect is 36 tiles across); `ColiseumDef::centre` is the centre of
-/// tile (`CX`, `CY`), half a tile further south-east, so it is not used.
+/// The four pickup positions when the arena's coliseum is a grand one and their tiles are floor, else `None` (legacy
+/// coliseum, no layers). In the round arena they stand 4.5 tiles from the obelisk's middle, one toward each gate (N, E, S,
+/// W). In the older octagon (its rect is `GRAND_DEFINITION.half` tiles around the map centre) they are the centres of the
+/// four middle tiles (NW, NE, SW, SE: (79,79), (80,79), (79,80), (80,80)). Both are measured from the rect's geometric
+/// centre, a tile corner; `ColiseumDef::centre` is the centre of tile (`CX`, `CY`), half a tile further south-east, so it
+/// is not used.
 pub(crate) fn spots(arena: &Arena) -> Option<[Vec2; 4]> {
     use crate::mapgen::coliseum::{CX, CY, GRAND_DEFINITION};
     let co = arena.map.layers()?.coliseum();
@@ -40,20 +41,15 @@ pub(crate) fn spots(arena: &Arena) -> Option<[Vec2; 4]> {
         w: (2 * half) as u32,
         h: (2 * half) as u32,
     };
-    if co.rect != grand {
+    let from_middle = if co.is_round() {
+        [(0., -4.5), (4.5, 0.), (0., 4.5), (-4.5, 0.)]
+    } else if co.rect == grand {
+        [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)]
+    } else {
         return None;
-    }
-    let c = Vec2::new(
-        (f64::from(grand.x) + f64::from(grand.w) / 2.) * TILE,
-        (f64::from(grand.y) + f64::from(grand.h) / 2.) * TILE,
-    );
-    let d = TILE / 2.;
-    let at = [
-        Vec2::new(c.x - d, c.y - d),
-        Vec2::new(c.x + d, c.y - d),
-        Vec2::new(c.x - d, c.y + d),
-        Vec2::new(c.x + d, c.y + d),
-    ];
+    };
+    let at =
+        from_middle.map(|(x, y)| Vec2::new((f64::from(CX) + x) * TILE, (f64::from(CY) + y) * TILE));
     at.iter()
         .all(|p| {
             arena
@@ -64,7 +60,7 @@ pub(crate) fn spots(arena: &Arena) -> Option<[Vec2; 4]> {
 }
 
 /// Construction (`initial_loot::initialize`): the four pickups, available, the last containers of the initial window,
-/// after the initial loot and before `initial_birth_serial` is fixed (ids in NW, NE, SW, SE order), so the replay
+/// after the initial loot and before `initial_birth_serial` is fixed (ids in the order of [`spots`]), so the replay
 /// recorder and the raid-start birth serials count past them. No RNG draw; nothing on a map without [`spots`].
 pub(crate) fn place(k: &MatchStatic, w: &mut World) {
     let Some(at) = spots(&k.arena) else { return };

@@ -69,9 +69,9 @@ pub(crate) fn spawn(hx: &mut crate::hooks::Hx, _: &crate::hooks::HookArgs) {
             sites
                 .get(sites.len() / 2)
                 .copied()
-                .or_else(|| coliseum_centre(k))
+                .or_else(|| inside_arena(k))
         } else {
-            sites.first().copied().or_else(|| coliseum_centre(k))
+            sites.first().copied().or_else(|| inside_arena(k))
         };
         let Some(spot) = spot else { continue };
         traders.push(Trader {
@@ -91,9 +91,10 @@ pub(crate) fn spawn(hx: &mut crate::hooks::Hx, _: &crate::hooks::HookArgs) {
     }
 }
 
-fn coliseum_centre(k: &MatchStatic) -> Option<Vec2> {
-    let data = k.arena.map.layers()?.data();
-    Some(Vec2::new(data.coliseum.centre.x, data.coliseum.centre.y))
+/// Where a trader starts on a map without a free place: the floor inside the arena.
+pub(crate) fn inside_arena(k: &MatchStatic) -> Option<Vec2> {
+    let inside = k.arena.map.layers()?.coliseum().inside();
+    Some(Vec2::new(inside.x, inside.y))
 }
 
 /// `map` is the one map `traders.ts:103` reads (`collisionMap`, a standing wall included).
@@ -338,7 +339,7 @@ pub(crate) fn handle_trade(cx: &mut Cx, ix: crate::fighter::FighterIx, cmd: &Act
             p.weapon.weapon1 = Some(second);
         }
         if p.weapon.slot == empty {
-            crate::systems::items::weapon_changed(p, now);
+            crate::systems::items::weapon_changed(p, now, cx.ev);
         }
     } else {
         let Some(held) = held else {
@@ -362,7 +363,7 @@ pub(crate) fn handle_trade(cx: &mut Cx, ix: crate::fighter::FighterIx, cmd: &Act
         } else {
             p.weapon.weapon1 = if pick == 0 { Some(first) } else { None };
         }
-        crate::systems::items::weapon_changed(p, now);
+        crate::systems::items::weapon_changed(p, now, cx.ev);
     }
     if let Some(rt) = cx.w.traders.as_mut() {
         match rt.barter_at.iter_mut().find(|(who, _)| *who == id) {
