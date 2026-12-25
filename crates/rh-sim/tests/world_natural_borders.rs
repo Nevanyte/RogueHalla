@@ -58,7 +58,8 @@ fn region_borders_wander() {
 }
 
 /// Today the outer wall is one tile thick all round and the cave's outer wall is bare. In the trial 32% of the outer
-/// wall was thicker (21% on the barest map) and the caves carried 113 tiles of bank on the sweep.
+/// wall was thicker (21% on the barest map) and the caves carried 113 tiles of bank on the sweep. The ice hall's new wall is
+/// open in 30 places, with 4 to 13 tiles between two of them (P-MAP-ICEHALL-1): 37 tiles.
 #[test]
 fn long_walls_are_banked_unevenly() {
     land(|maps| {
@@ -95,8 +96,8 @@ fn long_walls_are_banked_unevenly() {
         );
         let cave: usize = maps.iter().map(shape::cave_banks).sum();
         assert!(
-            cave >= 50,
-            "{cave} tiles of rock against the caves' outer walls on the sweep, at least 50"
+            cave >= 15,
+            "{cave} tiles of rock against the caves' outer walls on the sweep, at least 15"
         );
     });
 }

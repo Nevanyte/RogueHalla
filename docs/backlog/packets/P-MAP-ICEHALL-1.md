@@ -41,8 +41,8 @@ None (DEV-020).
 - `docs/landmarks/blueprints/cave.txt`, its byte-equal copy `crates/rh-sim/src/mapgen/landmarks/signature/cave.txt`, and the README there
 - `crates/rh-sim/src/mapgen/landmarks/signature/{mod,definition,spec,site,plot,tests}.rs`, `landmarks/stage/mod.rs`, `attempt/mod.rs`:
   the bare place, reserved with the site
-- `crates/rh-sim/src/mapgen/geography/{banks,borders,pools}.rs`, `pipeline/mod.rs`: the mouth is the drawing's own; the lake, the
-  banks, the borders and the crates keep off the place
+- `crates/rh-sim/src/mapgen/geography/{mod,banks,borders,pools}.rs`, `pipeline/mod.rs`: the mouth is the drawing's own; the lake, the
+  banks, the borders and the crates keep off the place; when the rock banks run (section 11)
 - `crates/rh-sim/src/quests/board/placement.rs`, `crates/rh-mapdress/src/mask.rs`: no quest and no scenery there
 - the goldens of section 8, by their print commands only
 - not `style_rime/`, `spawns/`, `repair/`, `certify/`, `crates/rh-server/maps/`, any Unity file
@@ -75,6 +75,17 @@ Maps: seeds 1-24 as the server's natural pool makes them (round arena), seeds 1-
 | `a_map_without_the_markers_place_is_refused` | the end-of-try check sees one tile of rock in it | passes it |
 | `no_map_is_lost_and_few_attempts_are_spent` | seeds 1-128: none lost, at most 12% over the 288 attempts of the lake packet | 0; 288 |
 | `rh-mapdress` `no_scenery_stands_in_the_markers_place` | 16 natural maps | |
+
+### Existing tests that change (`oracle-amend:`)
+- `mapgen_land_frost.rs`, on maps with landmarks but without natural geography:
+  - `known_gap_the_mouth_lake_reaches_behind_the_mouths_front`: the same rates, asked over seeds 1-512 instead of 1-128. A count of 5 to 9
+    in 128 is chance: over 512 seeds the lake's middle lies behind the mouth on 21 maps before this packet and on 15 after it.
+  - `breaking_a_target_refuses_no_map`: the posts are only set where the lake ends beyond the ground they leave bare round the mouth. A
+    lake that lies wholly behind the mouth has its dry way inside that ground, so the fault breaks nothing there.
+- `world_natural_borders.rs` `long_walls_are_banked_unevenly`: at least 15 tiles of rock against the halls' outer walls on the sweep, not 50.
+  The new wall is open on 30 of its tiles, and what stands between two notches is 4 to 13 tiles long: a bank across a notch would shut
+  it, so the longer pieces fall away (a mean of 3.5 tiles a map over 200 maps, 8.4 before). Deeper banks and banks that end at the
+  notches were tried and laid no more. The outer wall of the map keeps its limits.
 
 ### Goldens, with their command (never by hand)
 - `crates/rh-sim/tests/support/signature_pins.rs`, `pinned_on_maps` and `pinned_landmarks`:
@@ -109,3 +120,6 @@ Opus: every signature map changes and the end-of-try check gets a new reason to 
 - The lake's bed is laid on a bare copy of the stage, before the masks are read: it must be told of the place.
 - A place that is only checked at the end of the try costs whole tries. Kept free from the reservation on it costs none.
 - `tests/content.rs`: numbers go into a table function, not into new consts.
+- **Maps with landmarks but without natural geography** (a server without `--natural-geography`, and many tests) have nothing that takes
+  floor from a region. The 30 opened tiles alone doubled the tries that end over uneven floors (92 to 210 on seeds 1-512). Such a map now
+  gets the rock banks of natural maps (`bank_walls`, no draw) when it would be refused for its floors, and only then.

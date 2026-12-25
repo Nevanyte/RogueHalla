@@ -179,13 +179,14 @@ fn line_floor() -> usize {
 /// KNOWN GAP ceilings (`known_gap_the_mouth_lake_reaches_behind_the_mouths_front`), kept maps of seeds 1-128: a mouth-lake
 /// tile behind the mouth's front, measured 106 on the build (`agent/opus/P-LAND-FROST-1` @ 4ba89dbe7), ceiling 115; the
 /// centroid behind it, measured 5 (seeds 3, 11, 19, 54, 83), ceiling 8. Set a little above the measurement on the lane's
-/// judgment (2026-11-15); the last values so set.
+/// judgment (2026-11-15); the last values so set. Since P-MAP-ICEHALL-1 the same rates over seeds 1-512 (`wide_seeds`): five
+/// to nine of 128 is chance.
 fn behind_tile_ceiling() -> usize {
-    115
+    115 * 4
 }
 
 fn behind_centroid_ceiling() -> usize {
-    8
+    8 * 4
 }
 
 /// A dry way 3 wide: prototype 124, today 48.
@@ -1065,6 +1066,8 @@ fn breaking_a_target_refuses_no_map() {
             }
         }
         if way_rule(m0, &l).is_ok() {
+            let far = l.lake.iter().map(|&c| l.along(c));
+            let far = far.max_by(f64::total_cmp).unwrap_or(f64::MIN);
             assert!(
                 dry_way_holds(m0, f),
                 "seed {seed}: dry_way_holds says no on a map where the dry way holds"
@@ -1082,16 +1085,19 @@ fn breaking_a_target_refuses_no_map() {
                     m.tiles[i] = 1;
                 }
             }
-            assert!(
-                !dry_way_holds(&m, f),
-                "seed {seed}: posts everywhere and dry_way_holds says yes"
-            );
+            // The ground without posts reaches as far as this: a lake that ends inside it has its dry way there.
+            if far > f64::from(rule().mouth_gap + 1) {
+                assert!(
+                    !dry_way_holds(&m, f),
+                    "seed {seed}: posts everywhere and dry_way_holds says yes"
+                );
+                posts += 1;
+            }
             assert_eq!(
                 refused_by(&m, f),
                 Vec::<&str>::new(),
                 "seed {seed}: posts are refused"
             );
-            posts += 1;
         }
         if second_rule(&l).is_ok() {
             assert!(
@@ -1402,7 +1408,7 @@ fn the_mouth_lake_centroid_stands_ahead_of_the_mouth_on_the_line_on_most_maps() 
 }
 
 /// KNOWN GAP (put to the owner on 2026-11-15). The owner's rule is "built in front of the mouth". This build lets the
-/// mouth lake use ground beside and behind the cave: on seeds 1-128, count (a) the kept maps with some mouth-lake tile
+/// mouth lake use ground beside and behind the cave: on seeds 1-512, count (a) the kept maps with some mouth-lake tile
 /// behind the mouth's front and (b) the kept maps whose mouth-lake centroid is behind it. "Behind the front": the
 /// tile's point (or the centroid) has s < `mouth_gap` (3), s the coordinate along the line from the mouth point M
 /// toward the coliseum's centre tile's point C (file comment; the definition of the build's report,
@@ -1415,7 +1421,7 @@ fn the_mouth_lake_centroid_stands_ahead_of_the_mouth_on_the_line_on_most_maps() 
 fn known_gap_the_mouth_lake_reaches_behind_the_mouths_front() {
     let front = f64::from(rule().mouth_gap);
     let (mut tile_behind, mut centroid_behind) = (Vec::new(), Vec::new());
-    for r in maps() {
+    for r in maps().iter().chain(&rest().kept) {
         let l = lakes(&r.map, &r.frame);
         if let Some(least) = l.lake.iter().map(|&c| l.along(c)).min_by(f64::total_cmp) {
             if least < front {
@@ -1429,9 +1435,9 @@ fn known_gap_the_mouth_lake_reaches_behind_the_mouths_front() {
             }
         }
     }
-    let n = maps().len();
+    let n = maps().len() + rest().kept.len();
     eprintln!(
-        "kept maps of seeds 1-128 ({n}): a mouth-lake tile behind the front on {}, the centroid on {}: {centroid_behind:?}",
+        "kept maps of seeds 1-512 ({n}): a mouth-lake tile behind the front on {}, the centroid on {}: {centroid_behind:?}",
         tile_behind.len(),
         centroid_behind.len()
     );
@@ -1440,18 +1446,18 @@ fn known_gap_the_mouth_lake_reaches_behind_the_mouths_front() {
             "some mouth-lake tile",
             tile_behind.len(),
             behind_tile_ceiling(),
-            "measured 106 on the build",
+            "measured 106 of 128 on the build",
         ),
         (
             "the mouth-lake centroid",
             centroid_behind.len(),
             behind_centroid_ceiling(),
-            "measured 5 on the build",
+            "measured 5 of 128 on the build",
         ),
     ] {
         assert!(
             got <= ceiling,
-            "{what} behind the mouth's front (s < {front}) on {got} of {n} kept maps of seeds 1-128, above the ceiling \
+            "{what} behind the mouth's front (s < {front}) on {got} of {n} kept maps of seeds 1-512, above the ceiling \
              {ceiling} ({measured}). The owner's rule is \"built in front of the mouth\"; this build lets the lake use \
              ground beside and behind the cave, a KNOWN GAP put to the owner on 2026-11-15 with the alternative (a \
              variant that forbids it: 32 instead of 47 lakes of 340-460 tiles). This ceiling is the last value set on \

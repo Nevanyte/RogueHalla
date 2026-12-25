@@ -112,7 +112,7 @@ Opus: every signature map changes and the end-of-try check gets one more reason 
   carry the fence's terrain; a block of 3 x 3 holds both.
 - The place lies up to 41 tiles east of the box's west edge, so sites near the region's eastern border fall away.
 - `tests/content.rs`: numbers go into a table function, not into new consts.
-- **Maps with landmarks but without natural geography** (tests only, never served) have nothing that takes floor from a region. With
+- **Maps with landmarks but without natural geography** (a server without `--natural-geography`, and many tests) have nothing that takes floor from a region. With
   180 more floor tiles the Holy region has up to 1.18 times the floor of the Frost one, 1.15 is the limit, and 13 of seeds 1-16
   gave a map instead of all. Such a map gets the rock banks of natural maps (`bank_walls`, no draw) when it would be refused for its floors, and
   only then.
