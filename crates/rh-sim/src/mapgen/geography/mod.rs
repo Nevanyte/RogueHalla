@@ -5,7 +5,7 @@ mod banks;
 mod borders;
 mod corners;
 mod erosion;
-mod field;
+pub(super) mod field;
 mod formations;
 mod mounds;
 mod pools;

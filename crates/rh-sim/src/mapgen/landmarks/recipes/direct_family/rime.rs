@@ -324,6 +324,77 @@ impl<'a> Recipe<'a> {
             self.place_tower(rt, tx, ty, (sy - ty).abs() >= (sx - tx).abs());
         }
     }
+    /// Natural maps (`style_rime::Bed`): both towers, whatever clearance is left. The first looks for ground near the far
+    /// shore of `lake`, the second near the open ground farthest from it; nothing takes a tile of `kept`.
+    pub(in crate::mapgen) fn apply_beside(
+        &self,
+        rt: &mut LandmarkRuntime<'_>,
+        inputs: &RecipeInputs<'_>,
+        lake: &[usize],
+        kept: impl Iterator<Item = usize>,
+    ) {
+        for t in kept {
+            rt.reserve(t as i32);
+        }
+        let w = rt.state().w;
+        let n = lake.len().max(1);
+        let (cx, cy) = lake
+            .iter()
+            .fold((0, 0), |(x, y), &t| (x + t % w, y + t / w));
+        let (cx, cy) = ((cx / n) as i32, (cy / n) as i32);
+        let clr = clearance(rt, inputs, &self.definition);
+        let roomy: Vec<(i32, i32)> = (0..clr.len())
+            .filter(|&i| clr[i] >= self.definition.lake_min_clearance && rt.open(i as i32))
+            .map(|i| ((i % w) as i32, (i / w) as i32))
+            .collect();
+        let apart = |a: (i32, i32), b: (i32, i32)| {
+            let (dx, dy) = (a.0 - b.0, a.1 - b.1);
+            dx * dx + dy * dy
+        };
+        // The farthest from the lake (the first in row order), clear of the ground where no wall would stand.
+        let far = |refused: &[(i32, i32)]| {
+            let clear = |p: &&(i32, i32)| refused.iter().all(|&q| apart(**p, q) > 12 * 12);
+            let far = roomy.iter().filter(clear).rev();
+            far.max_by_key(|&&p| apart(p, (cx, cy))).copied()
+        };
+        let (mx, my) = ((w >> 1) as i32, (rt.state().h >> 1) as i32);
+        let near = ((cx + mx) / 2, (cy + my) / 2);
+        let h = rt.state().h;
+        let territory = rt.territory().map(<[u8]>::to_vec);
+        let mut refused = Vec::new();
+        let mut spots = vec![far(&[]).unwrap_or((cx, cy)), near];
+        while let Some((tx, ty)) = spots.pop() {
+            let mut search = LandmarkSearch::new(rt);
+            let tower = search.best(
+                &self.template,
+                |rt, st, _, _| {
+                    let b = st.bbox;
+                    let (dx, dy) = (2 * b.x + b.w as i32 - 2 * tx, 2 * b.y + b.h as i32 - 2 * ty);
+                    // Ground of one camp all round: no wall there can cut a territory, so no try is wasted on it.
+                    let of = |x: i32, y: i32| {
+                        let i = y.clamp(0, h as i32 - 1) as usize * w
+                            + x.clamp(0, w as i32 - 1) as usize;
+                        territory.as_ref().map_or(1, |t| t[i])
+                            * u8::from(
+                                rt.geometry().mask[i] == 1 && rt.state().tiles[i] == TILE_FLOOR,
+                            )
+                    };
+                    let home = of(b.x, b.y);
+                    let odd = (b.y - 1..=b.y + b.h as i32)
+                        .flat_map(|y| (b.x - 1..=b.x + b.w as i32).map(move |x| (x, y)))
+                        .filter(|&(x, y)| of(x, y) != home || home == 0)
+                        .count();
+                    -f64::from(dx * dx + dy * dy) - 400.0 * odd as f64
+                },
+                24,
+                None,
+            );
+            if tower.is_none() && refused.len() < 4 {
+                refused.push((tx, ty));
+                spots.extend(far(&refused));
+            }
+        }
+    }
     pub(super) fn place_tower(
         &self,
         rt: &mut LandmarkRuntime<'_>,

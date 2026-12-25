@@ -222,6 +222,7 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("mapgen/geography/banks.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
     ("mapgen/geography/pools.rs", "RULES", "P-MAP-NATURAL-2: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
     ("mapgen/geography/formations.rs", "RULES", "P-MAP-NATURAL-3: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
+    ("mapgen/style_rime/bed.rs", "RULES", "P-MAP-LAKE-1: shape numbers of the natural maps' Frost lakes; generator only, kept out of the content hash by the packet"),
     ("mapgen/geography/ruins.rs", "RULES", "P-MAP-NATURAL-3: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
     ("mapgen/geography/mounds.rs", "RULES", "P-MAP-QUEST-LAND-1: shape numbers of the opt-in natural geography; generator only, kept out of the content hash by the packet"),
     ("mapgen/landmarks/recipes/direct_family/sanctum.rs", "WAY", "P-MAP-QUEST-LAND-1: siting weights of the opt-in natural maps' shrine; generator only, kept out of the content hash by the packet"),
