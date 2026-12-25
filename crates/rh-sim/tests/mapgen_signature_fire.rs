@@ -813,17 +813,17 @@ fn note1_the_bog_tree_site_keeps_out_of_marked_aprons() {
 
 /// Note 2: the attempt report tells a zone with no legal landmark site (`Refusal::Signature`, refused in the Landmarks
 /// phase: the trace stops at `Prefix`) from a finished map discarded by the end-of-attempt check
-/// (`Refusal::SignatureDiscarded`, refused after `Records`). Seeds 6-10, attempts 0-3, option on; discards occur
+/// (`Refusal::SignatureDiscarded`, refused after `Records`). Seeds 6-24, attempts 0-3, option on; discards occur
 /// (amended by P-MAPGEN-SIG-RESERVE-1: site refusals need not). Amended by P-MAPGEN-GUARANTEES-1: a map discarded by a
 /// zone's end-of-attempt guarantee (`Refusal::Guarantee`, also after `Records`) is a discard too; the three discards
 /// here (seeds 7, 8, 9, attempt 0) fail only the Frost lake rule, so they are `Guarantee { Frost, "lake-at-mouth" }`
-/// once that rule is a guarantee.
+/// once that rule is a guarantee. Seeds 6-10 until P-MAP-LAVA-3: whether a discard occurs among 20 tries is chance.
 #[test]
 fn note2_refusals_tell_no_site_from_a_discarded_map() {
     let fixed = coliseum::fixed_layout();
     let generator = pipeline::Pipeline::new(&fixed);
     let (mut no_site, mut discarded) = (0, 0);
-    for seed in 6..=10 {
+    for seed in 6..=24 {
         for n in 0..4 {
             let (report, trace) = generator
                 .styled_attempt_with_trace(seed, n, on_options())
@@ -878,6 +878,6 @@ fn note2_refusals_tell_no_site_from_a_discarded_map() {
     eprintln!("no site {no_site}, discarded {discarded}");
     assert!(
         discarded >= 1,
-        "seeds 6-10, attempts 0-3: {no_site} site refusals, {discarded} discards"
+        "seeds 6-24, attempts 0-3: {no_site} site refusals, {discarded} discards"
     );
 }

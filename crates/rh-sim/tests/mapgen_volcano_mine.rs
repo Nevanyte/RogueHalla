@@ -4,7 +4,7 @@
 //! mine front stands at its foot, before a yard of floor that nothing else takes; the flows end in one fan. No legacy
 //! counterpart (DEV-020). Brief, with every measured number: `docs/backlog/packets/P-MAP-LAVA-3.md`.
 //!
-//! Maps: seeds 1-24 as the server's natural pool makes them (`grand_layout`, natural geography, signature on, no decor)
+//! Maps: seeds 1-24 as the server's natural pool makes them (`round_layout`, natural geography, signature on, no decor)
 //! and seeds 1-8 on the same layout without natural geography, made once per test binary.
 //!
 //! Definitions (tile units):
@@ -12,7 +12,7 @@
 //!   the map: one of four fronts, mirrored or not (`support/mine_yard.rs`).
 //! * the yard: the floor before the mine front. The front stands where the camera sees it, so which tiles these are depends
 //!   on the way the plan lies (`Turn::yard`, the designer's table of 2026-12-23).
-//! * main floor: what a two-tile-wide walker reaches from the arena's centre (4-connected steps of a 2 x 2 block of
+//! * main floor: what a two-tile-wide walker reaches from the arena's gathering place (4-connected steps of a 2 x 2 block of
 //!   floor).
 //! * a toe: the lava of one `LavaPool`.
 #[path = "support/mine_yard.rs"]
@@ -83,7 +83,9 @@ impl Site {
                 && self.map.tiles[self.index(c)] == TILE_FLOOR
                 && !shut.contains(&c)
         };
-        let from = tile(self.map.coliseum.centre.x, self.map.coliseum.centre.y);
+        // The round arena's middle tile is stone: the walker starts where players gather.
+        let from = coliseum::round_layout().inside();
+        let from = (from.x, from.y);
         let mut seen = BTreeSet::from([from]);
         let mut queue = vec![from];
         let mut out = BTreeSet::new();
@@ -120,7 +122,7 @@ fn read(name: String, map: GameMapData) -> Site {
 fn natural() -> &'static [Site] {
     static MAPS: OnceLock<Vec<Site>> = OnceLock::new();
     MAPS.get_or_init(|| {
-        let fixed = coliseum::grand_layout();
+        let fixed = coliseum::round_layout();
         let generator = Pipeline::new(&fixed).with_natural_geography();
         let maps: Vec<Site> = (1..=24)
             .filter_map(|seed| make("natural", &generator, seed))
@@ -134,10 +136,10 @@ fn natural() -> &'static [Site] {
 fn plain() -> &'static [Site] {
     static MAPS: OnceLock<Vec<Site>> = OnceLock::new();
     MAPS.get_or_init(|| {
-        let fixed = coliseum::grand_layout();
+        let fixed = coliseum::round_layout();
         let generator = Pipeline::new(&fixed);
         let maps: Vec<Site> = (1..=8)
-            .filter_map(|seed| make("grand", &generator, seed))
+            .filter_map(|seed| make("plain", &generator, seed))
             .collect();
         assert!(maps.len() >= 7, "{} of 8 seeds gave a map", maps.len());
         maps
@@ -198,7 +200,7 @@ fn every_map_carries_the_plan_in_one_of_its_turns() {
 /// stream: no draw is added before the hand, moved or taken away.
 #[test]
 fn all_eight_ways_occur_and_the_hand_is_still_the_first_draw() {
-    let fixed = coliseum::grand_layout();
+    let fixed = coliseum::round_layout();
     let context = attempt::AttemptContext::new(&fixed);
     let signature = SignatureContext::new(&fixed);
     let mut seen: BTreeMap<Turn, usize> = BTreeMap::new();
@@ -394,7 +396,7 @@ fn no_quest_stands_in_the_yard() {
 /// A try whose yard is lost to a later step is refused: the end-of-try check sees one tile of rock in it.
 #[test]
 fn a_map_without_its_yard_is_refused() {
-    let fixed = coliseum::grand_layout();
+    let fixed = coliseum::round_layout();
     let signature = SignatureContext::new(&fixed);
     for s in natural().iter().take(4) {
         assert!(signature.intact(&s.map), "{}: as made", s.name);

@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 
 #[test]
 fn no_scenery_stands_in_the_mines_yard() {
-    let layout = coliseum::grand_layout();
+    let layout = coliseum::round_layout();
     let generator = pipeline::Pipeline::new(&layout).with_natural_geography();
     let options = pipeline::Options {
         signature: true,
