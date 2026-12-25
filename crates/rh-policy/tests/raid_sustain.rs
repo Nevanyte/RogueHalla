@@ -449,14 +449,20 @@ fn a_fight_the_death_model_says_is_lost_is_left_in_time() {
 
 /// Scene 2 against more than she can win: a five-member camp met with 70% health and no potion. The death model calls it
 /// lost as soon as the fighter is in reach, on all 14 seeds; with sustain on, the fighter walks away from the nearest
-/// member within a second. That she outlives the control is the scene above: here the control leaves too.
+/// member within a second and lives. That sustain makes the difference is the scene above: here the control lives too.
 #[test]
 fn a_fight_the_death_model_says_is_lost_is_left_within_a_second() {
     let on = runs(5, 100., 0.7, 0, MANY, sustained(reckless()));
     let turned: Vec<_> = on.iter().filter(|(_, r)| r.turned.is_some()).collect();
+    assert_eq!(
+        turned.len(),
+        on.len(),
+        "sustain on: the fight is lost from the start on every seed: {on:#?}"
+    );
     assert!(
-        !turned.is_empty(),
-        "sustain on: the fight turns on at least one seed: {on:#?}"
+        on.iter()
+            .all(|(_, r)| r.died.is_none_or(|d| d > SCENE_TICKS)),
+        "sustain on: the fighter left and died all the same: {on:#?}"
     );
     for (seed, r) in &turned {
         let away = r.away_1s.unwrap_or(f64::NEG_INFINITY);

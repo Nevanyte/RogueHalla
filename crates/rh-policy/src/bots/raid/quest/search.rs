@@ -338,7 +338,7 @@ impl Executor for Search {
             Some(row) => {
                 if self.portions.is_empty() {
                     // At acceptance the view lists the three portions first, then the forager if it lives
-                    // (`attempts/directions.rs`: the next step leads).
+                    // (`attempts/directions.rs`; the order holds until the first portion is gathered).
                     self.portions = objectives(cx, &row);
                     self.portions.truncate(PARTS);
                 }
