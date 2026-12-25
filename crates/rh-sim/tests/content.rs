@@ -34,6 +34,8 @@ const NON_GAMEPLAY: &[(&str, &str, &str)] = &[
     ("quests/board/special/egg_tests.rs", "PLANTED", "fixture identity or geography used only by the Top 25 acceptance tests"),
     ("quests/board/special/egg_tests.rs", "FALLEN", "fixture identity or geography used only by the Top 25 acceptance tests"),
     ("quests/board/special/egg_tests.rs", "CROWN", "fixture identity or geography used only by the Top 25 acceptance tests"),
+    ("systems/plague_rise_world_tests.rs", "OWNER", "cfg(test)-only place of the owner on the map of the companion's rising tests; never read by gameplay"),
+    ("systems/plague_rise_world_tests.rs", "BODY", "cfg(test)-only place of the fallen body on the map of the companion's rising tests; never read by gameplay"),
     ("barriers_public_tests.rs", "W", "cfg(test)-only room width of the public-wall observation tests; never read by gameplay"),
     ("barriers_public_tests.rs", "H", "cfg(test)-only room height of the public-wall observation tests; never read by gameplay"),
     ("barriers_public_tests.rs", "CASTER", "cfg(test)-only seat index of the public-wall observation tests; never read by gameplay"),
