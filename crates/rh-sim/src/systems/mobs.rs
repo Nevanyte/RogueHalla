@@ -258,6 +258,12 @@ pub(crate) fn validate(
     near: impl Fn(f64, f64) -> bool,
 ) -> Result<(), String> {
     check_elite_rule(k, w)?;
+    // Before the kinds of world part below: the live map has companions too.
+    for m in w.mobs.as_slice() {
+        if m.zombie.is_some() && !super::plague_zombies::valid_rising(k, w.server_time, m) {
+            return Err("impossible rising of a companion".into());
+        }
+    }
     if k.config.training {
         return super::training::validate_actors(k, w, near).map_err(str::to_owned);
     }
@@ -390,9 +396,6 @@ pub(crate) fn validate(
                     || m.display_name.is_none()
                 {
                     return Err("invalid zombie companion".into());
-                }
-                if !super::plague_zombies::valid_rising(k, w.server_time, m) {
-                    return Err("impossible rising of a companion".into());
                 }
             }
             (None, false) => {}

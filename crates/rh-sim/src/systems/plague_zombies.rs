@@ -648,6 +648,20 @@ pub(crate) fn fighter_out(hx: &mut Hx, args: &HookArgs) {
 }
 
 pub(crate) fn teleported(hx: &mut Hx, _args: &HookArgs) {
+    // A rising one keeps his place at the body. This teleport does not raise the owner's displacement counter, so the
+    // companion's copy steps off it: once he stands, `update` sets him beside his owner like after any other displacement.
+    for i in 0..hx.w.mobs.as_slice().len() {
+        let m = &hx.w.mobs.as_slice()[i];
+        let (zid, owner) = (m.core.id, m.owner);
+        let seq = owner
+            .and_then(|o| hx.w.player(o))
+            .map(|p| p.motion.displace_seq);
+        if let (Some(seq), Some(m)) = (seq, hx.w.mobs.get_mut(zid)) {
+            if let Some(z) = m.zombie.as_mut().filter(|z| z.rising_until.is_some()) {
+                z.owner_displace_seq = seq.wrapping_sub(1);
+            }
+        }
+    }
     let ids: Vec<_> =
         hx.w.mobs
             .as_slice()
