@@ -29,6 +29,7 @@ pub mod initial_world;
 pub mod input;
 pub mod item_view;
 pub mod kill_augments;
+pub mod kits;
 mod lifecycle;
 pub mod projectile_view;
 pub use projectile_view::ProjectileView;
@@ -93,7 +94,8 @@ pub mod traders;
 #[cfg(feature = "trusted-build-setup")]
 pub mod trusted_build;
 pub use statics::{
-    AugmentRule, CampBuffRule, CombatPace, EliteRule, FactionMode, FrostWish, RegenInCombat,
+    AugmentRule, CampBuffRule, CombatPace, EliteRule, FactionMode, FrostWish, KitRule,
+    RegenInCombat,
 };
 pub use store::{EntityId, Store};
 

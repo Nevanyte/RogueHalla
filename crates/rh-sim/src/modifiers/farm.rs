@@ -87,6 +87,17 @@ impl Farm {
         }
     }
 
+    /// The type with the most stacks (the first of equals in reward order); None with no stacks at all.
+    pub(crate) fn most_farmed(&self) -> Option<M> {
+        let mut best: Option<(u64, M)> = None;
+        for (r, n) in DEFINITION.rows.iter().zip(self.counts) {
+            if n > best.map_or(0, |(b, _)| b) {
+                best = Some((n, r.mob));
+            }
+        }
+        best.map(|(_, m)| m)
+    }
+
     pub(crate) fn clear(&mut self) {
         self.counts = [0; 20];
     }
@@ -174,6 +185,15 @@ pub fn visit_content(d: &Definition, mut word: impl FnMut(u64)) {
         word(r.value.to_bits());
     }
 }
+/// The normal type whose stat the weapon scales with (a closed name's stacks before anything is farmed).
+pub(crate) fn weapon_stat(weapon: crate::WeaponId) -> M {
+    match weapon {
+        crate::WeaponId::Wand => M::FlameCaller,
+        crate::WeaponId::Shield => M::Bailiff,
+        _ => M::Pardoner,
+    }
+}
+
 /// Source counts are safe integers. A normal credited kill supplies DEFINITION.kill_stacks.
 pub(crate) fn grant_mob_stat(
     k: &crate::statics::MatchStatic,

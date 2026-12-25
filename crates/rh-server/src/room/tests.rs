@@ -140,6 +140,7 @@ pub(super) fn cfg(tick: Duration) -> RoomConfig {
             // Off until the coordinator-owned quest transport packet lands; the lifecycle has its own config switch.
             quests: false,
             combat_pace: rh_sim::CombatPace::Legacy,
+            kits: rh_sim::KitRule::Legacy,
             quest_board: rh_sim::statics::QuestBoard::Off,
             tick_ms: 50,
         },

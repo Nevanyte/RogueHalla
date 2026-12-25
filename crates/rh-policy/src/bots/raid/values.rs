@@ -229,6 +229,76 @@ impl ElitePrices {
     };
 }
 
+/// What player fights, builds and gathering are worth (`exec/fight.rs`, `exec/gather.rs`, `style.rs`). `OFF` turns all of it
+/// off: the seat farms any camp and never starts or answers a player fight on purpose, as before 2026-12-24.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FightPrices {
+    pub on: bool,
+    /// A rival killed: their weapon, and one fewer to outlive (ce).
+    pub kill: f64,
+    /// Sentenced closing a name: a mark and three camps' worth of stacks (ce).
+    pub name: f64,
+    /// Plague eating a body: health for good and the zombie raised or grown (ce).
+    pub body: f64,
+    /// The build's weapon in hand for the rest of the raid (ce).
+    pub weapon: f64,
+    /// Answering a rival who is on us (ce over `defend_seconds`): it outranks any errand.
+    pub defend: f64,
+    pub defend_seconds: f64,
+    /// A fight's length from first contact (s).
+    pub fight_seconds: f64,
+    /// The share of won fights that end in the kill, not in the rival getting away.
+    pub finish: f64,
+    /// The share of lost fights that end in our death, not in our getting away.
+    pub stuck: f64,
+    /// Fights behind the coliseum's locked gates decide the raid (ce on top).
+    pub last_stand: f64,
+    /// Leave a fight whose win chance falls below this.
+    pub nerve: f64,
+    /// A camp's worth (x one camp) when its stat is none of the build's, and when it is the build's first.
+    pub off_build: f64,
+    pub on_build: f64,
+    /// Nobody starts a fight this early in the raid (s), or with empty hands: the first camps are worth more.
+    pub peace_seconds: f64,
+}
+
+impl FightPrices {
+    pub const OFF: Self = Self {
+        on: false,
+        kill: 0.,
+        name: 0.,
+        body: 0.,
+        weapon: 0.,
+        defend: 0.,
+        defend_seconds: 1.,
+        fight_seconds: 12.,
+        finish: 0.5,
+        stuck: 0.5,
+        last_stand: 0.,
+        nerve: 0.,
+        off_build: 1.,
+        on_build: 1.,
+        peace_seconds: 0.,
+    };
+    pub const LOCAL: Self = Self {
+        on: true,
+        kill: 1.2,
+        name: 4.,
+        body: 1.2,
+        weapon: 0.6,
+        defend: 3.,
+        defend_seconds: 6.,
+        fight_seconds: 14.,
+        finish: 0.5,
+        stuck: 0.45,
+        last_stand: 6.,
+        nerve: 0.35,
+        off_build: 0.85,
+        on_build: 1.5,
+        peace_seconds: 150.,
+    };
+}
+
 /// The value inputs, in camp-equivalents (ce: one normal camp cleared = 12 stat stacks = 1). The reward and augment rows
 /// are workbook estimates, mirrored in `data/raid_values.json`; lab measurements will replace them.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -288,6 +358,8 @@ pub struct Prices {
     pub quest_death_rows: &'static [(&'static str, f64)],
     /// Elite camps (P-RAID-E): what an elite and its chest are worth and how likely the fight kills the bot.
     pub elite: ElitePrices,
+    /// Player fights, builds and gathering.
+    pub fight: FightPrices,
 }
 
 /// What the weapon in hand adds to a stat's worth (`bots/temporal_percept/modules/choice.rs` `base_fit`).
@@ -412,6 +484,7 @@ impl Prices {
             ("hold_the_fort", 9. / 32.),
         ],
         elite: ElitePrices::LOCAL,
+        fight: FightPrices::LOCAL,
     };
 
     /// `LOCAL` with quest rewards and augments worth nothing and sustain off: a seat that farms, roams and opens chests
@@ -426,6 +499,7 @@ impl Prices {
             augment_rows: &[],
             sustain: SustainPrices::OFF,
             elite: ElitePrices::OFF,
+            fight: FightPrices::OFF,
             ..Self::LOCAL
         }
     }

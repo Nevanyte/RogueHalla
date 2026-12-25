@@ -13,7 +13,8 @@ use rh_headless::{
 use rh_policy::SeatStats;
 use rh_sim::{Event, FactionId, Phase, SimConfig};
 
-const MAX_TICKS: u32 = 2400;
+/// Long enough for camps: since 2026-12-24 the bots open with quests (2 camps in all by tick 2400 over seeds 1-3).
+const MAX_TICKS: u32 = 4800;
 /// A tick after the lobby and planning (Active from tick ~145-162 on seeds 1-3) with room for real play.
 const SHORT_TICKS: u32 = 900;
 
@@ -151,7 +152,7 @@ fn eight_raid_bots_in_human_seats_play_a_real_match() {
         }
         camps += r.camps_cleared;
     }
-    // Measured 6, 9 and 9 camps by tick 2400; a quarter of 24 is the floor.
+    // Measured 6, 9 and 9 camps by tick 2400 before 2026-12-24; a quarter of 24 is the floor.
     assert!(camps >= 6, "only {camps} camps cleared over seeds 1-3");
 }
 

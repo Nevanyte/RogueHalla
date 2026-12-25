@@ -137,6 +137,11 @@ fn scene(def: &str, giver_here: bool, token: bool) -> Scene {
         summary: None,
         arena: None,
         hit_at: None,
+        fighter_hits: Vec::new(),
+        hunted: None,
+        hunted_key: None,
+        rivals: Vec::new(),
+        rival_ids: Vec::new(),
     };
     Scene { plan, paths, p, at }
 }
@@ -158,6 +163,8 @@ impl Scene {
             tier: TierId::Normal,
             persona: PersonaId::Farmer,
             prices: &Prices::LOCAL,
+            style: &crate::bots::raid::style::STYLES[0][0],
+            frost_wish: rh_sim::FrostWish::Freeze,
             still_since: 0.,
             goal,
             status: Status::Running,
@@ -241,6 +248,7 @@ fn a_player_in_sight_does_not_shorten_the_wait() {
         targetable: true,
         faction: None,
         weapon: None,
+        bounty: 0,
     });
     s.at_ms(100. * S);
     s.act(&mut d, HOLD);

@@ -675,6 +675,7 @@ fn the_rework_ranged_envelope_covers_the_fold_cards() {
             let p = &sim.w.players[i];
             for weapon in [WeaponId::Bow, WeaponId::Wand] {
                 let packet = crate::modifiers::packet_with_sheet(
+                    &crate::kits::LEGACY,
                     &p.core,
                     weapon,
                     &crate::content::paced(faction),

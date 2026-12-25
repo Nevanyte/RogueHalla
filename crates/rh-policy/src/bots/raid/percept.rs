@@ -118,6 +118,8 @@ pub struct PlayerSeen {
     pub targetable: bool,
     pub faction: Option<FactionId>,
     pub weapon: Option<WeaponId>,
+    /// The bounty on them (0: none).
+    pub bounty: u32,
 }
 
 /// Everything one accepted frame tells the RaidBot.
@@ -148,6 +150,14 @@ pub struct RaidPercept {
     pub arena: Option<WireArena>,
     /// A hit landed on the owner in this frame.
     pub hit_at: Option<f64>,
+    /// Player hits on the owner in this frame: the attacker's key and the time.
+    pub fighter_hits: Vec<(String, f64)>,
+    /// Sentenced's named rival: the server shows him wherever he is (the hunt's own visibility rule).
+    pub hunted: Option<PlayerSeen>,
+    pub hunted_key: Option<String>,
+    /// Every other seated player by key (the public roster), and their actor ids for the hunt command.
+    pub rivals: Vec<String>,
+    pub rival_ids: Vec<(String, rh_sim::PlayerId)>,
 }
 
 fn class_of(kind: u8, mob_type: Option<MobTypeId>) -> Option<MobClass> {
@@ -188,6 +198,7 @@ impl RaidPercept {
         base: Percept,
         facts: LootFacts,
         hit_at: Option<f64>,
+        fighter_hits: Vec<(String, f64)>,
         plan: &PlanMap,
     ) -> Option<Self> {
         let owner = obs.owner.as_ref()?;
@@ -215,8 +226,21 @@ impl RaidPercept {
         let mut mobs = Vec::new();
         let mut givers = Vec::new();
         let mut players = Vec::new();
+        let mut hunted = None;
         for a in &obs.actors {
             let at = Vec2::new(f64::from(a.x), f64::from(a.y));
+            if a.kind == 0 && owner.hunt_target == Some(a.id) {
+                hunted = Some(PlayerSeen {
+                    key: player_key(rh_sim::PlayerId(a.id)),
+                    at,
+                    hp_share: f64::from(a.hp_pct) / 100.,
+                    alive: decoded_status(a.status) == Status::Alive,
+                    targetable: a.status == 1 && a.effects & 128 == 0,
+                    faction: FactionId::ALL.get(a.faction as usize).copied(),
+                    weapon: decoded_weapon(a.weapon),
+                    bounty: u32::from(a.bounty),
+                });
+            }
             if a.kind == 4 {
                 givers.push(GiverSeen { at });
                 continue;
@@ -239,6 +263,7 @@ impl RaidPercept {
                     targetable: a.status == 1 && a.effects & 128 == 0,
                     faction,
                     weapon: decoded_weapon(a.weapon),
+                    bounty: u32::from(a.bounty),
                 });
                 continue;
             }
@@ -294,6 +319,13 @@ impl RaidPercept {
             })
             .collect();
         let active = obs.phase == 1 && me.alive;
+        let rival_ids: Vec<(String, rh_sim::PlayerId)> = obs
+            .collections
+            .roster
+            .iter()
+            .filter(|r| r.id != owner.id)
+            .map(|r| (player_key(rh_sim::PlayerId(r.id)), rh_sim::PlayerId(r.id)))
+            .collect();
         Some(Self {
             now: obs.source_time,
             tick: obs.tick,
@@ -314,6 +346,11 @@ impl RaidPercept {
             summary: obs.collections.summary.clone(),
             arena: obs.collections.arena,
             hit_at,
+            fighter_hits,
+            hunted,
+            hunted_key: owner.hunt_target.map(|id| player_key(rh_sim::PlayerId(id))),
+            rivals: rival_ids.iter().map(|(k, _)| k.clone()).collect(),
+            rival_ids,
         })
     }
 

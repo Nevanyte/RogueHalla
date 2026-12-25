@@ -56,7 +56,8 @@ namespace Roguehalla.Net.Ui
                     break;
                 case FactionId.Sentenced:
                     if (q[10] != null) value = Pct(q[10].Value) + "% target HP / hit";
-                    if (q[11] != null) scaling = "+" + Pct(q[11].Value) + "%/kill stack \u00b7 attack speed";
+                    // The 2026-12-24 kits pay a kill with a mark, not with mark damage: the server then sends 0 here.
+                    if (q[11] is long perKill) scaling = perKill == 0 ? "Kills and hunts earn marks" : "+" + Pct(perKill) + "%/kill stack \u00b7 attack speed";
                     break;
                 case FactionId.Plague:
                     if (q[12] != null) value = Fmt(q[12].Value) + " magic/s";
@@ -76,7 +77,10 @@ namespace Roguehalla.Net.Ui
                     break;
                 case FactionId.Holy:
                     if (q[20] != null) value = Pct(q[20].Value) + "% life steal";
-                    scaling = Join(q[21] != null ? Fmt(q[21].Value) + " camps" : null, q[22] != null ? "+" + Pct(q[22].Value) + "% earned leech" : null, "");
+                    // Camps pay leech only in the older kits; with none earned after a clear, say what does scale.
+                    scaling = q[21] is long clears && clears > 0 && q[22] == 0
+                        ? "Offense: missing health \u00b7 SO: max health"
+                        : Join(q[21] != null ? Fmt(q[21].Value) + " camps" : null, q[22] != null ? "+" + Pct(q[22].Value) + "% earned leech" : null, "");
                     break;
             }
             if (value.Length == 0) value = Placeholder;

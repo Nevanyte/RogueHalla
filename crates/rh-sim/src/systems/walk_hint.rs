@@ -82,7 +82,7 @@ fn compute(
     let haste = status::value(&p.statuses.instances, StatusKind::Haste, now);
     // Potential hunt activation is intentionally based on the retained nonempty owner target only.
     let hunt = if p.faction() == crate::FactionId::Sentenced && p.hunt_target().is_some() {
-        1. + SENTENCED_HUNT_MOVE_BONUS
+        1. + k.kits.hunt_speed
     } else {
         1.
     };

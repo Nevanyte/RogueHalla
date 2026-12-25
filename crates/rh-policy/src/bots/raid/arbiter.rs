@@ -58,6 +58,8 @@ fn better(a: &Scored, b: &Scored) -> std::cmp::Ordering {
 pub struct Arbiter {
     started: bool,
     next_at: f64,
+    /// Whose leanings weigh in (`style::appetite`); `None` leans nowhere.
+    pub hero: Option<rh_sim::FactionId>,
     /// The last strategy tick's ranking, best first (for the lab and for tests).
     pub last: Vec<Scored>,
 }
@@ -96,7 +98,8 @@ impl Arbiter {
         let mut ranked: Vec<Scored> = candidates
             .into_iter()
             .filter_map(|candidate| {
-                let mut s = score(&candidate, tier, persona);
+                let mut s = score(&candidate, tier, persona)
+                    * super::style::appetite(self.hero, candidate.goal.kind);
                 if !s.is_finite() {
                     return None;
                 }

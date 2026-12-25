@@ -8,14 +8,15 @@ use crate::{
     state::{Packet, World},
 };
 pub(crate) fn damage(
+    k: &crate::statics::MatchStatic,
     w: &mut World,
     ix: FighterIx,
     ti: FighterIx,
     now: f64,
-    tick_ms: f64,
     performed: &[PerformedAttack],
     ledger: &mut Vec<Entry>,
 ) {
+    let (kits, tick_ms) = (k.kits, k.tick_ms());
     let p = w.core(ix);
     let t = w.core(ti);
     let weapon = p.active_weapon();
@@ -28,9 +29,13 @@ pub(crate) fn damage(
     let dot_mult = p.modifiers.dot_mult();
     let burn = w.signature_damage(ix, FIRE_BURN_DPS, false) * (mult * secs * chill);
     let m = p.modifiers.mirrors();
-    let rider = (crate::modifiers::DEFINITION.ap_dot_ratio * m.ap_bonus
+    let rider = (if w.is_player(ix) {
+        kits.burn_soul
+    } else {
+        crate::modifiers::DEFINITION.ap_dot_ratio
+    } * m.ap_bonus
         + if w.is_player(ix) {
-            crate::modifiers::DEFINITION.fire_ad_ratio * m.ad_bonus
+            kits.burn_offense * m.ad_bonus
         } else {
             0.
         })
@@ -42,7 +47,7 @@ pub(crate) fn damage(
     } else {
         0.
     };
-    let tank = 1. + crate::modifiers::DEFINITION.fire_defense_ratio * defense;
+    let tank = 1. + kits.backlash_per_defense * defense;
     let foe = w.paced_faction_spec(ti);
     let mut push = |sig, raw, phys, magic| {
         if raw > 0. {

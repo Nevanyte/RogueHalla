@@ -34,6 +34,7 @@ fn director_config_at(tick_ms: u32) -> DirectorConfig {
         faction_mode: rh_sim::FactionMode::Off,
         quests: false,
         combat_pace: rh_sim::CombatPace::Legacy,
+        kits: rh_sim::KitRule::Legacy,
         quest_board: rh_sim::statics::QuestBoard::Off,
         tick_ms,
     };

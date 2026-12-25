@@ -7,7 +7,7 @@
 //! by `validate` + `Sim::submit`. The treatment table is `Prices::LOCAL` with the quest rewards zeroed (quests are not
 //! under test); the control is `Prices::farm_only()` (elite OFF).
 use rh_policy::bots::raid::exec::elite::{best_card, death_prior};
-use rh_policy::bots::raid::values::Prices;
+use rh_policy::bots::raid::values::{FightPrices, Prices};
 use rh_policy::bots::{PersonaId, RaidBot, TierId};
 use rh_policy::{drive_seats_with, feed_seats, scripted, MatchStart, Policy, Seat, SeatStats};
 use rh_sim::mob_catalog::MobTypeId;
@@ -41,6 +41,8 @@ fn config() -> SimConfig {
     SimConfig {
         lifecycle: ArenaMode::Off,
         min_players: 1,
+        // The scenes are about the bot's decisions: they keep the hero numbers they were measured on.
+        kits: rh_sim::KitRule::Legacy,
         ..SimConfig::live_content()
     }
 }
@@ -76,6 +78,7 @@ fn treated() -> Prices {
     Prices {
         reward_default: 0.,
         reward_rows: &[],
+        fight: FightPrices::OFF,
         ..Prices::LOCAL
     }
 }

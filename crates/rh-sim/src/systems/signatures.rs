@@ -423,7 +423,13 @@ pub(crate) fn after_damage(cx: &mut Cx) {
         let p = w.core(i);
         let v = stats.view(p);
         let holy = p.vitals.faction == FactionId::Holy;
-        let own = if holy {
+        let own = if holy && w.is_player(i) {
+            k.kits.holy_leech(
+                p.signature.hp_frac,
+                p.modifiers.mirrors().ap_bonus,
+                p.vitals.max_hp,
+            )
+        } else if holy {
             content::holy_lifesteal_fraction(p.signature.hp_frac)
         } else {
             0.
@@ -438,8 +444,7 @@ pub(crate) fn after_damage(cx: &mut Cx) {
         let farm = match w.player(id).filter(|_| holy) {
             Some(pl) => {
                 v.farm_lifesteal_rows
-                    + f64::from(super::bruiser::camp_clears(k, pl))
-                        * crate::constants::HOLY_CAMP_LIFESTEAL_PER_CLEAR
+                    + f64::from(super::bruiser::camp_clears(k, pl)) * k.kits.holy_leech_per_camp
             }
             None => v.farm_lifesteal_rows,
         };

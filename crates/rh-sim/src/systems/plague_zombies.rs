@@ -41,7 +41,7 @@ pub(crate) fn zombie_of(w: &World, owner: PlayerId) -> Option<PlayerId> {
 }
 
 /// Source `plagueZombieStats`: the zombie grows mostly from the owner's bonus max hp, plus a little bonus Offense.
-pub(crate) fn stats(owner: &Player) -> (f64, f64) {
+pub(crate) fn stats(kits: &crate::kits::Kits, owner: &Player) -> (f64, f64) {
     let base = crate::content::faction(FactionId::Plague).hp;
     let hp = owner.vitals.max_hp.max(0.);
     let extra = (hp - base).max(0.);
@@ -49,10 +49,10 @@ pub(crate) fn stats(owner: &Player) -> (f64, f64) {
         + f64::from(owner.farm.corpse_stacks().saturating_sub(1)) * PLAGUE_ZOMBIE_GROWTH_PER_BODY;
     let ad = owner.modifiers.mirrors().ad_bonus.max(0.);
     (
-        (hp * PLAGUE_ZOMBIE_HP_SHARE + extra * PLAGUE_ZOMBIE_HP_PER_BONUS) * growth,
-        ((hp * PLAGUE_ZOMBIE_HIT_SHARE + extra * PLAGUE_ZOMBIE_HIT_PER_BONUS) * growth
+        (hp * kits.zombie_hp_share + extra * kits.zombie_hp_per_bonus) * growth,
+        ((hp * kits.zombie_hit_share + extra * kits.zombie_hit_per_bonus) * growth
             + PLAGUE_ZOMBIE_AD_SHARE * ad)
-            .min(hp * PLAGUE_ZOMBIE_HIT_CAP_SHARE * growth),
+            .min(hp * kits.zombie_hit_cap * growth),
     )
 }
 
@@ -113,11 +113,17 @@ fn place(w: &mut World, zid: PlayerId, at: Vec2, facing: f64) {
     }
 }
 
-fn sync_stats(w: &mut World, owner_id: PlayerId, zid: PlayerId, revive: bool) {
+fn sync_stats(
+    kits: &crate::kits::Kits,
+    w: &mut World,
+    owner_id: PlayerId,
+    zid: PlayerId,
+    revive: bool,
+) {
     let Some(owner) = w.player(owner_id) else {
         return;
     };
-    let (max_hp, _) = stats(owner);
+    let (max_hp, _) = stats(kits, owner);
     if let Some(m) = w.mobs.get_mut(zid) {
         let gained = max_hp - m.core.vitals.max_hp;
         m.core.vitals.max_hp = max_hp;
@@ -148,7 +154,7 @@ pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId) 
             w.next_id = w.next_id.checked_add(1).expect("actor id exhausted");
             let name = format!("{}'s Zombie", w.roster.name(owner_id).unwrap_or("Plague"));
             let at = beside_owner(k, w, &w.players[owner_ix]);
-            let (max_hp, _) = stats(&w.players[owner_ix]);
+            let (max_hp, _) = stats(k.kits, &w.players[owner_ix]);
             let provenance = ActorProvenance {
                 id,
                 origin: ActorOrigin::Zombie { owner: owner_id },
@@ -187,7 +193,7 @@ pub(crate) fn raise_or_grow(k: &MatchStatic, w: &mut World, owner_id: PlayerId) 
             }
         }
     }
-    sync_stats(w, owner_id, zid, revive);
+    sync_stats(k.kits, w, owner_id, zid, revive);
 }
 
 pub(crate) fn hurt(
@@ -327,7 +333,7 @@ pub(crate) fn update(cx: &mut Cx) {
                 }
             }
         }
-        sync_stats(cx.w, owner_id, zid, false);
+        sync_stats(cx.k.kits, cx.w, owner_id, zid, false);
         let zombie_ix = cx.w.fighter_idx(zid).unwrap();
         if !cx.w.standing(zombie_ix)
             || crate::status_runtime::action_blocked(
@@ -501,7 +507,7 @@ pub(crate) fn after_weapons(cx: &mut Cx) {
             .get(zid)
             .is_some_and(|m| m.status == Status::Alive)
         {
-            sync_stats(cx.w, owner, zid, false);
+            sync_stats(cx.k.kits, cx.w, owner, zid, false);
         }
     }
 }
@@ -606,8 +612,7 @@ pub(crate) fn attack_profile(
     let m = w.mobs.get(id)?;
     m.zombie.as_ref()?;
     let owner = m.owner.and_then(|id| w.player(id))?;
-    let (_, damage) = stats(owner);
-    let _ = k;
+    let (_, damage) = stats(k.kits, owner);
     Some((
         crate::content::Timings {
             interval: PLAGUE_ZOMBIE_INTERVAL_MS / 1000.,

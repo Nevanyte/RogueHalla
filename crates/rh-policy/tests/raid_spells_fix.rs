@@ -66,6 +66,7 @@ fn enemy(key: &str, at: Vec2) -> PlayerSeen {
         targetable: true,
         faction: Some(FactionId::Fire),
         weapon: None,
+        bounty: 0,
     }
 }
 
@@ -136,6 +137,11 @@ fn frame(
         summary: None,
         arena: None,
         hit_at: None,
+        fighter_hits: Vec::new(),
+        hunted: None,
+        hunted_key: None,
+        rivals: Vec::new(),
+        rival_ids: Vec::new(),
     }
 }
 
@@ -154,6 +160,8 @@ fn asked(goal: &RaidGoal, p: &RaidPercept) -> Vec<Act> {
         tier: TierId::Normal,
         persona: PersonaId::Farmer,
         prices: &prices,
+        style: &rh_policy::bots::raid::style::STYLES[0][0],
+        frost_wish: rh_sim::FrostWish::Freeze,
         still_since: 0.,
         goal,
         status: Status::Running,

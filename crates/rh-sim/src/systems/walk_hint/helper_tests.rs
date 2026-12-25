@@ -244,7 +244,7 @@ fn method_world(c: &Value) -> Sim {
         } else {
             WeaponId::Wand
         };
-        let packet = crate::modifiers::packet(&sim.w.players[0].core, weapon);
+        let packet = crate::modifiers::packet(&crate::kits::LEGACY, &sim.w.players[0].core, weapon);
         sim.w.players[0].weapon.action = Some(crate::state::PendingAction {
             kind,
             weapon,
@@ -997,7 +997,7 @@ mod boundary24 {
                 };
                 let weapon = WeaponId::parse(a["weapon"].as_str().unwrap()).unwrap();
                 let lands = btext(&a["landsAt"]);
-                let packet = crate::modifiers::packet(&p.core, weapon);
+                let packet = crate::modifiers::packet(&crate::kits::LEGACY, &p.core, weapon);
                 Some(PendingAction {
                     target: None,
                     kind,

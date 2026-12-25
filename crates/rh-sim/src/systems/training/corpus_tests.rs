@@ -73,6 +73,7 @@ fn config(kind: &str) -> SimConfig {
         regen_in_combat: crate::RegenInCombat::Legacy,
         camp_buffs: crate::CampBuffRule::Legacy,
         combat_pace: crate::CombatPace::Legacy,
+        kits: crate::KitRule::Legacy,
         quest_board: crate::statics::QuestBoard::Off,
         frost_wish: crate::FrostWish::Freeze,
         augments: crate::AugmentRule::Legacy,

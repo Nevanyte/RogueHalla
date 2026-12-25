@@ -23,6 +23,16 @@ name = "scalebench"
 path = "src/bin/scalebench.rs"
 required-features = ["bench"]
 
+[[bin]]
+name = "hero_lab"
+path = "src/bin/hero_lab.rs"
+required-features = ["elite-bench"]
+
+[[bin]]
+name = "hero_duel"
+path = "src/bin/hero_duel.rs"
+required-features = ["elite-bench"]
+
 [features]
 # Builds scalebench: N fighters past MAX_PLAYERS (rh-sim's `bench` constructor).
 bench = ["rh-sim/bench"]

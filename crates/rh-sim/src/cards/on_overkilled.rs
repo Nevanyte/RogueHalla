@@ -29,6 +29,11 @@ pub(crate) fn on_overkilled(hx: &mut Hx, args: &HookArgs) {
         }
         let Some(by) = e.by else { continue };
         let Some(p) = hx.w.player(by) else { continue };
+        let camp = if hx.k.config.pvp_rules && hx.w.player(*victim).is_none() {
+            hx.k.kits.camp_pace(p)
+        } else {
+            1.
+        };
         let mut rows = [0.; 4];
         let mut n = 0;
         for card in p.build.cards() {
@@ -46,7 +51,8 @@ pub(crate) fn on_overkilled(hx: &mut Hx, args: &HookArgs) {
             }
         }
         for &radius in &rows[..n] {
-            let raw = h.raw * (*overkill / *total);
+            // The hit on a monster already holds the hero's camp pace; the splash is priced by whom it lands on.
+            let raw = h.raw * (*overkill / *total) / camp;
             if !(raw > 0.) {
                 continue;
             }

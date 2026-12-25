@@ -75,6 +75,7 @@ fn both() -> &'static (String, Value, String) {
 
 /// A long-fight sweep of the duelist: the glacialWarden camp (fights of 700-1500 ticks, past the Wish lock) with the ranged
 /// weapons, Frost and Holy (the quick factions), the five columns, one seed, the default 1800-tick cap. 20 fights.
+/// Seed 5: under the Rework kits Holy clears this camp before the Wish unlocks on seed 1.
 /// `--kind` and `--weapon` (comma lists of elite kinds and weapons) override the quick sweep's zone and weapons.
 fn long() -> &'static (String, Value, String) {
     static L: OnceLock<(String, Value, String)> = OnceLock::new();
@@ -86,7 +87,7 @@ fn long() -> &'static (String, Value, String) {
             "--weapon",
             "bow,wand",
             "--seed",
-            "1",
+            "5",
             "--seeds",
             "1",
             "--max-ticks",

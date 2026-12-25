@@ -39,8 +39,8 @@
 //!
 //! The config's later silent switches (`frost_wish`, and P-AUG-RULES-1's `augments` and `elites`) follow the same rule:
 //! their non-default values fold the tags `"frost_wish=wall"`, `"augments=rework"` and `"elites=rework"`, which no other
-//! field writes. The raid combat pace adds "combat_pace=raid". The switch-combination test in
-//! `tests/augment_rules.rs` checks all 256 combinations including the step length.
+//! field writes. The raid combat pace adds "combat_pace=raid" and the hero kits "kits=rework". The switch-combination test in
+//! `tests/augment_rules.rs` checks all 512 combinations including the step length.
 //!
 //! Five World exceptions. `MobRuntime::elites` (P-AUG-RULES-1) writes `EliteRule::Legacy` as a unit (no word), so every
 //! world whose elite numbers are legacy keeps its hash and checkpoint; it is safe because `check_world` admits exactly
@@ -358,7 +358,7 @@ impl<const CHECK: bool> ser::SerializeStruct for HashStruct<'_, CHECK> {
         // Legacy pacing and an unarmed optional route write no word. The latter's armed form
         // carries RouteOrigin's unique tag, and check_world ties it to ThemedFocus.
         if CHECK
-            && !(self.is_sim_config && key == "combat_pace"
+            && !(self.is_sim_config && (key == "combat_pace" || key == "kits")
                 || self.is_player && key == "last_route_camp")
         {
             self.hasher.at = key;

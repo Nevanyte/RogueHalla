@@ -41,6 +41,8 @@ pub struct Refs {
     /// The owner's position and status bits (a cast aims at them and is refused while silenced, casting or stunned).
     me_at: (f64, f64),
     effects: u16,
+    /// The other seated players this frame's roster names, while the owner hunts nobody.
+    rivals: Vec<(String, PlayerId)>,
 }
 
 impl Refs {
@@ -107,6 +109,11 @@ impl Refs {
                 .collect(),
             me_at: (p.me.at.x, p.me.at.y),
             effects: p.me.effects,
+            rivals: if p.hunted_key.is_some() {
+                Vec::new()
+            } else {
+                p.rival_ids.clone()
+            },
         }
     }
 
@@ -202,6 +209,11 @@ impl Refs {
                     target: *index,
                 })
             }
+            Act::Hunt { rival } => self
+                .rivals
+                .iter()
+                .find(|(key, _)| key == rival)
+                .map(|(_, actor)| PublicCommand::HuntTarget { actor: *actor }),
             Act::UseConsumable => self.potions.then_some(PublicCommand::UseConsumable),
             Act::Trade { merchant, pick } => (!self.trade_used
                 && self.merchants.contains(merchant))

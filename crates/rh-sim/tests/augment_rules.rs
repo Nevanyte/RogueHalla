@@ -121,13 +121,13 @@ fn identity_base() -> Value {
 
 /// The hasher folds values, not field names (`statics.rs`, `RegenInCombat`): every one of these config switches whose
 /// default folds nothing must give its non-default value a word of its own, or two different worlds share a digest.
-/// All 256 combinations on one fixed world have different state hashes.
+/// All 512 combinations on one fixed world have different state hashes.
 #[test]
 fn every_combination_of_the_silent_config_switches_is_its_own_statics_identity() {
     use rh_sim::archetype::MobSpacing;
     use rh_sim::{CampBuffRule, FrostWish, RegenInCombat};
     let base = identity_base();
-    let switches: [(&str, Value, Value); 8] = [
+    let switches: [(&str, Value, Value); 9] = [
         (
             "mob_spacing",
             serde_json::to_value(MobSpacing::Auto).unwrap(),
@@ -161,6 +161,7 @@ fn every_combination_of_the_silent_config_switches_is_its_own_statics_identity()
         // P-SYNC-ORIGIN-1-fix: P-TICK-1a's step length. The base world sits at tick 0, on both grids.
         ("tick_ms", json!(null), json!(25)),
         ("combat_pace", json!(null), json!("raid")),
+        ("kits", json!(null), json!("rework")),
     ];
     let mut old = base.clone();
     old["statics"]["config"]

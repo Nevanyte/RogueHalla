@@ -230,6 +230,7 @@ fn diagnostic_group_pulses_once_per_member_but_counts_every_qualifying_hit() {
     );
     for row in rows {
         let expected = crate::modifiers::mark_pulse_group(
+            &crate::kits::LEGACY,
             &sim.players()[0],
             WeaponId::Sword,
             pool(&sim.w, row.victim),

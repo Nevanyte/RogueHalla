@@ -45,7 +45,7 @@ namespace Roguehalla.Client.Tests
             Assert.IsFalse(SentencedHuntPanel.Eligible(FactionId.Sentenced, ActorStatus.Dead, false, MatchPhase.Active));
             Assert.IsFalse(SentencedHuntPanel.Eligible(FactionId.Sentenced, ActorStatus.Alive, true, MatchPhase.Active));
             Assert.IsFalse(SentencedHuntPanel.Eligible(FactionId.Sentenced, ActorStatus.Alive, false, null));
-            Assert.AreEqual("Hunt · +6% mark strength", SentencedHuntPanel.TitleFor(3));
+            Assert.AreEqual("Hunt · 3 rivals fallen", SentencedHuntPanel.TitleFor(3));
             Assert.AreEqual("Plague rival", SentencedHuntPanel.RivalLabel(FactionId.Plague));
             Assert.AreEqual("Unknown rival", SentencedHuntPanel.RivalLabel(null));
         }

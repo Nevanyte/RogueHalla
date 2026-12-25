@@ -8,10 +8,10 @@ namespace Roguehalla.Client
 {
     /// <summary>
     /// The Sentenced hunt target picker (legacy <c>sentencedHuntHud.ts</c> / <c>sentencedHuntHud.css</c>): a small card under the upper-left
-    /// status plate, shown only to a living Sentenced in an active run (not Training). Title "Hunt · +N% mark strength" (N = 2 x delivered
+    /// status plate, shown only to a living Sentenced in an active run (not Training). Title "Hunt · N rivals fallen" (N = delivered
     /// hunt stacks), a status line, and one button per living rival the server delivered; a choice sends the ordinary hunt-target input
     /// and the card then reads "Tracking ..." until the target falls. Names are not on the wire, so a rival is "Faction rival" with its
-    /// health, not a callsign. Everything else (range, +5% speed, vision of the target) is the server's.
+    /// health, not a callsign. Everything else (range, up to +10% speed, vision of the target) is the server's.
     /// </summary>
     public sealed class SentencedHuntPanel : MonoBehaviour
     {
@@ -102,9 +102,9 @@ namespace Roguehalla.Client
             if (tracking)
             {
                 string who = haveTarget ? Rival(targetActor) : "rival";
-                _status.text = "Tracking " + who + ".\n+5% speed toward them;\nchoose again when they fall.";
+                _status.text = "Tracking " + who + ".\nUp to +10% speed near them;\nchoose again when they fall.";
             }
-            else _status.text = _pending != 0 ? "Selecting rival…" : _rivals.Count == 0 ? "No rival in sight" : "Choose a living rival ·\n+5% speed while moving\ntoward them";
+            else _status.text = _pending != 0 ? "Selecting rival…" : _rivals.Count == 0 ? "No rival in sight" : "Choose a living rival ·\nup to +10% speed,\nmost beside them";
             int rows = tracking ? 0 : Mathf.Min(_rivals.Count, (int)MaxRows);
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -146,7 +146,7 @@ namespace Roguehalla.Client
         /// <summary>Legacy rule: only a living Sentenced in an active run, never in Training.</summary>
         public static bool Eligible(FactionId faction, ActorStatus status, bool training, MatchPhase? phase)
         { return faction == FactionId.Sentenced && status == ActorStatus.Alive && !training && phase == MatchPhase.Active; }
-        public static string TitleFor(int stacks) { return "Hunt · +" + (Mathf.Max(0, stacks) * 2) + "% mark strength"; }
+        public static string TitleFor(int stacks) { return stacks > 0 ? "Hunt · " + stacks + (stacks == 1 ? " rival fallen" : " rivals fallen") : "Hunt"; }
         public static string RivalLabel(FactionId? faction) { return (faction.HasValue ? ShowcasePalette.GetFactionName((int)faction.Value) : "Unknown") + " rival"; }
 
         static string Rival(InterpActor a)

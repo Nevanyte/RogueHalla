@@ -18,6 +18,9 @@ mod lab_route;
 
 /// A melee lock is clicked inside this (HumanBot's compatibility front end).
 pub const MELEE_LOCK_U: f64 = 40.;
+/// Swing from this share of the weapon's own reach: walking on to `MELEE_LOCK_U` with a sword that reaches 112 only gives
+/// the mob free hits.
+const MELEE_REACH_SHARE: f64 = 0.7;
 /// A mob of another camp this close that is fighting is fought first: it is on us.
 pub const DEFEND_U: f64 = 96.;
 /// A living member of the camp this close means the fight is on (an aggroed camp chases).
@@ -174,6 +177,38 @@ impl Farm {
     }
 }
 
+/// How much of a camp's worth this seat's build gets out of it, about 1 on average: more for a stat it wants, a little less
+/// for one it does not (any stack still paces player damage, and an off-build camp must stay worth its risk), and a bonus
+/// for a zone whose mobs drop the build's weapon while the seat does not hold it.
+fn build_worth(cx: &Cx<'_>, camp: u32, zone: rh_sim::mapdata::Zone) -> f64 {
+    let prices = &cx.prices.fight;
+    if !prices.on {
+        return 1.;
+    }
+    let weight =
+        cx.p.camp(camp)
+            .and_then(|c| c.reward_stat)
+            .and_then(crate::bots::raid::style::stat_of)
+            .map_or(1., |s| cx.style.weight(s));
+    let armed = cx.p.me.weapons.contains(&Some(cx.style.weapon));
+    let drops = zone_weapon(zone_faction(zone)) == cx.style.weapon;
+    let stray = crate::bots::raid::style::STRAY;
+    prices.off_build
+        + (prices.on_build - prices.off_build) * (weight - stray) / (1. - stray)
+        + if drops && !armed { prices.weapon } else { 0. }
+}
+
+/// The weapon a zone's mobs carry (each warden swears by one).
+fn zone_weapon(zone: FactionId) -> WeaponId {
+    match zone {
+        FactionId::Fire => WeaponId::Axe,
+        FactionId::Sentenced => WeaponId::Sword,
+        FactionId::Plague => WeaponId::Bow,
+        FactionId::Frost => WeaponId::Shield,
+        FactionId::Holy => WeaponId::Wand,
+    }
+}
+
 pub(crate) fn dist(a: Vec2, b: Vec2) -> f64 {
     rh_sim::math::hypot(a.x - b.x, a.y - b.y)
 }
@@ -182,7 +217,8 @@ pub(crate) fn dist(a: Vec2, b: Vec2) -> f64 {
 pub(super) fn lock_range(weapon: Option<WeaponId>) -> f64 {
     match weapon.map(|w| rh_sim::content::weapon(w).shape) {
         Some(rh_sim::content::Shape::Projectile { range, .. }) => range * 0.8,
-        _ => MELEE_LOCK_U,
+        Some(rh_sim::content::Shape::Arc { reach, .. }) => reach * MELEE_REACH_SHARE,
+        None => MELEE_LOCK_U,
     }
 }
 
@@ -272,7 +308,8 @@ impl Executor for Farm {
             let death = death_chance(hp, share, left, &cx.prices.death);
             let candidate = Candidate {
                 goal: RaidGoal::new(GoalKind::Farm, Target::Camp(index)),
-                value: cx.prices.camp * f64::from(alive) / cx.prices.death.typical_members,
+                value: cx.prices.camp * f64::from(alive) / cx.prices.death.typical_members
+                    * build_worth(cx, index, zone),
                 success: 1. - death,
                 death,
                 loss: cx.prices.death_loss,
@@ -390,7 +427,10 @@ impl Executor for Farm {
         }
         let mut intents = Vec::new();
         let slots = cx.p.me.weapons;
-        let slot = best_slot_vs_mob(slots, cx.p.me.slot, mob.weapon);
+        let slot = match slots.iter().position(|w| *w == Some(cx.style.weapon)) {
+            Some(i) if cx.prices.fight.on => i as u8,
+            _ => best_slot_vs_mob(slots, cx.p.me.slot, mob.weapon),
+        };
         if slot != cx.p.me.slot.min(1) {
             intents.push(Intent {
                 body: IntentBody::Swap { slot },

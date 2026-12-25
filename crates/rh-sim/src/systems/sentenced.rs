@@ -339,7 +339,7 @@ fn qualifies(w: &World, owner: crate::fighter::FighterIx, e: &Entry) -> bool {
         })
 }
 pub(crate) fn before_damage(
-    _k: &MatchStatic,
+    k: &MatchStatic,
     w: &mut World,
     ledger: &mut Vec<Entry>,
     ev: &mut Vec<crate::Event>,
@@ -406,6 +406,10 @@ pub(crate) fn before_damage(
             .count();
         let chill = w.core(ix).signature.chill;
         let player = w.is_player(ix);
+        if k.kits.rework && player && target_player && count > 0 {
+            super::sentenced_hunt::first_hit(w, ev, ix.slot(), target);
+            super::sentenced_hunt::name_statuses(k, w, ev, ix.slot(), target);
+        }
         let no_commutation = player
             && w.players[ix.slot()]
                 .build
@@ -467,6 +471,7 @@ pub(crate) fn before_damage(
                 let raw = if player {
                     if share == 1. {
                         crate::modifiers::mark_pulse(
+                            k.kits,
                             &w.players[ix.slot()],
                             weapon,
                             pool(w, victim),
@@ -474,6 +479,7 @@ pub(crate) fn before_damage(
                         )
                     } else {
                         crate::modifiers::mark_pulse_group(
+                            k.kits,
                             &w.players[ix.slot()],
                             weapon,
                             pool(w, victim),
@@ -598,6 +604,14 @@ pub(crate) fn player_killed(hx: &mut Hx, args: &HookArgs) {
             notice: crate::events::MarkNotice::CarriedOut,
         });
     }
+    if hx.k.kits.rework {
+        // The hunted rival's death already paid its name (`sentenced_hunt::fighter_out` runs first and clears the hunt), and
+        // a hunter with no name takes the first rival he hits (`before_damage`): a hunt still open names somebody else.
+        if p.hunt_target().is_some() {
+            super::sentenced_hunt::close_name(hx, by);
+        }
+        return;
+    }
     p.credit.sentence = p.credit.sentence.saturating_add(1).min(MARK_KILL_STACK_CAP);
 }
 pub(crate) fn execute_denied(hx: &mut Hx, args: &HookArgs) {
@@ -619,7 +633,7 @@ pub(crate) fn execute_denied(hx: &mut Hx, args: &HookArgs) {
     p.signature.mark.amp_until = p.signature.mark.amp_until.max(now + MARK_DENIAL_LINGER_MS);
     let newly_denied = !p.signature.mark.denied;
     p.signature.mark.denied = true;
-    if player && newly_denied {
+    if player && newly_denied && !hx.k.kits.rework {
         hx.w.players[ix.slot()].credit.sentence = hx.w.players[ix.slot()]
             .credit
             .sentence

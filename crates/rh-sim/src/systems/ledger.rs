@@ -580,7 +580,7 @@ fn apply_inner(
         let pvp = pvp::factor(k, w, e, vix, raid_pvp_factors);
         if raid_pacing {
             let cap = if vix.is_some_and(|v| w.is_player(v)) {
-                pvp::hit_cap_share(w, e, performed)
+                pvp::hit_cap_share(k.kits, w, e, performed)
             } else {
                 f64::INFINITY
             };
@@ -728,7 +728,11 @@ fn apply_victim(
         raws.push(raw_source);
         let raw_damage = if friendly_mobs { 0. } else { raw_source };
         let s = permanent::damage_shares(pass.w, e);
-        let mut damage = mitigate_shares(raw_damage, &s, armor, shield);
+        let kept = crate::systems::sentenced_hunt::defense_kept(pass.k, pass.w, e.by);
+        let mut damage = mitigate_shares(raw_damage, &s, armor * kept, shield * kept);
+        if e.is_dot() {
+            damage *= crate::systems::sentenced_hunt::dot_kept(pass.k, pass.w, v);
+        }
         if player && !e.arena && !pass.k.config.training {
             damage *= pass
                 .w

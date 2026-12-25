@@ -120,6 +120,11 @@ impl World {
             summary: None,
             arena: None,
             hit_at: hit.then_some(now),
+            fighter_hits: Vec::new(),
+            hunted: None,
+            hunted_key: None,
+            rivals: Vec::new(),
+            rival_ids: Vec::new(),
         }
     }
 
@@ -133,6 +138,8 @@ impl World {
             tier: TierId::Normal,
             persona: PersonaId::Farmer,
             prices: &self.prices,
+            style: &rh_policy::bots::raid::style::STYLES[0][0],
+            frost_wish: rh_sim::FrostWish::Freeze,
             still_since: 0.,
             goal,
             status: Status::Running,
@@ -151,6 +158,8 @@ impl World {
             tier: TierId::Normal,
             persona: PersonaId::Farmer,
             prices: &self.prices,
+            style: &rh_policy::bots::raid::style::STYLES[0][0],
+            frost_wish: rh_sim::FrostWish::Freeze,
             still_since: 0.,
             goal,
             status: Status::Running,
@@ -169,6 +178,8 @@ impl World {
             tier: TierId::Normal,
             persona: PersonaId::Farmer,
             prices: &self.prices,
+            style: &rh_policy::bots::raid::style::STYLES[0][0],
+            frost_wish: rh_sim::FrostWish::Freeze,
             still_since: 0.,
             goal,
             status: Status::Running,

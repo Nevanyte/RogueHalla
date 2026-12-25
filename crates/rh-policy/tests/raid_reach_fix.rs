@@ -5,7 +5,7 @@
 //! those of `tests/raid_reach.rs` (the lab's generated map and board admission, `live_content` with the lifecycle off, a
 //! seat with 36 banked stacks and two large potions, `Prices::LOCAL` with the quest rewards zeroed and the Gaoler priced
 //! by the farm fallback), repeated here because that file is read-only.
-use rh_policy::bots::raid::values::Prices;
+use rh_policy::bots::raid::values::{FightPrices, Prices};
 use rh_policy::bots::{PersonaId, RaidBot, TierId};
 use rh_policy::{drive_seats_with, feed_seats, scripted, MatchStart, Policy, Seat};
 use rh_sim::mob_catalog::MobTypeId;
@@ -99,6 +99,7 @@ fn treated() -> Prices {
     let mut p = Prices {
         reward_default: 0.,
         reward_rows: &[],
+        fight: FightPrices::OFF,
         ..Prices::LOCAL
     };
     p.elite.kind_death = &[("executioner", [0.656, 0.089, 0.022, 0.011])];
@@ -116,6 +117,7 @@ fn prices_of(s: Scene) -> Prices {
         reward_rows: &[],
         camp: 50.,
         chest: 0.,
+        fight: FightPrices::OFF,
         ..Prices::LOCAL
     };
     p.elite.on = false;

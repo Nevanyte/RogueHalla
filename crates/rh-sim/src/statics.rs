@@ -34,6 +34,9 @@ pub(crate) struct MatchStatic {
     #[serde(skip)]
     // P-AUG-RULES-1: the card tuning table of `config.augments`, derived like `hazards`
     pub(crate) cards: &'static crate::cards::Tuning,
+    /// The hero kit numbers of `config.kits`, derived like `cards`.
+    #[serde(skip)]
+    pub(crate) kits: &'static crate::kits::Kits,
 }
 
 /// The serialized shape of [`MatchStatic`]: exactly its stored fields.
@@ -95,8 +98,10 @@ impl MatchStatic {
             .then(|| crate::quests::board::deal(&arena.map, secrets, config.quest_board.spread()));
         let digest = crate::hash::hash_of(0, &(&config, &*arena));
         let cards = crate::cards::Tuning::of(&config);
+        let kits = crate::kits::Kits::of(config.kits);
         Self {
             cards,
+            kits,
             config,
             arena,
             secrets,
@@ -324,6 +329,51 @@ pub struct SimConfig {
     /// Omit the legacy setting to preserve the original checkpoint bytes and state digests.
     #[serde(default, skip_serializing_if = "CombatPace::is_legacy")]
     pub combat_pace: CombatPace,
+    /// Which hero kits the world plays (`kits.rs`). As `combat_pace`: `Legacy` is omitted, so every older checkpoint, replay
+    /// and state digest keeps its bytes; `Rework` folds a tag of its own.
+    #[serde(default, skip_serializing_if = "KitRule::is_legacy")]
+    pub kits: KitRule,
+}
+
+/// `SimConfig::kits`: the ported hero kits, or the live balance pass (`kits::REWORK`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum KitRule {
+    #[default]
+    Legacy,
+    Rework,
+}
+
+impl KitRule {
+    fn is_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+}
+
+impl serde::Serialize for KitRule {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Legacy => s.serialize_unit(),
+            Self::Rework if s.is_human_readable() => s.serialize_str("rework"),
+            Self::Rework => s.serialize_str("kits=rework"),
+        }
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for KitRule {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let rework = if d.is_human_readable() {
+            "rework"
+        } else {
+            "kits=rework"
+        };
+        match Option::<String>::deserialize(d)?.as_deref() {
+            None => Ok(Self::Legacy),
+            Some(value) if value == rework => Ok(Self::Rework),
+            Some(value) => Err(serde::de::Error::custom(format!(
+                "kits must be null or \"rework\", not {value:?}"
+            ))),
+        }
+    }
 }
 
 /// Authoritative pacing for player fights and normal camp progression.
@@ -715,6 +765,8 @@ impl SimConfig {
             augments: AugmentRule::Rework,
             elites: EliteRule::Rework,
             combat_pace: CombatPace::Raid,
+            // Owner direction 2026-12-24: the hero balance pass (`kits.rs`).
+            kits: KitRule::Rework,
             ..Self::default()
         }
     }
@@ -751,6 +803,7 @@ impl Default for SimConfig {
             elites: EliteRule::Legacy,
             tick_ms: legacy_tick_ms(),
             combat_pace: CombatPace::Legacy,
+            kits: KitRule::Legacy,
         }
     }
 }

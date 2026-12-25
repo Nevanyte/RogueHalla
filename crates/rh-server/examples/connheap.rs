@@ -59,6 +59,7 @@ async fn server(args: &[String], conns: usize, secs: u64) {
         regen: false,
         quests: false,
         combat_pace: rh_sim::CombatPace::Legacy,
+        kits: rh_sim::KitRule::Legacy,
         quest_board: rh_sim::statics::QuestBoard::Off,
         training: false,
         dummies: false,

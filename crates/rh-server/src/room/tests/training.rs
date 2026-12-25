@@ -17,6 +17,7 @@ fn training_cfg(tick: Duration) -> RoomConfig {
             regen: false,
             quests: false,
             combat_pace: rh_sim::CombatPace::Legacy,
+            kits: rh_sim::KitRule::Legacy,
             quest_board: rh_sim::statics::QuestBoard::Off,
             consumables: true,
             training: true,

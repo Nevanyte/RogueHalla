@@ -18,10 +18,10 @@ namespace Roguehalla.Client
         static readonly string[] PassiveSummaries =
         {
             "Burn and retaliate during a trade; roam between fights to charge a faster move and a physical hit burst.",
-            "Choose a rival to hunt, then grow stronger when they fall. Every landed hit marks the target for judgment.",
+            "Name a rival to hunt and move faster near them. Each one that falls earns the next of four marks: pierce defenses, cut healing, pin the fast, shrug off damage over time.",
             "Consume a player body to raise a Plague zombie. More bodies strengthen it and grant you both max health; disease wears foes down and execute finishes them.",
-            "Frozen Justice grants defenses in elite fights. Slow enemy attacks and briefly chill nearby enemies before they thaw.",
-            "Earn lasting lifesteal from eligible camp clears. Heal from damage dealt, with stronger faction lifesteal as your health falls."
+            "Frozen Justice grants defenses in elite fights. Slow enemy attacks and briefly chill nearby enemies before they thaw. Defense and Soul Defense also raise your damage to monsters.",
+            "Heal from damage dealt. Offense hits harder the more health you are missing; Soul Offence adds damage and healing the more health you have in all."
         };
         static readonly string[] Wishes = { "Blink · Burning Trail", "Judgment Ring", "Hidden Swarm", "Frost Wall", "Death's Door" };
         static readonly string[] WishSummaries =
@@ -30,7 +30,7 @@ namespace Roguehalla.Client
             "Trap an enemy in a judgment ring: weaken their damage, strengthen yours, and stun them if they leave.",
             "Become a hidden swarm to break enemy targeting and reposition.",
             "Raise a wall of ice where you aim to cut off a chaser or split a fight: bodies and swings stop at it, shots fly over.",
-            "Survive lethal damage briefly, move faster, then recover a share of the damage the effect held."
+            "Shake off harmful effects and survive lethal damage briefly, move faster, then recover a share of the damage the effect held."
         };
         static readonly string[] WeaponIds = { "sword", "bow", "wand", "shield", "axe", "fists" };
         static readonly string[] WeaponNames = { "Sword", "Bow", "Wand", "Shield", "Axe", "Fists" };
@@ -40,7 +40,7 @@ namespace Roguehalla.Client
         };
         static readonly string[] WeaponBuilds =
         {
-            "Offense + on-hit effects", "Offense + attack speed", "Soul Offence first · Offense secondary", "Defense/Soul Defense first · Soul Offence secondary", "Offense first · bonus health secondary", "Offense or Soul Offence · find a weapon"
+            "Adaptive: your higher of Offense or Soul Offence", "Offense + attack speed", "Soul Offence first · Offense secondary", "Defense/Soul Defense first · Soul Offence secondary", "Offense first · bonus health secondary", "Offense or Soul Offence · find a weapon"
         };
         static readonly string[] WeaponPlay =
         {

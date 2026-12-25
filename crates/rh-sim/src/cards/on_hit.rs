@@ -198,7 +198,7 @@ pub(crate) fn block_hit(
     // the hit multiplier is folded into raw (`hit === 1 ? base : base * hit`, `total * hit`).
     let (raw, phys) = if p.core.faction_id().is_some() {
         let hit = p.modifiers.hit_mult();
-        let packet = crate::modifiers::packet(&p.core, weapon);
+        let packet = crate::modifiers::packet(hx.k.kits, &p.core, weapon);
         let raw = if hit == 1. {
             packet.raw
         } else {

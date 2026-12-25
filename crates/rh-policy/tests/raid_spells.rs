@@ -17,7 +17,7 @@ use rh_policy::bots::raid::spells::{
     decide_cast, CastGate, Foe, FoeKind, HeldSpell, SpellScene, When, CAST_RETRY_WAIT_MS,
     SPELL_RULES,
 };
-use rh_policy::bots::raid::values::Prices;
+use rh_policy::bots::raid::values::{FightPrices, Prices};
 use rh_policy::bots::{PersonaId, RaidBot, TierId};
 use rh_policy::{
     drive_seats_with, feed_seats, scripted, InputKind, InputPreview, InputRefusal,
@@ -355,13 +355,17 @@ fn a_seat_holding_no_spell_casts_nothing_and_the_spell_executor_proposes_no_goal
     assert_eq!(decide_cast(&busy, &[], NOW), None);
     assert!(exec::spell::Spell::default().kinds().is_empty());
     let registry = exec::registry();
-    assert_eq!(registry.len(), 9, "the spell executor is the ninth, last");
+    assert_eq!(
+        registry.len(),
+        14,
+        "the spell executor is the fourteenth, last (the player fight and the gatherer joined it)"
+    );
     assert!(
         registry.last().expect("an executor").kinds().is_empty(),
         "the last executor runs no goal kind"
     );
     assert!(
-        registry[..8].iter().all(|e| !e.kinds().is_empty()),
+        registry[..13].iter().all(|e| !e.kinds().is_empty()),
         "every earlier executor runs a goal kind, so the empty one is the new one"
     );
 }
@@ -974,6 +978,7 @@ fn smite_is_cast_at_an_elite_the_seat_is_fighting_and_the_sim_takes_it() {
         let spy = Spy::new(Prices {
             reward_default: 0.,
             reward_rows: &[],
+            fight: FightPrices::OFF,
             ..Prices::LOCAL
         });
         let (live, _) = play(sim, me, seed, &spy, 1_800, Some(camp));

@@ -34,6 +34,10 @@ pub enum Act {
         reward: u8,
     },
     UseConsumable,
+    /// Sentenced names the rival he hunts (`p<id>`).
+    Hunt {
+        rival: String,
+    },
     Trade {
         merchant: rh_sim::traders::Kind,
         pick: i8,

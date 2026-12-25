@@ -259,6 +259,11 @@ fn scene(members: &[(Vec2, f64)], owner_off: Vec2, hp_share: f64) -> Scene {
         summary: None,
         arena: None,
         hit_at: None,
+        fighter_hits: Vec::new(),
+        hunted: None,
+        hunted_key: None,
+        rivals: Vec::new(),
+        rival_ids: Vec::new(),
     };
     Scene { plan, paths, p }
 }
@@ -278,6 +283,8 @@ fn farm_candidate(prices: &Prices, members: usize, hp_share: f64) -> Candidate {
         tier: TierId::Normal,
         persona: PersonaId::Farmer,
         prices,
+        style: &crate::bots::raid::style::STYLES[0][0],
+        frost_wish: rh_sim::FrostWish::Freeze,
         still_since: 0.,
         goal: &goal,
         status: Status::Done,
@@ -300,7 +307,11 @@ fn near(a: f64, b: f64) -> bool {
 /// `Prices` must not move RaidBot's play.
 #[test]
 fn local_prices_reproduce_the_death_model_the_bot_played_with() {
-    let five = farm_candidate(&Prices::LOCAL, 5, 1.);
+    let farming = Prices {
+        fight: crate::bots::raid::values::FightPrices::OFF,
+        ..Prices::LOCAL
+    };
+    let five = farm_candidate(&farming, 5, 1.);
     assert!(near(five.death, 0.3621675388783048), "{five:?}");
     assert!(near(five.success, 1. - 0.3621675388783048), "{five:?}");
     assert!(
@@ -309,10 +320,10 @@ fn local_prices_reproduce_the_death_model_the_bot_played_with() {
     );
     assert!(near(five.minutes, 0.8529411764705883), "{five:?}");
     assert!(near(five.loss, 6.));
-    let three = farm_candidate(&Prices::LOCAL, 3, 0.5);
+    let three = farm_candidate(&farming, 3, 0.5);
     assert!(near(three.death, 0.23773403110264382), "{three:?}");
     assert!(near(three.value, 0.75), "{three:?}");
-    let fresh = farm_candidate(&Prices::LOCAL, 3, 1.);
+    let fresh = farm_candidate(&farming, 3, 1.);
     assert!(
         near(fresh.death, 0.02),
         "a fresh three-member camp is the floor: {fresh:?}"
@@ -397,6 +408,8 @@ fn chest_candidate(prices: &Prices) -> Candidate {
         tier: TierId::Normal,
         persona: PersonaId::Farmer,
         prices,
+        style: &crate::bots::raid::style::STYLES[0][0],
+        frost_wish: rh_sim::FrostWish::Freeze,
         still_since: 0.,
         goal: &goal,
         status: Status::Done,
@@ -440,6 +453,8 @@ fn locks(farm: &mut Farm, s: &mut Scene) -> Vec<String> {
         tier: TierId::Normal,
         persona: PersonaId::Farmer,
         prices: &Prices::LOCAL,
+        style: &crate::bots::raid::style::STYLES[0][0],
+        frost_wish: rh_sim::FrostWish::Freeze,
         still_since: 0.,
         goal: &goal,
         status: Status::Running,

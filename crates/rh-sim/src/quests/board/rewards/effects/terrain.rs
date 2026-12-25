@@ -397,7 +397,7 @@ pub(super) fn update(cx: &mut Cx) {
             let interval =
                 crate::content::attack_interval(&sheet, weapon, owner.modifiers.mirrors().as_mult);
             let raw = TOP25.turret_damage_share
-                * crate::modifiers::packet(owner, weapon).raw
+                * crate::modifiers::packet(cx.k.kits, owner, weapon).raw
                 * TOP25.turret_interval_ms
                 / (interval * 1000.);
             hit(

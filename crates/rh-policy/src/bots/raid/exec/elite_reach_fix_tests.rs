@@ -164,6 +164,11 @@ fn frame(
         summary: None,
         arena: None,
         hit_at: None,
+        fighter_hits: Vec::new(),
+        hunted: None,
+        hunted_key: None,
+        rivals: Vec::new(),
+        rival_ids: Vec::new(),
     };
     Frame { plan, paths, p }
 }
@@ -177,6 +182,8 @@ fn cx<'a>(f: &'a mut Frame, goal: &'a RaidGoal, rng: &'a mut Rng, prices: &'a Pr
         tier: TierId::Normal,
         persona: PersonaId::Farmer,
         prices,
+        style: &crate::bots::raid::style::STYLES[0][0],
+        frost_wish: rh_sim::FrostWish::Freeze,
         still_since: 0.,
         goal,
         status: Status::Running,

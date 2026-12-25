@@ -83,10 +83,150 @@ pub(crate) fn movement(
         return 1.;
     };
     if toward(p.pos(), target.pos(), next) {
-        1. + SENTENCED_HUNT_MOVE_BONUS
+        1. + hunt_speed(
+            k.kits,
+            hypot(target.pos().x - p.pos().x, target.pos().y - p.pos().y),
+        )
     } else {
         1.
     }
+}
+
+/// The walk bonus toward the hunted rival `distance` away: flat in the ported game, falling with distance in the rework.
+pub(crate) fn hunt_speed(kits: &crate::kits::Kits, distance: f64) -> f64 {
+    if kits.hunt_speed_range > 0. {
+        kits.hunt_speed * (1. - distance / kits.hunt_speed_range).clamp(0., 1.)
+    } else {
+        kits.hunt_speed
+    }
+}
+
+/// With no name to hunt, the first rival he hits becomes it.
+pub(crate) fn first_hit(w: &mut World, ev: &mut Vec<Event>, hunter: usize, rival: crate::PlayerId) {
+    if w.players[hunter].hunt_target().is_some()
+        || w.phase != Phase::Active
+        || !w.player(rival).is_some_and(|p| p.standing())
+    {
+        return;
+    }
+    let recipient = w.players[hunter].id;
+    w.players[hunter].set_hunt_target(Some(rival));
+    ev.push(Event::MarkNotice {
+        recipient,
+        notice: MarkNotice::Hunting { target: rival },
+    });
+}
+
+/// What a hit does to the rival once the second (Held fast) and third (Stay) names are closed: short statuses each hit
+/// renews, so they end soon after he loses his target.
+pub(crate) fn name_statuses(
+    k: &MatchStatic,
+    w: &mut World,
+    ev: &mut Vec<Event>,
+    hunter: usize,
+    rival: crate::PlayerId,
+) {
+    use crate::status_runtime::{self as rt, StatusApply, StatusKind};
+    let names = w.players[hunter].credit.sentence;
+    if names < 2 {
+        return;
+    }
+    let by = w.players[hunter].id;
+    let Some(name) = w.roster.label(by).cloned() else {
+        return;
+    };
+    let speed = w.player(rival).map_or(1., crate::modifiers::speed_mult);
+    let bonus = (1. - 1. / speed.max(1.)) * k.kits.stay_speed_cut;
+    let mut put = |kind, value: f64| {
+        if value <= 0. {
+            return;
+        }
+        crate::systems::status::operations::apply_with(
+            k,
+            w,
+            ev,
+            rival,
+            StatusApply {
+                kind,
+                ms: k.kits.name_status_ms,
+                source: rt::StatusSource {
+                    id: Some(by),
+                    name: name.clone(),
+                    owner_id: None,
+                },
+                ability: None,
+                tag: None,
+                value: Some(value),
+                add: None,
+                data: None,
+            },
+            false,
+            crate::status_runtime::stats::Inputs::default(),
+        );
+    };
+    put(StatusKind::AntiHeal, k.kits.held_fast_heal_cut);
+    if names >= 3 {
+        put(StatusKind::SlowMove, bonus);
+    }
+}
+
+/// How many names a player has closed that count here (0 outside the rework and for anyone but Sentenced).
+fn names_of(k: &MatchStatic, w: &World, id: Option<crate::PlayerId>) -> u8 {
+    if !k.kits.rework {
+        return 0;
+    }
+    id.and_then(|id| w.player(id))
+        .filter(|p| p.vitals.faction == FactionId::Sentenced)
+        .map_or(0, |p| p.credit.sentence)
+}
+
+/// The share of armor and magic resist the attacker's damage meets (Watched ignores the rest).
+pub(crate) fn defense_kept(k: &MatchStatic, w: &World, by: Option<crate::PlayerId>) -> f64 {
+    if names_of(k, w, by) >= 1 {
+        1. - k.kits.watched_pen
+    } else {
+        1.
+    }
+}
+
+/// What damage over time keeps of itself on `victim` (Pay takes the rest).
+pub(crate) fn dot_kept(k: &MatchStatic, w: &World, victim: crate::PlayerId) -> f64 {
+    if names_of(k, w, Some(victim)) >= crate::kits::NAMES {
+        1. - k.kits.pay_dot_cut
+    } else {
+        1.
+    }
+}
+
+/// Sentenced closed a name (his kill, or his hunted rival's death by anyone): the next of the four marks, and farm stacks in
+/// the stat he has farmed most (the weapon's own stat while he has farmed nothing).
+pub(crate) fn close_name(hx: &mut Hx, id: crate::PlayerId) {
+    let Some(i) = hx.w.idx(id) else {
+        return;
+    };
+    let kits = hx.k.kits;
+    let p = &mut hx.w.players[i];
+    if !kits.rework || p.vitals.faction != FactionId::Sentenced {
+        return;
+    }
+    let names = p.credit.sentence;
+    p.credit.sentence = names.saturating_add(1).min(crate::kits::NAMES);
+    let stat = p
+        .farm
+        .most_farmed()
+        .unwrap_or_else(|| crate::modifiers::farm::weapon_stat(p.core.active_weapon()));
+    crate::modifiers::grant_mob_stat(hx.k, hx.w, id, stat, kits.name_stacks);
+    let mark = match names {
+        0 => "Watched: your hits ignore part of Defense and Soul Defense",
+        1 => "Held fast: rivals you hit heal less",
+        2 => "Stay: rivals you hit lose their bonus speed",
+        3 => "Pay: damage over time hurts you less",
+        _ => "A name is closed",
+    };
+    hx.ev.push(Event::Toast {
+        to: Some(id),
+        text: mark.into(),
+    });
 }
 
 /// Source `isMovingTowardHuntTarget`: normalized dot above the threshold, both vectors nonzero.
@@ -133,6 +273,7 @@ pub(crate) fn fighter_out(hx: &mut Hx, args: &HookArgs) {
         let before = hx.w.players[hi].hunt_stacks;
         let stacks = before.saturating_add(1);
         hx.w.players[hi].hunt_stacks = stacks;
+        close_name(hx, hunter_id);
         hx.ev.push(Event::MarkNotice {
             recipient: hunter_id,
             notice: MarkNotice::HuntComplete {
@@ -159,11 +300,6 @@ pub(crate) fn run_ended(hx: &mut Hx, _args: &HookArgs) {
     for p in &mut hx.w.players {
         p.set_hunt_target(None);
     }
-}
-
-/// Source `sentencedHuntMarkMultiplier`: completed hunts scale Mark strength without a cap.
-pub(crate) fn mark_multiplier(stacks: u32) -> f64 {
-    1. + SENTENCED_HUNT_MARK_PER_STACK * f64::from(stacks)
 }
 
 #[cfg(test)]

@@ -140,9 +140,9 @@ fn step_weapon(cx: &mut Cx, ix: FighterIx) {
                 npc,
             );
             let packet = if npc {
-                crate::modifiers::packet_with_sheet(p, weapon, &sheet, base_hp)
+                crate::modifiers::packet_with_sheet(cx.k.kits, p, weapon, &sheet, base_hp)
             } else {
-                crate::modifiers::packet(p, weapon)
+                crate::modifiers::packet(cx.k.kits, p, weapon)
             };
             (tm, packet)
         };

@@ -172,6 +172,11 @@ impl World {
             summary,
             arena: None,
             hit_at: None,
+            fighter_hits: Vec::new(),
+            hunted: None,
+            hunted_key: None,
+            rivals: Vec::new(),
+            rival_ids: Vec::new(),
         }
     }
 
@@ -190,6 +195,8 @@ impl World {
             tier: TierId::Normal,
             persona: PersonaId::Farmer,
             prices,
+            style: &crate::bots::raid::style::STYLES[0][0],
+            frost_wish: rh_sim::FrostWish::Freeze,
             still_since: 0.,
             goal,
             status: Status::Running,

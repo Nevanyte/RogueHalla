@@ -9,7 +9,7 @@
 //! observation and stops at the decision; then a `RaidBot` seat takes over the same sim. `Bargain` scenes start the seat a
 //! short walk from the giver with stacks granted by `rh_sim::trusted_build` (a dev-only feature of this crate's tests).
 //! Every scene has a scripted control that does the same decision itself, so a red RaidBot is the bot's.
-use rh_policy::bots::raid::values::Prices;
+use rh_policy::bots::raid::values::{FightPrices, Prices};
 use rh_policy::bots::{PersonaId, RaidBot, TierId};
 use rh_policy::{drive_seats_with, feed_seats, scripted, MatchStart, Policy, Seat, SeatStats};
 use rh_sim::abilities::Slot;
@@ -733,6 +733,7 @@ fn bargain_prices() -> Prices {
         reward_default: 0.,
         augment_default: 0.,
         spare_weapon: 0.75,
+        fight: FightPrices::OFF,
         ..Prices::LOCAL
     }
 }

@@ -8,6 +8,7 @@ use super::exec;
 use super::goal::{Candidate, Cx, Executor, GoalKind, RaidGoal, Status, Step, Target};
 use super::percept::RaidPercept;
 use super::refs::Refs;
+use super::style::{style_of, Style};
 use crate::bots::bot::emit_command;
 use crate::bots::brain::merge_intents;
 use crate::bots::clicks::BotMap;
@@ -31,6 +32,8 @@ use rh_sim::{Observation, PlayerId, PublicCommand, OBSERVATION_VERSION};
 
 /// The arbiter's stream tag (the executors draw from it too, in registry order).
 pub const ARBITER_TAG: u32 = 16;
+/// The build choice's stream tag.
+pub const STYLE_TAG: u32 = 18;
 /// The act queue's stream tag.
 pub const ACTS_TAG: u32 = 17;
 
@@ -69,6 +72,11 @@ pub struct RaidBot {
     /// Commands the budget mirror held back (the sim would have refused them).
     held_back: u64,
     low_hp_prev: f64,
+    style: &'static Style,
+    /// The seat's one draw for its build (the arbiter stream's first).
+    build_draw: f64,
+    forced_build: Option<f64>,
+    frost_wish: rh_sim::FrostWish,
 }
 
 /// The goal before the first strategy tick: nothing (it reads as finished, so the first tick decides).
@@ -111,7 +119,20 @@ impl RaidBot {
             budget: OrderBudgetMirror::default(),
             held_back: 0,
             low_hp_prev: 1.,
+            style: style_of(rh_sim::FactionId::Fire, 0.),
+            build_draw: 0.,
+            forced_build: None,
+            frost_wish: rh_sim::FrostWish::Freeze,
         }
+    }
+    /// The same seat playing the build that `draw` (0..1) picks instead of its own seeded choice (a lab deals builds evenly).
+    pub fn with_build(mut self, draw: f64) -> Self {
+        self.forced_build = Some(draw);
+        self
+    }
+    /// The build this seat plays.
+    pub fn style(&self) -> &'static Style {
+        self.style
     }
     /// The same seat pricing goals with `prices` (P-RAID-V's table, or a lab experiment).
     pub fn with_prices(mut self, prices: Prices) -> Self {
@@ -216,6 +237,11 @@ impl Policy for RaidBot {
         self.budget = OrderBudgetMirror::default();
         self.held_back = 0;
         self.low_hp_prev = 1.;
+        // A stream of its own, so the build choice moves no other draw.
+        self.build_draw = self
+            .forced_build
+            .unwrap_or_else(|| Rng::new(derive(seed, STYLE_TAG)).next_f64());
+        self.frost_wish = m.frost_wish;
     }
     fn decide(&mut self, obs: &Observation) -> Vec<PublicCommand> {
         let mut out = Vec::new();
@@ -250,6 +276,8 @@ struct Parts<'a> {
     plan: &'a PlanMap,
     knowledge: Option<&'a Knowledge>,
     prices: &'a Prices,
+    style: &'static Style,
+    frost_wish: rh_sim::FrostWish,
     rng: &'a mut Rng,
     tier: TierId,
     persona: PersonaId,
@@ -266,6 +294,8 @@ impl<'a> Parts<'a> {
             tier: self.tier,
             persona: self.persona,
             prices: self.prices,
+            style: self.style,
+            frost_wish: self.frost_wish,
             still_since: self.still_since,
             goal,
             status,
@@ -401,11 +431,19 @@ impl RaidBot {
         let Some(frame) = self.perception.build(obs, tier.attention.central) else {
             return;
         };
-        let Some(p) =
-            RaidPercept::build(obs, frame.percept, frame.loot, frame.hit_at, &self.plan_map)
-        else {
+        let Some(p) = RaidPercept::build(
+            obs,
+            frame.percept,
+            frame.loot,
+            frame.hit_at,
+            frame.fighter_hits,
+            &self.plan_map,
+        ) else {
             return;
         };
+        if let Some(me) = p.me.faction {
+            self.style = style_of(me, self.build_draw);
+        }
         let refs = Refs::build(&p, frame.ids);
         let hp = p.me.hp_share();
         let low_hp = self.low_hp_prev >= 0.5 && hp < 0.5;
@@ -439,6 +477,8 @@ impl RaidBot {
             plan: &self.plan_map,
             knowledge: self.knowledge.as_ref(),
             prices: &self.prices,
+            style: self.style,
+            frost_wish: self.frost_wish,
             rng: &mut self.arbiter_rng,
             tier: self.tier,
             persona: self.persona,
@@ -462,6 +502,7 @@ impl RaidBot {
             }
             let tier = TierParams::by_id(self.tier);
             let persona = PersonaParams::by_id(self.persona);
+            self.arbiter.hero = p.me.faction.filter(|_| self.prices.fight.on);
             let chosen = self.arbiter.choose(
                 now,
                 candidates,

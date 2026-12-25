@@ -431,6 +431,11 @@ fn scene(view: impl FnOnce(Vec2) -> WireQuestView) -> Scene {
         summary: None,
         arena: None,
         hit_at: None,
+        fighter_hits: Vec::new(),
+        hunted: None,
+        hunted_key: None,
+        rivals: Vec::new(),
+        rival_ids: Vec::new(),
     };
     Scene { plan, paths, p }
 }
@@ -446,6 +451,8 @@ fn with_cx<R>(s: &mut Scene, f: impl FnOnce(&mut Cx<'_>) -> R) -> R {
         tier: TierId::Normal,
         persona: PersonaId::Farmer,
         prices: &Prices::LOCAL,
+        style: &crate::bots::raid::style::STYLES[0][0],
+        frost_wish: rh_sim::FrostWish::Freeze,
         still_since: 0.,
         goal: &goal,
         status: Status::Running,

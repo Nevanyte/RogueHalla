@@ -160,9 +160,21 @@ fn selected_actor_is_visible_through_fog_but_neighbours_are_not() {
 #[test]
 fn completed_hunts_scale_mark_strength_and_run_end_clears_selections() {
     let mut s = scene();
-    let base = crate::modifiers::mark_pulse(&s.players()[0], WeaponId::Bow, 1000., true);
+    let base = crate::modifiers::mark_pulse(
+        &crate::kits::LEGACY,
+        &s.players()[0],
+        WeaponId::Bow,
+        1000.,
+        true,
+    );
     s.w.players[0].hunt_stacks = 5;
-    let boosted = crate::modifiers::mark_pulse(&s.players()[0], WeaponId::Bow, 1000., true);
+    let boosted = crate::modifiers::mark_pulse(
+        &crate::kits::LEGACY,
+        &s.players()[0],
+        WeaponId::Bow,
+        1000.,
+        true,
+    );
     assert!((boosted - base * 1.1).abs() < 1e-12);
     s.w.players[0].set_hunt_target(Some(crate::PlayerId(2)));
     let mut ev = Vec::new();

@@ -250,6 +250,11 @@ pub(super) fn content_hash_of_definitions(
         }
     }
 
+    h.str("kits");
+    for rule in [crate::KitRule::Legacy, crate::KitRule::Rework] {
+        crate::kits::visit_content(crate::kits::Kits::of(rule), |word| h.u64(word));
+    }
+
     h.str("stagger");
     for w in WeaponId::ALL {
         h.byte(stagger_weapons.contains(&w) as u8);

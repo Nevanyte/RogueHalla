@@ -41,6 +41,7 @@ pub mod refs;
 #[cfg(test)]
 mod review_tests;
 pub mod spells;
+pub mod style;
 pub mod values;
 #[cfg(test)]
 mod values_tests;

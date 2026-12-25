@@ -12,6 +12,8 @@ pub const ARRIVE_U: f64 = 48.;
 /// Within this, and standing still a while, the trip is close enough.
 pub const NEAR_U: f64 = 150.;
 const STILL_MS: f64 = 1_200.;
+/// How far along a known route a click reaches (units): about three seconds of walking, longer than any think.
+const LOOKAHEAD_U: f64 = 520.;
 /// A roam point nearer than this is not worth a roam.
 const ROAM_MIN_U: f64 = 600.;
 
@@ -27,16 +29,31 @@ pub fn step_toward(paths: &mut RoomPathService, from: Vec2, to: Vec2) -> Option<
         return Some(to);
     }
     match paths.path(from, to) {
-        Some(route) => route
-            .iter()
-            .find(|w| dist(from, **w) > 2. * PLAYER_RADIUS)
-            .or(route.last())
-            .copied()
-            .or(Some(to)),
+        Some(route) => Some(ahead(from, &route).unwrap_or(to)),
         // No search this tick (budget spent, no fresh cache): a straight estimate says nothing about walls, so click the
         // destination; a known dead end answers None.
         None => paths.walk(from, to).map(|_| to),
     }
+}
+
+/// The farthest waypoint of `route` within `LOOKAHEAD_U` of walking, and never one underfoot. The server walks its own path
+/// to a click, so clicking corner by corner only makes the seat stop at each until its next think; a person clicks ahead.
+fn ahead(from: Vec2, route: &[Vec2]) -> Option<Vec2> {
+    let mut walked = 0.;
+    let mut at = from;
+    let mut best = None;
+    for w in route {
+        walked += dist(at, *w);
+        at = *w;
+        if dist(from, *w) <= 2. * PLAYER_RADIUS {
+            continue;
+        }
+        if best.is_some() && walked > LOOKAHEAD_U {
+            break;
+        }
+        best = Some(*w);
+    }
+    best.or(route.last().copied())
 }
 
 /// A goal-priority click toward `to`.
@@ -132,5 +149,21 @@ impl Executor for Roam {
             return Step::failed("roam without a point");
         };
         walk(cx, to, "roam")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_click_reaches_past_near_corners_but_not_past_the_lookahead() {
+        let v = |x: f64| Vec2::new(x, 0.);
+        let route = [v(10.), v(60.), v(300.), v(500.), v(900.)];
+        assert_eq!(ahead(v(0.), &route), Some(v(500.)));
+        // A first leg longer than the lookahead is still clicked, and a route that ends underfoot is its own end.
+        assert_eq!(ahead(v(0.), &[v(900.), v(1000.)]), Some(v(900.)));
+        assert_eq!(ahead(v(0.), &[v(5.)]), Some(v(5.)));
+        assert_eq!(ahead(v(0.), &[]), None);
     }
 }

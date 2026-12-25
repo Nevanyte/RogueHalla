@@ -10,6 +10,9 @@ mod decide_fix2_tests;
 mod decide_fix_tests;
 #[cfg(test)]
 mod decide_tests;
+pub(crate) mod desk;
+#[cfg(test)]
+mod desk_tests;
 pub mod dwell;
 #[cfg(test)]
 mod dwell_tests;

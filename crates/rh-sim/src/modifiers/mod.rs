@@ -656,10 +656,12 @@ pub(crate) fn bonus_defense(p: &crate::fighter::FighterCore) -> f64 {
     m.armor_bonus.max(0.) + m.shield_bonus
 }
 pub(crate) fn packet(
+    kits: &crate::kits::Kits,
     p: &crate::fighter::FighterCore,
     weapon: crate::WeaponId,
 ) -> crate::state::Packet {
     packet_with_sheet(
+        kits,
         p,
         weapon,
         &crate::content::paced(p.faction_id().expect("attack-capable faction")),
@@ -670,13 +672,17 @@ pub(crate) fn packet(
 /// hit multiplier. A dominant weapon takes the SO side only when it is strictly higher. The hit packet and the champion
 /// panel (codes 26-27, championCombatModel.ts:100-103,:128) both read it.
 pub(crate) fn weapon_scaling(
+    kits: &crate::kits::Kits,
     p: &crate::fighter::FighterCore,
     weapon: crate::WeaponId,
     f: &crate::content::FactionSpec,
     base_max_hp: f64,
 ) -> (f64, f64) {
     let m = p.modifiers.mirrors();
-    let sc = DEFINITION.weapon_scaling[weapon.code() as usize];
+    let mut sc = DEFINITION.weapon_scaling[weapon.code() as usize];
+    if weapon == crate::WeaponId::Wand {
+        sc[1] = kits.wand_ap;
+    }
     let per = m.as_mult * crate::content::attack_interval(f, weapon, m.as_mult);
     let hp = (p.vitals.max_hp - base_max_hp).max(0.);
     let ap_side = sc[4] != 0. && m.ap_bonus * sc[1] > m.ad_bonus * sc[0];
@@ -688,9 +694,19 @@ pub(crate) fn weapon_scaling(
     } else {
         0.
     };
+    if kits.rework && p.vitals.faction == crate::FactionId::Holy {
+        // Holy: Offense hits harder the more health she is missing, Soul Offence the more health she has in all.
+        let missing = (1. - p.vitals.hp / p.vitals.max_hp.max(1e-9)).clamp(0., 1.);
+        let health = p.vitals.max_hp / base_max_hp.max(1e-9);
+        return (
+            phys + kits.holy_offense_missing * m.ad_bonus.max(0.) * missing * per,
+            magic + kits.holy_soul_health * m.ap_bonus.max(0.) * health * per,
+        );
+    }
     (phys, magic)
 }
 pub(crate) fn packet_with_sheet(
+    kits: &crate::kits::Kits,
     p: &crate::fighter::FighterCore,
     weapon: crate::WeaponId,
     f: &crate::content::FactionSpec,
@@ -699,7 +715,7 @@ pub(crate) fn packet_with_sheet(
     let m = p.modifiers.mirrors();
     let base = crate::content::damage_per_hit(f, weapon, m.as_mult);
     let shares = crate::content::damage_shares(f);
-    let (phys, magic) = weapon_scaling(p, weapon, f, base_max_hp);
+    let (phys, magic) = weapon_scaling(kits, p, weapon, f, base_max_hp);
     if phys == 0. && magic == 0. {
         return crate::state::Packet {
             raw: base,
@@ -798,15 +814,17 @@ pub(crate) fn execute_share(
 }
 
 pub(crate) fn mark_pulse(
+    kits: &crate::kits::Kits,
     p: &crate::state::Player,
     w: crate::WeaponId,
     target_hp: f64,
     near: bool,
 ) -> f64 {
-    mark_pulse_group(p, w, target_hp, near, 1.)
+    mark_pulse_group(kits, p, w, target_hp, near, 1.)
 }
 /// Group share precedes Hunt, as in source recordPulse; singleton callers keep their original exact bits.
 pub(crate) fn mark_pulse_group(
+    kits: &crate::kits::Kits,
     p: &crate::state::Player,
     w: crate::WeaponId,
     target_hp: f64,
@@ -843,11 +861,9 @@ pub(crate) fn mark_pulse_group(
     } else {
         1.
     };
-    let pct = (crate::constants::MARK_BASE_PCT * crate::constants::DUEL_PACE
-        + crate::constants::MARK_KILL_PCT
-            * crate::constants::DUEL_PACE
-            * f64::from(p.credit.sentence))
-        * (1. + DEFINITION.mark_bonus * sum)
+    let pct = (kits.mark_base * crate::constants::DUEL_PACE
+        + kits.mark_per_kill * crate::constants::DUEL_PACE * f64::from(p.credit.sentence))
+        * (1. + kits.mark_per_stat * sum)
         * heavier;
     pct * target_hp
         * weight
@@ -857,7 +873,7 @@ pub(crate) fn mark_pulse_group(
             crate::constants::MARK_FAR_SHARE
         }
         * member_share
-        * crate::systems::sentenced_hunt::mark_multiplier(u32::from(p.hunt_stacks))
+        * (1. + kits.mark_per_hunt * f64::from(p.hunt_stacks))
 }
 
 fn fold_build(

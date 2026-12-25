@@ -747,6 +747,7 @@ fn raid_farming_rules_state() -> (&'static str, Sim) {
         SimConfig {
             camp_buffs: rh_sim::CampBuffRule::Themed,
             combat_pace: rh_sim::CombatPace::Raid,
+            kits: rh_sim::KitRule::Rework,
             ..Default::default()
         },
         practice_arena(),
@@ -766,6 +767,7 @@ fn raid_farming_rules_state() -> (&'static str, Sim) {
     let config = &checkpoint["statics"]["config"];
     assert_eq!(config["camp_buffs"], serde_json::json!("themed"));
     assert_eq!(config["combat_pace"], serde_json::json!("raid"));
+    assert_eq!(config["kits"], serde_json::json!("rework"));
     ("themed camp buffs and raid combat pace", sim)
 }
 
@@ -2116,6 +2118,7 @@ fn every_serialized_leaf_of_a_match_changes_the_state_hash() {
         "world.players.*.core.modifiers.holds",
         "statics.config.walk_hints",
         "statics.config.combat_pace",
+        "statics.config.kits",
         "world.players.*.card_runtime.fight.start",
         "world.players.*.card_runtime.fight.last",
         "world.factions.taxed.*.victim",
@@ -2207,6 +2210,7 @@ fn every_serialized_leaf_of_a_match_changes_the_state_hash() {
         "world.players.*.core.modifiers.holds",
         "statics.config.walk_hints",
         "statics.config.combat_pace",
+        "statics.config.kits",
         "world.players.*.card_runtime.fight.start",
         "world.players.*.card_runtime.fight.last",
         "world.factions.taxed.*.victim",
@@ -2392,9 +2396,9 @@ fn the_serde_skips_are_exactly_the_documented_ones() {
         ),
         (
             "statics.rs",
-            // P-SYNC-ORIGIN-3: 8 on each line (origin's quest_deal, the local card tuning table), both skipped here.
-            9,
-            "MatchStatic: quest_deal is rebuilt from the stored arena, config and private secrets; the digest and hazard flags are rebuilt from stored fields; terrain source is rebuilt from hashed EMBER_NAME and typed terrain attribution; locked collision and all its query caches derive from admitted open map gate coordinates; planning distances derive from the same canonical map and enabled configuration; arena source derives from hashed SUDDEN_DEATH_NAME and typed arena attribution; cloned blink_ring is rebuilt by StaticRepr→MatchStatic::new→Ring::new solely from canonical map dimensions and coliseum layer geometry; the card tuning table (P-AUG-RULES-1) is a static selected by the hashed `config.augments` in MatchStatic::new",
+            // P-SYNC-ORIGIN-3: 8 on each line (origin's quest_deal, the local card tuning table), both skipped here; the hero kits make 10.
+            10,
+            "MatchStatic: quest_deal is rebuilt from the stored arena, config and private secrets; the digest and hazard flags are rebuilt from stored fields; terrain source is rebuilt from hashed EMBER_NAME and typed terrain attribution; locked collision and all its query caches derive from admitted open map gate coordinates; planning distances derive from the same canonical map and enabled configuration; arena source derives from hashed SUDDEN_DEATH_NAME and typed arena attribution; cloned blink_ring is rebuilt by StaticRepr→MatchStatic::new→Ring::new solely from canonical map dimensions and coliseum layer geometry; the card tuning table (P-AUG-RULES-1) is a static selected by the hashed `config.augments` in MatchStatic::new; the hero kits are a static selected by the hashed `config.kits` there",
         ),
         (
             "systems/signatures.rs",

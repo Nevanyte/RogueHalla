@@ -4,6 +4,8 @@ pub mod chest;
 pub mod combat;
 pub mod elite;
 pub mod farm;
+pub mod fight;
+pub mod gather;
 
 #[cfg(feature = "strategy-route-lab")]
 pub fn registry_with_lab_route(route: farm::LabRoute) -> Vec<Box<dyn super::goal::Executor>> {
@@ -34,6 +36,11 @@ fn registry_with_farm(farm: farm::Farm) -> Vec<Box<dyn Executor>> {
         Box::new(super::quest::dwell::Dwell::default()),
         Box::new(travel::Roam::default()),
         Box::new(super::quest::decide::Decide::default()),
+        Box::new(super::quest::hunt::Hunt::default()),
+        Box::new(super::quest::pvp::Pvp::default()),
+        Box::new(super::quest::search::Search::default()),
+        Box::new(fight::Fight::default()),
+        Box::new(gather::Gather::default()),
         Box::new(spell::Spell::default()),
     ]
 }

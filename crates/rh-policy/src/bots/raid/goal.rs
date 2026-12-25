@@ -43,6 +43,8 @@ pub enum GoalKind {
     Fight,
     /// Go to the coliseum (P-RAID-P).
     Coliseum,
+    /// A rival is on us: fight back or get out (`exec/fight.rs`).
+    Defend,
     /// Walk somewhere new when nothing else pays (this packet: `exec/travel.rs`).
     Roam,
 }
@@ -56,9 +58,9 @@ impl GoalKind {
     /// later a flee). A kind that starts new work (another camp, a chest, a quest, a roam) never claims it, or the bot
     /// walks away from members that follow it and takes their hits for nothing. That includes `Fight` against a player
     /// who attacks mid-farm: it starts a second fight, so it waits for the strategy tick after the farm's commitment
-    /// ends or turns negative; a flee from that player may claim it.
+    /// ends or turns negative; answering that player is `Defend`, whose job is the fight already being forced on us.
     pub fn preempts_commitment(self) -> bool {
-        matches!(self, Self::Sustain)
+        matches!(self, Self::Sustain | Self::Defend)
     }
     /// The persona's appetite for this kind of goal: a multiplier on the candidate's score. Read from the legacy persona
     /// table (`bots/types.rs` PERSONAS), so a Farmer and a Hunter rank the same candidates differently.
@@ -70,6 +72,7 @@ impl GoalKind {
             Self::Fight | Self::QuestPvp => 0.5 + 0.5 * p.pvp,
             Self::Coliseum => 0.5 + 0.5 * p.coliseum,
             Self::Sustain
+            | Self::Defend
             | Self::QuestWalk
             | Self::QuestDwell
             | Self::QuestDecide
@@ -236,6 +239,10 @@ pub struct Cx<'a> {
     pub tier: TierId,
     pub persona: PersonaId,
     pub prices: &'a Prices,
+    /// The build this seat plays all match (`style.rs`).
+    pub style: &'static super::style::Style,
+    /// The room's Frost Wish (public: the Welcome names it).
+    pub frost_wish: rh_sim::FrostWish,
     /// When the owner last started standing still (Memory own motion).
     pub still_since: f64,
     /// The goal the seat holds now and its last status (the arbiter's incumbent).

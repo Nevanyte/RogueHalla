@@ -37,6 +37,8 @@ fn config() -> SimConfig {
     SimConfig {
         lifecycle: ArenaMode::Off,
         min_players: 1,
+        // The scenes are about the bot's decisions: they keep the hero numbers they were measured on.
+        kits: rh_sim::KitRule::Legacy,
         ..SimConfig::live_content()
     }
 }

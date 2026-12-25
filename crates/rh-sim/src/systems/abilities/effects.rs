@@ -139,6 +139,18 @@ fn run(cx: &mut Cx, l: Landing, target: Option<PlayerId>, e: a::Effect) {
             floor_hp,
             heal_back,
         } => {
+            if cx.k.kits.last_stand_cleanses {
+                crate::systems::status::operations::remove_discard_with(
+                    cx.k,
+                    cx.w,
+                    l.id,
+                    crate::status_runtime::Selector::Cleanse {
+                        soft: true,
+                        hard: true,
+                    },
+                    cx.stats,
+                );
+            }
             let result = apply(
                 cx,
                 l.id,

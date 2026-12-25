@@ -137,6 +137,11 @@ fn scene(arena: &Arena, at: Vec2, weapon: WeaponId, mob: &MobSeen) -> Scene {
         summary: None,
         arena: None,
         hit_at: None,
+        fighter_hits: Vec::new(),
+        hunted: None,
+        hunted_key: None,
+        rivals: Vec::new(),
+        rival_ids: Vec::new(),
     };
     Scene { plan, paths, p }
 }
@@ -153,6 +158,8 @@ fn locks(s: &mut Scene, m: &MobSeen) -> bool {
         tier: TierId::Normal,
         persona: PersonaId::Farmer,
         prices: &prices,
+        style: &crate::bots::raid::style::STYLES[0][0],
+        frost_wish: rh_sim::FrostWish::Freeze,
         still_since: 0.,
         goal: &goal,
         status: Status::Running,

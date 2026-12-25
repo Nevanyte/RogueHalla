@@ -107,6 +107,7 @@ impl From<&SimSpec> for SimConfig {
             lifecycle: rh_sim::ArenaMode::Off,
             quests: false,
             combat_pace: rh_sim::CombatPace::Legacy,
+            kits: rh_sim::KitRule::Legacy,
             quest_board: rh_sim::statics::QuestBoard::Off,
             training: false,
             dummies: false,

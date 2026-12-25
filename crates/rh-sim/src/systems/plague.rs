@@ -38,7 +38,7 @@ pub(crate) fn damage(
             continue;
         };
         if p.vitals.faction == FactionId::Fire && k.config.faction_mode.fire() {
-            super::fire::damage(w, ix, ti, now, k.tick_ms(), performed, ledger);
+            super::fire::damage(k, w, ix, ti, now, performed, ledger);
         }
         let p = w.core(ix);
         if p.vitals.faction != FactionId::Plague {
@@ -58,14 +58,11 @@ pub(crate) fn damage(
         let dot = content::weapon(weapon).dps_mult * secs * p.signature.chill;
         let basic = w.signature_damage(ix, PLAGUE_DPS, false) * dot;
         let ap = if w.is_player(ix) {
-            crate::modifiers::DEFINITION.plague_ap_per_hit
-                * p.modifiers.mirrors().ap_bonus
-                * p.signature.ap_hits.rate()
-                * secs
+            k.kits.disease_soul * p.modifiers.mirrors().ap_bonus * p.signature.ap_hits.rate() * secs
         } else {
             crate::modifiers::DEFINITION.ap_dot_ratio * p.modifiers.mirrors().ap_bonus * secs
         } * p.signature.chill;
-        let execute = w.signature_damage(ix, PLAGUE_EXECUTE_DPS, true)
+        let execute = w.signature_damage(ix, k.kits.disease_execute, true)
             * (PLAGUE_EXECUTE_BAND - t.signature.hp_frac).max(0.)
             * dot;
         let dm = p.modifiers.dot_mult();

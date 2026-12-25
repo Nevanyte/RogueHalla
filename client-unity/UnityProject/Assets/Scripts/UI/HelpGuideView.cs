@@ -158,7 +158,7 @@ namespace Roguehalla.Client
             }),
             new HelpMechanicSection("Weapons", new[]
             {
-                M("Sword", "Close-range physical hits with on-hit effects. Unblocked hits can stagger windups and casts."),
+                M("Sword", "Close-range hits with on-hit effects. Adaptive: scales with your higher of Offense or Soul Offence. Unblocked hits can stagger windups and casts."),
                 M("Axe", "Heavy swings can land while moving and shred Defense."),
                 M("Bow", "Directional arrows fly straight. Movement is available through most of the draw."),
                 M("Wand", "Longest weapon reach and the only lock-on weapon. Magic balls can remove arrows and splash onto nearby enemies."),

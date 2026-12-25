@@ -41,7 +41,12 @@ pub(super) fn factor(
         return 1.;
     }
     let Some(victim) = victim.filter(|&ix| w.is_player(ix)) else {
-        return 1.;
+        // A monster (or nobody): the hero's own camp pace.
+        return entry
+            .by
+            .and_then(|id| w.player(id))
+            .filter(|_| k.kits.rework && victim.is_some())
+            .map_or(1., |p| k.kits.camp_pace(p));
     };
     let Some(attacker) = entry
         .by
@@ -69,7 +74,12 @@ fn interval(attacker: &Player, weapon: WeaponId) -> f64 {
 
 /// Bound weapon hits and the damage riders that can repeat with them. Native bonuses still apply to the capped base
 /// contact, and the general hit and DoT limits still cover every source they did before.
-pub(super) fn hit_cap_share(w: &World, entry: &Entry, performed: &[PerformedAttack]) -> f64 {
+pub(super) fn hit_cap_share(
+    kits: &crate::kits::Kits,
+    w: &World,
+    entry: &Entry,
+    performed: &[PerformedAttack],
+) -> f64 {
     if entry.ability.is_some() || entry.arena {
         return f64::INFINITY;
     }
@@ -90,7 +100,10 @@ pub(super) fn hit_cap_share(w: &World, entry: &Entry, performed: &[PerformedAtta
         // An input swap cancels the previous action, so both attacks at the two possible land sites use one weapon.
         let trigger = performed.iter().find(|attack| attack.by == entry.victim);
         if let Some((victim, trigger)) = w.player(entry.victim).zip(trigger) {
-            return RAID_PVP_BACKLASH_CAP_HP_PER_SEC * interval(victim, trigger.weapon);
+            return (kits.backlash_cap
+                * (1.
+                    + kits.backlash_cap_per_defense * crate::modifiers::bonus_defense(attacker)))
+                * interval(victim, trigger.weapon);
         }
     }
     f64::INFINITY
@@ -164,11 +177,11 @@ mod tests {
         };
         // An in-flight ordinary projectile keeps the timing of its weapon of origin after an offhand swap.
         assert_eq!(
-            hit_cap_share(&sim.w, &entry, &[]),
+            hit_cap_share(&crate::kits::LEGACY, &sim.w, &entry, &[]),
             RAID_PVP_WEAPON_CAP_HP_PER_SEC * interval(&sim.players()[0], WeaponId::Wand)
         );
         entry.passive = true;
-        assert!(hit_cap_share(&sim.w, &entry, &[]).is_infinite());
+        assert!(hit_cap_share(&crate::kits::LEGACY, &sim.w, &entry, &[]).is_infinite());
         entry.passive = false;
         entry.sig = Some(SignatureKind::Backlash);
         let attack = PerformedAttack {
@@ -176,18 +189,18 @@ mod tests {
             weapon: WeaponId::Axe,
         };
         assert_eq!(
-            hit_cap_share(&sim.w, &entry, &[attack]),
+            hit_cap_share(&crate::kits::LEGACY, &sim.w, &entry, &[attack]),
             RAID_PVP_BACKLASH_CAP_HP_PER_SEC * interval(&sim.players()[1], WeaponId::Axe)
         );
         entry.sig = Some(SignatureKind::Mark);
         assert_eq!(
-            hit_cap_share(&sim.w, &entry, &[attack]),
+            hit_cap_share(&crate::kits::LEGACY, &sim.w, &entry, &[attack]),
             RAID_PVP_MARK_CAP_HP_PER_SEC * interval(&sim.players()[0], WeaponId::Wand)
         );
         entry.ability = Some(crate::status_runtime::AbilityId::Blaze);
-        assert!(hit_cap_share(&sim.w, &entry, &[attack]).is_infinite());
+        assert!(hit_cap_share(&crate::kits::LEGACY, &sim.w, &entry, &[attack]).is_infinite());
         entry.ability = None;
         entry.arena = true;
-        assert!(hit_cap_share(&sim.w, &entry, &[attack]).is_infinite());
+        assert!(hit_cap_share(&crate::kits::LEGACY, &sim.w, &entry, &[attack]).is_infinite());
     }
 }

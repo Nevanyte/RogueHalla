@@ -116,7 +116,7 @@ pub fn build_summary(sim: &Sim, id: PlayerId) -> Option<BuildSummary> {
     if holy {
         // The public camp-clear mirror legacy's HUD reads (`PlayerState.campClears`): 0 without the Bruiser installer.
         farm_ls += f64::from(crate::systems::bruiser::camp_clears(&sim.k, p))
-            * crate::constants::HOLY_CAMP_LIFESTEAL_PER_CLEAR;
+            * sim.k.kits.holy_leech_per_camp;
     }
     let max_hp = p.core.vitals.max_hp;
     let hp_frac = if max_hp > 0. {
@@ -284,10 +284,8 @@ impl ChampionPanel {
 /// briefs. Only the owner's own `Player` (and its own zombie) is read (C-OBS).
 pub fn champion_panel(sim: &Sim, id: PlayerId) -> Option<ChampionPanel> {
     use crate::constants::{
-        CHILL_MOVE_MULT, DUEL_PACE, FIRE_BURN_DPS, FROST_ELITE_GUARD_BONUS,
-        HOLY_CAMP_LIFESTEAL_PER_CLEAR, MARK_KILL_PCT, PLAGUE_DPS,
+        CHILL_MOVE_MULT, DUEL_PACE, FIRE_BURN_DPS, FROST_ELITE_GUARD_BONUS, PLAGUE_DPS,
     };
-    use crate::modifiers::DEFINITION;
     use crate::stat_fold::MultKey;
     use crate::FactionId;
     use PanelCode as C;
@@ -307,15 +305,20 @@ pub fn champion_panel(sim: &Sim, id: PlayerId) -> Option<ChampionPanel> {
     let aps = 1. / crate::content::attack_interval(&f, w, m.as_mult);
 
     // Auto row (:96-113): raw per-hit components after the hit multiplier.
-    let pk = crate::modifiers::packet(&p.core, w);
+    let pk = crate::modifiers::packet(sim.k.kits, &p.core, w);
     panel.set(C::HitPhysical, pk.raw * pk.phys * h);
     panel.set(C::HitMagic, pk.raw * pk.magic * h);
     panel.set(C::HitTrue, pk.raw * pk.true_ * h);
     panel.set(C::AttacksPerSecond, aps);
     // Auto tooltip (:100-108, :128): the hit multiplier and the weapon scaling's additions before it, from the same
     // split the hit packet uses (paced sheet, unpaced base hp).
-    let (scaling_phys, scaling_magic) =
-        crate::modifiers::weapon_scaling(&p.core, w, &f, crate::content::faction(faction).hp);
+    let (scaling_phys, scaling_magic) = crate::modifiers::weapon_scaling(
+        sim.k.kits,
+        &p.core,
+        w,
+        &f,
+        crate::content::faction(faction).hp,
+    );
     panel.set(C::HitMult, h);
     panel.set(C::ScalingPhysical, scaling_phys);
     panel.set(C::ScalingMagic, scaling_magic);
@@ -325,12 +328,12 @@ pub fn champion_panel(sim: &Sim, id: PlayerId) -> Option<ChampionPanel> {
         FactionId::Fire => {
             // Dragonslayer (:144-155) and Fire Roam (:114-116).
             let burn = (FIRE_BURN_DPS * DUEL_PACE * bm
-                + DEFINITION.ap_dot_ratio * m.ap_bonus
-                + DEFINITION.fire_ad_ratio * m.ad_bonus)
+                + sim.k.kits.burn_soul * m.ap_bonus
+                + sim.k.kits.burn_offense * m.ad_bonus)
                 * dot;
             panel.set(C::BurnDps, burn);
-            panel.set(C::BurnSoRatio, DEFINITION.ap_dot_ratio);
-            panel.set(C::BurnOffenseRatio, DEFINITION.fire_ad_ratio);
+            panel.set(C::BurnSoRatio, sim.k.kits.burn_soul);
+            panel.set(C::BurnOffenseRatio, sim.k.kits.burn_offense);
             panel.set(C::DotMult, dot);
             let charge = p.roam.last_combat_at.map_or(0., |last| {
                 crate::systems::fire_roam::charge(sim.server_time() - last)
@@ -349,14 +352,16 @@ pub fn champion_panel(sim: &Sim, id: PlayerId) -> Option<ChampionPanel> {
         }
         FactionId::Sentenced => {
             // Sentence (:157-175): a tier-1 near pulse as a fraction of target max hp.
-            panel.set(C::MarkPulse, crate::modifiers::mark_pulse(p, w, 1., true));
-            panel.set(C::MarkKillStack, MARK_KILL_PCT * DUEL_PACE);
+            panel.set(
+                C::MarkPulse,
+                crate::modifiers::mark_pulse(sim.k.kits, p, w, 1., true),
+            );
+            panel.set(C::MarkKillStack, sim.k.kits.mark_per_kill * DUEL_PACE);
         }
         FactionId::Plague => {
             // Rat King (:177-194).
-            let disease = (PLAGUE_DPS * DUEL_PACE * bm
-                + DEFINITION.plague_ap_per_hit * m.ap_bonus * aps)
-                * dot;
+            let disease =
+                (PLAGUE_DPS * DUEL_PACE * bm + sim.k.kits.disease_soul * m.ap_bonus * aps) * dot;
             panel.set(C::DiseaseDps, disease);
             let stacks = p.farm.corpse_stacks();
             panel.set(C::CorpseStacks, f64::from(stacks));
@@ -389,11 +394,11 @@ pub fn champion_panel(sim: &Sim, id: PlayerId) -> Option<ChampionPanel> {
             // The public camp-clear mirror (`PlayerState.campClears`): 0 without the Bruiser installer.
             let clears = crate::systems::bruiser::camp_clears(&sim.k, p);
             let camp_leech = f64::from(clears)
-                * HOLY_CAMP_LIFESTEAL_PER_CLEAR
+                * sim.k.kits.holy_leech_per_camp
                 * if bloodthirst { 2. } else { 1. };
             panel.set(
                 C::HolyLifeSteal,
-                crate::content::holy_lifesteal_fraction(hp_frac) + camp_leech,
+                sim.k.kits.holy_leech(hp_frac, m.ap_bonus, max_hp) + camp_leech,
             );
             panel.set(C::HolyCampClears, f64::from(clears));
             panel.set(C::HolyCampLeech, camp_leech);

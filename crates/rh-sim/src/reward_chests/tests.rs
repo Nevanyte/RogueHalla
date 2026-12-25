@@ -182,7 +182,7 @@ fn stage(s: &Sim, j: &Value) {
     close(p.modifiers.linger_mult(), &j["linger"]);
     for expected in j["packets"].as_array().unwrap() {
         let id: WeaponId = weapon(&expected["id"]);
-        let actual = crate::modifiers::packet(p, id);
+        let actual = crate::modifiers::packet(&crate::kits::LEGACY, p, id);
         for (v, key) in [
             (actual.raw, "raw"),
             (actual.phys, "phys"),

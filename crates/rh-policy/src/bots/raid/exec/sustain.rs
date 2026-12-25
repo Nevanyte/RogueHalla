@@ -30,6 +30,10 @@ const BOW_MARGIN_U: f64 = 60.;
 const SIDESTEPS: [f64; 5] = [0., 1.2, -1.2, 2.4, -2.4];
 /// A cornered bot (no clear heading) does not try to leave again for this long (ms).
 const CORNERED_MS: f64 = 3_000.;
+/// A retreat that still has its chaser in reach after this long (ms) is not getting away: the seat turns and fights for
+/// `CHASED_MS` before it may try to leave again.
+const LEAVE_MAX_MS: f64 = 30_000.;
+const CHASED_MS: f64 = 10_000.;
 
 /// The Sustain goal's executor: its edges and memory between thinks.
 #[derive(Default)]
@@ -37,6 +41,8 @@ pub struct Sustain {
     shares: Vec<((FactionId, FactionId), f64)>,
     /// The camp being left, from the goal's adoption until the bot is healed (or cornered).
     leaving: Option<u32>,
+    /// Server ms the chase of this retreat began (`None`: nobody in reach).
+    chased_since: Option<f64>,
     /// `urgent` already announced these (edges, not levels).
     was_low: bool,
     was_lost: bool,
@@ -416,6 +422,13 @@ impl Sustain {
                 // Someone arrived while resting: the heal-up is over, the arbiter decides again.
                 return Step::done("company while healing");
             }
+            let since = *self.chased_since.get_or_insert(cx.p.now);
+            if cx.p.now - since > LEAVE_MAX_MS {
+                self.leaving = None;
+                self.chased_since = None;
+                self.cornered_until = cx.p.now + CHASED_MS;
+                return Step::failed("cannot get away");
+            }
             let at: Vec2 = cx.p.me.at;
             let heading = SIDESTEPS
                 .iter()
@@ -435,6 +448,7 @@ impl Sustain {
                 }
             };
         }
+        self.chased_since = None;
         if cx.p.me.hp_share() >= s.ready_hp {
             self.leaving = None;
             return Step::done("healed");
@@ -487,6 +501,7 @@ impl Executor for Sustain {
         if cx.goal.kind != GoalKind::Sustain {
             self.leaving = None;
             self.stand_hp = None;
+            self.chased_since = None;
         }
         if cx.prices.sustain.on && cx.p.active {
             self.move_trail(cx);
