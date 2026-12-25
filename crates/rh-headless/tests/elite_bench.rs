@@ -817,7 +817,8 @@ fn the_binary_exits_zero_with_the_feature_and_says_so_without_it() {
 
 #[test]
 fn the_non_elite_camp_bench_output_is_byte_identical_to_before() {
-    // Goldens produced by the camp_bench of the integration head ec6d2c2a9 (before this packet).
+    // Goldens of the camp_bench of the integration head ec6d2c2a9; the fights written again with the fitted hit areas
+    // (P-HITBOX-NEW-MODELS-1): only the cells that play the archetypes changed.
     let run_raw = |a: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_camp_bench"))
             .args(a)
