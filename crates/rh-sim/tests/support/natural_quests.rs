@@ -5,8 +5,7 @@ use rh_sim::mapgen::map_hash::map_hash;
 use rh_sim::quests::board::placement;
 use std::collections::BTreeMap;
 
-/// What refuses the map, over twenty boards that deal every ordered pair of every region's five quests. Two watchtowers
-/// are not asked here.
+/// What refuses the map, over twenty boards that deal every ordered pair of every region's five quests.
 pub fn refusals(map: &GameMapData) -> Vec<String> {
     let arena = MapExport {
         format: "rh-map/2".into(),
@@ -31,7 +30,6 @@ pub fn refusals(map: &GameMapData) -> Vec<String> {
             })
             .err()
         })
-        .filter(|why| !why.contains("Watchtowers"))
         .collect();
     out.sort();
     out.dedup();

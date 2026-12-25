@@ -1,5 +1,5 @@
 //! P-MAP-QUEST-LAND-1: a natural map holds the places its quests visit. Every quest that needs a landmark finds it (the
-//! watchtowers are P-MAP-LAKE-1's), the pilgrims' shrine stands beside the way to the temple, and the barrows are a
+//! watchtowers since P-MAP-LAKE-1), the pilgrims' shrine stands beside the way to the temple, and the barrows are a
 //! village with a tunnel. The quest rules themselves are asked (`placement::plan`); nothing here restates them.
 #[path = "support/natural_quests.rs"]
 mod quests;
@@ -84,7 +84,7 @@ fn natural_maps_hold_every_place_a_quest_visits() {
     let (good, why) = quests::accepted(maps);
     assert!(
         maps.len() >= 30 && good * 100 >= maps.len() * 93,
-        "{good} of {} maps accept every quest but the watchtowers'; refusals by seed: {why:?}",
+        "{good} of {} maps accept every quest; refusals by seed: {why:?}",
         maps.len()
     );
 }

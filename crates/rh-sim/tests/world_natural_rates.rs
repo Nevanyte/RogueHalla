@@ -201,23 +201,20 @@ fn the_shrine_is_sited_from_the_temples_real_front() {
     );
 }
 
-/// P-MAP-QUEST-LAND-1: natural maps hold every place a quest visits (the watchtowers are P-MAP-LAKE-1's). The generator may
+/// P-MAP-QUEST-LAND-1: natural maps hold every place a quest visits, the watchtowers too (P-MAP-LAKE-1). The generator may
 /// miss one on three maps in a hundred (decided 2026-12-24); every saved map takes every quest (P-MAP-ACCEPT-1).
 ///
 /// More than ten maps of 200 are missed by chance once in 25 times at a rate of three in a hundred, and once in 350 at the
-/// measured one, two in a hundred (13 of 640: ten without barrows, two without a shrine, one without a spawn in Fire); a rate
-/// of eight is caught nine times in ten. Measured 195 of 200, and 124 of 199 sited as before that packet.
+/// measured one, two in a hundred (13 of 640: eight without barrows, three without a shrine, two without a watchtower); a rate
+/// of eight is caught nine times in ten. Measured 196 of 200, and 124 of 199 sited as before P-MAP-QUEST-LAND-1.
 #[test]
 fn ninety_five_of_a_hundred_natural_maps_hold_every_place() {
     let maps = maps();
     let (good, why) = quests::accepted(maps);
-    println!(
-        "{good} of {} maps accept every quest but the watchtowers'",
-        maps.len()
-    );
+    println!("{good} of {} maps accept every quest", maps.len());
     assert!(
         good * 100 >= maps.len() * 95,
-        "{good} of {} maps accept every quest but the watchtowers'; refusals by seed: {why:?}",
+        "{good} of {} maps accept every quest; refusals by seed: {why:?}",
         maps.len()
     );
 }
