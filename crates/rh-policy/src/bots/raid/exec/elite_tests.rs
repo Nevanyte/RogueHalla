@@ -52,9 +52,9 @@ fn the_death_prior_clamps_and_reads_the_top_for_an_unknown_kind() {
         ),
         off.death_range.1
     );
-    // No weapon in hand: factor 1.
+    // No weapon in hand: factor 1, so the first number of the Archon's row.
     let bare = death_prior(&e, MobTypeId::Archon, None, 0., spc, 1.);
-    assert!((bare - 0.5).abs() < 1e-12, "{bare}");
+    assert!((bare - 0.522).abs() < 1e-12, "{bare}");
 }
 
 #[test]
