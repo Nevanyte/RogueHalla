@@ -30,7 +30,8 @@ use hud::{camp_hud_into, marked_into, roster_into, summary_into};
 /// origin's heal props (P-COLISEUM-HEALS-2) and tick-rate work (P-TICK-1b to 5), whose observation stayed 31 on origin.
 /// 36 (origin, P-QUEST25-INTEGRATE): the Top 25 quest view, quest spells, rewards, Rebirth Eggs and opened terrain.
 /// 37 (P-SYNC-ORIGIN-3): the local 35 with origin's 36.
-pub const OBSERVATION_VERSION: u16 = 37;
+/// 38 (P-ZOMBIE-RISE-2): `companion`, a Plague companion's stage, body counter and the beginning of his rising.
+pub const OBSERVATION_VERSION: u16 = 38;
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SelfView {
@@ -172,6 +173,9 @@ pub struct ActorView {
     pub facts: IndicatorFacts,
     /// A player's public walk hint (legacy `PlayerExtraState.walkDir`/`walkTicks`); `(0, 0)` on every non-player row.
     pub walk: WalkHint,
+    /// A Plague companion's facts, in a world where he rises; absent on every other row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion: Option<CompanionRow>,
 }
 
 /// The public facts of a Plague companion beside an ordinary row (P-ZOMBIE-RISE-2): how he looks and since when he rises.
@@ -187,9 +191,8 @@ pub struct CompanionRow {
 }
 
 impl ActorView {
-    /// STUB (P-ZOMBIE-RISE-2): the implementer adds the field and fills it in `mob_view`.
     pub fn companion(&self) -> Option<CompanionRow> {
-        None
+        self.companion
     }
 }
 
@@ -1037,6 +1040,7 @@ pub(crate) fn observe_with_tiles(
                         )
                     },
                     walk: WalkHint::player(o),
+                    companion: None,
                 });
             }
         }
@@ -1070,7 +1074,10 @@ pub(crate) fn observe_with_tiles(
                 ),
             };
             if visible && !crate::status_runtime::hidden(&mob.core.statuses.instances, now) {
-                out.visible.push(mob_view(&sim.w, mob, now)?);
+                out.visible.push(ActorView {
+                    companion: crate::systems::plague_zombies::row(&sim.k, &sim.w, mob),
+                    ..mob_view(&sim.w, mob, now)?
+                });
             }
         }
     }
@@ -1243,6 +1250,7 @@ fn mob_view(
             now,
         ),
         walk: WalkHint::default(),
+        companion: None,
     })
 }
 

@@ -172,6 +172,11 @@ pub fn wire_actor(a: &ActorView) -> Result<WireActor, &'static str> {
         barrier_ring_step: a.barrier_ring_step,
         walk_dir: a.walk.dir,
         walk_ticks: a.walk.ticks,
+        companion: a.companion.map(|c| rh_protocol::WireCompanion {
+            stage: c.stage,
+            bodies: c.bodies,
+            rise_tick: c.rise_tick.map(|tick| tick as u8),
+        }),
     })
 }
 

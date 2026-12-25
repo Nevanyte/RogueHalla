@@ -34,7 +34,7 @@ namespace Roguehalla.Net.Tests
             throw new KeyNotFoundException(name);
         }
 
-        [Test] public void FixtureIsActiveProtocol() { Assert.AreEqual(24, Wire.ProtocolVersion); Assert.AreEqual(Wire.ProtocolVersion, Fixture().GetProperty("protocol").GetInt32()); }
+        [Test] public void FixtureIsActiveProtocol() { Assert.AreEqual(25, Wire.ProtocolVersion); Assert.AreEqual(Wire.ProtocolVersion, Fixture().GetProperty("protocol").GetInt32()); }
 
         [TestCaseSource(nameof(ClientVectors))]
         public void ClientVectorRoundTripsByteForByte(string name, string hex)
@@ -980,6 +980,15 @@ namespace Roguehalla.Net.Tests
                 Assert.AreEqual(e.GetProperty("brand").GetByte(), a.Brand); Assert.AreEqual(e.GetProperty("markTax").GetByte(), a.MarkTax);
                 // Protocol 19 (P-NET-DRAWAHEAD-1a): the walk hint.
                 Assert.AreEqual(e.GetProperty("walkDir").GetByte(), a.WalkDir); Assert.AreEqual(e.GetProperty("walkTicks").GetByte(), a.WalkTicks);
+                // Protocol 25 (P-ZOMBIE-RISE-2): a Plague companion's facts.
+                var c = e.GetProperty("companion");
+                Assert.AreEqual(c.ValueKind != JsonValueKind.Null, a.Companion.HasValue);
+                if (a.Companion.HasValue)
+                {
+                    Assert.AreEqual(c.GetProperty("stage").GetByte(), a.Companion.Value.Stage); Assert.AreEqual(c.GetProperty("bodies").GetByte(), a.Companion.Value.Bodies);
+                    var rise = c.GetProperty("riseTick");
+                    Assert.AreEqual(rise.ValueKind == JsonValueKind.Null ? (byte?)null : rise.GetByte(), a.Companion.Value.RiseTick);
+                }
             }
         }
 
@@ -1056,6 +1065,8 @@ namespace Roguehalla.Net.Tests
                 case "state_trade_deadline_negative": case "state_trade_deadline_nonfinite": case "state_trade_merchant_nonfinite":
                 case "state_trade_merchant_out_of_range":
                 case "delta_actor_status_over_3":
+                case "snapshot_companion_stage_0": case "snapshot_companion_spare_bits":
+                case "snapshot_companion_tick_without_rising": case "snapshot_companion_on_a_player":
                 case "actor_id_gap_zero": case "actor_id_overflow": case "actor_hp_over_100": case "actor_bounty_over_u16":
                 case "delta_age_zero": case "delta_age_over_max": case "delta_age_past_tick": case "delta_head_field_without_present_bit": case "delta_head_archetype_without_present_bit":
                 case "delta_self_status_over_3": case "delta_actor_id_gap_zero": case "delta_actor_hp_over_100": case "delta_actor_bounty_over_u16":
@@ -1261,7 +1272,7 @@ namespace Roguehalla.Net.Tests
             var full = Server<ServerMsg.SnapshotDelta>("snapshot_delta");
             Assert.AreEqual(1000000u, full.Tick); Assert.AreEqual(999990u, full.BaseTick); Assert.IsTrue(full.HasPhase); Assert.AreEqual((byte)2, full.Phase);
             Assert.IsTrue(full.HasSelf); Assert.AreEqual(2, full.ChangedCount); Assert.AreEqual(2, full.DepartedCount);
-            Assert.AreEqual(70000u, full.Departed[1]); Assert.AreEqual(128u, full.Changed[1].Id); Assert.AreEqual(ActorDelta.MAll & ~ActorDelta.MWalk, full.Changed[1].Mask); // every field through protocol 18
+            Assert.AreEqual(70000u, full.Departed[1]); Assert.AreEqual(128u, full.Changed[1].Id); Assert.AreEqual(ActorDelta.MAll & ~(ActorDelta.MWalk | ActorDelta.MCompanion), full.Changed[1].Mask); // every field through protocol 18
         }
 
         [Test]

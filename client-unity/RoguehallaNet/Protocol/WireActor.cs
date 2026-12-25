@@ -16,6 +16,30 @@ namespace Roguehalla.Net.Protocol
         /// <summary>Whole ticks from the call to server tick <paramref name="tick"/> (that of the snapshot the row is in); null when he
         /// does not rise.</summary>
         public byte? RisingFor(uint tick) { return RiseTick.HasValue ? (byte?)unchecked((byte)(tick - RiseTick.Value)) : null; }
+
+        const byte Rising = 1 << 4;
+        /// <summary>The two wire bytes: <c>stage | bodies &lt;&lt; 2 | rising &lt;&lt; 4</c>, then the tick (0 when he does not rise). (0, 0) is null;
+        /// a stage of 0, a spare bit and a tick without the rising bit are refused.</summary>
+        internal static WireCompanion? Read(ref Reader r)
+        {
+            byte facts = r.U8(), tick = r.U8();
+            if (facts == 0 && tick == 0) return null;
+            bool rising = (facts & Rising) != 0;
+            if ((facts & 3) == 0 || facts >> 5 != 0 || (!rising && tick != 0)) throw new DecodeException(DecodeError.BadField, "companion");
+            return new WireCompanion { Stage = (byte)(facts & 3), Bodies = (byte)(facts >> 2 & 3), RiseTick = rising ? (byte?)tick : null };
+        }
+
+        internal static void Write(Writer w, WireCompanion? companion)
+        {
+            var c = companion.GetValueOrDefault();
+            w.U8((byte)(c.Stage | c.Bodies << 2 | (c.RiseTick.HasValue ? Rising : 0))); w.U8(c.RiseTick.GetValueOrDefault());
+        }
+
+        /// <summary>Do the facts fit their bits? What does not would be read back as something else.</summary>
+        internal static bool Fits(WireCompanion? c) { return !c.HasValue || (c.Value.Stage >= 1 && c.Value.Stage <= 3 && c.Value.Bodies <= 3); }
+
+        /// <summary>Only a companion (kind 2) carries a companion's facts, and only facts that fit their bits.</summary>
+        internal static bool IsValid(WireCompanion? c, byte kind) { return !c.HasValue || (kind == 2 && Fits(c)); }
     }
 
     /// <summary>
@@ -53,16 +77,16 @@ namespace Roguehalla.Net.Protocol
         /// 256ths of a turn (0 whenever <see cref="WalkTicks"/> is 0), and the whole ticks it is committed to (a lower bound).
         /// Never set on a mob. A plain count: any pair decodes (an encoder refuses a heading without ticks).</summary>
         public byte WalkDir, WalkTicks;
-        /// <summary>STUB (P-ZOMBIE-RISE-2, protocol 25): what a Plague companion's row (kind 2) tells beside an ordinary one's; null
-        /// for everybody else, and always null until the packet's implementer decodes it.</summary>
-        public WireCompanion? Companion { get { return null; } }
+        /// <summary>What a Plague companion's row (kind 2) tells beside an ordinary one's (protocol 25); null for everybody else.</summary>
+        public WireCompanion? Companion;
 
         // Full actor mask bits (append only): 0 kit, 1 hp, 2 status, 3 bounty, 4 kind ... 10 archetype, 11 flags, 12 off-hand,
-        // 13 build marks, 14 mark plate, 15 walk hint (protocol 19: walk dir, walk ticks; set only while the ticks are not 0).
+        // 13 build marks, 14 mark plate, 15 walk hint (protocol 19: walk dir, walk ticks; set only while the ticks are not 0),
+        // 16 companion (protocol 25: two bytes, kind 2 only).
         // A varint (three bytes once bit 14 is set).
         internal const uint MKit = 1 << 0, MHp = 1 << 1, MStatus = 1 << 2, MBounty = 1 << 3, MKind = 1 << 4, MEffects = 1 << 5, MDisplace = 1 << 6, MMobType = 1 << 7, MSig = 1 << 8, MBarrier = 1 << 9, MArchetype = 1 << 10,
-            MFlags = 1 << 11, MOffhand = 1 << 12, MBuildMarks = 1 << 13, MMark = 1 << 14, MWalk = 1 << 15,
-            MKnown = MKit | MHp | MStatus | MBounty | MKind | MEffects | MDisplace | MMobType | MSig | MBarrier | MArchetype | MFlags | MOffhand | MBuildMarks | MMark | MWalk;
+            MFlags = 1 << 11, MOffhand = 1 << 12, MBuildMarks = 1 << 13, MMark = 1 << 14, MWalk = 1 << 15, MCompanion = 1 << 16,
+            MKnown = MKit | MHp | MStatus | MBounty | MKind | MEffects | MDisplace | MMobType | MSig | MBarrier | MArchetype | MFlags | MOffhand | MBuildMarks | MMark | MWalk | MCompanion;
         internal const byte DefaultHpPct = 100;
 
         /// <summary>Only native quest givers use the reserved absent-identity kit and carry no regional type.</summary>
@@ -91,6 +115,7 @@ namespace Roguehalla.Net.Protocol
             if (BuildMarks != 0) m |= MBuildMarks;
             if (MarkTier != 0 || Brand != 0 || MarkTax != 0) m |= MMark;
             if (WalkTicks != 0) m |= MWalk;
+            if (Companion.HasValue) m |= MCompanion;
             return m;
         }
 
@@ -101,7 +126,7 @@ namespace Roguehalla.Net.Protocol
             uint m = Mask();
             return Writer.VarintLength(IdField(Id, first, prev)) + Writer.VarintLength(m) + 6 + ((m & MKit) != 0 ? 1 : 0) + ((m & MHp) != 0 ? 1 : 0)
                 + ((m & MStatus) != 0 ? 1 : 0) + ((m & MBounty) != 0 ? Writer.VarintLength(Bounty) : 0) + ((m & MKind) != 0 ? 1 : 0) + ((m & MEffects) != 0 ? 2 : 0) + ((m & MDisplace) != 0 ? 1 : 0) + ((m & MMobType) != 0 ? 1 : 0) + ((m & MSig) != 0 ? 1 : 0) + ((m & MBarrier) != 0 ? 2 : 0) + ((m & MArchetype) != 0 ? 1 : 0)
-                + ((m & MFlags) != 0 ? 1 : 0) + ((m & MOffhand) != 0 ? 1 : 0) + ((m & MBuildMarks) != 0 ? 1 : 0) + ((m & MMark) != 0 ? 3 : 0) + ((m & MWalk) != 0 ? 2 : 0);
+                + ((m & MFlags) != 0 ? 1 : 0) + ((m & MOffhand) != 0 ? 1 : 0) + ((m & MBuildMarks) != 0 ? 1 : 0) + ((m & MMark) != 0 ? 3 : 0) + ((m & MWalk) != 0 ? 2 : 0) + ((m & MCompanion) != 0 ? 2 : 0);
         }
 
         /// <summary>Reads one actor; the first has an absolute id, each later one the (non-zero) gap from <paramref name="prev"/>.</summary>
@@ -137,8 +162,10 @@ namespace Roguehalla.Net.Protocol
             a.BuildMarks = (mask & MBuildMarks) != 0 ? r.U8() : (byte)0;
             if ((mask & MMark) != 0) { a.MarkTier = r.U8(); a.Brand = r.U8(); a.MarkTax = r.U8(); }
             if ((mask & MWalk) != 0) { a.WalkDir = r.U8(); a.WalkTicks = r.U8(); }
+            if ((mask & MCompanion) != 0) a.Companion = WireCompanion.Read(ref r);
             WireIndicators.CheckDecoded(a.Offhand, a.BuildMarks, a.MarkTier, a.Brand, a.MarkTax, a.Flags);
             if (!a.HasValidGiverIdentity) throw new DecodeException(DecodeError.BadField, "giver actor");
+            if (((mask & MCompanion) != 0 && !a.Companion.HasValue) || !WireCompanion.IsValid(a.Companion, a.Kind)) throw new DecodeException(DecodeError.BadField, "companion");
             return a;
         }
 
@@ -163,6 +190,7 @@ namespace Roguehalla.Net.Protocol
             if ((m & MBuildMarks) != 0) w.U8(BuildMarks);
             if ((m & MMark) != 0) { w.U8(MarkTier); w.U8(Brand); w.U8(MarkTax); }
             if ((m & MWalk) != 0) { w.U8(WalkDir); w.U8(WalkTicks); }
+            if ((m & MCompanion) != 0) WireCompanion.Write(w, Companion);
         }
     }
 
@@ -263,7 +291,7 @@ namespace Roguehalla.Net.Protocol
     {
         public const uint MX = 1 << 0, MY = 1 << 1, MFacing = 1 << 2, MKit = 1 << 3, MHp = 1 << 4, MBounty = 1 << 5, MStatus = 1 << 6,
             MKind = 1 << 7, MEffects = 1 << 8, MDisplace = 1 << 9, MMobType = 1 << 10, MSig = 1 << 11, MBarrier = 1 << 12, MArchetype = 1 << 13,
-            MFlags = 1 << 14, MOffhand = 1 << 15, MBuildMarks = 1 << 16, MMark = 1 << 17, MWalk = 1 << 18, MAll = 0x7ffff, MNew = MX | MY | MFacing;
+            MFlags = 1 << 14, MOffhand = 1 << 15, MBuildMarks = 1 << 16, MMark = 1 << 17, MWalk = 1 << 18, MCompanion = 1 << 19, MAll = 0xfffff, MNew = MX | MY | MFacing;
         public uint Id;
         public uint Mask;
         public ushort X, Y, Facing;
@@ -273,6 +301,8 @@ namespace Roguehalla.Net.Protocol
         public byte Flags, Offhand, BuildMarks, MarkTier, Brand, MarkTax;
         /// <summary>The walk hint (protocol 19) when <see cref="MWalk"/> is set; (0, 0) clears it.</summary>
         public byte WalkDir, WalkTicks;
+        /// <summary>A Plague companion's facts (protocol 25) when <see cref="MCompanion"/> is set; null takes them away.</summary>
+        public WireCompanion? Companion;
         public ushort Bounty, Effects;
 
         /// <summary>The carried indicator facts' first fault (fields outside the mask count as zero), or null.</summary>

@@ -19,7 +19,6 @@ pub const PLAGUE_RISE_MS: f64 = 1800.0;
 pub const PLAGUE_RAID_WINDUP_MS: f64 = 500.0;
 
 /// From this many bodies on he has his second and his third stage of growth (P-ZOMBIE-RISE-2, coordinator 2026-12-24).
-#[allow(dead_code)] // stub: the implementer reads it
 pub const PLAGUE_STAGE_BODIES: [u16; 2] = [3, 6];
 
 /// Does he rise at the body in this match? Only at the live combat pace; the default and every parity world raise him at
@@ -135,6 +134,23 @@ pub(crate) fn valid_rising(k: &MatchStatic, now: f64, m: &Mob) -> bool {
         }
         None => !(rises(k) && down && health),
     }
+}
+
+/// What everybody who sees him is told (C-OBS): his stage and a counter of the bodies, never their number, and since when he
+/// rises. A fallen one keeps stage and counter. `None` for every other mob and in a world where nobody rises.
+pub(crate) fn row(k: &MatchStatic, w: &World, m: &Mob) -> Option<crate::observe::CompanionRow> {
+    let z = m.zombie.as_ref().filter(|_| rises(k))?;
+    let bodies = w.player(m.owner?)?.farm.corpse_stacks();
+    let grown = PLAGUE_STAGE_BODIES
+        .iter()
+        .filter(|from| u16::from(bodies) >= **from);
+    Some(crate::observe::CompanionRow {
+        stage: 1 + grown.count() as u8,
+        bodies: bodies % 4,
+        rise_tick: z
+            .rising_until
+            .map(|until| ((until - PLAGUE_RISE_MS) / k.tick_ms()).round() as u32),
+    })
 }
 
 fn reset_combat(w: &mut World, zid: PlayerId) {

@@ -393,6 +393,9 @@ impl ServerMsg {
                 {
                     return Err(DecodeError::BadField("giver actor"));
                 }
+                if actors.iter().any(encode::companion_fault) {
+                    return Err(DecodeError::BadField("companion"));
+                }
                 ServerMsg::Snapshot {
                     tick,
                     server_time,

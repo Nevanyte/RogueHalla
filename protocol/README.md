@@ -7,7 +7,7 @@ no code here. The format itself lives in `crates/rh-protocol` (`PROTOCOL_VERSION
 
 | Files | What they pin |
 |---|---|
-| `v5.json` ... `v18.json` | The messages of each protocol version: server and client frames, malformed frames that must be refused, and chains of snapshots and deltas. The newest file matches the current `PROTOCOL_VERSION`. |
+| `v5.json` ... `v25.json` | The messages of each protocol version: server and client frames, malformed frames that must be refused, and chains of snapshots and deltas. The newest file matches the current `PROTOCOL_VERSION`. |
 | `pathfinding_v*.json`, `server_walk_v*.json`, `ranged_pause_v2.json` | Rust-produced movement vectors that the C# walk prediction (`client-unity/RoguehallaNet/Net`) must reproduce. |
 | `frost_wall_*_v1.json`, `sight_v1.json`, `archetypes_v1.json` | Vectors for the Frost wall, vision and hitbox archetypes. |
 | `scene-candidate/` | Scene-candidate frames (`full14.json`, `client14.json`). |

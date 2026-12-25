@@ -7,7 +7,8 @@
 //! protocol-20 client is welcomed with a protocol-20 Welcome (origin's numbering; P-TICK-3 then took 21).
 //! P-SYNC-ORIGIN-2 merged both lines as protocol 22: every client of 17 to 21 is refused, and a client of this build's
 //! protocol is welcomed with a Welcome of it. Protocol 23 is origin's integrated quest and 40 Hz version; P-SYNC-ORIGIN-3
-//! merged it with the local 22 as protocol 24, and every client of 23 and below is refused.
+//! merged it with the local 22 as protocol 24, and every client of 23 and below is refused. P-ZOMBIE-RISE-2
+//! moved it to 25: 24 is refused too.
 use futures_util::{SinkExt, StreamExt};
 use rh_protocol::{ClientMsg, RejectCode, ServerMsg, SnapshotTracker, PROTOCOL_VERSION};
 use rh_server::director::{Director, DirectorConfig};
@@ -162,7 +163,7 @@ async fn protocol_20_and_21_hellos_are_refused_with_protocol_mismatch() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn earlier_protocols_are_refused_with_protocol_mismatch() {
     let url = start().await;
-    for old in [19, 20, 21, 22, 23] {
+    for old in [19, 20, 21, 22, 23, 24] {
         let got = answer_to_hello(&url, old, &format!("old{old}")).await;
         let want = format!("server speaks protocol {PROTOCOL_VERSION}, client {old}");
         assert!(
@@ -172,7 +173,7 @@ async fn earlier_protocols_are_refused_with_protocol_mismatch() {
             summary(&got)
         );
     }
-    assert_eq!(PROTOCOL_VERSION, 24, "this build speaks protocol 24");
+    assert_eq!(PROTOCOL_VERSION, 25, "this build speaks protocol 25");
 }
 
 fn summary(m: &Option<ServerMsg>) -> String {
@@ -187,7 +188,7 @@ fn summary(m: &Option<ServerMsg>) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_current_hello_is_welcomed_with_the_current_protocol() {
     let url = start().await;
-    let got = answer_to_hello(&url, PROTOCOL_VERSION, "new24").await;
+    let got = answer_to_hello(&url, PROTOCOL_VERSION, "new25").await;
     let protocol = match &got {
         Some(ServerMsg::Welcome { protocol, .. }) => Some(*protocol),
         _ => None,
@@ -195,7 +196,7 @@ async fn a_current_hello_is_welcomed_with_the_current_protocol() {
     assert_eq!(
         protocol,
         Some(PROTOCOL_VERSION),
-        "a Hello of this build's protocol (24) is welcomed with a Welcome of it, got {}",
+        "a Hello of this build's protocol (25) is welcomed with a Welcome of it, got {}",
         summary(&got)
     );
 }

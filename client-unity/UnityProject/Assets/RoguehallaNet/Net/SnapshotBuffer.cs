@@ -38,9 +38,8 @@ namespace Roguehalla.Net
         public StatKey? TopStat1, TopStat2;
         /// <summary>Sentenced mark plate: tier 0..4, brand 0..100, mark tax percent 0..100 (all zero when unmarked).</summary>
         public byte MarkTier, Brand, MarkTax;
-        /// <summary>A Plague companion's growth and rising (protocol 25), from the newer snapshot; null for everybody else.
-        /// STUB (P-ZOMBIE-RISE-2): always null until the packet's implementer copies it.</summary>
-        public WireCompanion? Companion { get { return null; } }
+        /// <summary>A Plague companion's growth and rising (protocol 25), from the newer snapshot; null for everybody else.</summary>
+        public WireCompanion? Companion;
     }
 
     /// <summary>
@@ -152,7 +151,7 @@ namespace Roguehalla.Net
             for (int i = 0; i < cur.Length; i++)
             {
                 ref readonly WireActor c = ref cur[i];
-                var o = new InterpActor { Id = c.Id, Faction = c.Kind == (byte)ActorKind.QuestGiver ? (FactionId?)null : (FactionId)c.Faction, HpPct = c.HpPct, Status = (ActorStatus)c.Status, Weapon = c.Kind == (byte)ActorKind.QuestGiver ? (WeaponId?)null : (WeaponId)c.Weapon, Bounty = c.Bounty, Effects=c.Effects, DisplaceSeq=c.DisplaceSeq, Kind=(ActorKind)c.Kind, MobType=c.MobTypeCode==0?(MobTypeId?)null:(MobTypeId)(c.MobTypeCode-1),SourceSig=c.Sig, BarrierPct=c.BarrierPct, BarrierRingStep=c.BarrierRingStep, Archetype=c.Archetype,
+                var o = new InterpActor { Id = c.Id, Faction = c.Kind == (byte)ActorKind.QuestGiver ? (FactionId?)null : (FactionId)c.Faction, HpPct = c.HpPct, Status = (ActorStatus)c.Status, Weapon = c.Kind == (byte)ActorKind.QuestGiver ? (WeaponId?)null : (WeaponId)c.Weapon, Bounty = c.Bounty, Effects=c.Effects, DisplaceSeq=c.DisplaceSeq, Companion=c.Companion, Kind=(ActorKind)c.Kind, MobType=c.MobTypeCode==0?(MobTypeId?)null:(MobTypeId)(c.MobTypeCode-1),SourceSig=c.Sig, BarrierPct=c.BarrierPct, BarrierRingStep=c.BarrierRingStep, Archetype=c.Archetype,
                     Flags = c.Flags, OffhandWeapon = IndicatorFacts.Offhand(c.Offhand), TopStat1 = IndicatorFacts.TopStat1(c.BuildMarks), TopStat2 = IndicatorFacts.TopStat2(c.BuildMarks),
                     MarkTier = c.MarkTier, Brand = c.Brand, MarkTax = c.MarkTax, X = c.X, Y = c.Y, Facing = c.Facing };
                 int k = -1;

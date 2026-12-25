@@ -174,10 +174,10 @@ fn the_wire_bound_is_the_producers_and_the_contract_moves() {
         rh_sim::cards::native::MAX_READOUTS,
         "one bound on both sides"
     );
-    assert_eq!(rh_sim::OBSERVATION_VERSION, 37); // 32 -> 33: P-SYNC-ORIGIN-1; 34: P-AUG-NATIVE-5; 35: P-SYNC-ORIGIN-2; 36: origin quests; 37: P-SYNC-ORIGIN-3
+    assert_eq!(rh_sim::OBSERVATION_VERSION, 38); // 38: P-ZOMBIE-RISE-2; 32 -> 33: P-SYNC-ORIGIN-1; 34: P-AUG-NATIVE-5; 35: P-SYNC-ORIGIN-2; 36: origin quests; 37: P-SYNC-ORIGIN-3
     assert_eq!(
         rh_policy::POLICY_CONTRACT_VERSION,
-        33,
-        "the projected State gains key 14 and the decoded view its rows (P-WIRE19-B); 28: P-SYNC-ORIGIN-1; 29: P-AUG-BOTS-1; 30: P-AUG-NATIVE-5; 27 on origin: P-COLISEUM-HEALS-2; 31: P-SYNC-ORIGIN-2 (protocol 22); 32 on origin: Top 25 quests; 33: P-SYNC-ORIGIN-3 (protocol 24, the rows on key 16)"
+        34,
+        "34: P-ZOMBIE-RISE-2; the projected State gains key 14 and the decoded view its rows (P-WIRE19-B); 28: P-SYNC-ORIGIN-1; 29: P-AUG-BOTS-1; 30: P-AUG-NATIVE-5; 27 on origin: P-COLISEUM-HEALS-2; 31: P-SYNC-ORIGIN-2 (protocol 22); 32 on origin: Top 25 quests; 33: P-SYNC-ORIGIN-3 (protocol 24, the rows on key 16)"
     );
 }

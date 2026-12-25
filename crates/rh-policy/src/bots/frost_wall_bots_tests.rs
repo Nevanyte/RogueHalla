@@ -682,6 +682,7 @@ fn staged(now: f64, hp: f64, enemy: (f64, f64), hit: bool) -> Observation {
         bounty: 0,
         facts: Default::default(),
         walk: Default::default(),
+        companion: None,
     });
     if hit {
         o.events.push(SeenEvent::Hit {
@@ -805,8 +806,8 @@ fn guard_frost_wall_a_humanbot_in_a_freeze_room_casts_freeze_as_today() {
 fn guard_frost_wall_match_start_carries_the_rooms_frost_wish() {
     assert_eq!(
         crate::POLICY_CONTRACT_VERSION,
-        33,
-        "MatchStart carries the room's Frost Wish (P-FROST-WALL-BOTS-1); 26: P-NET-DRAWAHEAD-1a (protocol 19 on origin); 28: P-SYNC-ORIGIN-1 (with P-WIRE19-A/B, protocol 20); 29: P-AUG-BOTS-1; 30: P-AUG-NATIVE-5; 27 on origin: P-COLISEUM-HEALS-2; 31: P-SYNC-ORIGIN-2 (protocol 22); 32 on origin: its Top 25 quests; 33: P-SYNC-ORIGIN-3"
+        34,
+        "MatchStart carries the room's Frost Wish (P-FROST-WALL-BOTS-1); 26: P-NET-DRAWAHEAD-1a (protocol 19 on origin); 28: P-SYNC-ORIGIN-1 (with P-WIRE19-A/B, protocol 20); 29: P-AUG-BOTS-1; 30: P-AUG-NATIVE-5; 27 on origin: P-COLISEUM-HEALS-2; 31: P-SYNC-ORIGIN-2 (protocol 22); 32 on origin: its Top 25 quests; 33: P-SYNC-ORIGIN-3; 34: P-ZOMBIE-RISE-2"
     );
     let arena = staged_arena();
     let placements = [rh_sim::Placement {

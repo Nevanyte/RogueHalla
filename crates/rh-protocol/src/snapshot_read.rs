@@ -275,12 +275,19 @@ pub(super) fn read_actor(r: &mut Reader, prev: Option<u32>) -> Result<WireActor,
     } else {
         [0; 2]
     };
+    let companion = if mask & AM_COMPANION != 0 {
+        let c = read_companion(r)?;
+        Some(c.ok_or(DecodeError::BadField("companion"))?)
+    } else {
+        None
+    };
     if let Some(why) = indicator_fault(offhand, build_marks, mark, flags) {
         return Err(DecodeError::BadField(why));
     }
     Ok(WireActor {
         walk_dir,
         walk_ticks,
+        companion,
         archetype,
         flags,
         offhand,

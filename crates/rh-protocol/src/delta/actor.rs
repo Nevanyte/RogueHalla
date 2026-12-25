@@ -33,6 +33,8 @@ pub struct QActor {
     pub mark: [u8; 3],
     /// The walk hint (protocol 19): `[walk_dir, walk_ticks]`.
     pub walk: [u8; 2],
+    /// A Plague companion's facts (protocol 25).
+    pub companion: Option<WireCompanion>,
 }
 
 impl QActor {
@@ -59,6 +61,7 @@ impl QActor {
         build_marks: 0,
         mark: [0; 3],
         walk: [0; 2],
+        companion: None,
     };
 
     /// `a` checked and quantized: the first reason a decoder would reject the actor on its own (a faction, weapon or status over
@@ -98,6 +101,7 @@ impl QActor {
             build_marks: a.build_marks,
             mark: [a.mark_tier, a.brand, a.mark_tax],
             walk: [a.walk_dir, a.walk_ticks],
+            companion: a.companion,
         }
     }
 
@@ -129,6 +133,7 @@ impl QActor {
             mark_tax: self.mark[2],
             walk_dir: self.walk[0],
             walk_ticks: self.walk[1],
+            companion: self.companion,
         }
     }
 
@@ -184,6 +189,9 @@ impl QActor {
         if self.walk[1] != 0 {
             m |= AM_WALK;
         }
+        if self.companion.is_some() {
+            m |= AM_COMPANION;
+        }
         m
     }
 
@@ -213,6 +221,7 @@ impl QActor {
             + (self.build_marks != 0) as usize
             + 3 * (self.mark != [0; 3]) as usize
             + 2 * (self.walk[1] != 0) as usize
+            + 2 * self.companion.is_some() as usize
     }
 }
 
@@ -274,6 +283,9 @@ pub(super) fn write_full_actor(out: &mut Writer, q: &QActor, prev: Option<u32>) 
     }
     if m & AM_WALK != 0 {
         w.bytes(q.walk);
+    }
+    if m & AM_COMPANION != 0 {
+        w.bytes(companion_bytes(q.companion));
     }
     w.put(out);
 }

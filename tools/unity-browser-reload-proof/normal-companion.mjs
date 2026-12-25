@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const EXPECTED_PROTOCOL = 24;
+const EXPECTED_PROTOCOL = 25;
 const EXPECTED_CONTENT_HASH = 'b77c53ab60a4b8d3';
 const MAX_COMMANDS = 16;
 const MAX_EVENT_ROWS = 512;

@@ -212,6 +212,7 @@ pub(super) fn actor_delta_mask(p: &QActor, q: &QActor) -> u32 {
         | ((p.build_marks != q.build_marks) as u32) << 16
         | ((p.mark != q.mark) as u32) << 17
         | ((p.walk != q.walk) as u32) << 18
+        | ((p.companion != q.companion) as u32) << 19
 }
 
 /// The mask of a NEW actor: its position, and every other field that is not the default.
@@ -340,6 +341,9 @@ pub(super) fn write_delta(
         }
         if mask & AD_WALK != 0 {
             w.bytes(q.walk);
+        }
+        if mask & AD_COMPANION != 0 {
+            w.bytes(companion_bytes(q.companion));
         }
         put(out, &w);
         last = q.id;

@@ -48,10 +48,10 @@ fn patched(at: usize, with: u8) -> Vec<u8> {
 }
 
 #[test]
-fn key_15_is_the_marked_key_inside_protocol_24() {
+fn key_15_is_the_marked_key_inside_protocol_25() {
     assert_eq!(
-        PROTOCOL_VERSION, 24,
-        "brief decision 6: no bump (21 and the next free number are promised); v20.json regenerated in place; P-SYNC-ORIGIN-2 carries it as 22, P-SYNC-ORIGIN-3 as 24"
+        PROTOCOL_VERSION, 25,
+        "brief decision 6: no bump (21 and the next free number are promised); v20.json regenerated in place; P-SYNC-ORIGIN-2 carries it as 22, P-SYNC-ORIGIN-3 as 24, P-ZOMBIE-RISE-2 as 25"
     );
     // P-SYNC-ORIGIN-3: the readouts moved from key 14 to 16, after this key.
     assert_eq!(MAX_STATE_KEYS, 16);
@@ -179,11 +179,11 @@ fn named<'a>(text: &'a str, name: &str) -> Option<&'a str> {
 }
 
 #[test]
-fn v24_fixture_carries_the_marked_vectors_and_the_moved_malformed_ones() {
+fn v25_fixture_carries_the_marked_vectors_and_the_moved_malformed_ones() {
     // P-SYNC-ORIGIN-2: the local v20 vectors were never deployed; they live in v22.json (v20.json is origin's).
-    // P-SYNC-ORIGIN-3: they read v24.json (v23.json is origin's).
-    let text = std::fs::read_to_string(fixture_path(24))
-        .expect("protocol/fixtures/v24.json (cargo run -p rh-protocol --bin protocol-fixtures)");
+    // P-SYNC-ORIGIN-3: they read v24.json (v23.json is origin's); P-ZOMBIE-RISE-2: v25.json.
+    let text = std::fs::read_to_string(fixture_path(25))
+        .expect("protocol/fixtures/v25.json (cargo run -p rh-protocol --bin protocol-fixtures)");
     assert_eq!(named(&text, "state_marked"), Some(MARKED_HEX));
     assert_eq!(named(&text, "state_marked_empty"), Some(EMPTY_HEX));
     for (name, want) in [

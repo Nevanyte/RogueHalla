@@ -96,5 +96,6 @@ fn view(id: u32) -> ActorView {
         bounty: 3,
         facts: Default::default(),
         walk: Default::default(),
+        companion: None,
     }
 }

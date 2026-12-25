@@ -4,9 +4,9 @@
 //! held to the same quantization, not just to the same bytes.
 
 use crate::delta::{
-    AD_ALL, AD_BOUNTY, AD_HP, AD_KIND, AD_KIT, AD_NEW, AD_STATUS, AD_WALK, AD_X, DH_DEPARTED,
-    DH_GV, DH_HP, DH_KILLS, DH_MOVE_SEQ, DH_OWNER_COMBAT, DH_PHASE, DH_PRESENT, DH_STATUS, DH_X,
-    DH_Y,
+    AD_ALL, AD_BOUNTY, AD_COMPANION, AD_HP, AD_KIND, AD_KIT, AD_NEW, AD_STATUS, AD_WALK, AD_X,
+    DH_DEPARTED, DH_GV, DH_HP, DH_KILLS, DH_MOVE_SEQ, DH_OWNER_COMBAT, DH_PHASE, DH_PRESENT,
+    DH_STATUS, DH_X, DH_Y,
 };
 use crate::map::{
     MapAnchor, MapBlob, MapCamp, MapColiseum, MapGate, MapProp, MapPublic, MapRect, MapTile,
@@ -3146,6 +3146,27 @@ pub fn server_samples() -> Vec<(&'static str, ServerMsg)> {
                 ],
             },
         ),
+        // Protocol 25: Plague companions (Full actor bit 16, two bytes after the walk hint): one that rises since tick 1021
+        // (its low byte, 253, is ahead of the frame's), a grown one of the third stage that stands, a fallen one of the
+        // second, and a companion of a world without the rising (no bit).
+        (
+            "snapshot_companion",
+            ServerMsg::Snapshot {
+                training: false,
+                owner_combat: None,
+                tick: 1026,
+                server_time: snapshot_server_ms(1026),
+                phase: 1,
+                ack_input: 0,
+                me: None,
+                actors: vec![
+                    companion_row(6, 2, 100, companion(1, 1, Some(253))),
+                    companion_row(7, 1, 80, companion(3, 2, None)),
+                    companion_row(8, 2, 0, companion(2, 3, None)),
+                    companion_row(9, 1, 100, None),
+                ],
+            },
+        ),
         // A zero max_hp (a varint 0) and a hp of -0.0 (bits preserved: the hp bit is set, as the bit patterns differ).
         (
             "snapshot_zero_hp",
@@ -3232,9 +3253,9 @@ pub fn server_samples() -> Vec<(&'static str, ServerMsg)> {
                             ..QActor::default()
                         },
                     },
-                    // Every field through protocol 18 (the walk hint, bit 18, has its own chain): this vector's bytes predate it.
+                    // Every field through protocol 18 (the walk hint and the companion have their own chains).
                     ActorDelta {
-                        mask: AD_ALL & !AD_WALK,
+                        mask: AD_ALL & !(AD_WALK | AD_COMPANION),
                         q: QActor {
                             sig: 0,
                             mob_type_code: 0,
@@ -4569,6 +4590,29 @@ fn actor_bytes(mask: u32, extra: &[u8]) -> Vec<u8> {
     a.finish()
 }
 
+fn companion(stage: u8, bodies: u8, rise_tick: Option<u8>) -> Option<WireCompanion> {
+    Some(WireCompanion {
+        stage,
+        bodies,
+        rise_tick,
+    })
+}
+
+/// A Plague companion's row.
+fn companion_row(id: u32, status: u8, hp_pct: u8, companion: Option<WireCompanion>) -> WireActor {
+    WireActor {
+        id,
+        kind: 2,
+        faction: 2,
+        x: 100.0 + id as f32,
+        y: 210.0,
+        hp_pct,
+        status,
+        companion,
+        ..WireActor::default()
+    }
+}
+
 fn actor_giver_tuple_bytes(faction: u8, weapon: u8, kind: u8, mob_type: Option<u8>) -> Vec<u8> {
     let mut mask = AM_KIT | AM_KIND;
     let mut extra = vec![(weapon << 4) | faction, kind];
@@ -5806,10 +5850,10 @@ pub fn malformed_server() -> Vec<(&'static str, Vec<u8>)> {
             snapshot_bytes(0, &[], MAX_ACTORS as u32 + 1, &[]),
         ),
         ("actor_count_without_actors", snapshot_bytes(0, &[], 1, &[])),
-        // Protocol 19 defines bit 15 (the walk hint); bit 16 is `actor_unknown_mask_bit_after_kind`, so this one is 17.
+        // Protocol 25 defines bit 16 (the companion); bit 17 is `actor_unknown_mask_bit_after_kind`, so this one is 18.
         (
             "actor_reserved_mask_bit",
-            snapshot_bytes(0, &[], 1, &actor_bytes(1 << 17, &[])),
+            snapshot_bytes(0, &[], 1, &actor_bytes(1 << 18, &[])),
         ),
         (
             "actor_id_gap_zero",
@@ -5861,7 +5905,34 @@ pub fn malformed_server() -> Vec<(&'static str, Vec<u8>)> {
         // Kind and status/displacement bits are known; bit 9 is not.
         (
             "actor_unknown_mask_bit_after_kind",
-            snapshot_bytes(0, &[], 1, &actor_bytes(1 << 16, &[])),
+            snapshot_bytes(0, &[], 1, &actor_bytes(1 << 17, &[])),
+        ),
+        // Protocol 25: a companion's facts that cannot be, and facts on a row that is no companion.
+        (
+            "snapshot_companion_stage_0",
+            snapshot_bytes(
+                0,
+                &[],
+                1,
+                &actor_bytes(AM_KIND | AM_COMPANION, &[2, 1 << 2, 0]),
+            ),
+        ),
+        (
+            "snapshot_companion_spare_bits",
+            snapshot_bytes(
+                0,
+                &[],
+                1,
+                &actor_bytes(AM_KIND | AM_COMPANION, &[2, 1 | 1 << 5, 0]),
+            ),
+        ),
+        (
+            "snapshot_companion_tick_without_rising",
+            snapshot_bytes(0, &[], 1, &actor_bytes(AM_KIND | AM_COMPANION, &[2, 1, 7])),
+        ),
+        (
+            "snapshot_companion_on_a_player",
+            snapshot_bytes(0, &[], 1, &actor_bytes(AM_COMPANION, &[1, 0])),
         ),
         // Protocol 16, ADR0026: actor indicator facts out of range.
         (
@@ -6809,6 +6880,67 @@ pub fn chain_samples() -> Vec<(&'static str, Vec<ChainStep>)> {
         }
         chains.push(("walk_hint_delta", steps));
     }
+    // Protocol 25: a companion arrives rising in a Full frame, is not resent while he rises, sends two bytes when he stands
+    // and when a body joins him, falls and keeps his facts, loses them, and comes back as a NEW actor inside a delta.
+    {
+        let mut encoder = ConnEncoder::new();
+        let mut tracker = SnapshotTracker::new();
+        let mut steps = Vec::new();
+        let mut prior: Option<SnapshotData> = None;
+        // (tick, status, hp, his facts); tick 7 he is out of sight.
+        let script = [
+            (1, 2, 100, companion(1, 1, Some(1))),
+            (2, 2, 100, companion(1, 1, Some(1))),
+            (3, 1, 100, companion(1, 1, None)),
+            (4, 1, 100, companion(2, 3, None)),
+            (5, 2, 0, companion(2, 3, None)),
+            (6, 2, 0, None),
+            (7, 2, 0, None),
+            (8, 2, 100, companion(3, 0, Some(8))),
+        ];
+        for (tick, status, hp, facts) in script {
+            let him = companion_row(2, status, hp, facts);
+            let mob = WireActor {
+                kind: 1,
+                mob_type_code: 7,
+                ..wa(9, 50., 60., 100, 1)
+            };
+            let me = Some(chain_self(400.0));
+            let data = if tick == 7 {
+                snap(tick, 1, tick, me, &[mob])
+            } else {
+                snap(tick, 1, tick, me, &[him, mob])
+            };
+            let (frame, kind) = encoder.encode_frame(data.clone());
+            if let Some(base) = prior.as_ref() {
+                assert_eq!(kind, FrameKind::Delta);
+                let d = delta::diff(base, &data).unwrap();
+                let mask = d.changed.iter().find(|c| c.q.id == 2).map(|c| c.mask);
+                match tick {
+                    2 => assert_eq!(mask, None, "the beginning of a rising is not resent"),
+                    3 => assert_eq!(mask, Some(AD_STATUS | AD_COMPANION)),
+                    4 | 6 => assert_eq!(mask, Some(AD_COMPANION), "only his facts changed"),
+                    5 => assert_eq!(mask, Some(AD_STATUS | AD_HP), "the fallen one keeps them"),
+                    8 => assert!(
+                        mask.is_some_and(|m| m & AD_NEW == AD_NEW && m & AD_COMPANION != 0),
+                        "the returning one is a new actor with his facts"
+                    ),
+                    _ => {}
+                }
+                assert_eq!(ServerMsg::SnapshotDelta(d).encode(), frame);
+            } else {
+                assert_eq!(kind, FrameKind::Full);
+            }
+            let got = tracker.decode(&frame).expect("companion facts apply");
+            assert_eq!(got, data.decoded());
+            steps.push(ChainStep {
+                frame,
+                outcome: ChainOutcome::Applied(got),
+            });
+            prior = Some(data);
+        }
+        chains.push(("companion_delta", steps));
+    }
     {
         let mut encoder = ConnEncoder::new();
         let mut tracker = SnapshotTracker::new();
@@ -7353,6 +7485,41 @@ pub fn chain_samples() -> Vec<(&'static str, Vec<ChainStep>)> {
         ));
         chains.push(("quest_giver_kind_transition_retained_mob_type", steps));
     }
+    // Protocol 25: facts that a delta puts on a player, and facts that stay behind when a companion turns into something else.
+    for (name, base, mask, q) in [
+        (
+            "companion_facts_on_a_player",
+            wa(5, 20.0, 30.0, 61, 1),
+            AD_COMPANION,
+            QActor {
+                id: 5,
+                companion: companion(1, 1, None),
+                ..QActor::default()
+            },
+        ),
+        (
+            "companion_kind_transition_keeps_facts",
+            companion_row(5, 1, 80, companion(2, 1, None)),
+            AD_KIND,
+            QActor {
+                id: 5,
+                kind: 1,
+                ..QActor::default()
+            },
+        ),
+    ] {
+        let mut tracker = SnapshotTracker::new();
+        let steps = vec![
+            applied(&mut tracker, full_frame(&snap(10, 1, 0, None, &[base]))),
+            refused(
+                &mut tracker,
+                delta_message(actor_delta(11, 10, vec![ActorDelta { mask, q }])),
+                "companion",
+            ),
+            applied(&mut tracker, delta_message(actor_delta(11, 10, Vec::new()))),
+        ];
+        chains.push((name, steps));
+    }
     let new_actor = |id: u32| ActorDelta {
         mask: AD_NEW,
         q: QActor {
@@ -7765,10 +7932,10 @@ pub fn malformed_deltas() -> Vec<(&'static str, Vec<u8>)> {
             delta_bytes(10, 1, DH_PRESENT | DH_STATUS, &[4, 0]),
         ),
         ("delta_phase_over_3", delta_bytes(10, 1, DH_PHASE, &[4, 0])),
-        // Actor delta bit 19 is not a field of this version (protocol 19: bit 18 is the walk hint).
+        // Actor delta bit 20 is not a field of this version (protocol 25: bit 19 is the companion).
         (
             "delta_actor_mask_unknown_bit",
-            delta_bytes(10, 1, 0, &[1, 1, 0x80, 0x80, 0x20]),
+            delta_bytes(10, 1, 0, &[1, 1, 0x80, 0x80, 0x40]),
         ),
         (
             "delta_actor_status_over_3",
@@ -7944,6 +8111,17 @@ fn decoded_client_json(m: &ClientMsg) -> Option<String> {
 }
 
 /// What a decoder must produce for a Snapshot: every field, floats as bit patterns, server time derived from the tick.
+fn json_companion(c: Option<WireCompanion>) -> String {
+    c.map_or("null".into(), |c| {
+        format!(
+            "{{\"stage\": {}, \"bodies\": {}, \"riseTick\": {}}}",
+            c.stage,
+            c.bodies,
+            c.rise_tick.map_or("null".into(), |t| t.to_string())
+        )
+    })
+}
+
 fn decoded_snapshot_json(m: &ServerMsg) -> String {
     let ServerMsg::Snapshot {
         tick,
@@ -7996,7 +8174,7 @@ fn decoded_snapshot_json(m: &ServerMsg) -> String {
         .iter()
         .map(|a| {
             format!(
-                "{{\"id\": {}, \"faction\": {}, \"xBits\": {}, \"yBits\": {}, \"facingBits\": {}, \"hpPct\": {}, \"status\": {}, \"weapon\": {}, \"bounty\": {}, \"kind\": {}, \"effects\": {}, \"displaceSeq\": {}, \"mobTypeCode\": {}, \"sig\": {}, \"barrierPct\": {}, \"barrierRingStep\": {}, \"archetype\": {}, \"flags\": {}, \"offhand\": {}, \"buildMarks\": {}, \"markTier\": {}, \"brand\": {}, \"markTax\": {}, \"walkDir\": {}, \"walkTicks\": {}}}",
+                "{{\"id\": {}, \"faction\": {}, \"xBits\": {}, \"yBits\": {}, \"facingBits\": {}, \"hpPct\": {}, \"status\": {}, \"weapon\": {}, \"bounty\": {}, \"kind\": {}, \"effects\": {}, \"displaceSeq\": {}, \"mobTypeCode\": {}, \"sig\": {}, \"barrierPct\": {}, \"barrierRingStep\": {}, \"archetype\": {}, \"flags\": {}, \"offhand\": {}, \"buildMarks\": {}, \"markTier\": {}, \"brand\": {}, \"markTax\": {}, \"walkDir\": {}, \"walkTicks\": {}, \"companion\": {}}}",
                 a.id,
                 a.faction,
                 bits(a.x),
@@ -8008,7 +8186,8 @@ fn decoded_snapshot_json(m: &ServerMsg) -> String {
                 a.bounty,
                 a.kind, a.effects, a.displace_seq, a.mob_type_code, a.sig, a.barrier_pct, a.barrier_ring_step,
                 a.archetype, a.flags, a.offhand, a.build_marks, a.mark_tier, a.brand, a.mark_tax,
-                a.walk_dir, a.walk_ticks
+                a.walk_dir, a.walk_ticks,
+                json_companion(a.companion)
             )
         })
         .collect();

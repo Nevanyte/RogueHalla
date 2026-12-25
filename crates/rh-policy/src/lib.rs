@@ -73,7 +73,9 @@ use std::time::{Duration, Instant};
 /// Version 32 adds the quest carrier and rebirth egg projections while retaining heal and walk hints.
 /// Version 33 (observation 37, protocol 24, P-SYNC-ORIGIN-3): the local version 31 and origin's version 32 together;
 /// the own readout rows move to State key 16, origin's opened terrain keeps key 14.
-pub const POLICY_CONTRACT_VERSION: u16 = 33;
+/// Version 34 (observation 38, protocol 25, P-ZOMBIE-RISE-2): the row of a Plague companion carries his stage, a counter of
+/// the bodies modulo 4 and the tick in which his rising began; bots do not decide on them.
+pub const POLICY_CONTRACT_VERSION: u16 = 34;
 
 /// Everything a policy may know about a match before its first observation, all of it public static data (the map
 /// and spawn points), never match state. Never a [`rh_sim::Secrets`] value and never the sim itself (C-OBS, C-RNG, C-POLICY).

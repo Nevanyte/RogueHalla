@@ -260,6 +260,10 @@ fn malformed_server_frames_are_rejected_for_the_documented_reason() {
             | "snapshot_giver_kit_half"
             | "snapshot_giver_kit_half_weapon"
             | "snapshot_giver_mob_type" => BadField("giver actor"),
+            "snapshot_companion_stage_0"
+            | "snapshot_companion_spare_bits"
+            | "snapshot_companion_tick_without_rising"
+            | "snapshot_companion_on_a_player" => BadField("companion"),
             "actor_bounty_over_u16" => BadField("bounty"),
             "delta_age_zero" | "delta_age_over_max" | "delta_age_past_tick" => BadField("base age"),
             "delta_head_field_without_present_bit" | "delta_head_archetype_without_present_bit" => {
