@@ -22,7 +22,7 @@ use crate::{
     rng::hash_seed,
 };
 
-pub(super) use banks::bank_walls;
+pub(super) use banks::{bank_walls, uneven};
 pub(super) use borders::contour_borders;
 pub use borders::{border_runs, BorderRuns};
 pub(super) use corners::join_corners;

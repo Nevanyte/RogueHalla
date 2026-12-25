@@ -192,6 +192,11 @@ pub(super) fn floor_to_spare(state: &repair::State) -> [i64; ZONES + 1] {
     floor.map(|f| f - (most as f64 / RULES.floor_share) as i64)
 }
 
+/// Whether one region has so much more floor than another that the finished map would be refused for it.
+pub(in crate::mapgen) fn uneven(state: &repair::State) -> bool {
+    floor_to_spare(state)[1..].iter().any(|&left| left < 0)
+}
+
 /// Whether the floor round `piece` stays in one piece, near it, when the piece turns to rock; and each camp's territory
 /// with it, because repair hands a part cut off to another camp, beyond that camp's reach.
 pub(super) fn keeps_open(state: &repair::State, piece: &[usize]) -> bool {

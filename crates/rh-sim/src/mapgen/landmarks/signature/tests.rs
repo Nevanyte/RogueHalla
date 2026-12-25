@@ -283,6 +283,7 @@ fn the_hall_keeps_spawns_off_its_walls_and_clear_of_its_light_only() {
         anchor: (44, 44),
         cells: cells.clone(),
         clear: vec![44 * W + 44],
+        boxed: None,
     };
     let mut terrain = vec![0u8; W * H];
     let bbox = ctx.write(&mut stage, &mut terrain, Zone::Holy, &piece);

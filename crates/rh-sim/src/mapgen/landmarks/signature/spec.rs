@@ -144,6 +144,14 @@ pub struct Spec {
     pub plot: Option<Plot>,
 }
 
+impl Spec {
+    /// Whether the landmark is read by the box of its whole drawing, empty edges and all: the hall, whose outer columns hold no
+    /// pier (P-MAP-FAITH-2). Every other box is that of the tiles a feature owns.
+    pub fn boxed(&self) -> bool {
+        self.params == FeatureParams::Hall
+    }
+}
+
 /// A glyph that writes `write`, owned by `feature`, on a tile passing `legality`.
 fn solid(ch: u8, write: Write, feature: FeatureKind, legality: Legality) -> Glyph {
     Glyph {
@@ -213,6 +221,13 @@ fn ice_hall_plot() -> Plot {
     ])
 }
 
+/// Seven by seven tiles east of the church, whichever way it stands: the marker there follows the sun. It lies nearer and
+/// further south when the door looks west or east.
+fn church_plot() -> Plot {
+    let (across, along) = ([35, 41, 15, 21], [31, 37, 19, 25]);
+    Plot::one_handed([across, along, across, along])
+}
+
 /// The table for definition `d`, one entry per landmark in `reserved_zones` order (Fire, Sentenced, Plague, Frost,
 /// Holy). The terrain codes the legends write are the terrain catalog's (`super::catalog_codes`, `light_code`), not
 /// `d`'s mirrors.
@@ -258,7 +273,8 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             params: FeatureParams::None,
             plot: Some(volcano_yard()),
         },
-        // The church (`#` walls, `P` pillars) and its graveyard (`G` headstones, `+` the LOW fence), `E` on the camp;
+        // The church (`#` walls, `P` pillars, `b` LOW benches) and its graveyard (`G` headstones, `+` the LOW fence), `E` on
+        // the camp;
         // `D` is the lane-facing door and `R` is the opposite rear door; the entrance remains the churchyard's main
         // gate, the open front row through `E`'s column.
         Spec {
@@ -270,6 +286,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
                 solid(b'P', Write::Wall, Church, Legality::Wall),
                 solid(b'G', Write::Wall, Graveyard, Legality::Wall),
                 solid(b'+', Write::Low(R.fence_kind), Graveyard, Legality::Wall),
+                solid(b'b', Write::Low(R.fence_kind), Church, Legality::Wall),
                 plain(b'.'),
                 plain(b'*'),
                 mark(b'E'),
@@ -299,7 +316,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             fan: None,
             fan_hold: FanHold::Hard,
             params: FeatureParams::None,
-            plot: None,
+            plot: Some(church_plot()),
         },
         // The bog tree (`T` trunk, `r` roots, `%` marsh), off every apron marked before it, centred in its site; the
         // entrance is the causeways `:` on the box's edge.

@@ -170,6 +170,8 @@ pub const KINDS: [Kind; 13] = [
 /// signature mode, and own their ember edge as floor (the certifier's `feature-hazards` rule fails unowned hazard
 /// floor). Every wall or LOW piece needs `piece_min` solid tiles (`feature-size`).
 ///
+/// Sentenced: `Church` holds wall and, since P-MAP-FAITH-2, its LOW benches, which carry the fence's terrain.
+///
 /// Frost (P-MAPGEN-SIG-FROST-1): `Cave` is a wall chamber (the ring) that owns its ice floor. Wall, no LOW (the
 /// chamber holds no water or chasm), terrain 0 (the row's terrain binds LOW tiles only; owned floor may carry any
 /// terrain, and owning the ice is what `feature-hazards` asks of hazard floor in a strict zone), job landmark. The ice
@@ -194,8 +196,8 @@ pub const SIGNATURE_KINDS: [Kind; 8] = [
         kind: K::Church,
         params_min: 0,
         wall: true,
-        low: false,
-        terrain: 0,
+        low: true,
+        terrain: R.fence_kind,
         jobs: &[J::Landmark],
     },
     Kind {

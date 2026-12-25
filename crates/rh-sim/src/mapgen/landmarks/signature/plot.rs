@@ -6,7 +6,7 @@ use super::site::plots_beside;
 use super::spec::{specs, Spec};
 use super::{at, DEFAULT_DEFINITION, W};
 use crate::map::{TILE_FLOOR, TILE_LOW, TILE_WALL};
-use crate::mapdata::{FeatureKind, MapFeature, TileRect, Zone};
+use crate::mapdata::{MapFeature, TileRect, Zone};
 use std::collections::BTreeSet;
 
 /// The bare ground of one landmark.
@@ -100,7 +100,7 @@ pub(super) fn of(
     features: &[MapFeature],
     map_tiles: &[u8],
 ) -> Option<Vec<usize>> {
-    let landing = landed(drawing, spec.kind, features, map_tiles)?;
+    let landing = landed(drawing, spec, features, map_tiles)?;
     Some(
         tiles(spec, drawing, &landing)
             .into_iter()
@@ -109,23 +109,41 @@ pub(super) fn of(
     )
 }
 
-/// How `drawing` lies on the finished map: its feature's box, and the way in which every wall, low and open tile fits.
+/// How `drawing` lies on the finished map: the box of the entry's first feature (the church's is its building, not the
+/// yard), and the way in which every wall, low and open tile fits.
 fn landed(
     drawing: &Blueprint,
-    kind: FeatureKind,
+    spec: &Spec,
     features: &[MapFeature],
     map_tiles: &[u8],
 ) -> Option<Landing> {
-    let footprint = features.iter().find(|f| f.kind == kind)?.bbox;
+    let bbox = features.iter().find(|f| f.kind == spec.kind)?.bbox;
+    let own = drawing.glyphs();
+    let own = own.filter(|(_, g)| g.feature == Some(spec.kind) && g.write != Write::Nothing);
+    let own: Vec<Cell> = own.map(|(c, _)| c).collect();
     let far = (drawing.size().0 - 1, drawing.size().1 - 1);
+    let corners = [(0, 0), (far.0, 0), (0, far.1), far];
     Orientation::all().into_iter().find_map(|orientation| {
-        let corners = [(0, 0), (far.0, 0), (0, far.1), far].map(|g| orientation.turn(g));
-        let low = corners.map(|c| c.0).into_iter().min()?;
-        let top = corners.map(|c| c.1).into_iter().min()?;
+        let least = |tiles: &[Cell]| {
+            let turned = || tiles.iter().map(|&g| orientation.turn(g));
+            Some((turned().map(|c| c.0).min()?, turned().map(|c| c.1).min()?))
+        };
+        let (first, low) = (least(&own)?, least(&corners)?);
+        let origin = (bbox.x - first.0, bbox.y - first.1);
+        let size = if orientation.front.0 == 0 {
+            drawing.size()
+        } else {
+            (drawing.size().1, drawing.size().0)
+        };
         let landing = Landing {
             orientation,
-            origin: (footprint.x - low, footprint.y - top),
-            footprint,
+            origin,
+            footprint: TileRect {
+                x: origin.0 + low.0,
+                y: origin.1 + low.1,
+                w: size.0 as u32,
+                h: size.1 as u32,
+            },
         };
         let fits = drawing.glyphs().all(|(g, glyph)| {
             let want = match glyph.write {

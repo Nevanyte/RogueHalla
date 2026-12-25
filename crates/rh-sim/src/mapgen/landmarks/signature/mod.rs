@@ -818,7 +818,9 @@ impl<'f> SignatureContext<'f> {
         p: &Piece,
     ) -> TileRect {
         let id = u16::try_from(stage.state.features.len() + 1).expect("feature id");
-        let bbox = bounds(p.cells.iter().map(|c| c.0));
+        let bbox = p
+            .boxed
+            .unwrap_or_else(|| bounds(p.cells.iter().map(|c| c.0)));
         for &(i, tile, kind) in &p.cells {
             stage.state.tiles[i] = tile;
             terrain[i] = kind;
@@ -917,13 +919,22 @@ impl<'f> SignatureContext<'f> {
     }
 
     /// Writes the finished map's anchors (G3): each frame's anchor as the Landmarks phase placed it (P-MAPGEN-LANDMARK-
-    /// FRAME-1: no footprint is re-read from the finished features; records keep every landmark feature's box), in
-    /// zone-code order. Since P-MAPGEN-SIG-HOLY-1 the Holy hall is one of them (the Holy styler places no hall of its own
+    /// FRAME-1: no footprint is re-read from the finished features), in zone-code order, and the box of a landmark that is
+    /// read by its whole drawing (`spec::Spec::boxed`). Since P-MAPGEN-SIG-HOLY-1 the Holy hall is one of them (the Holy styler places no hall of its own
     /// in signature mode); no anchor is read from a styler's feature.
     pub fn finish(&self, map: &mut GameMapData, frames: &[frame::LandmarkFrame]) {
         let mut out: Vec<ZoneAnchor> = frames.iter().map(|f| f.anchor.clone()).collect();
         out.sort_by_key(|a| a.zone.code());
         map.anchors = out;
+        // Records measured every box by its tiles; the drawn hall's is its whole drawing (P-MAP-FAITH-2).
+        for a in &map.anchors {
+            if self.entry(a.zone).is_some_and(spec::Spec::boxed) {
+                let own = |f: &&mut MapFeature| f.kind == a.kind && f.zone == a.zone;
+                for f in map.features.iter_mut().filter(own) {
+                    f.bbox = a.footprint;
+                }
+            }
+        }
     }
 
     /// The finished map still holds every signature landmark as it was placed (G5: later steps may have taken nothing

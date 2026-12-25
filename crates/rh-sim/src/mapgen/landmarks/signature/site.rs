@@ -301,6 +301,7 @@ pub(super) fn stamp(
             anchor,
             cells,
             clear: clear.clone(),
+            boxed: spec.boxed().then_some(landing.footprint),
         });
     }
     // Grid order: by character, then the drawing's row-major order (`Blueprint::marks`).
@@ -339,6 +340,8 @@ pub(crate) struct Piece {
     pub(super) anchor: (i32, i32),
     pub(super) cells: Vec<(usize, u8, u8)>,
     pub(super) clear: Vec<usize>,
+    /// The box to record; `None`: the bounds of its cells.
+    pub(super) boxed: Option<TileRect>,
 }
 
 /// A zone's landmark: its features (the anchor feature first) and its anchor.

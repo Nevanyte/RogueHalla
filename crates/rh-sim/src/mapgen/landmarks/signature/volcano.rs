@@ -130,6 +130,7 @@ pub(super) fn streams(
                 anchor,
                 cells,
                 clear: Vec::new(),
+                boxed: None,
             }),
     );
     Some(())

@@ -852,7 +852,9 @@ impl<'f> Pipeline<'f> {
         }
         // After all reserved sites are known, before the standard infill ownership,
         // reachability, area repair, loot, and final hard gates.
-        if natural.banks {
+        // Without natural rock nothing takes floor from a region, and the temple's twelve piers leave the Holy one too much
+        // (P-MAP-FAITH-2): a map with landmarks that would be refused for it gets the banks alone. No draw.
+        if natural.banks || (placed.is_some() && super::geography::uneven(&state)) {
             super::geography::bank_walls(
                 &mut state,
                 &input,
