@@ -12,6 +12,7 @@
     3,
     4,
     5,
+    7,
     8,
     9,
     10,
@@ -23,6 +24,7 @@
     18,
     20,
     22,
+    23,
     25,
     28,
     29,
@@ -36,7 +38,6 @@
     41,
     43,
     46,
-    47,
     48,
     49,
     51,
@@ -44,7 +45,6 @@
     54,
     55,
     56,
-    57,
     59,
     60,
     61,
@@ -55,6 +55,7 @@
     67,
     69,
     70,
+    72,
     73,
     74,
     75,
@@ -93,7 +94,7 @@
         "stacks": [
           [
             "frostbowSentry",
-            18
+            15
           ]
         ],
         "boosts": []
@@ -103,41 +104,6 @@
       "seed": 6,
       "bot": 6,
       "faction": "plague",
-      "build": {
-        "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 7,
-      "bot": 2,
-      "faction": "holy",
-      "build": {
-        "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 7,
-      "bot": 4,
-      "faction": "sentenced",
-      "build": {
-        "cards": [],
-        "stacks": [
-          [
-            "zealot",
-            9
-          ]
-        ],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 7,
-      "bot": 7,
-      "faction": "holy",
       "build": {
         "cards": [],
         "stacks": [],
@@ -160,12 +126,7 @@
       "faction": "sentenced",
       "build": {
         "cards": [],
-        "stacks": [
-          [
-            "pardoner",
-            36
-          ]
-        ],
+        "stacks": [],
         "boosts": []
       }
     },
@@ -287,26 +248,6 @@
       "seed": 21,
       "bot": 7,
       "faction": "frost",
-      "build": {
-        "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 23,
-      "bot": 3,
-      "faction": "sentenced",
-      "build": {
-        "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 23,
-      "bot": 7,
-      "faction": "fire",
       "build": {
         "cards": [],
         "stacks": [],
@@ -445,6 +386,21 @@
     },
     {
       "seed": 39,
+      "bot": 3,
+      "faction": "plague",
+      "build": {
+        "cards": [],
+        "stacks": [
+          [
+            "emberImp",
+            18
+          ]
+        ],
+        "boosts": []
+      }
+    },
+    {
+      "seed": 39,
       "bot": 6,
       "faction": "fire",
       "build": {
@@ -474,52 +430,15 @@
       }
     },
     {
-      "seed": 40,
-      "bot": 4,
-      "faction": "holy",
+      "seed": 42,
+      "bot": 0,
+      "faction": "plague",
       "build": {
-        "cards": [
-          [
-            "thirdTimesTheCharm",
-            1
-          ]
-        ],
+        "cards": [],
         "stacks": [
           [
-            "emberImp",
-            9
-          ],
-          [
-            "chainWarden",
+            "acolyte",
             12
-          ],
-          [
-            "pardoner",
-            12
-          ],
-          [
-            "plagueRat",
-            9
-          ],
-          [
-            "bloatfly",
-            12
-          ],
-          [
-            "rotMonk",
-            42
-          ],
-          [
-            "miasmaWitch",
-            15
-          ],
-          [
-            "frostWisp",
-            12
-          ],
-          [
-            "rimeStalker",
-            24
           ]
         ],
         "boosts": []
@@ -572,21 +491,6 @@
     },
     {
       "seed": 45,
-      "bot": 0,
-      "faction": "fire",
-      "build": {
-        "cards": [],
-        "stacks": [
-          [
-            "frostbowSentry",
-            24
-          ]
-        ],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 45,
       "bot": 6,
       "faction": "sentenced",
       "build": {
@@ -606,6 +510,55 @@
       }
     },
     {
+      "seed": 47,
+      "bot": 4,
+      "faction": "sentenced",
+      "build": {
+        "cards": [],
+        "stacks": [
+          [
+            "pardoner",
+            9
+          ]
+        ],
+        "boosts": []
+      }
+    },
+    {
+      "seed": 47,
+      "bot": 6,
+      "faction": "frost",
+      "build": {
+        "cards": [],
+        "stacks": [
+          [
+            "emberImp",
+            12
+          ],
+          [
+            "magmaBrute",
+            9
+          ]
+        ],
+        "boosts": []
+      }
+    },
+    {
+      "seed": 47,
+      "bot": 7,
+      "faction": "holy",
+      "build": {
+        "cards": [],
+        "stacks": [
+          [
+            "magmaBrute",
+            30
+          ]
+        ],
+        "boosts": []
+      }
+    },
+    {
       "seed": 50,
       "bot": 4,
       "faction": "holy",
@@ -614,7 +567,7 @@
         "stacks": [
           [
             "emberImp",
-            39
+            30
           ],
           [
             "magmaBrute",
@@ -660,23 +613,25 @@
       }
     },
     {
-      "seed": 52,
-      "bot": 7,
-      "faction": "holy",
+      "seed": 57,
+      "bot": 0,
+      "faction": "plague",
+      "build": {
+        "cards": [],
+        "stacks": [],
+        "boosts": []
+      }
+    },
+    {
+      "seed": 57,
+      "bot": 4,
+      "faction": "sentenced",
       "build": {
         "cards": [],
         "stacks": [
           [
-            "inquisitor",
-            12
-          ],
-          [
-            "miasmaWitch",
-            6
-          ],
-          [
-            "iceGolem",
-            12
+            "pardoner",
+            36
           ]
         ],
         "boosts": []
@@ -752,20 +707,23 @@
       "bot": 6,
       "faction": "holy",
       "build": {
-        "cards": [
-          [
-            "hereComesTheBoom",
-            1
-          ]
-        ],
+        "cards": [],
         "stacks": [
           [
             "cinderHound",
-            18
+            9
           ],
           [
             "flameCaller",
             15
+          ],
+          [
+            "chainWarden",
+            9
+          ],
+          [
+            "inquisitor",
+            30
           ],
           [
             "pardoner",
@@ -773,23 +731,39 @@
           ],
           [
             "plagueRat",
-            15
+            42
           ],
           [
-            "acolyte",
-            21
+            "bloatfly",
+            12
           ],
           [
-            "seraphShard",
+            "rotMonk",
             9
           ],
           [
-            "penitent",
+            "miasmaWitch",
+            12
+          ],
+          [
+            "frostWisp",
+            12
+          ],
+          [
+            "iceGolem",
+            12
+          ],
+          [
+            "frostbowSentry",
+            12
+          ],
+          [
+            "acolyte",
             12
           ],
           [
             "zealot",
-            30
+            27
           ]
         ],
         "boosts": []
@@ -801,42 +775,10 @@
       "faction": "sentenced",
       "build": {
         "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 71,
-      "bot": 2,
-      "faction": "frost",
-      "build": {
-        "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 71,
-      "bot": 3,
-      "faction": "holy",
-      "build": {
-        "cards": [],
         "stacks": [
           [
             "pardoner",
-            15
-          ],
-          [
-            "acolyte",
-            15
-          ],
-          [
-            "seraphShard",
-            24
-          ],
-          [
-            "penitent",
-            9
+            36
           ]
         ],
         "boosts": []
@@ -856,26 +798,6 @@
       "seed": 71,
       "bot": 7,
       "faction": "frost",
-      "build": {
-        "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 72,
-      "bot": 3,
-      "faction": "fire",
-      "build": {
-        "cards": [],
-        "stacks": [],
-        "boosts": []
-      }
-    },
-    {
-      "seed": 72,
-      "bot": 7,
-      "faction": "holy",
       "build": {
         "cards": [],
         "stacks": [],
