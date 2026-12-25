@@ -3,7 +3,7 @@ use rh_sim::{
     map::{TILE_FLOOR, TILE_WALL},
     mapdata::{FeatureKind, MapExport, Zone},
     mapgen::{
-        acceptance::{self, Report},
+        acceptance::{self, Problem, Report, Rule},
         landmarks::signature::frame::LandmarkFrame,
         style_rime::{dry_way_holds, lake_rule, mouth_lake_holds, second_lake_holds},
     },
@@ -344,45 +344,76 @@ pub fn score(m: &Measures) -> f64 {
 }
 
 /// Everything that is wrong with a finished map: the one answer the generator, a touch-up and the choice of the saved
-/// maps share (`rh_sim::mapgen::acceptance`), and whether the server can send it. STUB (P-MAP-ACCEPT-1).
+/// maps share (`rh_sim::mapgen::acceptance`), whether the server can send it, and whether its props leave calm ground.
 ///
 /// The props are those an untouched map is served with; a touched one is judged by [`judge_served`].
 pub fn judge(map: &MapExport) -> Report {
-    judge_served(map, &rh_mapdress::Dressing::default())
-}
-
-/// [`judge`] with the props the map is really served with (`SavedMap::dressing`): a region with too little calm ground is
-/// one problem. STUB (P-MAP-ACCEPT-1).
-pub fn judge_served(map: &MapExport, _served: &rh_mapdress::Dressing) -> Report {
-    acceptance::judge(map)
-}
-
-/// The verdict on a candidate: `ok`, `touch` (only small things are wrong) or `rejected`. STUB (P-MAP-ACCEPT-1).
-pub fn verdict(_report: &Report) -> &'static str {
-    "rejected"
-}
-
-/// Every problem in one field of the table: no comma and no line break; empty for an accepted map. STUB
-/// (P-MAP-ACCEPT-1).
-pub fn reasons(_report: &Report) -> String {
-    String::new()
-}
-
-/// Whether the map can take the board drawn from `secrets`, as a room would fit it.
-fn takes_board(map: &MapExport, arena: &rh_sim::Arena, secrets: Secrets) -> bool {
-    match map_admission::needs_repair(arena, secrets) {
-        Ok(false) => true,
-        Ok(true) => map_admission::prepare(map.clone(), secrets).is_ok(),
-        Err(_) => false,
+    match crate::runtime::shipped_dress_rules() {
+        Ok(rules) => {
+            let hash = u64::from(map.legacy_map_hash_u32);
+            judge_served(map, &rh_mapdress::dress_natural(&map.map, hash, rules))
+        }
+        // `admit` tells what is wrong with the rules.
+        Err(_) => judge_served(map, &rh_mapdress::Dressing::default()),
     }
 }
 
-/// The first of the boards from `Secrets::from_seed(0..boards)` the map cannot take.
-pub fn first_refused_board(map: &MapExport, boards: u64) -> Option<u64> {
-    let Ok(arena) = super::into_arena(map.clone()) else {
-        return (boards > 0).then_some(0);
-    };
-    (0..boards).find(|&k| !takes_board(map, &arena, Secrets::from_seed(k)))
+/// [`judge`] with the props the map is really served with (`SavedMap::dressing`): a region with too little calm ground is
+/// one problem.
+pub fn judge_served(map: &MapExport, served: &rh_mapdress::Dressing) -> Report {
+    let mut report = acceptance::judge(map);
+    if !report.holds(Rule::Loads) {
+        return report;
+    }
+    if let Err(e) = super::into_arena(map.clone()).and_then(super::admit) {
+        let problem = Problem {
+            rule: Rule::Loads,
+            name: "admit".into(),
+            what: e,
+            tiles: Vec::new(),
+        };
+        report.problems.insert(0, problem);
+    }
+    let full = rh_mapdress::calm_ground(&map.map, served)
+        .into_iter()
+        .filter(|(_, share)| *share < rh_mapdress::CALM_MIN)
+        .map(|(zone, share)| Problem {
+            rule: Rule::CalmGround,
+            name: format!("calm-{}", zone.as_str()),
+            what: format!(
+                "{share:.3} of the region's floor is clear of props, {} wanted",
+                rh_mapdress::CALM_MIN
+            ),
+            tiles: Vec::new(),
+        });
+    report.problems.extend(full);
+    report.problems.sort_by_key(|p| p.rule);
+    report
+}
+
+/// [`judge`] of a touched-up map, with the props that stay from the untouched one.
+pub fn judge_touched(untouched: &MapExport, touched: &MapExport) -> Report {
+    match crate::runtime::shipped_dress_rules() {
+        Ok(rules) => judge_served(touched, &super::touch::dressing(untouched, touched, rules)),
+        Err(_) => judge_served(touched, &rh_mapdress::Dressing::default()),
+    }
+}
+
+/// The verdict on a candidate: `ok`, `touch` (only small things are wrong) or `rejected`.
+pub fn verdict(report: &Report) -> &'static str {
+    if report.accepted() {
+        "ok"
+    } else if report.touchable() {
+        "touch"
+    } else {
+        "rejected"
+    }
+}
+
+/// Every problem in one field of the table: no comma and no line break; empty for an accepted map.
+pub fn reasons(report: &Report) -> String {
+    let all: Vec<String> = report.problems.iter().map(Problem::to_string).collect();
+    all.join(" | ").replace(',', ";").replace(['\n', '\r'], " ")
 }
 
 /// How many of the quest boards drawn from `Secrets::from_seed(0..boards)` the map cannot take.
@@ -391,7 +422,7 @@ pub fn board_refusals(map: &MapExport, boards: u64) -> u64 {
         return boards;
     };
     (0..boards)
-        .filter(|&k| !takes_board(map, &arena, Secrets::from_seed(k)))
+        .filter(|&k| map_admission::takes(map, &arena, Secrets::from_seed(k)).is_err())
         .count() as u64
 }
 

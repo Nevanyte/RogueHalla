@@ -301,7 +301,7 @@ pub(super) fn slot_of(order: &[FactionId], zone: Zone) -> Option<u8> {
 
 /// The front axis of a landmark drawn from the table (`stamp`) and of a reserved site's camp (`inside_camp`): the
 /// dominant axis of DIR16 `f` (x on a tie), as a unit vector.
-pub(super) fn axis(f: u8) -> (i32, i32) {
+pub(crate) fn axis(f: u8) -> (i32, i32) {
     let v = DIR16[usize::from(f)];
     if v[0].abs() >= v[1].abs() {
         (v[0].signum(), 0)

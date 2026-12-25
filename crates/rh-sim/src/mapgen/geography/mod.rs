@@ -24,7 +24,6 @@ use crate::{
 
 pub(super) use banks::{bank_walls, uneven};
 pub(super) use borders::contour_borders;
-pub use borders::{border_runs, BorderRuns};
 pub(super) use corners::join_corners;
 pub(super) use formations::raise_formations;
 pub(super) use pools::{shape_pools, Kept};

@@ -6,7 +6,7 @@ use crate::mapgen::{
     grid_ops::{NB4, RING_OFF, SIMPLE},
     zones::{self, camps, ZoneContext, ZONES},
 };
-use crate::{mapdata::GameMapData, rng::hash_seed};
+use crate::rng::hash_seed;
 use std::collections::BTreeSet;
 
 /// Shape numbers of natural borders. They belong to the generator, not to the rule tables: no content hash reads them.
@@ -61,53 +61,6 @@ const RULES: Rules = Rules {
     even: 2,
     sliver_slack: 2,
 };
-
-/// How straight the borders between the five regions of a finished map run, in tile edges.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct BorderRuns {
-    pub edges: usize,
-    /// Edges that lie in straight runs of at least six.
-    pub straight: usize,
-    pub longest: usize,
-}
-impl BorderRuns {
-    /// Edges in straight runs, of a hundred.
-    pub fn share(&self) -> f64 {
-        100.0 * self.straight as f64 / self.edges.max(1) as f64
-    }
-}
-
-/// Measure the region borders of a finished map, whoever made it, so that a choice of maps can refuse the ruled ones.
-/// P-MAP-NATURAL-2 asks for a share of at most 42 and no run over 40 on a map; over seeds 1-200 half the maps without
-/// contours have a share above 53, half of those with them one under 26. The two overlap: that no contour held is known
-/// for certain only from `AttemptReport::straight_borders`.
-pub fn border_runs(map: &GameMapData) -> BorderRuns {
-    runs_of(&map.region_grid)
-}
-fn runs_of(zone: &[u8]) -> BorderRuns {
-    let mut out = BorderRuns::default();
-    if zone.len() != W * H {
-        return out;
-    }
-    let region = |t: usize| (1..=5).contains(&zone[t]);
-    for (across, along, lines, length) in [(W, 1, H - 1, W), (1, W, W - 1, H)] {
-        for line in 0..lines {
-            let mut run = 0;
-            for k in 0..=length {
-                let t = line * across + k * along;
-                if k < length && region(t) && region(t + across) && zone[t] != zone[t + across] {
-                    run += 1;
-                    continue;
-                }
-                out.edges += run;
-                out.straight += if run >= 6 { run } else { 0 };
-                out.longest = out.longest.max(run);
-                run = 0;
-            }
-        }
-    }
-    out
-}
 
 /// Swap border tiles between neighbouring regions along a smooth noise contour, in the partition and the territories.
 /// Keeps the ring road, the camps' halos, the reserved sites and their fans, each region in one piece and every limit of
@@ -532,29 +485,5 @@ impl Borders {
             }
         }
         weighed * 1000 / all.max(1)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A ruled border counts whole, one that steps every third tile not at all, and the arena's rim is no border.
-    #[test]
-    fn a_ruled_border_is_told_from_one_that_steps() {
-        let grid = |edge: &dyn Fn(usize) -> usize| -> Vec<u8> {
-            (0..W * H)
-                .map(|t| match (t % W, t / W) {
-                    (0, _) | (_, 0) => 0,
-                    (_, y) if y >= 100 => 6,
-                    (x, y) => 1 + u8::from(x >= edge(y)),
-                })
-                .collect()
-        };
-        let ruled = runs_of(&grid(&|_| 80));
-        assert_eq!((ruled.edges, ruled.straight, ruled.longest), (99, 99, 99));
-        let steps = runs_of(&grid(&|y| 60 + y / 3));
-        assert_eq!((steps.straight, steps.longest), (0, 3));
-        assert_eq!(runs_of(&[1; 9]), BorderRuns::default());
     }
 }

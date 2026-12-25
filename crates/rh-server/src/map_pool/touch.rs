@@ -1,14 +1,14 @@
 //! Hand touch-ups to saved natural maps (P-MAP-ATLAS-2): a small text file per map, replayed on the generated map and
 //! refused when the result would not pass what an untouched map passes. The file format is in
 //! `docs/backlog/packets/P-MAP-ATLAS-2.md`.
-use super::{admit, atlas::content_hash, into_arena, review};
+use super::{atlas::content_hash, review};
 use rh_sim::{
     map::{TILE_FLOOR, TILE_LOW, TILE_WALL},
     mapdata::{CampDef, FeatureKind, GameMapData, MapExport, TileRect, WorldPt, Zone},
     mapgen::{
-        certify, coliseum,
-        landmarks::signature::{self, frame::LandmarkFrame, SignatureContext},
-        map_hash, style_zones, tail, terrain_gate,
+        acceptance::{Problem, Report},
+        landmarks::signature,
+        map_hash,
     },
 };
 use std::collections::BTreeSet;
@@ -19,8 +19,6 @@ pub const MAX_CHANGED_TILES: usize = 40;
 pub const MAX_MOVE: u32 = 4;
 /// Most move lines in one file.
 pub const MAX_MOVES: usize = 12;
-/// Quest boards a touched map must take, as `map_atlas candidates` requires of an untouched one.
-const BOARDS: u64 = 64;
 /// Kept unchanged round the coliseum (the gate lanes), round a landmark's box and round its entrances, in tiles.
 const COLISEUM_MARGIN: i32 = 3;
 const FOOTPRINT_MARGIN: i32 = 1;
@@ -32,8 +30,6 @@ const MAX_PLACE: usize = 10_000;
 /// World units per tile.
 const TILE: f64 = 32.0;
 
-/// The terrain code of lava.
-const LAVA: u8 = 1;
 const LAVA_REFUSAL: &str = "only the volcano has lava and ember, and no natural map has a crevasse";
 
 /// Ground that may be grown beside itself: verb, collision class, terrain code (the generator's catalogue).
@@ -288,32 +284,34 @@ impl TouchUp {
         if self.changes.is_empty() {
             return Ok(untouched.clone());
         }
-        let before = check(untouched);
-        if !before.is_empty() {
+        let before = review::judge(untouched);
+        let failed = broken(&before, None);
+        if !failed.is_empty() {
             return Err(format!(
                 "seed {} may not be touched: the untouched map already fails: {}",
                 self.seed,
-                before.join(", ")
+                told(&failed)
             ));
         }
+        let fails = |map: &MapExport| broken(&review::judge_touched(untouched, map), Some(&before));
         let draft = self.draft(untouched)?;
         if let Some(e) = draft.error {
             return Err(e);
         }
-        if check(&draft.map).is_empty() {
+        if fails(&draft.map).is_empty() {
             return Ok(draft.map);
         }
         // Name the first line after which a check fails.
         let mut map = untouched.clone();
         for change in &self.changes {
             map = step(&map, untouched, change)?;
-            let failed = check(&map);
+            let failed = fails(&map);
             if !failed.is_empty() {
                 return Err(format!(
                     "line {}: the map after `{}` fails: {}",
                     change.line,
                     change.text,
-                    failed.join(", ")
+                    told(&failed)
                 ));
             }
         }
@@ -321,91 +319,33 @@ impl TouchUp {
     }
 }
 
-/// Every rule an untouched natural map passes that `export` does not, by name; empty when it passes.
-///
-/// The generator's rules mirror the gates at the end of `Pipeline::build_attempt`
-/// (`rh-sim/src/mapgen/pipeline/mod.rs`), in its order: `tail::shape_gate`, `terrain_gate::validate`,
-/// `SignatureContext::intact`, `certify` (strict, all zones), each anchor's `style_zones::guarantees`. A gate added
-/// there must be added here. Then what the server and `map_atlas` ask: `MapExport::validate`, `admit`, the boards.
+/// The rules `export` breaks that no map may break, by name (`review::judge`); empty when it passes.
 pub fn check(export: &MapExport) -> Vec<String> {
-    let m = &export.map;
-    let mut failed: Vec<String> = Vec::new();
-    let arena = into_arena(export.clone());
-    if let Err(e) = &arena {
-        failed.push(format!("validate ({e})"));
-    }
-    let zones: Vec<u8> = m
-        .region_grid
+    names(&broken(&review::judge(export), None))
+}
+
+/// The problems a map may not have: every rule that must hold, and with `before` whatever that map had right.
+fn broken(report: &Report, before: Option<&Report>) -> Vec<Problem> {
+    report
+        .problems
         .iter()
-        .map(|&r| if r <= 5 { r } else { 0 })
-        .collect();
-    match tail::shape_gate(&tail::DEFAULT_DEFINITION, &m.tiles, &m.feature_grid, &zones) {
-        Ok(None) => {}
-        Ok(Some(r)) => failed.push(format!("shape ({})", r.source_reason())),
-        Err(e) => failed.push(format!("shape ({e:?})")),
-    }
-    let gate = terrain_gate::Options {
-        styled: true,
-        prop_kinds: None,
-    };
-    match terrain_gate::validate(m, &gate) {
-        Ok(problems) => failed.extend(problems.into_iter().map(|p| format!("terrain ({p})"))),
-        Err(e) => failed.push(format!("terrain ({e:?})")),
-    }
-    // A saved map may hold either grand arena.
-    let layout = if m.coliseum.is_round() {
-        coliseum::round_layout()
-    } else {
-        coliseum::grand_layout()
-    };
-    if !SignatureContext::new(&layout).intact(m) {
-        failed.push("signature-intact".into());
-    }
-    let all = certify::Options {
-        styled: true,
-        zone: true,
-        strict: certify::Strict::All,
-    };
-    match certify::certify(m, &all) {
-        Ok(certificate) => failed.extend(certificate.failures.into_iter().map(|f| {
-            if f.subject.is_empty() {
-                f.rule.to_owned()
-            } else {
-                format!("{} ({})", f.rule, f.subject)
-            }
-        })),
-        Err(e) => failed.push(format!("certify ({e:?})")),
-    }
-    // Of a frame, the guarantees read the anchor and (`crater-clear-of-lava`) the lava the volcano wrote: the LOW lava
-    // cells, which the finished map still holds. The rule itself leaves out those inside the cone's box.
-    let lava: Vec<(u32, u8, u8)> = (0u32..)
-        .zip(m.tiles.iter().zip(&m.terrain))
-        .filter(|(_, (&tile, &terrain))| tile == TILE_LOW && terrain == LAVA)
-        .map(|(i, (&tile, &terrain))| (i, tile, terrain))
-        .collect();
-    for anchor in &m.anchors {
-        let frame = LandmarkFrame {
-            anchor: anchor.clone(),
-            landing: None,
-            marks: Vec::new(),
-            features: Vec::new(),
-            cells: lava.clone(),
-        };
-        for g in style_zones::guarantees(anchor.zone) {
-            if !(g.check)(m, &frame) {
-                failed.push(g.rule.to_owned());
-            }
-        }
-    }
-    if let Ok(arena) = arena {
-        if let Err(e) = admit(arena) {
-            failed.push(format!("admit ({e})"));
-        } else if let Some(k) = review::first_refused_board(export, BOARDS) {
-            failed.push(format!("board (refuses board {k} of {BOARDS})"));
-        }
-    }
-    failed.dedup();
-    failed
+        .filter(|p| {
+            p.rule.must_hold()
+                || before.is_some_and(|b| b.problems.iter().all(|q| q.name != p.name))
+        })
+        .cloned()
+        .collect()
+}
+
+fn names(problems: &[Problem]) -> Vec<String> {
+    let mut out: Vec<String> = problems.iter().map(|p| p.name.clone()).collect();
+    out.dedup();
+    out
+}
+
+fn told(problems: &[Problem]) -> String {
+    let all: Vec<String> = problems.iter().map(Problem::to_string).collect();
+    all.join(", ")
 }
 
 fn centre_tile(p: WorldPt) -> (i32, i32) {
