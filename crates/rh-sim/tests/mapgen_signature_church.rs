@@ -8,7 +8,7 @@
 //!
 //! Definitions (tile units; x to the right, y down, as the map's tile index `y * w + x`):
 //! * the drawing: the lines of `church.txt` that do not start with `;` and are not empty; grid tile (gx, gy) is character
-//!   gx of line gy. `#` church wall, `P` pillar, `G` headstone (all walls), `+` fence (a LOW tile), `.` plain floor, `D`
+//!   gx of line gy. `#` church wall, `P` pillar, `G` headstone (all walls), `+` fence and `b` bench (LOW tiles), `.` plain floor, `D`
 //!   the church's front door, `R` its opposite rear door (open floor), `E` the elite camp tile (plain floor), and `*` a
 //!   lantern post mark (plain floor to the generator). Its front is the bottom, +gy.
 //! * the building: the grid tiles of `#` and `P` (their box: columns 3-25, rows 3-16); the churchyard: `G` and `+`.
@@ -23,7 +23,7 @@
 //!   g), both Sentenced. "Owned by" a feature k: `feature_grid == k + 1`.
 //! * the landmark equals the drawing under an orientation when every grid tile's map tile is: for `#` and `P` a wall
 //!   owned by the church with terrain 0; for `G` a wall owned by the churchyard with terrain 0; for `+` a LOW tile owned
-//!   by the churchyard with the fence terrain (`R.fence_kind`, the styler's fence kind); for `.`, `D`, `E` and `*` floor
+//!   by the churchyard with the fence terrain (`R.fence_kind`, the styler's fence kind); for `b` the same, owned by the church; for `.`, `D`, `E` and `*` floor
 //!   with terrain 0 owned by neither; and the church and the churchyard own no other tile.
 //! * the front toward the coliseum: u is the dominant axis (x on a tie) of `DIR16[f]`, f the DIR16 index of the largest
 //!   dot product with (CX - t.x, CY - t.y) (first on a tie), and the Sentenced anchor's `front` is f.
@@ -358,9 +358,10 @@ fn mismatches(l: &Landed, o: Orientation) -> (usize, Option<String>, usize) {
                 b'#' | b'P' => tile == TILE_WALL && owner == Some(c) && terrain == 0,
                 b'G' => tile == TILE_WALL && owner == Some(g) && terrain == 0,
                 b'+' => tile == TILE_LOW && owner == Some(g) && terrain == R.fence_kind,
+                b'b' => tile == TILE_LOW && owner == Some(c) && terrain == R.fence_kind,
                 _ => tile == TILE_FLOOR && owner != Some(c) && owner != Some(g) && terrain == 0,
             };
-            if matches!(k, b'#' | b'P' | b'G' | b'+') {
+            if matches!(k, b'#' | b'P' | b'G' | b'+' | b'b') {
                 drawn.insert(i);
             }
             if !ok {
@@ -435,7 +436,7 @@ fn fnv(bytes: &[u8]) -> u64 {
 
 /// The approved drawing is what the brief and the lanes rely on: 29 x 29, mirror-symmetric about column 14; `E` at
 /// (14, 7); the building (`#`, `P`) is the box of columns 3-25, rows 3-16, with centred `R` rear and `D` front doors
-/// on rows 3 and 16; headstones and plot fences lie in the graveyard rows 17-27; the churchyard
+/// on rows 3 and 16; two blocks of 3 x 3 benches `b` on rows 11-13; headstones in the graveyard rows 17-27; the churchyard
 /// fence holds rows 0 and 28 and columns 0 and 28, with the five-wide main gate at columns 12-16 of row 28 and eleven
 /// 3-wide gates, every fence run at most 5; the door line to the main gate line is 12 rows, one lane gate period
 /// (`style_gallows::LANES.period`). The generator's copy (`signature::DEFAULT_DEFINITION.church_grid`, read from
@@ -456,7 +457,7 @@ fn the_generators_church_blueprint_is_the_approved_drawing() {
     assert!(
         g.iter()
             .flat_map(|r| r.iter())
-            .all(|c| b"#PG+.DER*".contains(c)),
+            .all(|c| b"#PG+b.DER*".contains(c)),
         "the drawing holds a character outside the legend"
     );
     assert_eq!(tiles_of(b"E"), vec![(14, 7)], "the drawing's camp tile");
@@ -491,17 +492,20 @@ fn the_generators_church_blueprint_is_the_approved_drawing() {
         .collect();
     assert_eq!(rear_line, vec![13, 14, 15], "the building's rear wall line");
     assert!(
-        tiles_of(b"G")
-            .into_iter()
-            .chain(
-                tiles_of(b"+")
-                    .into_iter()
-                    .filter(|c| { c.0 > 0 && c.0 < n - 1 && c.1 > 0 && c.1 < n - 1 })
-            )
-            .all(|c| (17..=27).contains(&c.1)),
-        "a headstone or plot fence outside the graveyard rows 17-27"
+        tiles_of(b"G").iter().all(|c| (17..=27).contains(&c.1)),
+        "a headstone outside the graveyard rows 17-27"
     );
-    // The churchyard fence: the box's outer ring is fence and gates only; the fence stands nowhere else but the plots.
+    assert!(
+        tiles_of(b"+")
+            .iter()
+            .all(|c| c.0 == 0 || c.1 == 0 || c.0 == n - 1 || c.1 == n - 1),
+        "a fence that is not the churchyard's ring (P-MAP-FAITH-2 took the plot fences away)"
+    );
+    let benches: Vec<Cell> = (11..=13)
+        .flat_map(|y| [10, 11, 12, 16, 17, 18].map(|x| (x, y)))
+        .collect();
+    assert_eq!(tiles_of(b"b"), benches, "the two blocks of benches");
+    // The churchyard fence: the box's outer ring is fence and gates only.
     let ring: Vec<(Vec<Cell>, &str)> = vec![
         ((0..n).map(|x| (x, 0)).collect(), "row 0"),
         ((0..n).map(|x| (x, n - 1)).collect(), "row 28"),

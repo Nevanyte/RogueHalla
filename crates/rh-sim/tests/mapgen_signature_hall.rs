@@ -589,7 +589,7 @@ fn bounds(cells: &[Cell]) -> (i32, i32, i32, i32) {
         })
 }
 
-/// The art's reading of the hall (P-UNITY-LANDMARK-5) as failures, empty when it holds: 32 piers (wall groups that are
+/// The art's reading of the hall (P-UNITY-LANDMARK-5) as failures, empty when it holds: 12 piers (32 until P-MAP-FAITH-2; wall groups that are
 /// exact 3 x 3 boxes) and one larger wall group, the shrine, whose door (its box border's tiles that are not its walls)
 /// is three tiles in one straight run on the box side that faces the anchor's front; the light is exactly the shrine's
 /// 3 x 3 floor tiles with the light terrain (every tile of the hall's box with the light terrain), inside the shrine's
@@ -605,9 +605,9 @@ fn art_faults(seed: i64, m: &GameMapData, h: &Hall) -> Vec<String> {
         let b = bounds(g);
         g.len() == 9 && b.2 - b.0 == 2 && b.3 - b.1 == 2
     });
-    if piers.len() != 32 || other.len() != 1 {
+    if piers.len() != 12 || other.len() != 1 {
         bad.push(format!(
-            "seed {seed}: {} piers and {} other wall groups (sizes {:?}); want 32 and one shrine",
+            "seed {seed}: {} piers and {} other wall groups (sizes {:?}); want 12 and one shrine",
             piers.len(),
             other.len(),
             other.iter().map(|g| g.len()).collect::<Vec<_>>()
@@ -789,7 +789,7 @@ fn the_holy_entry_is_the_hall_drawing_with_its_legend() {
 }
 
 /// Guard (green on the stub). The drawing and the site are the owner's: `hall_grid` is the approved file; 37 x 37;
-/// glyph counts `#` 315 (32 piers of 9 and the shrine's 27), `L` 9, `D` 3, `E` 2, `*` 6, `.` 1034; mirror symmetric;
+/// glyph counts `#` 135 (12 piers of 9 and the shrine's 27), `L` 9, `D` 3, `E` 2, `*` 6, `.` 1214; mirror symmetric;
 /// the two `E` on column 18 at rows 15 and 27; the light a 3 x 3 block (17..=19, 3..=5); the nave's front run open and
 /// closed by walls; the Holy site 41 a side with the 2-tile core band as its apron (37 + 2 x 2).
 #[test]
@@ -805,7 +805,7 @@ fn guard_the_drawing_and_the_site_are_the_owners() {
     let count = |ch: u8| tiles_of(&[ch]).len();
     assert_eq!(
         b"#LDE*.".map(count),
-        [315, 9, 3, 2, 6, 1034],
+        [135, 9, 3, 2, 6, 1214],
         "glyph counts"
     );
     for (gy, row) in g.iter().enumerate() {
@@ -1105,13 +1105,13 @@ fn the_holy_anchor_is_the_box_the_centre_tile_and_the_nave() {
     }
 }
 
-/// What the Unity art reads (P-UNITY-LANDMARK-5), on seeds 1-32: `art_faults` (32 piers that are exact 3 x 3 boxes; one
+/// What the Unity art reads (P-UNITY-LANDMARK-5), on seeds 1-32: `art_faults` (12 piers that are exact 3 x 3 boxes; one
 /// larger wall group, the shrine, with a three-tile door in one straight run on its box border, on the side facing the
 /// front; the light exactly the shrine's 3 x 3 floor tiles with the light terrain). And the hall feature reads as
-/// today's hall to the certifier and the client: jobs `[Cover]`, params `[axis 0/1, pitch 6, radius, piers 32, bays]`.
+/// today's hall to the certifier and the client: jobs `[Cover]`, params `[axis 0/1, pitch 6, radius, piers 12, bays]`.
 /// Red on the stub.
 #[test]
-fn the_art_reads_32_piers_one_shrine_with_its_door_and_its_light() {
+fn the_art_reads_12_piers_one_shrine_with_its_door_and_its_light() {
     for l in maps() {
         let (seed, m) = (l.seed, &l.map);
         let h = hall_of(l);
@@ -1124,8 +1124,8 @@ fn the_art_reads_32_piers_one_shrine_with_its_door_and_its_light() {
             "seed {seed}: the hall's jobs"
         );
         assert!(
-            f.p.len() == 5 && (0..=1).contains(&f.p[0]) && f.p[1] == R.hall_pitch && f.p[3] == 32,
-            "seed {seed}: the hall's params {:?}, want [axis 0/1, {}, radius, 32, bays]",
+            f.p.len() == 5 && (0..=1).contains(&f.p[0]) && f.p[1] == R.hall_pitch && f.p[3] == 12,
+            "seed {seed}: the hall's params {:?}, want [axis 0/1, {}, radius, 12, bays]",
             f.p,
             R.hall_pitch
         );

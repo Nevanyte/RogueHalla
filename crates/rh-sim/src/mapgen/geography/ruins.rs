@@ -531,7 +531,7 @@ mod tests {
         let drawn = rows.iter().flat_map(|r| r.bytes());
         let walls = drawn.filter(|&b| b == b'#').count();
         assert!(
-            rows.len() == 37 && walls > 32 * 9,
+            rows.len() == 37 && walls > 12 * 9,
             "{} rows, {walls} walls",
             rows.len()
         );
@@ -562,7 +562,7 @@ mod tests {
                 }
             }
             let piers = pieces(&solid).iter().filter(|p| p.len() == 9).count();
-            assert_eq!((piers, solid.len()), (32, walls), "seed {seed}");
+            assert_eq!((piers, solid.len()), (12, walls), "seed {seed}");
         }
     }
 }
