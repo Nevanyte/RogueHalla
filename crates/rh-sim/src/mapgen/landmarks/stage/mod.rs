@@ -127,6 +127,9 @@ impl<'f> StageContext<'f> {
                     }
                 }
             }
+            for t in prefix.reserved.iter().flat_map(|r| r.plot_tiles()) {
+                p[t] = 1;
+            }
             std::borrow::Cow::Owned(p)
         };
         let mut state = Stage4State::new(W, H, prefix.tiles.clone(), Vec::new(), vec![0; W * H]);

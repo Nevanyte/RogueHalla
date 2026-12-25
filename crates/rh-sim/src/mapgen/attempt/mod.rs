@@ -279,19 +279,25 @@ fn assemble_with(
                             } else {
                                 context.sites.fan_holds_a_site_camp(&reserved)
                             };
-                            if blocked {
+                            if blocked || context.sites.plot_holds_a_site_camp(&reserved) {
                                 return (None, fans);
                             }
                             let mut with = sites.clone();
-                            with.extend(fans.iter().map(|&(x0, y0, x1, y1)| Reserve {
-                                zone: 0,
-                                x0,
-                                y0,
-                                x1,
-                                y1,
-                                camps: Vec::new(),
-                                elite: false,
-                            }));
+                            let plots = reserved.iter().flat_map(|r| r.plots()).map(|p| {
+                                let (x, y) = (p.x as usize, p.y as usize);
+                                (x, y, x + p.w as usize - 1, y + p.h as usize - 1)
+                            });
+                            with.extend(fans.iter().copied().chain(plots).map(
+                                |(x0, y0, x1, y1)| Reserve {
+                                    zone: 0,
+                                    x0,
+                                    y0,
+                                    x1,
+                                    y1,
+                                    camps: Vec::new(),
+                                    elite: false,
+                                },
+                            ));
                             let layout = crate::mapgen::zones::camps::place_camps_reserving(
                                 &camps, rng, &partition, &with,
                             );

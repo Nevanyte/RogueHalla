@@ -6,6 +6,7 @@ use crate::constants::{PLAYER_RADIUS, TILE};
 use crate::geometry::segment_clear;
 use crate::map::{tile_to_world_center, world_to_tile, MASK_MOVE, MASK_SIGHT, TILE_LOW};
 use crate::mapdata::{FeatureJob, FeatureKind, LayerData, MapFeature, WorldPt};
+use crate::mapgen::landmarks::signature::plot;
 use crate::{FactionId, TileMap, Vec2};
 use std::collections::VecDeque;
 
@@ -102,6 +103,10 @@ impl<'a> Sites<'a> {
             reserved: vec![false; map.tiles.len()],
             givers: Vec::with_capacity(10),
         };
+        // The ground a landmark keeps bare is no place for a quest.
+        for i in plot::on_map(&data.features, &map.tiles) {
+            this.reserved[i] = true;
+        }
         // Use the first zoned start as the root. The coliseum can belong
         // to a separate floor component and is not an ordinary raid start.
         let first = data

@@ -245,7 +245,8 @@ fn maps_without_natural_mode_do_not_change() {
     let unsigned = digest(&make(Options::default()));
     assert_eq!(
         (signed, unsigned),
-        (9_136_451_023_446_724_223, 12_489_142_627_374_640_161),
+        // The first moved with P-MAP-ICEHALL-1 (the ice hall's new plan), the second never.
+        (17_764_413_948_724_318_785, 12_489_142_627_374_640_161),
         "the Grand maps of seeds 1 to 3 (signed and decor-free, then the defaults)"
     );
 }

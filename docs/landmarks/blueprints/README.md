@@ -7,7 +7,7 @@ is a fixed blueprint, placed in one of eight orientations inside its reserved si
 
 | Landmark | File | Box | Packet that builds it |
 |---|---|---|---|
-| Frost cave | `cave.txt` | 29 x 29 | P-MAPGEN-SIG-SCALE-1 |
+| Frost cave (the ice hall) | `cave.txt` (new plan of 2026-12-24: the wall opens at the corners and in five notches, 30 tiles of open snow; 5 x 5 tiles beside it stay bare for a marker) | 29 x 29 | P-MAP-ICEHALL-1 (first: P-MAPGEN-SIG-SCALE-1) |
 | Sentenced church with its graveyard and churchyard | `church.txt` (approved 2026-11-13, the redraw with the churchyard: building 23 x 14 with three-tile front door on row 16 and rear door on row 3; graveyard rows 17-27; a fence round both with the 5-wide main gate on row 28 and eleven 3-wide gates; door line to main gate line 12 rows) | 29 x 29 | P-MAPGEN-SIG-SCALE-2 |
 | Plague bog tree | `bog.txt` | 29 x 29 | P-MAPGEN-SIG-SCALE-3 |
 | Fire volcano | `volcano.txt` | 30 x 30 | P-MAPGEN-SIG-SCALE-4 |

@@ -1,6 +1,5 @@
 //! Pools shaped by the ground.
 use super::{
-    banks::cave,
     field::{apart2, around, kind_at, middle, pieces, Noise},
     Lie,
 };
@@ -90,6 +89,8 @@ pub(in crate::mapgen) struct Kept<'a> {
     pub boxes: &'a [u8],
     pub protect: &'a [u8],
     pub pool5: &'a [u8],
+    /// The tiles of the cave's mouth.
+    pub mouth: &'a [usize],
     /// The Frost lakes lie on their settled bed (`style_rime::Bed`): their shores are drawn already.
     pub bed: Option<&'a crate::mapgen::style_rime::Bed>,
 }
@@ -103,7 +104,6 @@ pub(in crate::mapgen) fn shape_pools(
     kept: &Kept<'_>,
     key: (u32, u32),
 ) {
-    let mouth = cave(state).map_or_else(Vec::new, |(_, mouth)| mouth);
     let any_way = steps_to_arena(state, kept, |_| true);
     for (kind, zone) in [
         (FeatureKind::Mere, Zone::Frost),
@@ -127,7 +127,7 @@ pub(in crate::mapgen) fn shape_pools(
             let key = hash_seed(key.0, key.1, body[0] as u32, 0x706f_6f6c);
             let pool = Pool::new(state, kept, lie, &any_way, &body);
             let laid = match kind {
-                FeatureKind::Mere => pool.pond(&mouth, key),
+                FeatureKind::Mere => pool.pond(kept.mouth, key),
                 _ => pool.crescents(key).or_else(|| pool.pond(&[], key)),
             };
             if let Some(laid) = laid {

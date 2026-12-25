@@ -188,6 +188,20 @@ pub struct ReservedSite {
     pub elite: bool,
     pub stream: Mulberry32,
 }
+impl ReservedSite {
+    /// P-MAP-ICEHALL-1: the ground beside the landmark that stays bare (`spec::Spec::plot`), for each hand it may be
+    /// built with; empty for a site without one. No camp's halo and no old building enters it.
+    pub fn plots(&self) -> Vec<TileRect> {
+        super::plot::beside(self.zone, self.rect, self.camp)
+    }
+    /// The tiles of `plots`, as indexes of the map's layers.
+    pub fn plot_tiles(&self) -> impl Iterator<Item = usize> {
+        self.plots().into_iter().flat_map(|r| {
+            (r.y..r.y + r.h as i32)
+                .flat_map(move |y| (r.x..r.x + r.w as i32).map(move |x| super::plot::index((x, y))))
+        })
+    }
+}
 
 /// The zones that reserve a site, in the order of `AttemptState::reserved` and of placement (P-MAPGEN-SIG-HOLY-1: the
 /// Holy hall last). A function, not a const: `tests/content.rs` reads consts as tunables.

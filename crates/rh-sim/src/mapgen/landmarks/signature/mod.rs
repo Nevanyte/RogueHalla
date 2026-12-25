@@ -29,12 +29,14 @@ mod church;
 mod definition;
 mod flow;
 pub mod frame;
+pub mod plot;
 mod site;
 pub mod spec;
 #[cfg(test)]
 mod tests;
 mod volcano;
 
+use crate::constants::TILE;
 use crate::content::FactionId;
 use crate::map::{TILE_FLOOR, TILE_LOW, TILE_WALL};
 use crate::mapdata::{
@@ -59,7 +61,7 @@ pub use self::definition::{
 };
 pub(crate) use self::site::{at, front, Built, Piece, Site};
 use self::site::{
-    bounds, camp_halo, centred_camps, entrance_door, hall_params, mark_halo, pick, stamp, written,
+    bounds, camp_halo, centred_camps, entrance_door, hall_params, halos_but, pick, stamp, written,
 };
 
 // Stays in this file: `crates/rh-sim/tests/content.rs` reads the tunables from `signature/mod.rs` by path.
@@ -378,16 +380,17 @@ impl<'f> SignatureContext<'f> {
             return false;
         }
         fans.iter().any(|&(owner, (x0, y0, x1, y1))| {
-            let mut halo = vec![0u8; W * H];
-            for &t in reserved
-                .iter()
-                .enumerate()
-                .filter(|&(k, _)| k != owner)
-                .flat_map(|(_, r)| r.camp.iter().chain(&r.extra))
-            {
-                mark_halo(&mut halo, t);
-            }
+            let halo = halos_but(reserved, owner);
             (y0..=y1).any(|y| (x0..=x1).any(|x| halo[y * W + x] != 0))
+        })
+    }
+
+    /// P-MAP-ICEHALL-1: whether the halo of a camp another site carries reaches into a site's plot
+    /// (`ReservedSite::plots`): the round fails, as with a hard fan.
+    pub fn plot_holds_a_site_camp(&self, reserved: &[ReservedSite]) -> bool {
+        reserved.iter().enumerate().any(|(k, r)| {
+            let halo = halos_but(reserved, k);
+            r.plot_tiles().any(|i| halo[i] != 0)
         })
     }
 
@@ -519,6 +522,14 @@ impl<'f> SignatureContext<'f> {
                 _ => None,
             };
             let pinned = entry.site_camps.is_some() && matches!(entry.placement, Placement::Pin(_));
+            let clear = |r: &TileRect| {
+                let (x0, y0) = (r.x, r.y);
+                let (x1, y1) = (x0 + r.w as i32, y0 + r.h as i32);
+                x0 >= 0 && y0 >= 0 && x1 <= W as i32 && y1 <= H as i32 && {
+                    let sum = |x: i32, y: i32| bad[y as usize * stride + x as usize];
+                    sum(x1, y1) + sum(x0, y0) - sum(x0, y1) - sum(x1, y0) == 0
+                }
+            };
             let mut candidates: Vec<(usize, usize, Vec<usize>)> = Vec::new();
             let mut deepest: Option<(f64, usize, usize)> = None;
             for y in 0..=H - side {
@@ -548,7 +559,22 @@ impl<'f> SignatureContext<'f> {
                             }
                             None => pin.into_iter().collect(),
                         };
-                        candidates.push((x, y, camps));
+                        let rect = TileRect {
+                            x: x as i32,
+                            y: y as i32,
+                            w: side as u32,
+                            h: side as u32,
+                        };
+                        let plots = match (&entry.plot, drawing) {
+                            (Some(plot), Some(bp)) => {
+                                let camp = camps.first().copied();
+                                site::plots_beside(plot, bp, entry.placement, rect, camp, d)
+                            }
+                            _ => Some(Vec::new()),
+                        };
+                        if plots.is_some_and(|p| p.iter().all(clear)) {
+                            candidates.push((x, y, camps));
+                        }
                     } else if z == Zone::Plague
                         && r >= centroid
                         && deepest.is_none_or(|(best, _, _)| r > best)
@@ -722,13 +748,17 @@ impl<'f> SignatureContext<'f> {
             camp: r.camp.map(|t| ((t % W) as i32, (t / W) as i32)),
         };
         let (mut built, landing, marks) = stamp(&site, &mut rng, spec, drawing.as_ref(), &target)?;
+        let open = Site {
+            inner: None,
+            ..site
+        };
+        let bare = plot::tiles(spec, &landing);
+        if !bare.iter().all(|&(x, y)| open.floor(x, y)) {
+            return None;
+        }
         if zone == Zone::Fire {
             // P-MAPGEN-SIG-SCALE-4: the flows continue from the cone's outlet runs, before anything is written
             // (after the write, `near1` holds the cone's own apron). They leave the site: their `Site` is unconfined.
-            let open = Site {
-                inner: None,
-                ..site
-            };
             let bp = drawing.as_ref()?;
             // Everything about the field that is not one of the stream's draws is keyed on the attempt.
             let key = hash_seed(
@@ -745,6 +775,13 @@ impl<'f> SignatureContext<'f> {
         for piece in &built.pieces {
             features.push((piece.kind, self.write(stage, terrain, zone, piece)));
             wrote.extend(piece.cells.iter().map(|&(i, t, k)| (i as u32, t, k)));
+        }
+        // The plot is kept as a building's box is: closed to spawns with the ring round it, to rock, water and loot.
+        for &(x, y) in &bare {
+            stage.masks.boxes[plot::index((x, y))] = 1;
+            for ring in (-1..=1).flat_map(|p| (-1..=1).map(move |q| at(x + p, y + q))) {
+                ring.into_iter().for_each(|i| stage.masks.near1[i] = 1);
+            }
         }
         // Ascending by tile, one entry per tile: the stable sort keeps write order among a tile's entries, and the last
         // one (the layers' value) replaces the earlier.
@@ -967,7 +1004,31 @@ impl<'f> SignatureContext<'f> {
                         )
                 })
         });
-        owned_ok && door_ok && apron_ok && self.aprons_apart(map)
+        owned_ok && door_ok && apron_ok && self.aprons_apart(map) && self.plots_bare(map)
+    }
+
+    /// `intact`'s check of the plots (`spec::Spec::plot`) of the landmarks that stand: bare floor, without a crate or loot.
+    fn plots_bare(&self, map: &GameMapData) -> bool {
+        let loot = map.crate_spots.iter().chain(&map.ground_spots);
+        let loot: Vec<Option<usize>> = loot
+            .map(|p| at((p.x / TILE) as i32, (p.y / TILE) as i32))
+            .collect();
+        let bare = |&i: &usize| {
+            map.tiles[i] == TILE_FLOOR
+                && map.terrain[i] == 0
+                && map.feature_grid[i] == 0
+                && !loot.contains(&Some(i))
+        };
+        let stands = |s: &spec::Spec| map.anchors.iter().any(|a| a.zone == s.zone);
+        self.landmarks
+            .iter()
+            .filter(|(s, _)| s.plot.is_some() && stands(s))
+            .all(|(s, drawing)| {
+                let tiles = drawing
+                    .as_ref()
+                    .and_then(|bp| plot::of(s, bp, &map.features, &map.tiles));
+                tiles.is_some_and(|t| t.iter().all(bare))
+            })
     }
 
     /// `intact`'s entrance check: every entrance tile of every anchor holds exactly what its landmark's drawing wrote

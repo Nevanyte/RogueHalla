@@ -61,9 +61,10 @@ pub(in crate::mapgen) fn bank_walls(
     input: &repair::Input<'_>,
     nets: &repair::Nets,
     pool5: &[u8],
+    mouth: &[usize],
     key: (u32, u32),
 ) {
-    let walls = Walls::find(state);
+    let walls = Walls::find(state, mouth);
     let rock = heaped(state, input, nets, pool5, &walls, key);
     // The region with the most floor to spare goes first: its rock lowers the bar the others are held to.
     let mut slots: Vec<usize> = (1..=ZONES).collect();
@@ -98,43 +99,28 @@ pub(in crate::mapgen) fn bank_walls(
 }
 
 /// The walls that carry banks: the map's outer wall and the cave's outer walls.
-struct Walls {
+struct Walls<'a> {
     on: Vec<bool>,
-    /// The cave's box, and the floor gaps in its edge.
+    /// The box of the cave's walls. Its edge has open notches beside the mouth, so the mouth is the drawing's own.
     cave: Option<[usize; 4]>,
-    mouth: Vec<usize>,
+    mouth: &'a [usize],
 }
-impl Walls {
-    fn find(state: &repair::State) -> Self {
+impl<'a> Walls<'a> {
+    fn find(state: &repair::State, mouth: &'a [usize]) -> Self {
         let mut on: Vec<bool> = (0..W * H)
             .map(|t| t % W == 0 || t / W == 0 || t % W == W - 1 || t / W == H - 1)
             .collect();
-        for (t, on) in on.iter_mut().enumerate() {
-            *on |= state.tiles[t] == TILE_WALL && kind_at(state, t) == Some(FeatureKind::Cave);
-        }
-        let (cave, mouth) = cave(state).unzip();
-        let mouth = mouth.unwrap_or_default();
+        let of_cave = |t: &usize| {
+            state.tiles[*t] == TILE_WALL && kind_at(state, *t) == Some(FeatureKind::Cave)
+        };
+        let cave: Vec<usize> = (0..W * H).filter(of_cave).collect();
+        cave.iter().for_each(|&t| on[t] = true);
+        let cave = (!cave.is_empty()).then(|| extent(&cave));
         Self { on, cave, mouth }
     }
     fn in_cave(&self, tile: usize) -> bool {
         self.cave.is_some_and(|b| inside(b, tile))
     }
-}
-/// The box of Frost's cave and its mouth: the floor gaps in the edge of the box.
-pub(super) fn cave(state: &repair::State) -> Option<([usize; 4], Vec<usize>)> {
-    let walls: Vec<usize> = (0..W * H)
-        .filter(|&t| state.tiles[t] == TILE_WALL && kind_at(state, t) == Some(FeatureKind::Cave))
-        .collect();
-    let edge = (!walls.is_empty()).then(|| extent(&walls))?;
-    let mouth = (0..W * H)
-        .filter(|&t| {
-            let (x, y) = (t % W, t / W);
-            state.tiles[t] == TILE_FLOOR
-                && inside(edge, t)
-                && (x == edge[0] || y == edge[1] || x == edge[2] || y == edge[3])
-        })
-        .collect();
-    Some((edge, mouth))
 }
 fn inside([x0, y0, x1, y1]: [usize; 4], tile: usize) -> bool {
     (x0..=x1).contains(&(tile % W)) && (y0..=y1).contains(&(tile / W))
@@ -146,7 +132,7 @@ fn heaped(
     input: &repair::Input<'_>,
     nets: &repair::Nets,
     pool5: &[u8],
-    walls: &Walls,
+    walls: &Walls<'_>,
     key: (u32, u32),
 ) -> Vec<usize> {
     let key = hash_seed(key.0, key.1, 0x6261_6e6b, 0);
@@ -163,9 +149,9 @@ fn heaped(
                 return false;
             };
             let deep = RULES.mean + RULES.wide.1 * wide.at(t) + RULES.fine.1 * fine.at(t);
-            // The ground just outside the cave is the landmark's own: only the cave's banks stand on it.
+            // The ground just outside the cave is the landmark's own: only the cave's banks stand on it, off its plot.
             let ground =
-                walls.in_cave(wall) || (input.protect[t] == 0 && input.landmark_box[t] == 0);
+                input.landmark_box[t] == 0 && (walls.in_cave(wall) || input.protect[t] == 0);
             crate::math::sqrt(d2 as f64) <= deep
                 && ground
                 && input.camps.iter().all(|c| distance(t, c.site) > RULES.camp)

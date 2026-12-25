@@ -103,6 +103,39 @@ pub(super) fn centred_camps(
         .collect()
 }
 
+/// P-MAP-ICEHALL-1: the plots (`spec::Spec::plot`) of a landmark whose site would be `rect`, one for each hand that lies
+/// elsewhere: `bp` landed there by `placement` as `stamp` will, on `camp` or in the middle. `None` when it does not land.
+pub(super) fn plots_beside(
+    plot: &super::plot::Plot,
+    bp: &Blueprint,
+    placement: Placement,
+    rect: TileRect,
+    camp: Option<usize>,
+    d: &Definition,
+) -> Option<Vec<TileRect>> {
+    let b = d.bands[0];
+    let inner = TileRect {
+        x: rect.x + b,
+        y: rect.y + b,
+        w: rect.w.checked_sub(2 * b as u32)?,
+        h: rect.h.checked_sub(2 * b as u32)?,
+    };
+    let camp = camp.map(|t| ((t % W) as i32, (t / W) as i32));
+    let at = match placement {
+        Placement::Pin(_) => camp?,
+        Placement::Centre => (inner.x + inner.w as i32 / 2, inner.y + inner.h as i32 / 2),
+    };
+    let front = axis(front(at.0, at.1));
+    let mut out = Vec::new();
+    for mirrored in [false, true] {
+        let o = Orientation { front, mirrored };
+        let landing = bp.land(placement, o, &Target { inner, camp })?;
+        out.push(plot.rect(landing.footprint, o));
+    }
+    out.dedup();
+    Some(out)
+}
+
 /// What `intact` accepts on the entrance tiles of drawing `bp` under entrance rule `rule` (`Door`): `Ok(None)` for a
 /// drawing without an entrance, `Err` when its entrance tiles' glyphs do not all write one thing (or a tile has no
 /// glyph): such an entry cannot be judged by one door and is refused (`SignatureContext::from_definition`).
@@ -430,6 +463,17 @@ pub(crate) fn front(x: i32, y: i32) -> u8 {
         }
     }
     best.0 as u8
+}
+
+/// The halos of the camps the sites carry, but for those of site `owner`.
+pub(super) fn halos_but(reserved: &[ReservedSite], owner: usize) -> Vec<u8> {
+    let mut halo = vec![0u8; W * H];
+    for (_, r) in reserved.iter().enumerate().filter(|&(k, _)| k != owner) {
+        for &t in r.camp.iter().chain(&r.extra) {
+            mark_halo(&mut halo, t);
+        }
+    }
+    halo
 }
 
 /// The certifier's camp halo (`certify` `protected`): the clearing grown by the halo span.

@@ -383,9 +383,12 @@ impl<'f> Pipeline<'f> {
         };
         let clear = vec![0; W * H];
         let camps: Vec<usize> = s.layout.camps.iter().map(|c| c.site).collect();
-        let hard = self
+        let mut hard = self
             .spawns
             .style_protect(&s.layout.camps, &clear, &vec![0; W * H], &clear);
+        for t in s.reserved.iter().flat_map(|r| r.plot_tiles()) {
+            hard[t] = 1;
+        }
         let starts = spawns::starts(
             &self.spawns,
             &spawns::PoolInput {
@@ -655,6 +658,13 @@ impl<'f> Pipeline<'f> {
                 })
             })
             .collect();
+        let mouth: Vec<usize> = placed
+            .iter()
+            .flat_map(|p| p.anchors())
+            .filter(|a| a.zone == Zone::Frost)
+            .flat_map(|a| &a.entrance)
+            .map(|t| t.y as usize * W + t.x as usize)
+            .collect();
         if styled {
             let before = state.tiles.clone();
             let mut style = style_runtime::State::new(
@@ -732,6 +742,7 @@ impl<'f> Pipeline<'f> {
                         boxes: &landmark.masks.boxes,
                         protect: &protect,
                         pool5: &picked.protection.pool5,
+                        mouth: &mouth,
                         bed: bed.as_ref(),
                     },
                     natural_key,
@@ -789,12 +800,17 @@ impl<'f> Pipeline<'f> {
             &self.spots,
         )
         .map_err(|_| Error::Leaf("camp spots admission"))?;
+        // No crate stands on a landmark's plot: to the crates it belongs to no region.
+        let mut crate_zone = state.zone.clone();
+        for t in signature::plot::on_map(&state.features, &state.tiles) {
+            crate_zone[t] = 0;
+        }
         let crates = spots::weapon_crates(
             spots::CrateInput {
                 fixed: self.fixed,
                 tiles: &state.tiles,
                 terrain: &state.terrain,
-                zone: &state.zone,
+                zone: &crate_zone,
                 feature_owner: &state.feature_owner,
                 features: &state.features,
                 pool: &pool,
@@ -842,6 +858,7 @@ impl<'f> Pipeline<'f> {
                 &input,
                 &nets,
                 &picked.protection.pool5,
+                &mouth,
                 natural_key,
             );
             if let Some(bed) = &bed {

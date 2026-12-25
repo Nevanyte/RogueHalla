@@ -1,6 +1,7 @@
 //! Stage 1: keep-clear mask and tall-prop corridors.
 use crate::Rules;
 use rh_sim::mapdata::{FeatureKind, GameMapData};
+use rh_sim::mapgen::landmarks::signature::plot;
 
 const TILE: f64 = 32.0;
 
@@ -68,6 +69,9 @@ pub fn keep_clear(map: &GameMapData, rules: &Rules) -> Vec<bool> {
         {
             *slot = true;
         }
+    }
+    for t in plot::on_map(&map.features, &map.tiles) {
+        out[t] = true;
     }
     out
 }

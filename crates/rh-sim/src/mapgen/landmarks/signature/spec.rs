@@ -9,6 +9,7 @@
 //! tree's tiles keep out of earlier aprons, the cave's ice is floor, the church's fence is LOW), the difference is a
 //! glyph here, not code.
 use super::blueprint::{EntranceRule, Glyph, Legality, Legend, Placement, Write};
+use super::plot::Plot;
 use super::{catalog_codes, Definition};
 use crate::mapdata::{FeatureJob, FeatureKind, Zone};
 use crate::mapgen::certify::rules::R;
@@ -138,6 +139,9 @@ pub struct Spec {
     /// P-MAPGEN-SIG-HOLY-1-fix: the params the entry's own feature (the one of kind `Spec::kind`) is written with
     /// (`MapFeature::p`, `FeatureParams`). `SignatureContext::write` reads it.
     pub params: FeatureParams,
+    /// P-MAP-ICEHALL-1: ground beside the landmark that stays bare (`Plot`). The site is chosen with room for it in the
+    /// region (`SignatureContext::reserve`), and no camp, building, rock, water, crate or quest takes it.
+    pub plot: Option<Plot>,
 }
 
 /// A glyph that writes `write`, owned by `feature`, on a tile passing `legality`.
@@ -178,6 +182,17 @@ fn landmark(kind: FeatureKind) -> FeatureSpec {
         job: FeatureJob::Landmark,
         anchor: FeatureAnchor::Centre,
     }
+}
+
+/// Five by five tiles beside the ice hall, one tile off the wall on the left hand of who looks out of the mouth: columns 30
+/// to 34 and rows 20 to 24 of the drawing. They turn with the hall and stay on that hand when it is mirrored.
+fn ice_hall_plot() -> Plot {
+    Plot::one_handed([
+        [30, 34, 20, 24],
+        [4, 8, 30, 34],
+        [-6, -2, 4, 8],
+        [20, 24, -6, -2],
+    ])
 }
 
 /// The table for definition `d`, one entry per landmark in `reserved_zones` order (Fire, Sentenced, Plague, Frost,
@@ -223,6 +238,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             }),
             fan_hold: FanHold::Hard,
             params: FeatureParams::None,
+            plot: None,
         },
         // The church (`#` walls, `P` pillars) and its graveyard (`G` headstones, `+` the LOW fence), `E` on the camp;
         // `D` is the lane-facing door and `R` is the opposite rear door; the entrance remains the churchyard's main
@@ -265,6 +281,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             fan: None,
             fan_hold: FanHold::Hard,
             params: FeatureParams::None,
+            plot: None,
         },
         // The bog tree (`T` trunk, `r` roots, `%` marsh), off every apron marked before it, centred in its site; the
         // entrance is the causeways `:` on the box's edge.
@@ -292,6 +309,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             fan: None,
             fan_hold: FanHold::Hard,
             params: FeatureParams::None,
+            plot: None,
         },
         // The cave (`#` walls, `R` rock, `=` ice floor), `E` on the camp; the entrance is the mouth `D`.
         Spec {
@@ -325,6 +343,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             }),
             fan_hold: FanHold::Soft,
             params: FeatureParams::None,
+            plot: Some(ice_hall_plot()),
         },
         // The Holy hall (P-MAPGEN-SIG-HOLY-1): an open colonnade of 3 x 3 piers and the shrine (`#` walls), the shrine's
         // healing light `L` (floor of the catalog's `light` terrain), `E` the two camps on the nave's centre line, `D` the
@@ -365,6 +384,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             fan: None,
             fan_hold: FanHold::Hard,
             params: FeatureParams::Hall,
+            plot: None,
         },
     ]
 }

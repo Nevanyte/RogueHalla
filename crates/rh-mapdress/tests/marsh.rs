@@ -417,28 +417,28 @@ const OTHER_ZONES: [Zone; 4] = [Zone::Fire, Zone::Sentenced, Zone::Frost, Zone::
 /// before the change with the shipped rules. Not captured from legacy.
 const SIG_GOLDEN: [[u64; 4]; 4] = [
     [
-        0xfd68458f22f3ce51,
-        0xa4d5db5ac403adb9,
-        0xa381551b0d8d574c,
-        0xcf336857895ad22d,
+        0xefc37d3bae3c20a7,
+        0xbf810ccb4351d6f4,
+        0x834ec71f2f63120e,
+        0x4d772f3166d5a0ff,
     ],
     [
-        0xdb5ee5af97094d4d,
-        0xdd548711c8a85154,
-        0x2993f88817598d81,
-        0xe61b268acbeb41ed,
+        0x3a33e59a03d56080,
+        0x61c0e7bbe36265f3,
+        0x3edfce4be4f0b89d,
+        0x8f7b223715c260f5,
     ],
     [
-        0x150742e111fc93f4,
-        0x8e636c49b4e357fb,
-        0x1a8a82a0f4b6a097,
-        0x3a8b0789212a3f6f,
+        0x30135d28d4e2ac86,
+        0x8df2331970ee5fbd,
+        0x1d795f9ce2b8082f,
+        0x38838cea4676529f,
     ],
     [
-        0x4f99368e9f6dd7a3,
-        0xc7f10ce939baa966,
-        0x3e33697f8863d6b1,
-        0x52f6f8e4a2b875b0,
+        0xe518afb0e18568bc,
+        0x5d5373892238f711,
+        0x53da6b8329f3bb0c,
+        0x86668bc7f5952317,
     ],
 ];
 /// The same for the default (option off) maps.

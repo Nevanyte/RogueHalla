@@ -167,7 +167,7 @@ pub(in crate::mapgen) fn contour_borders(
     true
 }
 
-/// The tiles whose region is settled: the ring road, the landmark sites, their fans and the camps' halos.
+/// The tiles whose region is settled: the ring road, the landmark sites, their plots and fans, and the camps' halos.
 fn pinned(state: &AttemptState, fixed: &FixedLayout) -> Vec<bool> {
     let mut out = vec![false; W * H];
     for &t in &fixed.ring_tiles {
@@ -188,11 +188,15 @@ fn pinned(state: &AttemptState, fixed: &FixedLayout) -> Vec<bool> {
     out
 }
 
-/// The boxes of the landmark sites and their fans: first and last column and row.
+/// The boxes of the landmark sites, their plots and their fans: first and last column and row.
 fn sites(state: &AttemptState) -> Vec<[usize; 4]> {
-    let rects = state.reserved.iter().map(|r| {
-        let (x, y) = (r.rect.x as usize, r.rect.y as usize);
-        [x, y, x + r.rect.w as usize - 1, y + r.rect.h as usize - 1]
+    let boxes = state
+        .reserved
+        .iter()
+        .flat_map(|r| r.plots().into_iter().chain([r.rect]));
+    let rects = boxes.map(|r| {
+        let (x, y) = (r.x as usize, r.y as usize);
+        [x, y, x + r.w as usize - 1, y + r.h as usize - 1]
     });
     let fans = state.fans.iter().map(|&(x0, y0, x1, y1)| [x0, y0, x1, y1]);
     rects.chain(fans).collect()
