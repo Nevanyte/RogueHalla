@@ -348,33 +348,29 @@ impl Ctx<'_> {
         } else {
             -1.0
         };
-        let bearings: &[f64] = if big {
-            &[12.0, -62.0, 78.0, -125.0]
+        // Of each tongue: its bearing off the flow's way, how far that sways, its reach and its half width. A side flow
+        // ends in one broad fan with a short shoulder.
+        let wide = [(-16.0, 16.0), (2.2, 4.4), (1.05, 1.75)];
+        let tongues: &[(f64, [(f64, f64); 3])] = if big {
+            &[(12.0, wide), (-62.0, wide), (78.0, wide), (-125.0, wide)]
         } else {
-            &[-24.0, 62.0]
+            &[
+                (0.0, [(-17.0, 18.0), (2.0, 3.6), (1.45, 2.05)]),
+                (62.0, [(-17.0, 18.0), (0.6, 1.3), (0.9, 1.2)]),
+            ]
         };
         let n = if big {
             3 + self.hash(21, salt) as usize % 2
         } else {
             2
         };
-        bearings[..n]
+        tongues[..n]
             .iter()
             .enumerate()
-            .map(|(l, b)| {
+            .map(|(l, &(bearing, [sway, reach, half]))| {
                 let s = salt * 8 + l as u32;
-                let v = turned(way, flip * b + self.within(22, s, (-16.0, 16.0)));
-                let (far, half) = if big {
-                    (
-                        self.within(23, s, (2.2, 4.4)),
-                        self.within(24, s, (1.05, 1.75)),
-                    )
-                } else {
-                    (
-                        self.within(23, s, (1.3, 3.0)),
-                        self.within(24, s, (0.95, 1.5)),
-                    )
-                };
+                let v = turned(way, flip * bearing + self.within(22, s, sway));
+                let (far, half) = (self.within(23, s, reach), self.within(24, s, half));
                 Line {
                     run,
                     pond,
@@ -457,6 +453,14 @@ pub(super) fn lay(
     c.tidy(&mut cut);
     c.close(&mut cut)?;
     let rock = c.pockets(&mut cut)?;
+    // Where flows run together at the foot of the cone, the lava on an outlet's doorstep is of its own flow.
+    for (k, o) in foot.outlets.iter().enumerate() {
+        for p in o.tiles.iter().flat_map(|&t| square(t, 1)) {
+            if let Some(own) = at(p.0, p.1).and_then(|i| cut[i].as_mut()) {
+                *own = (k, None);
+            }
+        }
+    }
     let of = |k: usize, pond: Option<usize>| -> Vec<usize> {
         let own = |i: &usize| cut[*i] == Some((k, pond));
         c.ground.iter().copied().filter(own).collect()

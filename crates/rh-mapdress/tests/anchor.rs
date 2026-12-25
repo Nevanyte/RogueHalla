@@ -358,10 +358,10 @@ const OFF_GOLDEN: [u64; 8] = [
 ];
 /// The same for signature maps (seeds 1..=4) once their anchors are removed: the fallback path on those maps.
 const NO_ANCHOR_GOLDEN: [u64; 4] = [
-    0xdf7448c231d119d9,
-    0x0095d04c445f850d,
-    0xcc21c0b716d27ffb,
-    0xc7986d555bbf724f,
+    0x7846e307d7cdbfe3,
+    0xb6e3f6430a4b215a,
+    0x8ba9e66ad1498e48,
+    0x50acbad14265af1e,
 ];
 
 /// The shipped file without any `terrainRings` list (P-DRESS-MARSH-1): the marsh rings change Plague's ground, so the

@@ -511,10 +511,10 @@ fn an_origin_with_only_a_feature_measures_the_bands_from_that_features_box() {
 /// GUARD: with no `origin` anywhere the dressing is today's: seeds 1-4 (signature on), FNV-1a 64 of the whole output,
 /// measured on the stub (behaviour unchanged) with the shipped file minus the field. Not captured from legacy.
 const NO_ORIGIN_GOLDEN: [u64; 4] = [
-    0xdde7bfad81687b2d,
-    0xf7bb0dfcbf5d832d,
-    0x8107d006352a7d02,
-    0x8102d21e1052c05b,
+    0xa5c8eb30f9491324,
+    0x8242a4916ceeef6d,
+    0x1fb4d2a4d375e4aa,
+    0x75c76aed514018be,
 ];
 
 /// Re-pin helper, not a check: prints `NO_ORIGIN_GOLDEN` as it comes out on this tree, ready to paste over the constant

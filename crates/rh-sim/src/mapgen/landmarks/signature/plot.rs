@@ -7,6 +7,7 @@ use super::spec::{specs, Spec};
 use super::{at, DEFAULT_DEFINITION, W};
 use crate::map::{TILE_FLOOR, TILE_LOW, TILE_WALL};
 use crate::mapdata::{FeatureKind, MapFeature, TileRect, Zone};
+use std::collections::BTreeSet;
 
 /// The bare ground of one landmark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub struct Plot {
     /// First and last column, first and last row, counted on the map (x east, y south) from the north-west tile of the
     /// landmark's box, for each way it can stand in: front to the south, west, north and east, and the same mirrored.
     pub rects: [[i32; 4]; 8],
+    /// Tiles straight ahead of the landmark's entrance that are not of the plot: something else leaves there.
+    pub ahead: i32,
 }
 
 impl Plot {
@@ -21,6 +24,7 @@ impl Plot {
     pub fn one_handed([s, w, n, e]: [[i32; 4]; 4]) -> Self {
         Self {
             rects: [s, w, n, e, s, w, n, e],
+            ahead: 0,
         }
     }
     /// The ground beside a box at `footprint` that lies in the way `o`.
@@ -54,14 +58,24 @@ pub(super) fn beside(zone: Zone, rect: TileRect, camp: Option<usize>) -> Vec<Til
     entry.and_then(of).unwrap_or_default()
 }
 
-/// The tiles of the plot of `spec` with its drawing landed as `landing`, in row order; none for a landmark without one.
-pub(super) fn tiles(spec: &Spec, landing: &Landing) -> Vec<Cell> {
+/// The tiles of the plot of `spec` with its `drawing` landed as `landing`, in row order: those of its rectangle that the
+/// drawing leaves empty. None for a landmark without one.
+pub(super) fn tiles(spec: &Spec, drawing: &Blueprint, landing: &Landing) -> Vec<Cell> {
     let Some(plot) = &spec.plot else {
         return Vec::new();
     };
+    let ahead = drawing.entrance(spec.entrance).into_iter();
+    let ahead = ahead.flat_map(|(x, y)| (1..=plot.ahead).map(move |k| (x, y + k)));
+    let drawn = drawing.glyphs().filter(|(_, g)| g.write != Write::Nothing);
+    let taken: BTreeSet<Cell> = drawn
+        .map(|(g, _)| g)
+        .chain(ahead)
+        .map(|g| landing.tile(g))
+        .collect();
     let r = plot.rect(landing.footprint, landing.orientation);
     (r.y..r.y + r.h as i32)
         .flat_map(|y| (r.x..r.x + r.w as i32).map(move |x| (x, y)))
+        .filter(|c| !taken.contains(c))
         .collect()
 }
 
@@ -87,7 +101,12 @@ pub(super) fn of(
     map_tiles: &[u8],
 ) -> Option<Vec<usize>> {
     let landing = landed(drawing, spec.kind, features, map_tiles)?;
-    Some(tiles(spec, &landing).into_iter().map(index).collect())
+    Some(
+        tiles(spec, drawing, &landing)
+            .into_iter()
+            .map(index)
+            .collect(),
+    )
 }
 
 /// How `drawing` lies on the finished map: its feature's box, and the way in which every wall, low and open tile fits.

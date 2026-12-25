@@ -184,6 +184,24 @@ fn landmark(kind: FeatureKind) -> FeatureSpec {
     }
 }
 
+/// The yard at the volcano's foot, where a mine front stands: on the side the camera sees, so it lies elsewhere for each way
+/// the volcano stands in, a strip of the box and up to three tiles beside it.
+fn volcano_yard() -> Plot {
+    Plot {
+        rects: [
+            [-2, 1, 9, 20],
+            [8, 17, 20, 24],
+            [5, 15, 21, 24],
+            [-1, 8, 16, 24],
+            [-2, 3, 13, 24],
+            [6, 15, 20, 24],
+            [6, 15, 21, 24],
+            [-3, 6, 14, 23],
+        ],
+        ahead: 3,
+    }
+}
+
 /// Five by five tiles beside the ice hall, one tile off the wall on the left hand of who looks out of the mouth: columns 30
 /// to 34 and rows 20 to 24 of the drawing. They turn with the hall and stay on that hand when it is mirrored.
 fn ice_hall_plot() -> Plot {
@@ -238,7 +256,7 @@ pub fn specs(d: &Definition) -> Vec<Spec> {
             }),
             fan_hold: FanHold::Hard,
             params: FeatureParams::None,
-            plot: None,
+            plot: Some(volcano_yard()),
         },
         // The church (`#` walls, `P` pillars) and its graveyard (`G` headstones, `+` the LOW fence), `E` on the camp;
         // `D` is the lane-facing door and `R` is the opposite rear door; the entrance remains the churchyard's main

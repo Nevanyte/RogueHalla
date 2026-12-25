@@ -74,7 +74,7 @@ pub const DEFAULT_DEFINITION: Definition = Definition {
     ice: 6,
     outer_slack: 2.0,
     back_slack: 2.0,
-    lava_budget: (200, 310),
+    lava_budget: (169, 279),
     field: LavaField {
         tries: 40,
         depth: 24,
@@ -748,11 +748,17 @@ impl<'f> SignatureContext<'f> {
             camp: r.camp.map(|t| ((t % W) as i32, (t / W) as i32)),
         };
         let (mut built, landing, marks) = stamp(&site, &mut rng, spec, drawing.as_ref(), &target)?;
+        // The flows leave the site, but they keep off the plot as they keep off an apron.
+        let bare = plot::tiles(spec, drawing.as_ref()?, &landing);
+        let mut shut = stage.masks.near1.clone();
+        for &c in &bare {
+            shut[plot::index(c)] = 1;
+        }
         let open = Site {
             inner: None,
+            apron: &shut,
             ..site
         };
-        let bare = plot::tiles(spec, &landing);
         if !bare.iter().all(|&(x, y)| open.floor(x, y)) {
             return None;
         }
