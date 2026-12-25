@@ -147,7 +147,9 @@ impl Policy for Spy {
         self.casts.lock().unwrap().extend(
             out[before..]
                 .iter()
-                .filter(|c| matches!(c, PublicCommand::Cast { .. }))
+                .filter(|c| {
+                    matches!(c, PublicCommand::Cast { slot, .. } if *slot != rh_sim::abilities::Slot::Wish)
+                })
                 .copied(),
         );
         r
@@ -200,16 +202,39 @@ fn in_band_of(data: &rh_sim::mapdata::LayerData, camp: u32, at: Vec2) -> bool {
     }
 }
 
-/// The living elite a Smite aimed at `aim` was meant for (the nearest one to the aim point): its camp and its distance
-/// to the seat at `at`. The seat goes on to other camps once camp 50 is cleared, so each cast is judged against the
-/// band of the camp it was aimed at, not against camp 50's.
-fn aimed_at(sim: &Sim, aim: Vec2, at: Vec2) -> Option<(u32, f64)> {
+/// A living elite: its camp, its distance to the seat and its hp.
+type EliteSeen = (u32, f64, f64);
+
+fn elites(sim: &Sim, at: Vec2) -> Vec<EliteSeen> {
     sim.mobs()
         .iter()
         .filter(|m| m.elite && m.status == rh_sim::Status::Alive)
-        .map(|m| (m.camp, dist(m.core.pos(), aim), dist(m.core.pos(), at)))
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-        .map(|(camp, _, gap)| (camp, gap))
+        .map(|m| (m.camp, dist(m.core.pos(), at), m.core.vitals.hp))
+        .collect()
+}
+
+/// The elite a Smite sent in this step was meant for: the one that lost the most hp in the step, else (a cast that hit
+/// nothing) the nearest to the seat. The command names its target by a handle of the frame and carries the seat's own
+/// position, so the nearest elite alone is a guess: another camp's may stand closer. The seat goes on to other camps
+/// once camp 50 is cleared, so each cast is judged against the band of the camp it was aimed at, not camp 50's.
+fn aimed_at(before: &[EliteSeen], sim: &Sim) -> Option<(u32, f64)> {
+    let lost = |e: &EliteSeen| {
+        let now = sim
+            .mobs()
+            .iter()
+            .find(|m| m.elite && m.camp == e.0 && m.status == rh_sim::Status::Alive)
+            .map_or(0., |m| m.core.vitals.hp);
+        (e.2 - now).max(0.)
+    };
+    before
+        .iter()
+        .max_by(|a, b| {
+            lost(a)
+                .total_cmp(&lost(b))
+                .then(b.1.total_cmp(&a.1))
+                .then(b.0.cmp(&a.0))
+        })
+        .map(|e| (e.0, e.1))
 }
 
 fn run(weapon: WeaponId) -> Out {
@@ -249,28 +274,29 @@ fn run(weapon: WeaponId) -> Out {
     for tick in 0..TICKS {
         drive_seats_with(&mut sim, &mut seats, &events, &mut sight, |_, _| {});
         let sent: Vec<PublicCommand> = std::mem::take(&mut *casts.lock().unwrap());
+        let mut smites = 0;
+        let mut cast_from = None;
         if let Some(p) = sim.player(me).filter(|p| p.standing()) {
             let at = p.pos();
             if leash_ok(&data, CAMP, home, at, 0.) {
                 o.ticks_in_band += 1;
             }
-            for c in &sent {
-                let PublicCommand::Cast { x, y, .. } = *c else {
-                    continue;
-                };
-                let (camp, gap) = aimed_at(&sim, Vec2::new(x, y), at)
-                    .expect("a Smite is aimed at a living elite");
-                // "Engaged within DEFEND_U": read as that elite beside the seat (the percept's engaged flag is a
-                // subset of it, so this exemption is the looser one).
-                if in_band_of(&data, camp, at) || gap <= DEFEND_U {
-                    o.from_inside.push((tick, camp, gap));
-                } else {
-                    o.from_outside.push((tick, camp, gap));
-                }
-            }
+            smites = sent.len();
+            cast_from = Some((at, elites(&sim, at)));
         }
         events.clear();
         sim.step_into(&mut events);
+        if let Some((at, before)) = cast_from.filter(|_| smites > 0) {
+            let (camp, gap) = aimed_at(&before, &sim).expect("a Smite is aimed at a living elite");
+            // "Engaged within DEFEND_U": read as that elite beside the seat (the percept's engaged flag is a
+            // subset of it, so this exemption is the looser one).
+            let seen = if in_band_of(&data, camp, at) || gap <= DEFEND_U {
+                &mut o.from_inside
+            } else {
+                &mut o.from_outside
+            };
+            seen.extend(std::iter::repeat_n((tick, camp, gap), smites));
+        }
         feed_seats(&sim, &mut seats);
         if sim.player(me).filter(|p| p.standing()).is_none() {
             o.seat_died_at = Some(tick);

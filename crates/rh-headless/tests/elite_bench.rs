@@ -741,13 +741,16 @@ fn twelve_banked_camps_beat_the_bare_fighter_on_the_same_fight_seed() {
         }
         assert_eq!(b["seed"], f["seed"]);
     }
-    let sum = |v: &[&Value], k: &str| v.iter().map(|c| num(c, k)).sum::<f64>();
-    let (dealt0, dealt12) = (sum(&bare, "damage_dealt"), sum(&full, "damage_dealt"));
+    // Damage a tick, not in all: a fight ends when the elite falls, so a kill caps what either fighter can deal and the
+    // better build shows as a shorter fight.
+    let rate = |c: &Value| num(c, "damage_dealt") / num(c, "ticks").max(1.);
+    let sum = |v: &[&Value]| v.iter().map(|c| rate(c)).sum::<f64>();
+    let (dealt0, dealt12) = (sum(&bare), sum(&full));
     let deaths = |v: &[&Value]| v.iter().filter(|c| s(c, "outcome") == "died").count();
     let (d0, d12) = (deaths(&bare), deaths(&full));
     assert!(
         dealt12 >= dealt0 * CONTROL_DEALT_RATIO,
-        "damage dealt with 12 banked camps {dealt12} vs bare {dealt0}: needs x{CONTROL_DEALT_RATIO}"
+        "damage a tick with 12 banked camps {dealt12} vs bare {dealt0}: needs x{CONTROL_DEALT_RATIO}"
     );
     assert!(
         d12 < d0,
@@ -756,21 +759,18 @@ fn twelve_banked_camps_beat_the_bare_fighter_on_the_same_fight_seed() {
     let better = bare
         .iter()
         .zip(&full)
-        .filter(|(b, f)| num(f, "damage_dealt") > num(b, "damage_dealt"))
+        .filter(|(b, f)| rate(f) > rate(b))
         .count();
     assert!(
         better * 4 >= bare.len() * 3,
         "at least three quarters of the paired fights deal more with the build: {better} of {}",
         bare.len()
     );
-    // More camps never mean less damage in total (0 < 6 < 12 < 18).
-    let by_col: Vec<f64> = COLUMNS[..4]
-        .iter()
-        .map(|c| sum(&get(c), "damage_dealt"))
-        .collect();
+    // More camps never mean less damage a tick (0 < 6 < 12 < 18).
+    let by_col: Vec<f64> = COLUMNS[..4].iter().map(|c| sum(&get(c))).collect();
     assert!(
         by_col.windows(2).all(|w| w[0] < w[1]),
-        "damage dealt rises with banked camps: {by_col:?}"
+        "damage a tick rises with banked camps: {by_col:?}"
     );
 }
 
