@@ -1,7 +1,8 @@
 # Hand-off of the server lane: new elites, new hit areas and the Plague companion
 
-**Stopped before the end, at the coordinator's request (2026-12-25).** Three packets are pushed on their own branches. The other four are only on `cloud/server-lane-open`, one on top of the
-other; the last three were never run through the whole suites. Start: `cloud-task/SERVER-1224` @ 696e0c5e7. The measurements are in [README.md](README.md).
+**Merged into `feature/unity-rework` on the owner's word (2026-12-25).** The merge brings the working state of `integration/cloud-1224` with it, on which the seven stand. What the joining
+needed, what was run on the joined code and what is still open: [After the merge](#after-the-merge). Start of the lane: `cloud-task/SERVER-1224` @ 696e0c5e7. The measurements are in
+[README.md](README.md); they were taken before the merge, with the old hero kits.
 
 **These seven may go into the game only together with the client's new figures** (`P-ZOMBIE-LOOK-1` and the client packets named in section 12 of the
 briefs). An old client refuses protocol 25, the Glacial Warden's feet would slide, and creatures would be hit where no figure is drawn.
@@ -11,10 +12,10 @@ briefs). An old client refuses protocol 25, the Glacial Warden's feet would slid
 | P-FIRE-LEAP-3 | 842b083d1 | `cloud/server-leap` | LAND | run |
 | P-MOB-BEHEMOTH-1 | 9439de9c8 | `cloud/server-behemoth` | LAND WITH NOTES (1) | run |
 | P-ELITE-WINDUP-1 | 7e4ff05b0 | `cloud/server-windup` | LAND WITH NOTES (1) | run, three red ones explained below |
-| P-HITBOX-NEW-MODELS-1 | 2d09824f4 | `cloud/server-lane-open` | LAND WITH NOTES (1) | run, one red one explained below |
-| P-ELITE-SPEED-1 | af4c7184a | `cloud/server-lane-open` | LAND | **not run** |
-| P-ZOMBIE-RISE-1 | ec61ab445 | `cloud/server-lane-open` | judged right and complete | **not run** |
-| P-ZOMBIE-RISE-2 | 9a056830d | `cloud/server-lane-open` | REJECT, repaired, then LAND | **not run** |
+| P-HITBOX-NEW-MODELS-1 | 2d09824f4 | `cloud/server-rise-2` | LAND WITH NOTES (1) | run, one red one explained below |
+| P-ELITE-SPEED-1 | af4c7184a | `cloud/server-rise-2` | LAND | run on the end state |
+| P-ZOMBIE-RISE-1 | ec61ab445 | `cloud/server-rise-2` | judged right and complete | run on the end state |
+| P-ZOMBIE-RISE-2 | 9a056830d | `cloud/server-rise-2` | REJECT, repaired, then LAND | run on the end state |
 
 "Run" is fmt, both clippy runs, all 401 test programs, the parity report, the determinism sweep, the JS decoder and `sync-net.sh --check`. The commits with measurements had a review of their
 own; its six notes were about wording and are worked in.
@@ -127,7 +128,7 @@ RISKS:           for the client packet (note of the review): HitboxPresentationE
 ```
 PACKET:          P-ELITE-SPEED-1 — not in the plan: coordinator 2026-12-23, from the owner's direction that weight must be felt
 BRANCH:          cloud/server-lane-open @ af4c7184a
-GATE:            NOT RUN on this commit: stopped after fmt
+GATE:            whole suites on the end state of the lane, not on this commit (After the merge)
 CHANGED:         rh-sim: constants.rs, manner.rs; by script the five copies of the content hash; docs/evidence/elite-speed-2026-12/
 D-RULES:         D1: loose proof, the legacy circle bit for bit; D2: his camp within 1 % in all four groups (limit 15 %);
                  his `kind_death` row did not move and stays
@@ -143,7 +144,7 @@ RISKS:           the floor of all slows (0.35 of the common pace) is absolute, s
 ```
 PACKET:          P-ZOMBIE-RISE-1 — not in the plan: owner request 2026-12-23
 BRANCH:          cloud/server-lane-open @ ec61ab445
-GATE:            NOT RUN: the whole suites are missing
+GATE:            whole suites on the end state of the lane, not on this commit (After the merge)
 CHANGED:         rh-sim: systems/{mobs,mod,plague_zombies}.rs, systems/plague_rise_world_tests.rs (new)
 D-RULES:         D1: the corpse fixtures keep the instant raising; D2 n/a; D5 owner-directed
 DEVIATIONS:      proposed, unsigned: at the end of the brief
@@ -161,7 +162,7 @@ moved his owner stood up outside its locked gates.
 ```
 PACKET:          P-ZOMBIE-RISE-2 — not in the plan: owner request 2026-12-23, decided by the coordinator 2026-12-24
 BRANCH:          cloud/server-lane-open; the packet itself is 9a056830d
-GATE:            NOT RUN: the whole suites are missing. Before the last small repairs: `rh-protocol` green, eight delivery and readout files of
+GATE:            whole suites on the end state of the lane (After the merge). Before the last small repairs: `rh-protocol` green, eight delivery and readout files of
                  `rh-policy` green, C# library 2839 of 2839, JS decoder and browser proof green, `sync-net.sh --check` clean
 CHANGED:         rh-sim observe.rs, observe/public.rs, plague_zombies.rs; rh-protocol; rh-policy delivery and version pins; rh-server wire tests; the C# library
                  and its Unity copy (sync-net.sh); JS decoder and browser proof; protocol/fixtures/v25.json (by its command);
@@ -195,10 +196,32 @@ golden vectors for all three languages; the second review says LAND.
 
 `python3 scripts/readability_check.py`: `art/` has no README (red on the base). `measure.mjs --check`: red on the base.
 
+## After the merge
+
+The merge into `feature/unity-rework` met P-BALANCE-KITS-1 (five hero kits, an upgraded RaidBot), pushed the same day: 13 files in conflict. What the joining needed beyond them:
+
+- **The hit multiplier** is in the packet now, so the champion panel and the block no longer multiply by it. The companion takes his numbers from the kit.
+- **RaidBot and Feed or Hunt:** the view of `integration/cloud-1224` lists the three portions first and the forager last, the bot expected the reverse and never fed the animal (0 of 5 seeds).
+  Repaired in `quest/search.rs`.
+- **`raid_sustain.rs`** keeps the lost fight of both sides. The upgraded bot leaves five members by itself, so that scene has no control any more; it asks all 14 seeds to be left within a
+  second and survived.
+- **Written again, each by its command and with the owner's approval:** the card provenance chain ([note](../ci-provenance-refresh-2026-12-25-server-lane/README.md)), the bench golden
+  `camp_bench_quick_400.json` (only cells with the new hit areas differ), and `tools/balance-camps/minute5_builds.json` (61 builds, 66 before).
+
+Run on the joined code: fmt, both clippy runs, all 403 test programs, the C# library, the parity report, the determinism sweep, the JS decoder, `sync-net.sh --check`, the release-only checks of
+`scripts/gate.sh`, `pox_behemoth_camp`, the headless smoke. `rh-sim`, the C# library, the parity report and the sweep ran before the bot's repair, which touches `rh-policy` only.
+**One test is red:** the bush test above. It comes with `integration/cloud-1224`, belongs to the maps lane, and turns the `rust` job of CI red on `feature/unity-rework`.
+
+Reviewed as an integration merge (`reviewer-opus`): LAND WITH NOTES (3), and the commits after it LAND WITH NOTES (1, worked in). Open from the first:
+
+- `kind_death` and `weapon_factor` in `raid/values.rs` were measured with the old kits. Bots price an elite fight the same for every hero, while Fire now hits monsters softer and Holy harder.
+  Repair: `camp_bench --elite` on the merged code, then `kind_death.py`.
+- `pox_behemoth_camp.rs` is green, but its two numbers were measured without the new kits.
+- DEV-062 quotes 96 raids measured before this merge. Run `hero_lab` and `hero_duel` again before the row is signed.
+
 ## Not done
 
-- The whole suites, clippy and the determinism sweep on P-ELITE-SPEED-1, P-ZOMBIE-RISE-1 and P-ZOMBIE-RISE-2, and the C# library on the last commit of P-ZOMBIE-RISE-2 (a Stage 4 case was added after its last run).
-- The release-only checks of `scripts/gate.sh` (`frost_wall_bots`, `frost_wall_live`, `brain_choices`).
-- The bench golden and the Smite test above.
+- The Rat Ogre's warning for other clients, the silent end of a raised blow, the client's new figures (see the packets above).
+- Shared records: `docs/MIGRATION.md`, `docs/CONTRACTS.md:20` and `docs/DEVIATIONS.md` are untouched; the proposed edits stand in the reports above.
 
-No deploy, no pull request, no merge, no number tuned. Not run here: Unity, the Docker witnesses, PostgreSQL suites, arm64.
+No deploy, no pull request. Not run here: Unity, the PostgreSQL suites, the source witnesses of CI except the three card captures, arm64.

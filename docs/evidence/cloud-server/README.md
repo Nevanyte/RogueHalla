@@ -80,4 +80,4 @@ Reports are not kept here (3 MB each); every program is deterministic for a comm
 ## What this does not show
 
 How it feels, and what people make of it. The bench's fighters never step out of a warning and the bots hardly do, so the deaths above are those of heroes who take every blow. The column
-`bot_sample` of `camp_bench` is left out: its sample of builds (`minute5_builds.json`) is out of date.
+`bot_sample` of `camp_bench` is left out: its sample of builds (`minute5_builds.json`) was out of date then.
