@@ -108,7 +108,7 @@ attack slow still move a blow off the grid.
 
 ```
 PACKET:          P-HITBOX-NEW-MODELS-1 — not in the plan: coordinator request 2026-12-24
-BRANCH:          cloud/server-lane-open @ 2d09824f4
+BRANCH:          cloud/server-rise-2 @ 2d09824f4
 GATE:            FAIL by one test, the bench golden (table at P-ELITE-WINDUP-1). Whole suites 4722 passed, 23 failed; the others are oracles of
                  later packets and the bush test. Run on a commit that differs in evidence text only
 CHANGED:         rh-sim: archetype.rs; tools/hitbox-measure/measure.mjs; by script the five copies of the content hash
@@ -127,7 +127,7 @@ RISKS:           for the client packet (note of the review): HitboxPresentationE
 
 ```
 PACKET:          P-ELITE-SPEED-1 — not in the plan: coordinator 2026-12-23, from the owner's direction that weight must be felt
-BRANCH:          cloud/server-lane-open @ af4c7184a
+BRANCH:          cloud/server-rise-2 @ af4c7184a
 GATE:            whole suites on the end state of the lane, not on this commit (After the merge)
 CHANGED:         rh-sim: constants.rs, manner.rs; by script the five copies of the content hash; docs/evidence/elite-speed-2026-12/
 D-RULES:         D1: loose proof, the legacy circle bit for bit; D2: his camp within 1 % in all four groups (limit 15 %);
@@ -143,7 +143,7 @@ RISKS:           the floor of all slows (0.35 of the common pace) is absolute, s
 
 ```
 PACKET:          P-ZOMBIE-RISE-1 — not in the plan: owner request 2026-12-23
-BRANCH:          cloud/server-lane-open @ ec61ab445
+BRANCH:          cloud/server-rise-2 @ ec61ab445
 GATE:            whole suites on the end state of the lane, not on this commit (After the merge)
 CHANGED:         rh-sim: systems/{mobs,mod,plague_zombies}.rs, systems/plague_rise_world_tests.rs (new)
 D-RULES:         D1: the corpse fixtures keep the instant raising; D2 n/a; D5 owner-directed
@@ -161,7 +161,7 @@ moved his owner stood up outside its locked gates.
 
 ```
 PACKET:          P-ZOMBIE-RISE-2 — not in the plan: owner request 2026-12-23, decided by the coordinator 2026-12-24
-BRANCH:          cloud/server-lane-open; the packet itself is 9a056830d
+BRANCH:          cloud/server-rise-2; the packet itself is 9a056830d
 GATE:            whole suites on the end state of the lane (After the merge). Before the last small repairs: `rh-protocol` green, eight delivery and readout files of
                  `rh-policy` green, C# library 2839 of 2839, JS decoder and browser proof green, `sync-net.sh --check` clean
 CHANGED:         rh-sim observe.rs, observe/public.rs, plague_zombies.rs; rh-protocol; rh-policy delivery and version pins; rh-server wire tests; the C# library
